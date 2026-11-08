@@ -28,3 +28,7 @@ Original game assets, executables, scripts and generated reports are not include
 
 First format milestone: [IDX/DTA and SCN observations](docs/FORMATS.md).
 Run `python3 tools/probe.py media/extracted/app > artifacts/formats.json`.
+
+[3DX geometry reader and PC preview](docs/3DX.md) now cover the supplied
+319-file corpus structurally. Textures, scene transforms and gameplay remain
+unimplemented. Derived meshes and previews stay local.
