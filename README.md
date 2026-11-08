@@ -25,3 +25,6 @@ Reports contain relative filenames and hashes; keep them local by default.
 
 See [technical investigation](docs/INVESTIGATION.md) and [handoff](HANDOFF.md).
 Original game assets, executables, scripts and generated reports are not included.
+
+First format milestone: [IDX/DTA and SCN observations](docs/FORMATS.md).
+Run `python3 tools/probe.py media/extracted/app > artifacts/formats.json`.

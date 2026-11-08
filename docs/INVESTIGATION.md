@@ -1,5 +1,9 @@
 # Initial technical investigation — 2026-11-08
 
+Update: the user has since supplied an installer. See [verified local format
+observations](FORMATS.md) for the subsequent results; the initial search status
+below is historical.
+
 ## Evidence and limitations
 
 The project directory was initially empty; a separate Git repository was
