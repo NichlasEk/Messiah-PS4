@@ -1,0 +1,27 @@
+# Messiah-PS4
+
+Research toward a native PS4 port of **Shiny Entertainment's Messiah (2000)**.
+This is an initial technical investigation, not a playable port. There is no
+PS4 executable or package yet, and no original engine source has been identified
+in this investigation. This project is unrelated to NetEase's Messiah engine.
+
+## Local installation inventory
+
+Requires Python 3.10+ on Linux and your own legally obtained installation.
+Keep original files in `media/` or outside this repository.
+
+```sh
+mkdir -p artifacts
+python3 tools/inventory.py '/path/to/Messiah' > artifacts/inventory.json
+python3 -m unittest discover -s tests -v
+```
+
+The tool reads files, streams SHA-256 hashes, counts extensions, checks common
+signatures and PE machine fields, and flags script candidates by extension.
+It does not extract archives, execute game code, or decode Messiah formats.
+Symlinks are skipped. Errors produce a nonzero exit status; inspect the report.
+Run against a stationary installation, not a concurrently modified directory.
+Reports contain relative filenames and hashes; keep them local by default.
+
+See [technical investigation](docs/INVESTIGATION.md) and [handoff](HANDOFF.md).
+Original game assets, executables, scripts and generated reports are not included.
