@@ -46,4 +46,10 @@ int messiah_pose_evaluate(const void *nodes,size_t nodes_size,size_t node_count,
     const MessiahAnimationSequence *second,uint16_t second_flags,float second_scale,
     const float view[12],size_t memory_limit,MessiahPoseState *state,
     float *poses,size_t pose_floats,float *viewposes,size_t viewpose_floats);
+/* Original46d6dc..46d750: scaled model header+8 divided by animation+4
+ * interpreted as float. Resource scale itself is NOT the pose scale.
+ * Reject missing/nonfinite or abs(animation height)<double1e-5; original logs
+ * on the near-zero path. Output unchanged on error; return0/-1. */
+int messiah_pose_animation_scale(float model_height,
+    const MessiahAnimationSequence *sequence,float *out);
 #endif

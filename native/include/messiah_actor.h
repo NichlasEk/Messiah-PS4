@@ -40,6 +40,18 @@ int messiah_global_variables_from_cmp(const uint8_t *data,size_t size,size_t ord
 int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,uint8_t **payload);
 typedef struct {
     MessiahCmpActor definition;
+    MessiahCmpSpan model_path; /* Borrowed CMP bytes, excludes terminating NUL. */
+    float resource_scale; /* Header+30, distinct from actor core.scale. */
+    uint16_t material_flags;
+} MessiahActorModelSpec;
+/* Resolve actor -> header -> model path and resource options used by4421c0.
+ * Whole CMP validated; missing/empty/unterminated path or nonfinite resource
+ * scale rejected. No filesystem access, resource load or actor registration.
+ * Output/input disjoint; output unchanged on failure. Return0/-1. */
+int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
+    MessiahActorModelSpec *out);
+typedef struct {
+    MessiahCmpActor definition;
     MessiahActorCore core;
     MessiahActorVariables variables;
     MessiahModelState model;

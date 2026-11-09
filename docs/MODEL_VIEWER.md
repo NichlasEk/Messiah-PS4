@@ -23,9 +23,9 @@ build/viewer-host/messiah_model_viewer \
 The preview stops after 300 rendered frames. The optional snapshot argument
 saves its final frame as a BMP. The trailing CMP path and actor ID are optional
 as a pair, after the snapshot. They resolve the actor's real model definition
-and material flags; the model path must match its serialized path (ignoring
+and resource scale/material flags; the model path must match its serialized path (ignoring
 case and slash direction). Without CMP/actor inputs, material flags remain zero
-and color keying is disabled. Frame limits are 1–36000; the default is 300. Escape
+and color keying is disabled, with resource scale one. Frame limits are 1–36000; the default is 300. Escape
 or closing the window stops early. Left/right rotate by ten degrees; Space
 pauses animation. For a headless check, prefix the command with `xvfb-run -a`.
 
@@ -33,7 +33,11 @@ The renderer loads the owned model/cache, evaluates the native skeleton, builds
 a posed mesh, converts the seven indexed RGB cache textures to RGBA using
 the verified original palette conversion, and draws triangles
 with their material part mapping. It uses an orthographic diagnostic camera,
-no lighting or culling, runtime animation flags zero, and scale one. Animation
+no lighting or culling and runtime animation flags zero. Model loading uses
+the CMP header resource scale (Bob: 0.1). Pose evaluation uses prepared model
+height divided by the animation reference height (Bob idle: 534.803 / 534.803
+= 1), separately from resource scale and actor core scale. The latter is not
+yet applied as a world transform. Animation
 advances half a row per rendered frame with a minimum 16 ms frame interval;
 this is not the original game's timing or root-motion integration.
 
@@ -64,3 +68,8 @@ the local executable and a shared library containing dcr.c/dcr_model.c.
 
 Keep screenshots, caches and game data under the ignored local artifact/media
 folders. The viewer does not distribute or embed original game resources.
+
+Resource scale copying and animation height division are checked against
+original442327 and46d6dc by `tools/check_pose_scale.py` (8192 cases). The
+native helper rejects nonfinite or near-zero reference heights; the original
+near-zero diagnostic path is excluded from the equivalence claim.

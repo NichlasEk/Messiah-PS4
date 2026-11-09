@@ -2355,3 +2355,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   CMP actor flags. Next investigate arm/hand geometry vs original (possible
   caps/row endpoint behavior), then world actor/model binding; no PS4 executable,
   PKG or hardware gameplay proof. Goal remains active.
+
+
+- CMP model binding preparation: messiah_actor_model_spec resolves validated
+  actor/header, bounded borrowed model path, resource scale header+30 and
+  material flags. Rejects empty/unterminated path, nonfinite scale and output
+  aliasing with atomic failure. Does not load files or register world actors.
+- Original442327 copies header+30 into loader options+ee. Bob header157 and
+  evilBob158 use0.1; this differs from actor core.scale. Viewer now passes the
+  CMP resource scale into owned model creation instead of hardcoded1.
+- Original46d6dc..46d750 divides prepared model header+8 by animation+4 float,
+  spilling extended quotient to double then float. New pose_animation_scale
+  implements this separately from resource scale. Bob raw/prepared height at
+  scale0.1 is534.8034057617188, matching idle reference, hence pose ratio1.
+  Native rejects nonfinite/near-zero reference heights; original logs then
+  divides near zero. No equivalence claim for that diagnostic path.
+- tools/check_pose_scale.py executes both original blocks without hooks:
+  8192 signed random height ratios byte-exact and resource-scale bit copies
+  PASS (artifacts/pose-scale-oracle.json). Boundary tests cover malformed CMP,
+  independent actor/resource scales and invalid ratios. Seven sanitizer tests,
+  host viewer and OpenOrbis static library builds PASS.
+- Final corrected bounded300-tick viewer exits0/noGLerror: resource0.1,
+  animationratio1, 9934points/18626triangles/7textures/41animationrows. Local
+  artifacts/bob-bound-scale-300.bmp/.png inspected; recognizable keyed Bob,
+  dark arm/hand appearance unresolved. bob-resource-scale-300.bmp was an
+  intermediate incorrect pose-scale experiment, NOT the final result.
+- Next: connect resolved actor model specification to owned model/instance
+  lifetime and world resource binding. Actor world transform, animation timing,
+  full gameplay, PS4 executable/PKG and physical-console proof remain pending.

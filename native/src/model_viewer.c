@@ -1,7 +1,7 @@
 /* Diagnostic native actor preview. Timing/camera are viewer inputs, not gameplay. */
 #include "messiah_model_mesh.h"
 #include "messiah_pose.h"
-#include "messiah_cmp.h"
+#include "messiah_actor.h"
 #include <ctype.h>
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -36,15 +36,14 @@ int main(int argc,char **argv) {
     MessiahModelMesh *mesh=NULL;float *poses=NULL;GLuint *textures=NULL;
     SDL_Window *window=NULL;SDL_GLContext context=NULL;int sdl=0;
     for (unsigned i=0;i<4;++i) {blobs[i]=read_blob(argv[i+1],sizes+i);if (!blobs[i]) goto done;}
-    uint16_t material_flags=0;
+    uint16_t material_flags=0;float resource_scale=1;
     if (argc==10) {
-        char *tail=NULL;long id=strtol(argv[9],&tail,10);MessiahCmpActor actor;
+        char *tail=NULL;long id=strtol(argv[9],&tail,10);MessiahActorModelSpec spec;
         if (!tail || *tail || id<INT16_MIN || id>INT16_MAX) goto done;
         blobs[4]=read_blob(argv[8],sizes+4);
-        if (!blobs[4] || messiah_cmp_find_actor(blobs[4],sizes[4],(int32_t)id,&actor)) goto done;
-        const uint8_t *header=(const uint8_t *)blobs[4]+actor.header_offset;
-        const char *path=(const char *)header+542;size_t n=actor.header_payload_size;
-        const char *zero=memchr(path,0,n);if (!zero) goto done;n=(size_t)(zero-path);
+        if (!blobs[4] || messiah_actor_model_spec(blobs[4],sizes[4],(int32_t)id,&spec)) goto done;
+        const char *path=(const char *)blobs[4]+spec.model_path.offset;
+        size_t n=spec.model_path.length;
         size_t hostlen=strlen(argv[1]);if (!n || n>hostlen) goto done;
         for (size_t i=0;i<n;++i) {
             unsigned char a=(unsigned char)path[i],b=(unsigned char)argv[1][hostlen-n+i];
@@ -52,17 +51,19 @@ int main(int argc,char **argv) {
             if (b=='\\') b='/';
             if (tolower(a)!=tolower(b)) goto done;
         }
-        uint32_t cls=header[0x104]|(uint32_t)header[0x105]<<8|
-            (uint32_t)header[0x106]<<16|(uint32_t)header[0x107]<<24;
-        material_flags=messiah_model_material_flags_from_class(cls);
-        printf("actor material: id=%ld header=%u class=%08x flags=%04x\n",id,actor.header_id,cls,material_flags);
+        material_flags=spec.material_flags;resource_scale=spec.resource_scale;
+        printf("actor model: id=%ld header=%u scale=%g flags=%04x\n",id,spec.definition.header_id,resource_scale,material_flags);
     }
-    if (messiah_model_create_cached(blobs[0],sizes[0],blobs[1],sizes[1],1,8,0x40,material_flags,1000000,&model)) goto done;
+    if (messiah_model_create_cached(blobs[0],sizes[0],blobs[1],sizes[1],resource_scale,8,0x40,material_flags,1000000,&model)) goto done;
     MessiahAnimationArchive archive;MessiahAnimation animation;MessiahAnimationSequence sequence;
     if (messiah_animation_archive_open(&archive,blobs[2],sizes[2],blobs[3],sizes[3]) ||
         messiah_animation_find(&archive,argv[5],&animation) ||
         messiah_animation_sequence_open(&sequence,&animation,1)) goto done;
     const MessiahModelView *v=messiah_model_get(model);
+    float model_height,animation_scale;
+    memcpy(&model_height,v->geometry+8,sizeof model_height);
+    if (messiah_pose_animation_scale(model_height,&sequence,&animation_scale)) goto done;
+    printf("pose scale: resource=%g model_height=%g animation_ratio=%g\n",resource_scale,model_height,animation_scale);
     if (sequence.sample_count!=v->node_count || sequence.track_count<2 || !sequence.field0) goto done;
     poses=calloc(v->node_count*12,sizeof *poses);textures=calloc(v->texture_count,sizeof *textures);
     if (!poses || !textures || SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)) goto done;
@@ -111,7 +112,7 @@ int main(int argc,char **argv) {
         }
         state.packed_frame=(tick%(sequence.field0*2u))*32768u;
         if (messiah_pose_evaluate(v->geometry+v->node_offset,v->geometry_size-v->node_offset,v->node_count,
-            &sequence,0,1,NULL,0,1,NULL,1024*1024,&state,poses,v->node_count*12,NULL,0) ||
+            &sequence,0,animation_scale,NULL,0,1,NULL,1024*1024,&state,poses,v->node_count*12,NULL,0) ||
             messiah_model_mesh_create(model,poses,v->node_count,1,16*1024*1024,&mesh)) goto done;
         if (!frame) {
             if (!mesh->point_count) goto done;

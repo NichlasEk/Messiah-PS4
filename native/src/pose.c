@@ -168,3 +168,14 @@ int messiah_pose_evaluate(const void *nodes,size_t nodes_size,size_t count,
 done:
     free(scratch);return result;
 }
+
+int messiah_pose_animation_scale(float model_height,
+    const MessiahAnimationSequence *sequence,float *out) {
+    if (!sequence || !out || !isfinite(model_height)) return -1;
+    float height;memcpy(&height,&sequence->field4,sizeof height);
+    if (!isfinite(height) || fabsl((long double)height)<(long double)0.00001) return -1;
+    /* Original46d710 spills an extended quotient to double, then46d750 tofloat. */
+    double quotient=(double)((long double)model_height/height);
+    float value=(float)quotient;if (!isfinite(value)) return -1;
+    *out=value;return 0;
+}

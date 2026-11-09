@@ -1,4 +1,5 @@
 #include "messiah_actor.h"
+#include "messiah_dcr_model.h"
 #include <math.h>
 #include <string.h>
 static uint16_t word(const uint8_t *p) { return (uint16_t)(p[0]|(unsigned)p[1]<<8); }
@@ -40,6 +41,25 @@ int messiah_actor_core_from_cmp(const uint8_t *data,size_t size,int32_t id,
 static uint32_t dword(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
 }
+int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
+    MessiahActorModelSpec *out) {
+    if (!out || !data) return -1;
+    uintptr_t source=(uintptr_t)data,target=(uintptr_t)out;
+    if (target>=source ? target-source<size : source-target<sizeof *out) return -1;
+    MessiahActorModelSpec next={0};
+    if (messiah_cmp_find_actor(data,size,id,&next.definition)) return -1;
+    const uint8_t *header=data+next.definition.header_offset;
+    next.model_path.offset=next.definition.header_offset+542;
+    const uint8_t *path=data+next.model_path.offset;
+    const uint8_t *end=memchr(path,0,next.definition.header_payload_size);
+    if (!end || end==path) return -1;
+    next.model_path.length=(size_t)(end-path);
+    next.resource_scale=real(header+0x30);
+    if (!isfinite(next.resource_scale)) return -1;
+    next.material_flags=messiah_model_material_flags_from_class(dword(header+0x104));
+    *out=next;return 0;
+}
+
 static int variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
     MessiahActorVariables *variables,unsigned owner) {
     MessiahCmpProgramInfo info;

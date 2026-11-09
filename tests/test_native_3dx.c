@@ -407,6 +407,19 @@ static void skin_boundaries(void) {
     assert(!memcmp(&point,&saved,sizeof point));
 }
 static void pose_math_boundaries(void) {
+    MessiahAnimationSequence scale_sequence={0};float height=4,scale=99;
+    memcpy(&scale_sequence.field4,&height,4);
+    assert(!messiah_pose_animation_scale(2,&scale_sequence,&scale) && scale==0.5f);
+    height=0;memcpy(&scale_sequence.field4,&height,4);
+    assert(messiah_pose_animation_scale(2,&scale_sequence,&scale)==-1 && scale==0.5f);
+    height=1e-6f;memcpy(&scale_sequence.field4,&height,4);
+    assert(messiah_pose_animation_scale(2,&scale_sequence,&scale)==-1 && scale==0.5f);
+    height=INFINITY;memcpy(&scale_sequence.field4,&height,4);
+    assert(messiah_pose_animation_scale(2,&scale_sequence,&scale)==-1 && scale==0.5f);
+    height=-4;memcpy(&scale_sequence.field4,&height,4);
+    assert(!messiah_pose_animation_scale(2,&scale_sequence,&scale) && scale==-0.5f);
+    assert(messiah_pose_animation_scale(NAN,&scale_sequence,&scale)==-1 && scale==-0.5f);
+
     float identity[12]={1,0,0,0,1,0,0,0,1,0,0,0};
     float q[4]={0,0,0,2},out[12],saved[12];
     assert(!messiah_pose_quaternion(q,out) && !memcmp(out,identity,sizeof out));

@@ -155,7 +155,35 @@ static void test_global_variables(void) {
     assert(messiah_global_variables_from_cmp(data,sizeof data,0,&v)==-1);
     assert(!memcmp(data,saved,sizeof data));
 }
+static void actor_model_spec_boundaries(void) {
+    static const char path[]="PC\\X.DCR";
+    uint8_t data[44+542+sizeof path+28+28]={0};
+    size_t h=44,program=h+542+sizeof path;
+    data[12]=1;data[20]=1;data[h]=sizeof path;data[h+4]=2;
+    data[h+0x33]=0x3e; /* resource scale0.125, independent of actor scale byte9 */
+    data[h+9]=25;data[h+0x104]=0x10;
+    memcpy(data+h+542,path,sizeof path);data[program+4]=2;data[program+6]=7;
+    MessiahActorModelSpec out={0};
+    assert(!messiah_actor_model_spec(data,sizeof data,7,&out));
+    assert(out.definition.actor_id==7 && out.definition.header_id==2);
+    assert(out.model_path.offset==h+542 && out.model_path.length==sizeof path-1);
+    assert(out.resource_scale==0.125f && out.material_flags==0x80);
+    MessiahActorModelSpec before=out;
+    for (size_t n=0;n<sizeof data;++n) {
+        assert(messiah_actor_model_spec(data,n,7,&out)==-1);
+        assert(!memcmp(&out,&before,sizeof out));
+    }
+    assert(messiah_actor_model_spec(data,sizeof data,8,&out)==-1);
+    data[program-1]='x';assert(messiah_actor_model_spec(data,sizeof data,7,&out)==-1);data[program-1]=0;
+    data[h+542]=0;assert(messiah_actor_model_spec(data,sizeof data,7,&out)==-1);data[h+542]='P';
+    data[h+0x32]=0xc0;data[h+0x33]=0x7f;
+    assert(messiah_actor_model_spec(data,sizeof data,7,&out)==-1);
+    assert(!memcmp(&out,&before,sizeof out));
+    assert(messiah_actor_model_spec((const uint8_t *)&out,sizeof out,7,&out)==-1);
+    assert(!memcmp(&out,&before,sizeof out));
+}
 int main(int argc,char **argv) {
+    actor_model_spec_boundaries();
     search_boundaries();
     visibility_boundaries();
     {
