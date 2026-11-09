@@ -4570,3 +4570,36 @@ signedword2=1442,key24=5430,all floats0.44fcd0 first resolvesfloat4/12/16 with
 selectors2/4/8, adds extraXYZ; word10 nonzero skips matrix transformation,
 otherwise player has special branch44fe7b and nonplayer uses467080. Then
 signedword2 resolves selector1. Continue through remaining44fcd0 before wiring.
+
+### Type1 constructor-request decoding44fcd0
+
+Added messiah_script_spawn_request: resolves float4/12/16 through selectors
+2/4/8, explicitly rounds resolved values tofloat, adds caller extraXYZ with
+float stores, and chooses original coordinate branch. Raw word10 nonzero
+uses world coordinates; otherwise player uses world coordinates if7fddb8
+nonzero or signed4f89d0>=0. Other cases transform via467080 matrix including
+translation. Signedword2 actorID resolves selector1 with original integer
+conversion. Raw word8!=0 becomes constructor attach byte. Output atomic on
+native errors; unused matrix may beNULL on world-coordinate branches.
+Matrix/angles themselves remain host-owned constructor inputs; no actor is
+created and no timer is modified by this decoder.
+
+check_spawn_request.py:8192 complete44fcd0 comparisons, actual44d990/467080,
+only final4450e0 constructor intercepted.5428world-coordinate cases, local/
+global/parameter operands, signed IDs, attach and player gates exact PASS.
+Native tests cover translation, explicit world branch, player override/view,
+missing matrix/variable and nonfinite input errors. Seven ASan/UBSan tests,
+PS4 static archive PASS. artifacts/spawn-request-oracle.json and build logs.
+
+Actual requested1442 resolves through current CMP to program80/header191,
+header offset616796,payload28,raw header8=129/header13=0,descriptorfield8=0,
+initialaction294, model PC\ACTORS\HALO\DCR\HALO.DCR. Therefore the missing
+operation requires another actor/model, not a generic successful timed no-op.
+Original44fe2a..44fe6e forwards decodedID,position,pendingangles,matrix,current
+actor,current scene,raw word8 boolean,and finalbyte1 to4450e0. Timer receives
+constructor return value added modulo32 toactive_time, not necessarily an ID.
+Constructor4450e0 is large and has parent/attachment/collision/resource paths.
+Continue with HALO resources and native constructor completeness, then wire
+type1 gate+resource-backed spawning and resume script-motion diagnostic.
+Original diagnostic remains at iteration2,type1CMP4852547; not rerun because
+no VM/probe behavior changed. No PS4 executable/package/hardware gameplay yet.

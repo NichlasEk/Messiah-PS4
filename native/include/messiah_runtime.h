@@ -128,4 +128,14 @@ int messiah_script_velocity_add(const uint8_t *op,size_t size,
  * preserves earlier writes. Matrix/camera application belongs to later stage. */
 int messiah_script_rotation_add(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,float angles[3]);
+/* Original44fcd0 constructor request. Matrix and pending angles are passed
+ * separately by the host to the constructor; this decodes position/ID/link.
+ * Player mode uses world coordinates when override!=0 or view_mode>=0;
+ * raw word10 also selects world coordinates for any actor. Otherwise467080
+ * transforms the position. Offset selectors2/4/8, ID selector1; raw word8
+ * is a boolean attach flag. Errors preserve output. No spawning/timers here. */
+typedef struct { float position[3];int32_t actor_id;uint8_t attach; } MessiahScriptSpawnRequest;
+int messiah_script_spawn_request(const uint8_t *op,size_t size,const MessiahScalarScope *scope,
+    const float extra[3],const float matrix[12],uint8_t is_player,uint8_t override,
+    int32_t view_mode,MessiahScriptSpawnRequest *out);
 #endif

@@ -1,5 +1,7 @@
 #include "messiah_runtime.h"
 #include <string.h>
+#include <math.h>
+#include "messiah_collision.h"
 
 typedef struct {
     const uint8_t *data; size_t size;
@@ -414,4 +416,27 @@ int messiah_run_script(const uint8_t *data,size_t size,const MessiahCmpProgram *
 int messiah_run_scalar(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
                        MessiahMutableScalarScope *scope,size_t *budget,MessiahScalarRun *report) {
     return messiah_run_script(data,size,program,scope,NULL,budget,report);
+}
+
+int messiah_script_spawn_request(const uint8_t *op,size_t size,const MessiahScalarScope *scope,
+    const float extra[3],const float matrix[12],uint8_t is_player,uint8_t override,
+    int32_t view_mode,MessiahScriptSpawnRequest *out) {
+    if (!op || size!=32 || op[0]!=1 || !extra || !out) return -1;
+    MessiahScriptSpawnRequest next={0};float offsets[3];unsigned at[3]={4,12,16};
+    for (unsigned i=0;i<3;++i) {
+        double value;
+        if (messiah_scalar_resolve(scope,op[1],(uint8_t)(2u<<i),f32(op+at[i]),&value)) return -1;
+        offsets[i]=(float)value;
+    }
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(extra[i])) return -1;
+        next.position[i]=(float)((long double)offsets[i]+extra[i]);
+        if (!isfinite(next.position[i])) return -1;
+    }
+    if (!u16(op+10) && !(is_player && (override || view_mode>=0)))
+        if (messiah_collision_transform(next.position,matrix,1,next.position)) return -1;
+    unsigned raw=u16(op+2);int32_t id=raw<32768?(int32_t)raw:(int32_t)raw-65536;uint32_t bits;
+    if (integer_operand(scope,op[1],1,(uint32_t)id,&bits)) return -1;
+    next.actor_id=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
+    next.attach=u16(op+8)!=0;*out=next;return 0;
 }

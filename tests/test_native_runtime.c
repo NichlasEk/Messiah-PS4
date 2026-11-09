@@ -824,7 +824,30 @@ static void test_offset_change(void) {
     assert(messiah_pose_offset_change(offset,previous,current,delta,identity,identity,offset_collision,&test)==-1);
     assert(test.calls==3 && previous[0]==39 && offset[0]==1);
 }
+static void test_spawn_request(void) {
+    uint8_t op[32]={1};op[2]=0xfe;op[3]=0xff;op[8]=1;
+    setfloat(op+4,1);setfloat(op+12,2);setfloat(op+16,3);
+    float extra[3]={10,20,30},matrix[12]={1,0,0,0,1,0,0,0,1,100,200,300};
+    MessiahScriptSpawnRequest out={0};
+    assert(!messiah_script_spawn_request(op,32,NULL,extra,matrix,0,0,0,&out));
+    assert(out.actor_id==-2 && out.attach==1 && out.position[0]==111 && out.position[1]==222 && out.position[2]==333);
+    assert(!messiah_script_spawn_request(op,32,NULL,extra,NULL,1,0,0,&out));
+    assert(out.position[0]==11 && out.position[2]==33);
+    assert(!messiah_script_spawn_request(op,32,NULL,extra,NULL,1,1,-1,&out));
+    MessiahScriptSpawnRequest before=out;
+    assert(messiah_script_spawn_request(op,32,NULL,extra,NULL,1,0,-1,&out)==-1);
+    assert(!memcmp(&before,&out,sizeof out));
+    op[10]=1;
+    assert(!messiah_script_spawn_request(op,32,NULL,extra,NULL,0,0,-1,&out));
+    op[1]=1;before=out;
+    assert(messiah_script_spawn_request(op,32,NULL,extra,NULL,0,0,-1,&out)==-1);
+    assert(!memcmp(&before,&out,sizeof out));
+    op[1]=0;extra[0]=NAN;
+    assert(messiah_script_spawn_request(op,32,NULL,extra,NULL,0,0,-1,&out)==-1);
+    assert(!memcmp(&before,&out,sizeof out));
+}
 int main(void) {
+    test_spawn_request();
     test_offset_change();
     test_attached_dispatch();
     test_apply_rotation();
