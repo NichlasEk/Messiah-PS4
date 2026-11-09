@@ -160,6 +160,17 @@ int main(int argc,char **argv) {
                         printf("prepared_animation actor=%" PRIu64 " action=%u group=%zu parts=%zu rows=%u samples=%u scale=%g speed=%u\n",
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
+                        /* Explicit zero-phase clock snapshot only. Effects are
+                         * counted, not applied to actor/world matrices or links. */
+                        MessiahAnimationClock clock={0,a->actor.state,a->actor.core.flags,0};
+                        unsigned ends=0,rotations=0,releases=0;
+                        for (unsigned step=0;step<120;++step) {
+                            MessiahAnimationClockEffect effect;
+                            if (messiah_animation_clock_step(&clock,g,a->action_record,&effect)) goto done;
+                            ends+=effect.ended;rotations+=effect.rotation_degrees!=0;releases+=effect.release_constraint;
+                        }
+                        printf("clock_snapshot actor=%" PRIu64 " steps=120 phase=%u ends=%u rotations=%u releases=%u; no world effects or scheduler\n",
+                            handle,clock.phase,ends,rotations,releases);
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

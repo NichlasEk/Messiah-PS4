@@ -2,6 +2,31 @@
 #include "messiah_action_animation.h"
 #include <assert.h>
 #include <string.h>
+static void test_clock(void) {
+    MessiahActionAnimationGroup group={0};group.sequence.field0=2;group.speed=65536;
+    uint8_t action[52]={0};MessiahAnimationClock clock={0};MessiahAnimationClockEffect effect={0};
+    assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
+    assert(clock.phase==65536 && !effect.ended);
+    clock.state=0x10000;
+    assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
+    assert(clock.phase==65536 && !clock.state && !effect.ended);
+    clock.state=0x200;action[12]=0xfe;action[13]=0xff;group.range_start=1;
+    assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
+    assert(clock.phase==65536 && clock.events==8 && !clock.state);
+    assert(effect.ended && effect.release_constraint && effect.rotation_degrees==-2);
+    action[31]=8;group.range_start=0;
+    assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
+    assert(clock.phase==65536 && effect.ended);
+    memset(action+28,255,4);
+    assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
+    assert(!clock.phase && effect.ended);
+    group.sequence.field0=1;
+    assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
+    assert(clock.core_flags==0x8000000 && !clock.phase);
+    MessiahAnimationClock saved=clock;MessiahAnimationClockEffect saved_effect=effect;
+    assert(messiah_animation_clock_step(&clock,NULL,action,&effect)==-1);
+    assert(!memcmp(&clock,&saved,sizeof clock) && !memcmp(&effect,&saved_effect,sizeof effect));
+}
 static void test_action_resources(void) {
     uint8_t data[32]={2,0,1,0,0,0,0,0,1,0,0,0,7,0,255,255,0,128,255,127,24,0,0,0};
     uint8_t idx[128]={0}, cmp[142]={0};
@@ -72,6 +97,7 @@ static void test_transition(void) {
     assert(!state.phase);
 }
 int main(void) {
+    test_clock();
     test_transition();
     test_action_resources();
     uint8_t data[32]={2,0,1,0,0,0,0,0,1,0,0,0,7,0,255,255,0,128,255,127,24,0,0,0,0,64,0,192,255,127,0,128};

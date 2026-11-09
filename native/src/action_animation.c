@@ -179,3 +179,27 @@ int messiah_actor_spawn_action(MessiahActorInstance *actor, MessiahAnimationPlay
     actor->core.body_offset=value.body_offset;actor->actor_flags|=0x10000;
     return 0;
 }
+
+int messiah_animation_clock_step(MessiahAnimationClock *clock,
+    const MessiahActionAnimationGroup *group,const uint8_t *action,
+    MessiahAnimationClockEffect *effect) {
+    if (!clock || !group || !action || !effect) return -1;
+    MessiahAnimationClock next=*clock;MessiahAnimationClockEffect e={0};
+    if (!(next.state&0x10000)) {
+        double phase=(double)((int64_t)signed32(next.phase)+(int64_t)group->speed);
+        next.phase=original_integer(phase);
+    }
+    next.state&=~UINT32_C(0x10000);
+    uint32_t end=(uint32_t)group->sequence.field0<<16;
+    if (signed32(next.phase)>=signed32(end)) {
+        e.ended=1;e.release_constraint=(next.state&0x200)!=0;
+        e.rotation_degrees=signed16(action+12);
+        next.events|=8;next.state&=~UINT32_C(0x200);
+        next.core_flags&=~UINT32_C(0x8000000);
+        uint32_t mask=u32(action+28);
+        if ((mask&0x8000000) && mask!=UINT32_MAX) next.phase=end-65536;
+        else next.phase=next.phase-end+((uint32_t)group->range_start<<16);
+        if (group->sequence.field0==1) next.core_flags|=UINT32_C(0x8000000);
+    }
+    *clock=next;*effect=e;return 0;
+}

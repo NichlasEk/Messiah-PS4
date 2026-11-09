@@ -2458,3 +2458,34 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   state and trace initial frame/flags/timing rather than assuming viewer's
   half-row-per-render policy. No world animation playback, complete game loop,
   PS4 executable/PKG or physical-console validation yet.
+
+
+- Traced actor clock4484cc..44873f: actor+188 bit10000 skips one increment,
+  then clears. Otherwise signed phase+168 plus unsigned group+8 speed goes
+  through double/custom integer conversion. Signed comparison to duration<<16.
+  End sets actor+180 bit8, clears state200 (constraint-release path), optional
+  action+12 signed-degree rotation, clears coreflags8000000; action+28 mask
+  bit8000000 exceptFFFFFFFF holds duration-1, otherwise SINGLE subtraction plus
+  group+5 range_start<<16. Duration1 then sets coreflags8000000 at4489e0.
+- New messiah_animation_clock_step computes local fields and explicitly emits
+  ended/release_constraint/rotation_degrees. Caller must apply world matrices,
+  linked constraint effects and later event processing; helper is not a full
+  tick. No frame-rate or wall-clock multiplier inferred. No loop-until-in-range:
+  single-wrap behavior is intentional even for adversarial speeds/durations.
+- tools/check_animation_clock.py original4484cc..44873f, no hooks,8192cases PASS:
+  4094ends,4088skipincrements,2069direct-linked constraint releases. Compares
+  phase/state/coreflags/events, linked child's cleared state vs emitted effect.
+  Zero rotation fixtures; nonzero rotation emission tested natively but matrix
+  execution and missing-constraint global search remain outside oracle scope.
+  Includes full u32 speeds/signed phases/u16 duration boundaries. Local report
+  artifacts/animation-clock-oracle.json; shared build action_animation.c+animation.c.
+- world_probe animation mode now runs an explicit zero-phase120-step local
+  clock snapshot without mutating registry actor. Bob534 speed52428 yields
+  phase2949024,1end,0rotations/releases (artifacts/world-clock-city1.log). This
+  tests actual selected resource timing arithmetic, not scheduler cadence,
+  original constructor phase or world pose playback. Existing model viewer
+  still uses its diagnostic half-row/render path and is not retimed here.
+- All7 ASan/UBSan tests PASS; PS4 static build PASS. Next apply clock fields to
+  owned world playback with corresponding pose flags and boundary effects,
+  trace eligibility/update cadence, then script services. No PS4 executable,
+  package or physical-console gameplay verification yet.

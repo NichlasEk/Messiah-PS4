@@ -67,4 +67,17 @@ int messiah_actor_spawn_action(MessiahActorInstance *, MessiahAnimationPlayback 
     MessiahAnimationRandom *, uint32_t requested, const uint8_t *next_action,
     const MessiahActionAnimations *, uint32_t combined_class, uint16_t header_radius,
     int16_t header_offset, uint16_t *previous_action, uint8_t *ordinal);
+/* Local clock fields from4484cc..44873f, once per eligible actor update.
+ * phase is signed during increment/comparison, speed is unsigned16.16.
+ * State bit0x10000 suppresses this increment once and is then cleared.
+ * On end, one wrap to group.range_start or hold at duration-1 is applied.
+ * This is not a complete tick: the caller must apply emitted rotation and
+ * constraint-release effects to world state, then run later event/pose stages.
+ * No seconds/FPS conversion, linked actors, matrices or scripts are processed. */
+typedef struct { uint32_t phase,state,core_flags;uint16_t events; } MessiahAnimationClock;
+typedef struct { uint8_t ended,release_constraint;int16_t rotation_degrees; } MessiahAnimationClockEffect;
+/* action points to52 validated bytes; both outputs disjoint, failure atomic. */
+int messiah_animation_clock_step(MessiahAnimationClock *clock,
+    const MessiahActionAnimationGroup *group,const uint8_t *action,
+    MessiahAnimationClockEffect *effect);
 #endif
