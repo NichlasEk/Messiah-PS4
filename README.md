@@ -161,3 +161,8 @@ All eight supplied level starts land and retain stable height, grounded flags
 and zero vertical velocity for at least91 final steps (960steps total).
 Animation root motion still moves X/Z; this is not complete immobility or proof
 of the original scheduler, scripts, dynamic platforms or PS4 gameplay.
+
+The diagnostic movement sequence also publishes actor contact data before
+advancing history. Queries18/44/26 now read computed contact angles and the
+primary ground material snapshot. Angle/normal/history publication matches8192
+complete original-code cases; this does not yet execute the actor scripts.

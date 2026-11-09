@@ -1,6 +1,28 @@
 #include "messiah_collision.h"
 #include <math.h>
 #include <float.h>
+#include <string.h>
+
+int messiah_collision_publish_actor(uint32_t flags,const float orientation[12],
+    const float previous_position[3],const float normal[3],const float collision_start[3],
+    MessiahActorContactState *state) {
+    if (!state || !collision_start) return -1;
+    for (unsigned j=0;j<3;++j) if (!isfinite(collision_start[j])) return -1;
+    MessiahActorContactState next=*state;
+    if (flags&0x180000) {
+        if (!orientation || !previous_position || !normal) return -1;
+        for (unsigned j=0;j<3;++j) if (!isfinite(normal[j])) return -1;
+        if (!isfinite(previous_position[0]) || !isfinite(previous_position[2]) ||
+            !isfinite(state->previous_start[0]) || !isfinite(state->previous_start[2])) return -1;
+        float n[2]={normal[0],normal[2]},f[2]={orientation[2],-orientation[8]};
+        float d[2]={(float)((long double)state->previous_start[0]-previous_position[0]),
+            (float)((long double)state->previous_start[2]-previous_position[2])};
+        if (messiah_collision_angles(&next.queries,n,f,d)) return -1;
+        memcpy(next.normal,normal,sizeof next.normal);
+    }
+    memcpy(next.previous_start,collision_start,sizeof next.previous_start);
+    *state=next;return 0;
+}
 
 int messiah_collision_transform(const float input[3],const float matrix[12],
                                 int point,float output[3]) {

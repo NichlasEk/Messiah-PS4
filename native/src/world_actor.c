@@ -20,6 +20,8 @@ static void carry_from(MessiahWorldCollisionCarry *carry,const MessiahCollisionM
     carry->fraction=move->sweep.upper;
     memcpy(carry->normal,move->sweep.normal,sizeof carry->normal);
     carry->response_marker=move->sweep.response_marker;
+    memcpy(carry->start,move->sweep.start,sizeof carry->start);
+    carry->contacts=move->contacts;
 }
 static void release(MessiahWorldActor *a) {
     messiah_model_instance_destroy(a->model_instance);
@@ -117,6 +119,8 @@ int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handl
     a->actor.core.flags=next.flags;a->actor.state=next.state;
     a->ground_distance=next.distance;a->ground_movement=ground;
     a->ground_ray=ray;a->ground_ray_used=ray_used;
+    a->contact.queries.material_flags=ground.material_flags;
+    a->contact.queries.valid|=MESSIAH_COLLISION_MATERIAL;
     carry_from(&w->collision,ray_used?&ray:&ground);return 0;
 }
 int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
@@ -154,6 +158,22 @@ int messiah_world_actor_finish_motion(MessiahWorldActors *w,uint64_t handle) {
     memcpy(a->position.positions[2],a->position.positions[0],sizeof a->position.positions[2]);
     memcpy(a->previous_orientation,a->orientation,sizeof a->previous_orientation);
     return 0;
+}
+int messiah_world_actor_publish_contact(MessiahWorldActors *w,uint64_t handle) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a) return -1;
+    MessiahActorContactState next=a->contact;
+    if (messiah_collision_publish_actor(a->actor.core.flags,a->orientation,
+        a->position.positions[2],w->collision.normal,w->collision.start,&next)) return -1;
+    a->contact=next;a->contact_flags=a->actor.core.flags;
+    a->contact_fraction=w->collision.fraction;a->contact_count=(uint8_t)w->collision.contacts;
+    if (a->actor.core.flags&0x4000000) a->actor.state|=0x20;
+    return 0;
+}
+int messiah_world_actor_collision_query(MessiahWorldActors *w,uint64_t handle,
+    int16_t query,int32_t mask,int32_t *value) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    return a?messiah_collision_query(&a->contact.queries,query,mask,value):-1;
 }
 int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     size_t size,int32_t id,const MessiahModel *model,unsigned quality,

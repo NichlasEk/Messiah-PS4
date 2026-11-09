@@ -2892,3 +2892,37 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Next collision angle/contact publication from461e5c..462095, plus global
   association/cache fields for actionbit10. Those remain unimplemented; do not
   present this three-field carry as complete collision globals. No PS4 gameplay.
+
+- Added messiah_collision_publish_actor, original461ed2..462095: core180000
+  gates normal1f4..1fc and angle updates. Facing=(orientation[2],-orientation[8]);
+  displacement=(priorcollisionstartX-actor30X, priorcollisionstartZ-actor30Z)
+  with float spills before original normalize/angle math. Always snapshots new
+  collision start into1e8..1f0 afterward; old normal/angles retained when gate
+  absent. Material/other queryvalid bits preserved. Native finite/overflow guards
+  leave all outputs unchanged; skip gate permits absent unused vectors.
+- check_actor_contact_publish.py runs complete461ed2..462095 including real
+  420090 and44df80 without hooks:8192cases/6142angle updates PASS byte-exact
+  angle words, retained normal and previous start. Covers zero normals/facing/
+  displacement and skip gates; material preservation and nonfinite rollback.
+  Standalone oracle build: cc -shared -fPIC -O2 -ffp-contract=off -I native/include
+  native/src/collision_math.c -lm -o build/native-host/libcontact-publish-compare.so.
+- World carry now also captures last query start/contact count. New explicit
+  world_actor_publish_contact runs after sphere response, before finish_motion:
+  updates actor contact state, coreflag snapshot/fraction/contactcount(low8),
+  state188 bit20 for core04000000. Ground stage publishes primary material into
+  contact.queries with material-valid flag (fallback ray does not replace it).
+  world_actor_collision_query exposes18/44/26 via existing checked query helper.
+  No cache association, second/dynamic contact counter, type20 object mutation,
+  or4cd1e0 callback implied by actor-local publication.
+- Native tests cover unavailable angles before publication, material query,
+  angle/face queries, state flag, invalid-input atomic rollback, retained values
+  when gate clears and unknown query output preservation. All7host sanitizer
+  tests and OpenOrbis static library build PASS.
+- --motion-probe now publishes contact before history, then requires query18,
+  44 and26 to succeed at the end and prints values/normal. All8levels/960steps
+  landing regression PASS with minimum91settled finalsteps; local report
+  artifacts/world-motion-contact.json. This uses real native contact data,
+  but actor scripts still aren't run by the motion probe.
+- Next script/world service integration and remaining contact callbacks/cache/
+  dynamic-platform semantics. Fullactor eligibility, startup state and scene
+  activation remain pending. No PS4 executable, PKG or hardware gameplay proof.

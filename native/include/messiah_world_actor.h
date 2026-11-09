@@ -10,10 +10,12 @@ typedef struct MessiahWorldActors MessiahWorldActors;
 typedef struct {
     float fraction,normal[3];
     uint32_t response_marker;
+    float start[3];
+    uint32_t contacts;
 } MessiahWorldCollisionCarry;
-/* Original shared query fields retained on zero-length movement/misses.
+/* Original shared sticky query fields plus last-query start/contact count.
  * Shared by actors in this registry, not per-actor history. These are only
- * the represented sticky fields, not all original collision globals/cache.
+ * represented query fields only, not all original collision globals/cache.
  * Read-only view valid until registry destruction; successful actor collision
  * stages replace it, failed stages preserve it. External scene queries must
  * eventually use the same world context before full scheduler integration. */
@@ -47,6 +49,10 @@ typedef struct {
     int16_t ground_distance; /* Original+176. */
     float ground_plane[4]; /* Original model-instance+7c plane. */
     uint8_t ground_ray_used;
+    MessiahActorContactState contact;
+    uint32_t contact_flags;
+    float contact_fraction;
+    uint8_t contact_count;
 } MessiahWorldActor;
 /* Fixed capacity; registry_limit bounds its allocation. Each spawn separately
  * bounds locals + private model allocation with actor_limit. No total-world
@@ -133,5 +139,13 @@ int messiah_world_actor_collide_sphere(MessiahWorldActors *world,uint64_t handle
  * response/publication services finish. No counters, scripts or eligibility
  * decisions; failed handle leaves state unchanged. This is not a game tick. */
 int messiah_world_actor_finish_motion(MessiahWorldActors *world,uint64_t handle);
+/* Actor-local contact publication after collision and before finish_motion.
+ * Publishes shared normal/start/fraction/count, snapshots coreflags and sets
+ * state20 for core04000000. Ground stage supplies query26 material snapshot.
+ * No cache association, type20 world-object flag mutation or4cd1e0 callback.
+ * Atomic actor update; shared collision state stays unchanged. */
+int messiah_world_actor_publish_contact(MessiahWorldActors *world,uint64_t handle);
+int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handle,
+    int16_t query,int32_t mask,int32_t *value);
 size_t messiah_world_actor_count(const MessiahWorldActors *world);
 #endif

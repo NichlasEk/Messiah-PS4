@@ -394,6 +394,29 @@ static void actor_model_spec_boundaries(void) {
         assert(messiah_world_actor_collide_sphere(world,second,offset,NULL,0,0,&config,&sw,&ow)==-1);
         assert(!memcmp(b,&before_pose,sizeof *b) && !memcmp(shared,&prior,sizeof prior));
     }
+    {
+        int32_t value=123;
+        assert(messiah_world_actor_collision_query(world,first,18,-1,&value)==-1 && value==123);
+        assert(!messiah_world_actor_collision_query(world,first,26,-1,&value) && value==0);
+        a->actor.core.flags|=0x4080000;
+        assert(!messiah_world_actor_publish_contact(world,first));
+        const MessiahWorldCollisionCarry *shared=messiah_world_collision_carry(world);
+        assert(a->contact_flags==a->actor.core.flags && a->contact_fraction==shared->fraction);
+        assert(a->contact_count==(uint8_t)shared->contacts && (a->actor.state&0x20));
+        assert(!memcmp(a->contact.previous_start,shared->start,sizeof shared->start));
+        assert(!messiah_world_actor_collision_query(world,first,18,-1,&value));
+        assert(value==a->contact.queries.angle);
+        assert(!messiah_world_actor_collision_query(world,first,44,-1,&value));
+        assert(value==a->contact.queries.face_angle);
+        a->orientation[2]=NAN;before_pose=*a;
+        assert(messiah_world_actor_publish_contact(world,first)==-1);
+        assert(!memcmp(a,&before_pose,sizeof *a));a->orientation[2]=0;
+        MessiahActorContactState old=a->contact;a->actor.core.flags&=~0x180000u;
+        assert(!messiah_world_actor_publish_contact(world,first));
+        assert(a->contact.queries.angle==old.queries.angle && a->contact.queries.face_angle==old.queries.face_angle);
+        assert(!memcmp(a->contact.normal,old.normal,sizeof old.normal));
+        value=123;assert(messiah_world_actor_collision_query(world,first,999,-1,&value)==-1 && value==123);
+    }
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000)==-1);

@@ -140,6 +140,8 @@ static int ground_snapshot(MessiahWorldActors *actors,uint64_t handle,Scene *sce
             settled_tail=(a->position.positions[0][1]==last_y && a->physical_velocity[1]==0 &&
                 (a->actor.core.flags&0x80000))?settled_tail+1:0;
             changed+=a->position.positions[0][1]!=last_y;last_y=a->position.positions[0][1];
+            result=messiah_world_actor_publish_contact(actors,handle);
+            if (result) goto motion_error;
             result=messiah_world_actor_finish_motion(actors,handle);
             if (result) goto motion_error;
             if (tick<20 || tick>=115)
@@ -148,6 +150,14 @@ static int ground_snapshot(MessiahWorldActors *actors,uint64_t handle,Scene *sce
         }
         printf("diagnostic_motion actor=%" PRIu64 " steps=120 initial_y=%.9g final_y=%.9g changed=%u contacts=%u grounded=%u stationary_tail=%u settled_tail=%u velocity_y=%.9g; explicit static-scene stages, no scheduler/platform/script proof\n",
             handle,initial_y,last_y,changed,contacts,grounded,stationary_tail,settled_tail,a->physical_velocity[1]);
+        int32_t angle,face,material;
+        if (messiah_world_actor_collision_query(actors,handle,18,-1,&angle) ||
+            messiah_world_actor_collision_query(actors,handle,44,-1,&face) ||
+            messiah_world_actor_collision_query(actors,handle,26,-1,&material)) {
+            result=-1;goto motion_error;
+        }
+        printf("diagnostic_contact actor=%" PRIu64 " angle=%d face=%d material=%08x normal=%.9g,%.9g,%.9g; native query18/44/26, no script execution\n",
+            handle,angle,face,(unsigned)material,a->contact.normal[0],a->contact.normal[1],a->contact.normal[2]);
         result=0;goto done;
 motion_error:
         fprintf(stderr,"Diagnostic motion failed status=%d\n",result);goto done;

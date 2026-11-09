@@ -68,6 +68,19 @@ int messiah_collision_angle(const float a[2],const float b[2],double *angle);
  * atomically; invalid input leaves state unchanged. */
 int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
                              const float facing[2],const float displacement[2]);
+typedef struct {
+    MessiahCollisionState queries;
+    float normal[3],previous_start[3]; /* Original1f4 and1e8. */
+} MessiahActorContactState;
+/* Original461ed2..462095 actor-local angle/normal/history publication.
+ * core180000 enables normal and angles; otherwise retains those values.
+ * Facing=(orientation[2],-orientation[8]); displacement is previous_start
+ * minus actor previous position, with original float spills. Always saves
+ * collision_start afterward. Material/other valid bits preserved. No cache,
+ * world-object mutation or4cd1e0 callback. Atomic, finite used inputs required. */
+int messiah_collision_publish_actor(uint32_t core_flags,const float orientation[12],
+    const float previous_position[3],const float normal[3],const float collision_start[3],
+    MessiahActorContactState *state);
 /* Original one-sided plane gate (0x428140), before polygon containment.
  * All vectors must already share a coordinate space. Stored normal is used
  * unchanged. Returns 1 if start distance >= radius and end distance < radius,
