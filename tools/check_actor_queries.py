@@ -12,7 +12,7 @@ from check_actor_variables import Variables
 
 class Instance(c.Structure):
     _fields_=[('definition',Actor),('core',Core),('variables',Variables),('model',c.c_float*3),
-              ('state',c.c_uint32),('actor_flags',c.c_uint32),('initial_action',c.c_uint16),('field18e',c.c_uint8),('rank',c.c_uint8),('ai_class',c.c_uint32),('current_action',c.c_uint16),('has_ai',c.c_uint8),('active_time',c.c_uint32),('field214',c.c_uint16),('header_class',c.c_uint32)]
+              ('state',c.c_uint32),('actor_flags',c.c_uint32),('initial_action',c.c_uint16),('field18e',c.c_uint8),('rank',c.c_uint8),('ai_class',c.c_uint32),('current_action',c.c_uint16),('has_ai',c.c_uint8),('active_time',c.c_uint32),('field214',c.c_uint16),('runtime_id',c.c_int16),('header_class',c.c_uint32)]
 
 def check(executable,library):
     import pefile
@@ -35,7 +35,7 @@ def check(executable,library):
         float_bits=rng.getrandbits(32)
         if float_bits&0x7f800000==0x7f800000:float_bits^=0x00800000
         state.core.feet_offset=struct.unpack('<f',struct.pack('<I',float_bits))[0]
-        state.core.health=(-32768,-1,0,32767)[case%4];state.definition.actor_id=rng.randrange(-32768,32768)
+        state.core.health=(-32768,-1,0,32767)[case%4];state.definition.actor_id=rng.randrange(-32768,32768);state.runtime_id=rng.randrange(-32768,32768)
         state.active_time=(0,0x7fffffff,0x80000000,0xffffffff)[case%4];state.field214=case*65%65536
         state.current_action=(0,1,32768,65535)[case%4] if case<16 else rng.getrandbits(16)
         state.initial_action=state.current_action^65535
@@ -44,7 +44,7 @@ def check(executable,library):
         mask=(0,-1,-2147483648,rng.randrange(-2147483648,2147483648))[case%4]
         for offset,fmt,value in ((0x182,'H',state.current_action),(0x190,'I',state.active_time),(0x214,'H',state.field214),(8,'I',state.core.flags),(0x194,'I',state.state),(0x188,'I',state.actor_flags),
             (0x180,'H',state.core.header_flags),(0x18d,'B',state.core.type),(0x19c,'H',state.core.body_radius),
-            (0x1b0,'f',state.core.feet_offset),(0x19e,'H',state.core.feet_radius),(0x1dc,'h',state.core.health),(0x17e,'h',state.definition.actor_id)):
+            (0x1b0,'f',state.core.feet_offset),(0x19e,'H',state.core.feet_radius),(0x1dc,'h',state.core.health),(0x17e,'h',state.runtime_id)):
             uc.mem_write(actor+offset,struct.pack('<'+fmt,value))
         for query in (1,2,3,4,7,16,22,31,45,46,47,50,52,66,67):
             uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,query,mask,output));uc.reg_write(UC_X86_REG_ESP,stack)

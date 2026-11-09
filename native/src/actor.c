@@ -247,6 +247,7 @@ int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     next.core.header_flags|=4; /* Original442b25..442b3b. */
     /* New allocation4452bf..4452ca zeroes active_time(+190)/field214 too. */
     next.actor_flags=UINT32_C(0x2000000); /* Constructor4452f0..44530a after zeroing. */
+    next.runtime_id=(int16_t)next.definition.actor_id; /* Original4452cc..4452d7. */
     next.state=next.definition.field8; /* Original442b37..442b42. */
     next.initial_action=next.definition.field10;
     /* 440a70 returns the selected action record;4456e1..4456e4 copy its ID.
@@ -273,7 +274,7 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     case 16: bits=actor->active_time;break;
     case 22: bits=actor->core.header_flags&(uint32_t)mask;break;
     case 31: bits=actor->core.type;break;
-    case 45: *value=actor->definition.actor_id;return 0;
+    case 45: *value=actor->runtime_id;return 0;
     case 46: bits=actor->core.feet_radius?actor->core.feet_radius:actor->core.body_radius;break;
     case 47: bits=actor->core.feet_radius?actor_integer_bits((double)((long double)actor->core.feet_offset-actor->core.feet_radius)):
         0u-(uint32_t)actor->core.body_radius;break;

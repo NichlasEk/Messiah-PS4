@@ -82,6 +82,7 @@ typedef struct {
     uint8_t has_ai;
     uint32_t active_time;
     uint16_t field214;
+    int16_t runtime_id; /* Mutable signed actor+17e, initialized from descriptor ID. */
     uint32_t header_class; /* Immutable header+104; distinct from mutable AI+160. */
 } MessiahActorInstance;
 /* Initialize definition/core/own locals and descriptor-derived script state.

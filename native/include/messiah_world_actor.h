@@ -35,7 +35,10 @@ int messiah_world_camera_override_set(MessiahWorldActors *world,uint8_t value);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
 int messiah_world_counter_advance(MessiahWorldActors *world);
 
-typedef struct { uint64_t player,selected; } MessiahWorldPlayer;
+typedef struct {
+    uint64_t player,selected;
+    float camera_actor_position[3];uint8_t camera_actor_position_valid;
+} MessiahWorldPlayer;
 /* Owned715398/5ce2cc handles, initially absent. Selection445000 marks the
  * old selected attached chain with header180 bit2 when header104 lacks bit10,
  * then clears bit2 on the requested chain and publishes both handles.
@@ -45,6 +48,14 @@ typedef struct { uint64_t player,selected; } MessiahWorldPlayer;
  * Native removal clears matching handles; no original teardown is implied. */
 const MessiahWorldPlayer *messiah_world_player(const MessiahWorldActors *world);
 int messiah_world_player_select(MessiahWorldActors *world,uint64_t handle,size_t budget);
+
+/* Camera source tail4bfbdd..4bfc81: optional debug +/-69 actorY,
+ * publish715f10 position, signed runtime17e eligibility, attached-player and
+ * header0d==2 desired-pair override, then445000 selection. Does not compute
+ * camera targets or move the actor's other position snapshots. Atomic errors;
+ * debug flags are4fdb50,4fe1a6,4fe1a7. Properties must be external/disjoint. */
+int messiah_world_camera_source_finish(MessiahWorldActors *world,uint64_t actor,
+    uint8_t debug_enabled,uint8_t up,uint8_t down,MessiahCameraState *properties,size_t budget);
 
 typedef struct {
     float fraction,normal[3];

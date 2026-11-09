@@ -6325,3 +6325,39 @@ owned runtime field (trace constructor/updates before mapping), actorY debug
 movement, published715f10 position and attached/header0d==2 property override.
 Then wire world-owned camera source/update lifecycle and particle29. No playable
 PS4 executable/PKG or physical gameplay proof.
+
+
+### Camera source finish connected to owned player selection
+
+Traced constructor4452cc..4452d7: signed actor17e starts from descriptor+6 ID,
+but original later negates/changes it (e.g.449968/44998f,441ab6). Added separate
+MessiahActorInstance.runtime_id, initialized by native constructor. Fixed
+query45 VActor to read this mutable field instead of immutable definition ID.
+Updated shared ctypes Instance and randomized query oracle to vary runtime ID
+independently.15360 comparisons across15 original44e1f0 queries pass, plus1024
+original previous-action reads. Native test proves runtime mutation leaves
+resource definition ID unchanged. Sign-changing lifecycle routines themselves
+are not newly implemented here.
+
+messiah_world_camera_source_finish now implements4bfbdd..4bfc81 over live actors:
+optional debug up/down changes current positionY by69 each (separate stores),
+publishes current position to owned player.camera_actor_position with validity,
+then signed runtime ID>=0 selects actor via445000 service. Before selection,
+if attached_next equals previous player and header0d(ai_category)==2, sets only
+desired pairs to distance0,angle-512,targetdistance0,targetangle0. Current pairs
+remain unchanged. Negative IDs still move/publish position but skip selection
+and pair override. Matches zero/zero attached/player equality as original.
+
+Position/properties are staged until player chain validation succeeds; budget
+failure leaves everything unchanged. Caller owns disjoint camera properties.
+Player select now preserves published position instead of replacing whole
+player structure. Removal clears handles only, retains last published snapshot.
+Host tests cover actual spawned actors, late selection budget rollback, debug
+position publication, linked player override/current pair preservation and
+negative-ID no-selection. All8 ASan/UBSan tests pass; PS4 static archive builds.
+No whole4bfad0 oracle claim or complete camera source mode selector yet.
+
+Next wire actor-follow/orbit/source-finish into owned camera source updates,
+with explicit special-mode selection/overrides rather than assuming ordinary
+branch. Shared collision carry and frame lifecycle/particle29 remain pending.
+No playable PS4 executable/PKG or physical console gameplay proof.

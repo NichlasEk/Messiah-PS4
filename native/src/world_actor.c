@@ -139,7 +139,30 @@ int messiah_world_player_select(MessiahWorldActors *w,uint64_t handle,size_t bud
     if (rc) return rc;
     player_chain_flags(w,previous,1);
     player_chain_flags(w,handle,0);
-    w->player=(MessiahWorldPlayer){handle,handle};return 0;
+    w->player.player=handle;w->player.selected=handle;return 0;
+}
+int messiah_world_camera_source_finish(MessiahWorldActors *w,uint64_t handle,
+    uint8_t debug_enabled,uint8_t up,uint8_t down,MessiahCameraState *properties,size_t budget) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !properties) return -1;
+    float position[3];memcpy(position,a->position.positions[0],sizeof position);
+    if (debug_enabled) {
+        if (up) position[1]=(float)((long double)position[1]+69.0L);
+        if (down) position[1]=(float)((long double)position[1]-69.0L);
+    }
+    for (unsigned i=0;i<3;++i) if (!isfinite(position[i])) return -1;
+    MessiahCameraState next=*properties;
+    if (a->actor.runtime_id>=0) {
+        if (a->attached_next==w->player.player && a->ai_category==2) {
+            next.angle=-512;next.distance=0;next.target_angle=0;next.target_distance=0;
+            next.valid|=MESSIAH_CAMERA_PAIR|MESSIAH_CAMERA_TARGET_PAIR;
+        }
+        int rc=messiah_world_player_select(w,handle,budget);
+        if (rc) return rc;
+    }
+    memcpy(a->position.positions[0],position,sizeof position);
+    memcpy(w->player.camera_actor_position,position,sizeof position);
+    w->player.camera_actor_position_valid=1;*properties=next;return 0;
 }
 int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
