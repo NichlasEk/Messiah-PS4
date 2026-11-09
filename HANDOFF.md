@@ -3896,3 +3896,35 @@ Call0 /44a0d0 next implementation evidence (not implemented yet):
   Some branches invoke4466f0 and4465a0. These services are not reconstructed.
 Implement actual ordered selection and ray service before effect branches;
 never turn a selected candidate into an unconditional successful no-op.
+
+
+### Call0 ordered interaction selection
+
+Added messiah_interaction_select, reproducing44a0d0 through44a314 before ray or
+actor effects. Inputs are actual ordered actor-list snapshots, observer/excluded
+handles, position, actor78 matrix, observer AI160 class, player identity and
+signed type mask. Candidate snapshots carry type18d, scene presence/enabled16,
+AI presence/mask168 and position. Finite used inputs and bounded count required;
+output stays unchanged on failure. No world identities or scene state invented.
+
+Uses original offset search point, strict14400 squared-distance limit and first
+tie retention. Point and distance spills match original double precision while
+intermediate math retains extended precision. Alternate +65Y distance preserves
+original spilled X/Z differences. Raised flag updates before exclusion even if
+the closer candidate is excluded; selected index/best distance then remain old.
+Negative/full-width masks use signed comparison against candidate byte type.
+No selected candidate is SIZE_MAX, not a simulated actor.
+
+check_interaction_selection.py executes original44a0d0 to44a314 with no hooks,
+comparing exact point doubles, distance, chosen actor and height flag over8,192
+cases.1,627 select a candidate;325 set raised. Self, missing/disabled scenes,
+player AI bypass, candidate masks, exclusion and multiple ordered candidates
+included. artifacts/interaction-selection-oracle.json PASS. Native tests cover
+exact120 cutoff,119 tie, exclusion-height behavior, class mismatch/player bypass,
+capacity budget and invalid-input preservation. Seven sanitizer tests and PS4
+static archive pass.
+
+Not yet wired into Call0: next compose actual kind1 scene ray, then attachment/
+resource/counter effects; use real world registry and scene-enabled state. The
+original Bob run remains at Call0 until those services are wired and tested.
+No object mutation, complete interaction, PS4 package or hardware gameplay claim.

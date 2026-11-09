@@ -1,3 +1,4 @@
+#include "messiah_interaction.h"
 #include "messiah_trigger.h"
 #include "messiah_vector.h"
 #include "messiah_action_animation.h"
@@ -598,7 +599,36 @@ static void test_trigger_sphere(void) {
     inside=77;
     assert(messiah_trigger_sphere_test(NULL,offset,1,center,1,1,&inside)==-1 && inside==77);
 }
+static void test_interaction_selection(void) {
+    float position[3]={0},matrix[12]={0};
+    MessiahInteractionCandidate candidates[2]={0};
+    for (unsigned i=0;i<2;++i) {
+        candidates[i].handle=i+2;candidates[i].type=16;
+        candidates[i].scene_present=candidates[i].scene_enabled=1;
+        candidates[i].position[0]=120;
+    }
+    MessiahInteractionSelection result;
+    assert(!messiah_interaction_select(candidates,2,1,0,position,matrix,1,0,16,2,&result));
+    assert(result.selected==SIZE_MAX && result.distance_squared==14400);
+    candidates[0].position[0]=candidates[1].position[0]=119;
+    assert(!messiah_interaction_select(candidates,2,1,0,position,matrix,1,0,16,2,&result));
+    assert(result.selected==0); /* strict tie retains first */
+    candidates[0].position[0]=10;candidates[1].position[0]=0;candidates[1].position[1]=65;
+    assert(!messiah_interaction_select(candidates,2,1,3,position,matrix,1,0,16,2,&result));
+    assert(result.selected==0 && result.distance_squared==100 && result.raised==1);
+    candidates[0].has_ai=1;candidates[0].ai_mask=2;candidates[1].scene_enabled=0;
+    assert(!messiah_interaction_select(candidates,2,1,0,position,matrix,1,0,16,2,&result));
+    assert(result.selected==SIZE_MAX);
+    assert(!messiah_interaction_select(candidates,2,1,0,position,matrix,1,1,16,2,&result) && result.selected==0);
+    MessiahInteractionSelection before=result;
+    assert(messiah_interaction_select(candidates,2,1,0,position,matrix,1,1,16,1,&result)==-2);
+    assert(!memcmp(&before,&result,sizeof result));
+    matrix[0]=NAN;
+    assert(messiah_interaction_select(candidates,2,1,0,position,matrix,1,1,16,2,&result)==-1);
+    assert(!memcmp(&before,&result,sizeof result));
+}
 int main(void) {
+    test_interaction_selection();
     test_trigger_sphere();
     test_trigger_pass();
     test_trigger_contact();
