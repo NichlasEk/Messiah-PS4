@@ -78,6 +78,7 @@ typedef struct {
     uint32_t pose_updates;
     uint16_t animation_events;
     uint16_t runtime_flags186; /* Mutable actor+186, distinct from core.header_flags(+180). */
+    float rotation_alternate[12]; /* Original108, lazily initialized by type20 rotation stage. */
     float rotation_delta[3]; /* Original60/64/68, accumulated then applied by orientation stage. */
     float animation_velocity[3]; /* Original actor+150, initialized zero. */
     float physical_velocity[3]; /* Original actor+13c; survives finish_motion. */
@@ -231,6 +232,10 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
  * retained poses/assets. 0 success,-1 invalid,-2 budget,-3 allocation,-4 missing
  * service. On any failure all actor state and previous poses remain unchanged.
  * Pose matrices include current position; actor scale/view transforms pending. */
+/* Explicit4618b7 orientation stage; caller supplies player identity and known
+ * camera7fdde8/ec/f0 when player has nonzero pending rotation. No full tick. */
+int messiah_world_actor_apply_rotation(MessiahWorldActors *world,uint64_t handle,
+    uint8_t is_player,float camera[3]);
 int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
     size_t memory_limit);
 /* Post-pose physical motion448a20 for type bit20 only. Uses copied action

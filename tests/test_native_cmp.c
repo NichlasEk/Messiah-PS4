@@ -292,6 +292,18 @@ static void actor_model_spec_boundaries(void) {
         assert(a->rotation_delta[0]==90 && a->animation_velocity[0]==5);
         MessiahWorldActor pending=*a;
         assert(messiah_world_actor_update_pose(world,first,10000)==-4 && !memcmp(&pending,a,sizeof pending));
+        float camera[3]={100,200,300};
+        assert(messiah_world_actor_apply_rotation(world,first,1,NULL)==-1 && !memcmp(&pending,a,sizeof pending));
+        float *saved_poses=malloc(a->pose_count*12*sizeof(float));assert(saved_poses);
+        memcpy(saved_poses,a->poses,a->pose_count*12*sizeof(float));
+        assert(!messiah_world_actor_apply_rotation(world,first,1,camera));
+        assert(camera[0]==10 && camera[1]==200 && camera[2]==300 && a->rotation_delta[0]==0);
+        assert(memcmp(a->orientation,pending.orientation,9*sizeof(float)));
+        a->animation_velocity[1]=5;
+        assert(!messiah_world_actor_update_pose(world,first,10000));
+        assert(a->requested_position[1]!=pending.position.positions[0][1]+5);
+        /* Restore fixture after validating script -> rotation/camera -> pose movement. */
+        free(a->poses);*a=pending;a->poses=saved_poses;
         memset(a->rotation_delta,0,sizeof a->rotation_delta);
     }
     assert(!messiah_world_actor_update_pose(world,first,10000));

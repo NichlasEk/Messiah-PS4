@@ -1,4 +1,5 @@
 #include "messiah_interaction.h"
+#include "messiah_pose.h"
 #include "messiah_trigger.h"
 #include "messiah_vector.h"
 #include "messiah_action_animation.h"
@@ -762,7 +763,23 @@ static void test_rotation_add(void) {
     op[1]=4;assert(messiah_script_rotation_add(op,32,NULL,angles)==-1);
     assert(angles[0]==181 && angles[1]==-88 && angles[2]==4);
 }
+static void test_apply_rotation(void) {
+    float delta[3]={0},orientation[12]={1,0,0,0,1,0,0,0,1,10,20,30},alternate[12]={0};
+    uint16_t flags=0;float before[12];memcpy(before,orientation,sizeof before);
+    assert(!messiah_pose_apply_rotation(0,NULL,delta,NULL,NULL,1,NULL));
+    delta[1]=1024;
+    assert(messiah_pose_apply_rotation(0,&flags,delta,orientation,alternate,1,NULL)==-1);
+    assert(delta[1]==1024 && !memcmp(before,orientation,sizeof before));
+    assert(!messiah_pose_apply_rotation(0x20,&flags,delta,orientation,alternate,0,NULL));
+    assert(flags==0x10 && delta[1]==0 && !memcmp(before,orientation,sizeof before));
+    assert(alternate[9]==10 && alternate[10]==20 && alternate[11]==30);
+    assert(memcmp(alternate,orientation,9*sizeof(float)));
+    delta[1]=1024;alternate[9]=99;
+    assert(!messiah_pose_apply_rotation(0x20,&flags,delta,orientation,alternate,0,NULL));
+    assert(alternate[9]==10 && alternate[0]<-0.999f);
+}
 int main(void) {
+    test_apply_rotation();
     test_rotation_add();
     test_velocity_add();
     test_frame_query();

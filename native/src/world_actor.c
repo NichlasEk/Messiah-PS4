@@ -787,3 +787,11 @@ int messiah_world_actor_frame_query(MessiahWorldActors *w,uint64_t handle,int32_
     }
     return messiah_animation_frame_query(model->node_count,a->playback.phase,linked,value);
 }
+
+int messiah_world_actor_apply_rotation(MessiahWorldActors *w,uint64_t handle,
+    uint8_t is_player,float camera[3]) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a) return -1;
+    return messiah_pose_apply_rotation(a->actor.core.type,&a->runtime_flags186,
+        a->rotation_delta,a->orientation,a->rotation_alternate,is_player,camera);
+}

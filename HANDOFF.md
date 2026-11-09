@@ -4349,3 +4349,44 @@ operation230 now type4 Call1 atCMP4865255. Expectedexit1; world-original-type12.
 Post-script pose succeeds status0/action586/nodes25, but this is a diagnostic
 follow-up after script failure, not full tick/gameplay. Full actor population,
 interactions/playback, overrides and PS4 executable/hardware remain incomplete.
+
+
+### Pending rotation consumer4618b7
+
+Implemented full isolated4618b7..461a7b orientation/camera stage, including
+462183 (type20 initial matrix108 copy),462ccf(player camera),462d05(zero path).
+Finite delta zero leaves ALL state unchanged. Otherwise420c40 creates delta
+rotation and420220 composes it with orientation78 for ordinary actors; type20
+uses alternate108, copying orientation first when runtime186bit10 was clear,
+then sets that bit. Saved orientation78 translation9c/a0/a4 is restored into the
+selected destination even when alternate108 previously had different translation.
+Player subtracts delta from explicit camera7fdde8/ec/f0. Applied delta60 clears
+only after successful composition/camera update. Native failure is atomic and
+rejects nonfinite inputs/results; original unchecked exceptional cases not claimed.
+Reuses byte-verified pose_compose and collision_rotation; no new trig approximation.
+
+World owns rotation_alternate[12] (original108) and exposes explicit
+messiah_world_actor_apply_rotation(world,handle,is_player,camera). Camera belongs
+to caller and must be known for nonzero player rotation; no guessed global defaults
+or detached camera snapshot stored in actor. Nonzero pending-pose guard remains
+intentional: caller must run orientation stage before pose, then guard succeeds.
+The complete scheduler still must split/order clock,447db0/447870,orientation,
+4492d0 binding and later physics; this API is not itself a full actor tick.
+
+check_rotation_apply.py:8,192 full original stage executions, no hooks, includes
+actual420c40/420220 and both alternate/player branches; exact flags/matrices,
+translation/camera/delta PASS.4,140 special-type cases,4,096 player cases. Native
+unit test covers no-op without unused services, missing player camera rollback,
+first and repeated alternate application. World integration executes type12 VM,
+verifies pose blocks pending state, applies player rotation/camera, then pose
+succeeds and movement direction changes. Camera100->10 from delta90; test then
+restores its fixture. Seven sanitizer host tests and PS4 static archive PASS.
+Report artifacts/rotation-apply-oracle.json local. No rendered camera/PS4 proof.
+
+This resolves the producer-only limitation recorded above for type12's isolated
+rotation stage. Actual Bob diagnostic last stopped Call1 atCMP4865255,79ops183
+conditions (world-original-type12.log); no new original-script run was needed
+because diagnostic wiring unchanged and its pending delta waszero. Next inspect
+Call1 and ownership/effects, while preserving scheduler/player-camera integration
+as outstanding. Full population, interactions/playback, node overrides and PS4
+executable/package/hardware gameplay remain unfinished.

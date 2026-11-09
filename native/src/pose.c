@@ -264,3 +264,29 @@ int messiah_pose_action_transform(uint16_t action_rotation,
     }
     memcpy(out,next,sizeof next);return 0;
 }
+
+#include "messiah_collision.h"
+
+int messiah_pose_apply_rotation(uint8_t type,uint16_t *runtime_flags,float delta[3],
+    float orientation[12],float alternate[12],uint8_t is_player,float camera[3]) {
+    if (!delta) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(delta[i])) return -1;
+    if (delta[0]==0 && delta[1]==0 && delta[2]==0) return 0;
+    if (!runtime_flags || !orientation || ((type&0x20) && !alternate) || (is_player && !camera)) return -1;
+    float rotation[12],next[12],camera_next[3];
+    const float *parent=(type&0x20) && (*runtime_flags&0x10)?alternate:orientation;
+    if (messiah_collision_rotation(delta,rotation) || messiah_pose_compose(rotation,parent,next)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(orientation[9+i])) return -1;
+        next[9+i]=orientation[9+i];
+        if (is_player) {
+            if (!isfinite(camera[i])) return -1;
+            camera_next[i]=(float)((long double)camera[i]-delta[i]);
+            if (!isfinite(camera_next[i])) return -1;
+        }
+    }
+    if (type&0x20) {memcpy(alternate,next,sizeof next);*runtime_flags|=0x10;}
+    else memcpy(orientation,next,sizeof next);
+    if (is_player) memcpy(camera,camera_next,sizeof camera_next);
+    memset(delta,0,3*sizeof(float));return 0;
+}

@@ -89,4 +89,12 @@ int messiah_pose_root_motion(uint16_t animation_flags,uint16_t runtime_flags186,
  * Finite inputs/results required, output atomic and may alias either input. */
 int messiah_pose_action_transform(uint16_t action_rotation,
     const float orientation[12],const float stored_rotation[12],float out[12]);
+/* Original4618b7..461a7b pending rotation stage. Nonzero delta composes
+ * orientation, or alternate108 for type20 (initial copy if runtime186bit10 clear).
+ * Always restores original orientation translation; player subtracts delta from
+ * explicit camera7fdde8/ec/f0. Clears delta on application. Zero delta no-op.
+ * Finite used inputs only; failures preserve all state. Mutable arrays must be
+ * disjoint. Separate from a tick. */
+int messiah_pose_apply_rotation(uint8_t type,uint16_t *runtime_flags,float delta[3],
+    float orientation[12],float alternate[12],uint8_t is_player,float camera[3]);
 #endif
