@@ -199,6 +199,13 @@ int messiah_cmp_load_program(const uint8_t *data, size_t size, size_t ordinal,
                                   program->links,program->command_capacity);
 }
 
+int messiah_cmp_particles(const uint8_t *data,size_t size,MessiahCmpSpan *table,
+    size_t *count) {
+    MessiahCmpStats stats;
+    if (!table || !count || messiah_cmp_scan(data,size,&stats,NULL,NULL)) return -1;
+    MessiahCmpSpan next={44+(size_t)stats.header[0]*264,(size_t)stats.header[1]*516};
+    *table=next;*count=stats.header[1];return 0;
+}
 int messiah_cmp_lights(const uint8_t *data,size_t size,MessiahCmpSpan *table,
     size_t *count) {
     MessiahCmpStats stats;

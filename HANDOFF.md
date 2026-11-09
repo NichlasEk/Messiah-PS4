@@ -5110,3 +5110,33 @@ actual allocation/update/render work with an unconditional success/skip.
 Next implement particle template loading and43af10 lifecycle, starting from
 HALO41 then shared transforms/update/drawing. HALO probe remains stopped at
 operation16 type29; no new full-script success or PS4 executable/PKG proof.
+
+### Particle template table and HALO image dependency
+
+Added messiah_cmp_particles, full-CMP validated borrowed section1 span/count.
+Original4b2e9d..4b2ef1 reads section0 count*264 then particles count*516 into
+5c1e30, sets count5cdfb0. No reordering/relocation at this stage. Native API
+preserves output on invalid/truncated CMP. Serialized pointer slots remain
+opaque: immutable templates are not live particle state.
+
+New tools/check_cmp_particles.py executes that original loader slice with only
+the file-read service hooked. All90 supplied records (46440bytes at515900)
+match the native span exactly. Tests include whole-file truncation, including
+a truncated later section, preserving outputs. artifacts/cmp-particles-oracle.json.
+All7 host ASan/UBSan tests and OpenOrbis static archive build pass.
+
+Constructor dependency traced statically: HALO template41 has wordd0=26,
+bytece=0, signedword15c=16. Original43be62 calls440610 to find header26,
+rejects flags&0x30, obtains header11c image cache or calls42b1b0 on its path.
+Native find_header resolves26 at645764,565bytes,flags0x42, path
+PC\FX\OTHER\TWINK6.PIK. Supplied file pc/fx/other/Twink6.PIK is874bytes.
+Original42b1b0 loads the entire image through424c30. Header dwords are
+frame_count8,width16,height16,payload_offset32; signed16 frame offsets at16.
+42b542 reads selected frame offset, adds file+header12, then42b595..42b633
+expands rows. Signed positive control copies that many literal bytes; negative
+and zero controls branch42b825/42b860 and still need full semantic validation.
+These are static findings, not a verified PIK decoder or texture renderer.
+Next implement bounded PIK decoding and compare original row expansion, then
+feed the image resource into the particle constructor/lifecycle. Do not treat
+missing image support as a reason to skip particles. HALO remains at type29;
+no executable/PKG or physical PS4 gameplay proof.

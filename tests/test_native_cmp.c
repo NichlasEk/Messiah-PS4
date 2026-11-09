@@ -1536,6 +1536,22 @@ int main(int argc,char **argv) {
         assert(!messiah_cmp_lights(data,72,&table,&count));
         assert(table.offset==44 && table.length==0 && count==0);
     }
+    {
+        uint8_t fixture[72+264+1032+103]={0};fixture[0]=1;fixture[4]=2;fixture[8]=1;
+        size_t offset=44+264;fixture[offset]=71;fixture[offset+516]=19;
+        MessiahCmpSpan table={0};size_t count=0;
+        assert(!messiah_cmp_particles(fixture,sizeof fixture,&table,&count));
+        assert(table.offset==offset && table.length==1032 && count==2);
+        assert(fixture[table.offset]==71 && fixture[table.offset+516]==19);
+        MessiahCmpSpan saved=table;
+        assert(messiah_cmp_particles(fixture,sizeof fixture-1,&table,&count)==-1);
+        assert(!memcmp(&table,&saved,sizeof table) && count==2);
+        fixture[4]=255;
+        assert(messiah_cmp_particles(fixture,sizeof fixture,&table,&count)==-1);
+        assert(!memcmp(&table,&saved,sizeof table) && count==2);
+        assert(!messiah_cmp_particles(data,72,&table,&count));
+        assert(table.offset==44 && table.length==0 && count==0);
+    }
     MessiahCmpProgramInfo info={0};
     assert(messiah_cmp_program_info(data,72,0,&info)==0);
     assert(info.owner_kind==0 && info.owner_offset==44 && info.variable_offset==72 && info.variable_count==0);

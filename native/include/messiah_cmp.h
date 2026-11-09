@@ -26,6 +26,12 @@ typedef struct { size_t offset, length; } MessiahCmpSpan;
  * and variable payload. Full CMP validation; unchanged output on error. */
 int messiah_cmp_find_header(const uint8_t *data,size_t size,uint16_t id,MessiahCmpSpan *header);
 
+/* Section1 packed516-byte particle templates, original4b2ed4. File order is
+ * the runtime template index. Borrowed serialized bytes contain legacy pointer
+ * slots: do not dereference them or use this immutable table as instance state.
+ * Full CMP validation; outputs disjoint and unchanged on failure. */
+int messiah_cmp_particles(const uint8_t *data,size_t size,MessiahCmpSpan *table,
+    size_t *count);
 /* Section2 light templates, original4b32e0: count packed103-byte records in
  * file order. Validates entire CMP; returns borrowed table span and count.
  * Serialized template ID+4 is preserved, not used to reorder the table.
