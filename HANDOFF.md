@@ -3179,3 +3179,37 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   drains; pose remains valid. artifacts/world-original-nearby.log. Next157 and
   shared query exposure; unknown54 lifecycle remains required for eligible actors.
   Not complete game population/scheduler or nativePS4executable/hardware proof.
+
+### Call157 and actor field separation
+
+Call157 (`AIVision`) at original457370 resolves signedword+8 through44d990
+selector1, applies the original integer conversion, and writes boolean4f710c.
+The native decoder and world-owned game snapshot now implement this operation.
+Only its debug-label consumer47b44e has been identified; this flag does not
+claim to enable native perception or render an overlay. Unknown state remains
+explicit through MESSIAH_GAME_AI_VISION validity. The complete original handler,
+including the actual scalar resolver and no hooks, matches8,192 immediate/local/
+global cases, including nonfinite operands (artifacts/ai-vision-oracle.json).
+
+Corrected world adapters that conflated three original actor fields:
+- +8 is core.flags, still used by AIUpdate.
+- +188 is actor_flags, used by animation clock, ground response, contact bit20,
+  and AI-search flags.
+- +194 is script state, used by nearby bit100 eligibility and AI-search state.
+
+Standalone comparison helpers already used the correct offsets; the error was
+in the world snapshots/commits. Regression tests distinguish188 from194 for
+animation, contact publication and nearby eligibility, and distinguish188 from8
+using AI-search range expansion. Seven host sanitizer tests, PS4 static archive,
+and eight-scene/960-step motion regression pass. The CallSub ABI regression
+passes31 cases with the new callback slot.
+
+The real city1 Bob probe now executes33 operations/35 conditions, then stops on
+query5 mask1 inside subroutine2134 (stage1 command7). Nearby reads actual194 state
+00000051, so Bob is ineligible without needing an invented+54 offset. The AI queue
+drains and the post-script action586 pose remains valid. Local evidence:
+artifacts/world-original-ai-vision.log and world-motion-flag-mapping.json.
+This supersedes the earlier nearby diagnostic that printed188 flags02010000.
+Next: resolve query5 from original code; establish actor+54 lifecycle for eligible
+nearby candidates, complete scene population and scheduling. No PS4 executable,
+package or physical-console gameplay has been established.

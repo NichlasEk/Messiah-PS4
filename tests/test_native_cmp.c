@@ -253,15 +253,16 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->pose_updates==1 && a->pose_count==1 && a->poses && a->playback.phase==65536);
     float previous_pose[12];memcpy(previous_pose,a->poses,sizeof previous_pose);
-    a->actor.state|=0x200;before_pose=*a;
+    a->actor.state|=0x10000; /*194 must not suppress the188 clock. */
+    a->actor.actor_flags|=0x200;before_pose=*a;
     assert(messiah_world_actor_update_pose(world,first,10000)==-4);
     assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
-    a->actor.state&=~0x200u;a->pose.flags|=0x10000;before_pose=*a;
+    a->actor.actor_flags&=~0x200u;a->pose.flags|=0x10000;before_pose=*a;
     assert(messiah_world_actor_update_pose(world,first,10000)==-1);
     assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
     a->pose.flags&=~0x10000u;
     assert(!messiah_world_actor_update_pose(world,first,10000));
-    assert(a->pose_updates==2 && a->animation_events==8 && a->actor.active_time==0);
+    assert(a->pose_updates==2 && a->animation_events==8 && a->actor.active_time==0 && (a->actor.state&0x10000));
     assert(!memcmp(a->requested_position,a->position.positions[0],3*sizeof(float)));
     a->animation_velocity[0]=5;
     assert(!messiah_world_actor_update_pose(world,first,10000));
@@ -418,10 +419,12 @@ static void actor_model_spec_boundaries(void) {
         assert(messiah_world_actor_collision_query(world,first,18,-1,&value)==-1 && value==123);
         assert(!messiah_world_actor_collision_query(world,first,26,-1,&value) && value==0);
         a->actor.core.flags|=0x4080000;
+        uint32_t script_state=a->actor.state;
         assert(!messiah_world_actor_publish_contact(world,first));
         const MessiahWorldCollisionCarry *shared=messiah_world_collision_carry(world);
+        assert(a->actor.state==script_state);
         assert(a->contact_flags==a->actor.core.flags && a->contact_fraction==shared->fraction);
-        assert(a->contact_count==(uint8_t)shared->contacts && (a->actor.state&0x20));
+        assert(a->contact_count==(uint8_t)shared->contacts && (a->actor.actor_flags&0x20));
         assert(!memcmp(a->contact.previous_start,shared->start,sizeof shared->start));
         assert(!messiah_world_actor_collision_query(world,first,18,-1,&value));
         assert(value==a->contact.queries.angle);
@@ -510,7 +513,7 @@ static void actor_model_spec_boundaries(void) {
         size_t used=a->action_resource_bytes;action_bytes[0]=1;action.id=1;
         assert(!messiah_world_actor_spawn_action(world,first,action_bytes,sizeof action_bytes,1,&action,&archive,&random,0,10000));
         assert(a->playback.group==one && a->action_resource_bytes==used && a->previous_action==2);
-        a->actor.state&=~0x200u;
+        a->actor.actor_flags&=~0x200u;
         assert(a->pose.flags&1);
         assert(!messiah_world_actor_update_pose(world,first,10000));
         assert(!a->pose.delta[0] && !a->pose.delta[1] && !a->pose.delta[2] && !(a->pose.flags&1));
@@ -565,6 +568,10 @@ static void actor_model_spec_boundaries(void) {
         {
             uint64_t nearby_list[2]={second,first};MessiahScriptNearby request={1,10,1};
             a->actor.actor_flags|=0x100;b->actor.actor_flags|=0x100;
+            a->actor.state&=~0x100u;b->actor.state&=~0x100u;
+            assert(!messiah_world_actor_nearby(world,first,nearby_list,2,&request,100,10000));
+            assert(!a->nearby_selected); /*188 bit100 is not eligibility. */
+            a->actor.state|=0x100;b->actor.state|=0x100;
             MessiahWorldNearby before=*messiah_world_nearby(world);
             assert(messiah_world_actor_nearby(world,first,nearby_list,2,&request,100,10000)==-1);
             assert(!memcmp(&before,messiah_world_nearby(world),sizeof before) && !a->nearby_selected);
@@ -582,6 +589,7 @@ static void actor_model_spec_boundaries(void) {
             assert(!messiah_world_actor_nearby(world,first,NULL,0,&request,0,0));
             assert(!messiah_world_nearby(world)->header_class);
         }
+        a->actor.state&=~0x100u;b->actor.state&=~0x100u;
         a->ai.record[0xac]=255;a->ai.record[0xad]=127;a->ai.record[0xb4]=100;
         uint64_t handles[2]={first,second};size_t order[2]={0,1};
         MessiahCollisionWorkspace scene_scratch={0},object_scratch={0};
@@ -592,6 +600,17 @@ static void actor_model_spec_boundaries(void) {
         assert(a->ai_contact_count==1 && a->ai_contacts[0].handle==second && a->ai_contacts[0].kind==1);
         assert(a->ai.record[0xb2]==2 && a->ai.record[0xb3]==2 && a->ai.record[0x18]==0 && b->ai.record[0x18f]==1);
         assert(a->ai.record[0xb8]==1 && a->ai.record[0xbc]==0 && a->ai.record[0xc0]==1);
+        uint32_t old_core=a->actor.core.flags,old_flags=a->actor.actor_flags;
+        b->position.positions[0][0]=501;a->actor.actor_flags&=~0x10004000u;
+        a->actor.core.flags|=0x10000000;
+        assert(!messiah_world_actor_search(world,first,handles,2,order,2,NULL,0,
+            SIZE_MAX,SIZE_MAX,10,&sight,100,10000) && !a->ai_contact_count);
+        a->actor.core.flags&=~0x10000000u;a->actor.actor_flags|=0x10000000;
+        assert(!messiah_world_actor_search(world,first,handles,2,order,2,NULL,0,
+            SIZE_MAX,SIZE_MAX,10,&sight,100,10000) && a->ai_contact_count==1);
+        a->actor.core.flags=old_core;a->actor.actor_flags=old_flags;b->position.positions[0][0]=4;
+        assert(!messiah_world_actor_search(world,first,handles,2,order,2,NULL,0,
+            SIZE_MAX,SIZE_MAX,10,&sight,100,10000));
         before_a=*a;before_b=*b;MessiahWorldCollisionCarry saved_carry=*messiah_world_collision_carry(world);
         MessiahCollisionScene invalid_scene={0};sight.scenes=&invalid_scene;sight.scene_count=1;sight.scene_budget=2;
         assert(messiah_world_actor_search(world,first,handles,2,order,2,NULL,0,

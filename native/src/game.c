@@ -14,3 +14,8 @@ int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int3
         (int32_t)((int64_t)game->counter-INT64_C(4294967296));
     return 0;
 }
+
+int messiah_game_ai_vision_set(MessiahGameState *game,uint8_t enabled) {
+    if (!game) return -1;
+    game->ai_vision=enabled!=0;game->valid|=MESSIAH_GAME_AI_VISION;return 0;
+}

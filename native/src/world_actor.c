@@ -20,6 +20,9 @@ struct MessiahWorldActors {
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
     return w?&w->game:NULL;
 }
+int messiah_world_ai_vision_set(MessiahWorldActors *w,uint8_t enabled) {
+    return w?messiah_game_ai_vision_set(&w->game,enabled):-1;
+}
 int messiah_world_counter_set(MessiahWorldActors *w,uint32_t counter) {
     return w?messiah_game_counter_set(&w->game,counter):-1;
 }
@@ -111,7 +114,7 @@ int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handl
     MessiahActorGroundContact contact={ground.sweep.upper,ground.sweep.normal[1],
         {ground.position[0],ground.position[1],ground.position[2]},ground.flags};
     MessiahActorGroundMotion next={0};
-    next.flags=a->actor.core.flags&~UINT32_C(0x180000);next.state=a->actor.state;
+    next.flags=a->actor.core.flags&~UINT32_C(0x180000);next.state=a->actor.actor_flags;
     memcpy(next.velocity,a->physical_velocity,sizeof next.velocity);
     memcpy(next.position,a->requested_position,sizeof next.position);
     next.velocity[0]=(float)((long double)next.velocity[0]*0.699999988079071044921875L);
@@ -138,7 +141,7 @@ int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handl
     memcpy(a->physical_velocity,next.velocity,sizeof next.velocity);
     memcpy(a->requested_position,next.position,sizeof next.position);
     memcpy(a->ground_plane,next.plane,sizeof next.plane);
-    a->actor.core.flags=next.flags;a->actor.state=next.state;
+    a->actor.core.flags=next.flags;a->actor.actor_flags=next.state;
     a->ground_distance=next.distance;a->ground_movement=ground;
     a->ground_ray=ray;a->ground_ray_used=ray_used;
     a->contact.queries.material_flags=ground.material_flags;
@@ -189,7 +192,7 @@ int messiah_world_actor_publish_contact(MessiahWorldActors *w,uint64_t handle) {
         a->position.positions[2],w->collision.normal,w->collision.start,&next)) return -1;
     a->contact=next;a->contact_flags=a->actor.core.flags;
     a->contact_fraction=w->collision.fraction;a->contact_count=(uint8_t)w->collision.contacts;
-    if (a->actor.core.flags&0x4000000) a->actor.state|=0x20;
+    if (a->actor.core.flags&0x4000000) a->actor.actor_flags|=0x20;
     return 0;
 }
 int messiah_world_actor_collision_query(MessiahWorldActors *w,uint64_t handle,
@@ -392,7 +395,7 @@ int messiah_world_actor_search(MessiahWorldActors *w,uint64_t handle,
         actors[i]=a;if (handles[i]==handle) observer=i;
         MessiahAISearchActor *v=snapshot+i;v->ai=a->ai.valid?&a->ai:NULL;
         memcpy(v->position,a->position.positions[0],sizeof v->position);
-        v->flags=a->actor.core.flags;v->state=a->actor.state;v->scene=a->scene;
+        v->flags=a->actor.actor_flags;v->state=a->actor.state;v->scene=a->scene;
         v->body_radius=a->actor.core.body_radius;v->object_range=a->ai_object_range;
         v->category=a->ai_category;v->sight_bone=a->ai_sight_bone;
         v->has_action=a->animation_ready;v->action_noise=a->animation_ready?a->action_record[5]:0;
@@ -448,10 +451,10 @@ int messiah_world_actor_nearby(MessiahWorldActors *w,uint64_t handle,
             if (ordered[i]==ordered[j]) goto done;
         }
         MessiahWorldActor *a=messiah_world_actor_get(w,ordered[i]);
-        if (!a || !a->ai.valid || ((a->actor.actor_flags&0x100) && !a->nearby_offset_valid)) goto done;
+        if (!a || !a->ai.valid || ((a->actor.state&0x100) && !a->nearby_offset_valid)) goto done;
         memcpy(actors[i].position,a->position.positions[0],sizeof actors[i].position);
         memcpy(actors[i].offset,a->nearby_offset,sizeof actors[i].offset);
-        actors[i].actor_flags=a->actor.actor_flags;actors[i].header_class=a->actor.header_class;
+        actors[i].actor_flags=a->actor.state;actors[i].header_class=a->actor.header_class;
         actors[i].type=a->actor.core.type;actors[i].rank=a->actor.rank;
     }
     MessiahNearbyState result={w->nearby.header_class,w->nearby.type,w->nearby.rank,SIZE_MAX};
@@ -577,7 +580,7 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !a->animation_ready || !a->playback.group || !a->playback.action) return -1;
     MessiahWorldActor next=*a;
-    MessiahAnimationClock clock={next.playback.phase,next.actor.state,next.actor.core.flags,next.animation_events};
+    MessiahAnimationClock clock={next.playback.phase,next.actor.actor_flags,next.actor.core.flags,next.animation_events};
     MessiahAnimationClockEffect effect;
     if (messiah_animation_clock_step(&clock,next.playback.group,next.playback.action,&effect)) return -1;
     if (effect.release_constraint) return -4;
@@ -618,7 +621,7 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
     memcpy(next.pose.delta,movement.delta,sizeof movement.delta);
     memcpy(next.requested_position,movement.position,sizeof movement.position);
     next.playback.model_flags=next.pose.flags;
-    next.actor.state=clock.state;next.actor.core.flags=clock.core_flags;
+    next.actor.actor_flags=clock.state;next.actor.core.flags=clock.core_flags;
     next.animation_events=clock.events;next.poses=poses;next.pose_count=model->node_count;
     ++next.pose_updates;free(a->poses);*a=next;return 0;
 }

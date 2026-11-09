@@ -56,7 +56,7 @@ typedef struct {
     MessiahActorCore core;
     MessiahActorVariables variables;
     MessiahModelState model;
-    uint32_t state, actor_flags;
+    uint32_t state, actor_flags; /* Original+194 script State, +188 ActorFlag. */
     uint16_t initial_action;
     uint8_t field18e, rank;
     uint32_t ai_class;

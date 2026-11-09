@@ -13,6 +13,7 @@ typedef struct MessiahWorldActors MessiahWorldActors;
  * advance is one original counter stage, never automatic per actor/script.
  * Read-only view lives until world destruction. Query28 uses this state only. */
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *world);
+int messiah_world_ai_vision_set(MessiahWorldActors *world,uint8_t enabled);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
 int messiah_world_counter_advance(MessiahWorldActors *world);
 

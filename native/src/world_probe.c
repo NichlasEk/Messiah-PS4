@@ -144,7 +144,7 @@ static int script_nearby(void *context,const MessiahScriptNearby *request) {
     int status=messiah_world_actor_nearby(c->world,c->handle,&c->handle,1,request,1000,1024*1024);
     const MessiahWorldNearby *result=messiah_world_nearby(c->world);
     fprintf(stderr,"world_nearby status=%d flags=%08x offset_known=%u class=%08x type=%u rank=%u; explicit single-actor list\n",
-        status,c->actor->actor.actor_flags,c->actor->nearby_offset_valid,result->header_class,result->type,result->rank);
+        status,c->actor->actor.state,c->actor->nearby_offset_valid,result->header_class,result->type,result->rank);
     return status;
 }
 static int script_search(void *context,uint64_t handle,int32_t interval) {

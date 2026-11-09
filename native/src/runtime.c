@@ -75,6 +75,14 @@ int messiah_script_nearby_decode(const uint8_t *op,size_t size,MessiahScriptNear
         (float)(b<32768?(int)b:(int)b-65536),u16(op+2)!=0};
     *out=next;return 0;
 }
+int messiah_script_ai_vision_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint8_t *enabled) {
+    if (!op || size!=32 || op[0]!=4 || u32(op+4)!=157 || op[1]==255 || !enabled) return -1;
+    unsigned word=u16(op+8);int32_t operand=word<32768?(int32_t)word:(int32_t)word-65536;
+    uint32_t value;
+    if (integer_operand(scope,op[1],1,(uint32_t)operand,&value)) return -1;
+    *enabled=value!=0;return 0;
+}
 int messiah_script_spawn_action_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint32_t *id) {
     if (!op || size!=32 || op[0]!=7 || op[1]==255 || !id) return -1;
@@ -188,6 +196,14 @@ static int query_assignment(Runtime *r,const uint8_t *op) {
     return messiah_scalar_operation(assignment,32,r->scope);
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==157) {
+        if (!r->calls || !r->calls->ai_vision) return -1;
+        MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+            r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+        uint8_t enabled;
+        if (messiah_script_ai_vision_decode(op,32,&scope,&enabled)) return -1;
+        return r->calls->ai_vision(r->calls->context,enabled);
+    }
     if (op[0]==4 && u32(op+4)==83) {
         MessiahScriptNearby request;
         if (!r->calls || !r->calls->nearby || messiah_script_nearby_decode(op,32,&request)) return -1;

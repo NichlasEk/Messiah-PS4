@@ -154,6 +154,26 @@ static void test_nearby(void) {
     MessiahScriptNearby before=result;
     assert(messiah_script_nearby_decode(data+104,31,&result)==-1 && !memcmp(&before,&result,sizeof result));
 }
+static int ai_vision(void *context,uint8_t enabled) {
+    return messiah_game_ai_vision_set(context,enabled);
+}
+static void test_ai_vision(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=157;
+    data[112]=255;data[113]=255;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahGameState game={0};MessiahScriptCalls calls={.context=&game,.max_call_depth=1,.ai_vision=ai_vision};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(game.ai_vision==1 && game.valid==MESSIAH_GAME_AI_VISION && report.operations==1);
+    data[112]=data[113]=0;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report) && !game.ai_vision);
+    calls.ai_vision=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && !report.operations);
+    uint8_t enabled=77;data[105]=1;
+    assert(messiah_script_ai_vision_decode(data+104,32,NULL,&enabled)==-1 && enabled==77);
+}
 static void test_target_check(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=201;
     data[112]=254;data[113]=255;data[115]=128;data[128]=255;data[131]=128;
@@ -494,6 +514,7 @@ int main(void) {
     test_ai_update();
     test_target_check();
     test_nearby();
+    test_ai_vision();
     test_vectors();
     test_spawn_action();
     test_camera_pairs();

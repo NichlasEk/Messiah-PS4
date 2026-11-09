@@ -19,6 +19,9 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return c->external && c->external->query?
         c->external->query(c->external->context,id,mask,value):-1;
 }
+static int ai_vision(void *context,uint8_t enabled) {
+    WorldScript *c=context;return messiah_world_ai_vision_set(c->world,enabled);
+}
 static int actor_flag(void *context,uint16_t mode,uint32_t mask) {
     WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     return a?messiah_actor_flag(&a->actor,mode,mask):-1;
@@ -93,7 +96,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         (globals->size && !globals->data)))) return -1;
     WorldScript context={world,handle,external};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
-        .query=query,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .query=query,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (external) {
         calls.suppress_print=external->suppress_print;
         if (external->lookup) calls.lookup=forward_lookup;
