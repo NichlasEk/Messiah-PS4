@@ -939,3 +939,20 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   pose path44c2dc..44c350. Do NOT set zero and call arbitrarycounter snapshot
   authentic. Groundresponse beyond material copy still pending. Bobprobe remains
   23ops/query26. Next attach pose-derived offset/scene to runtime, then renderer.
+
+- Corrected previous unsupported animation prerequisite:442a73..442a7f writes
+  header i16+38 to actor+1b0; constructor zeroing4452c1..4452ca sets X/Z zero.
+  Existing core.feet_offset/radius already authentic.44c2d0 receives scalar
+  deltas (45d042/45015b), not evidence of mandatory animation-based init.
+- Probe optional argc12 final u16ground-owner-flags enables explicit constructor
+  ground snapshot before script invocation. Fully reads spawn3DX, bounds scratch
+  to1Mnodes, checks initialaction flag16gate, uses position[2] (actor+30),
+  offset=(0,core.feet_offset,0), radiuscore.feet_radius. Ownerflags provided as
+  diagnostic input, NOT inferred SCN flags. Collision query callback nowwired.
+- Bob1439 counter3 pc seeds1/2/3 S1R4.3dx 0: radius30offset0,1query0contacts,
+  material0fromrealmiss. Passesquery26, nextquery3 mask510 command34,23ops.
+  artifacts/bob-initial-ground.log. No wholeboot/scheduler/currentframe proof.
+- Sanitized realground/legacyquery26/invalid65536/missingfile PASS.7testsPASS,
+  hostprobeandPS4archivebuildPASS. check_actor_core freshsharedlibground-probe.so
+  2213cases165realheadersPASS, artifacts/actor-core-ground-oracle.json.
+  Next identifyquery3/input service or build actual tick+renderer; noPKG.

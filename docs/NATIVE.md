@@ -539,3 +539,29 @@ tests cover sentinel/zero/truncation/nonfinite inputs, and sanitized probe runs
 cover real metadata, unknown position and missing file. Host and PS4 archive
 builds pass. World registration, active collision material and rendering remain
 separate next steps.
+
+### Explicit constructor ground snapshot in the probe
+
+An optional final `ground-owner-flags` unsigned 16-bit value enables a ground
+query against the selected spawn set before the actor script runs:
+
+```
+build/native-host/messiah_script_probe media/extracted/app/Messiah.cmp --actor 1439 1 3 media/extracted/app/pc 1 2 3 media/extracted/app/pc/3dxprj/S1R4.3dx 0
+```
+
+The actor's initial foot radius and vertical offset come from its header through
+`messiah_actor_core_from_header`. The constructor clears the horizontal offsets;
+its third position slot corresponds to original actor+0x30. This command supplies
+owner flags zero as an explicit diagnostic input, not a decoded SCN property.
+The scene is fully decoded, scratch capacity is bounded, and an action that
+bypasses ground checking is rejected. Query 26 reads the resulting snapshot.
+Existing invocations without this argument retain the old unavailable-query
+behavior. No scheduler, animated poses or actor displacement are implied.
+
+For Bob/S1R4, the selected initial shape has foot radius 30 and offset (0,0,0).
+One scene query produces a real miss and zero material. The script now passes
+query 26 and stops at query 3, mask 510, command 34 (23 completed operations).
+Local log: `artifacts/bob-initial-ground.log`. Seven sanitizer tests pass; the
+probe's ground/legacy/invalid-flags/missing-file paths were also checked under
+sanitizers. Actor core comparison passes 2213 original-code cases, including
+165 real headers (`artifacts/actor-core-ground-oracle.json`).

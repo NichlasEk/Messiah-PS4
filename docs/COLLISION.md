@@ -1117,3 +1117,12 @@ Actor+0x1ac is updated through transformed animation/pose vectors (for example
 `44c2dc..44c350`), so substituting a zero offset at an arbitrary counter snapshot
 would not establish correct gameplay. Next integrate those pose-derived inputs
 and the remaining ground response, or reproduce a complete initial actor tick.
+
+Correction to the preceding pose-dependency note: tracing initialization shows
+`442a73..442a7f` writes signed header+38 to actor+0x1b0. The actor allocation was
+zeroed at `4452c1..4452ca`, so a constructor-shape snapshot has foot offset
+(0, header-derived feet_offset, 0). Existing native core decoding already covers
+this. `44c2d0` accepts three scalar deltas from callers including `45d042`; its
+transforms alone did not establish that animation decoding is a prerequisite.
+Later offset changes and original tick ordering still need implementation, but
+an explicitly labeled constructor ground diagnostic can now run without them.

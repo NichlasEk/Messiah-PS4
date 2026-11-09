@@ -5,6 +5,7 @@
 #include "messiah_game.h"
 #include "messiah_vector.h"
 #include "messiah_3dx.h"
+#include "messiah_scene_collision.h"
 #include "messiah_action_animation.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,6 +27,7 @@ typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahA
     uint16_t header_radius;int16_t header_offset;
     MessiahActorVariables *local_variables,*global_variables;
     MessiahActorPosition position;
+    MessiahCollisionState collision;
 } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
@@ -67,6 +69,7 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     ProgramCache *cache=context;
+    if (!messiah_collision_query(&cache->collision,id,mask,value)) return 0;
     if (cache->game && !messiah_game_query(cache->game,id,mask,value)) return 0;
     if (cache->actor && id==59 && !messiah_actor_action_query(cache->actor,cache->data,
         cache->size,cache->actions,cache->action_count,mask,value)) return 0;
@@ -129,9 +132,8 @@ static int spawn_action(void *context,uint32_t id) {
         id,result,actor->current_action,cache->previous_action,cache->animation_ordinal,cache->playback.phase,cache->playback.blend_left);
     return result;
 }
-static uint8_t *animation_file(const char *directory,const char *name,size_t *size) {
-    size_t n=strlen(directory)+strlen(name)+2;char *path=malloc(n);if (!path) return NULL;
-    snprintf(path,n,"%s/%s",directory,name);FILE *f=fopen(path,"rb");free(path);
+static uint8_t *read_blob(const char *path,size_t *size) {
+    FILE *f=fopen(path,"rb");
     if (!f) return NULL;
     if (fseek(f,0,SEEK_END)) {fclose(f);return NULL;}
     long length=ftell(f);
@@ -139,6 +141,47 @@ static uint8_t *animation_file(const char *directory,const char *name,size_t *si
     rewind(f);uint8_t *bytes=malloc(length? (size_t)length:1);
     if (!bytes || fread(bytes,1,(size_t)length,f)!=(size_t)length) {free(bytes);fclose(f);return NULL;}
     fclose(f);*size=(size_t)length;return bytes;
+}
+static uint8_t *animation_file(const char *directory,const char *name,size_t *size) {
+    size_t n=strlen(directory)+strlen(name)+2;char *path=malloc(n);if (!path) return NULL;
+    snprintf(path,n,"%s/%s",directory,name);
+    uint8_t *bytes=read_blob(path,size);free(path);return bytes;
+}
+/* Explicit diagnostic: constructor shape plus an enabled ground query before
+ * script invocation, not a claim that the original scheduler ran this order. */
+static int ground_snapshot(ProgramCache *cache,const char *path,uint16_t owner_flags) {
+    size_t size=0,maximum=1;int result=-1;
+    uint8_t *data=read_blob(path,&size);
+    MessiahMesh *meshes=NULL;MessiahTexture *textures=NULL;
+    MessiahCollisionNode *nodes=NULL;size_t *stack=NULL;uint16_t *ids=NULL;
+    if (!data || size<128 || !cache->position.valid || !cache->playback.action ||
+        (cache->playback.action[3]&16)) goto done;
+    unsigned nm=data[2]|(unsigned)data[3]<<8,nt=data[16]|(unsigned)data[17]<<8;
+    meshes=calloc(nm?nm:1,sizeof(*meshes));textures=calloc(nt?nt:1,sizeof(*textures));
+    Messiah3dx view;
+    if (!meshes || !textures || messiah_3dx_open(&view,data,size,meshes,nm,textures,nt)) goto done;
+    for (unsigned i=0;i<=nm;++i) {
+        const uint8_t *tree;size_t bytes,count,consumed;
+        if (messiah_3dx_collision_tree(&view,i,&tree,&bytes)) goto done;
+        int status=messiah_collision_tree_load(tree,bytes,NULL,0,&count,&consumed);
+        if ((status && status!=-2) || count>1000000) goto done;
+        if (count>maximum) maximum=count;
+    }
+    nodes=calloc(maximum*2,sizeof(*nodes));stack=calloc(maximum*2,sizeof(*stack));
+    ids=calloc(maximum*2,sizeof(*ids));
+    if (!nodes || !stack || !ids) goto done;
+    MessiahCollisionWorkspace a={nodes,maximum,stack,maximum,ids,maximum};
+    MessiahCollisionWorkspace b={nodes+maximum,maximum,stack+maximum,maximum,ids+maximum,maximum};
+    MessiahSceneMoveConfig config={1,owner_flags,0,1,1,maximum,maximum,maximum};
+    MessiahCollisionMove move={0};
+    float offset[3]={0,cache->actor->core.feet_offset,0};
+    /* Constructor +0x30 is the third position slot; +0x1b0 is header+38. */
+    result=messiah_scene_ground_check(&view,&config,&a,&b,cache->position.positions[2],
+        offset,cache->actor->core.feet_radius,&move,&cache->collision);
+    if (!result) fprintf(stderr,"Explicit constructor ground snapshot: offset=0,%g,0 feet_radius=%u owner_flags=%u queries=%u contacts=%u material=0x%08x; static scene, before scripts, no scheduler/actor displacement\n",
+        offset[1],cache->actor->core.feet_radius,owner_flags,move.queries,move.contacts,cache->collision.material_flags);
+ done:
+    free(ids);free(stack);free(nodes);free(textures);free(meshes);free(data);return result;
 }
 static int animation_snapshot(ProgramCache *cache,const char *directory,const uint32_t seeds[3]) {
     size_t index_size=0,data_size=0;
@@ -187,15 +230,17 @@ static int number(const char *text,size_t *out) {
 }
 int main(int argc,char **argv) {
     size_t ordinal,invocations=1;
-    int actor_mode=(argc==5 || argc==6 || argc==10 || argc==11) && !strcmp(argv[2],"--actor");
-    int has_animations=actor_mode && (argc==10 || argc==11);
-    const char *spawn_file=actor_mode && argc==11?argv[10]:NULL;
+    int actor_mode=(argc==5 || argc==6 || argc==10 || argc==11 || argc==12) && !strcmp(argv[2],"--actor");
+    int has_animations=actor_mode && (argc==10 || argc==11 || argc==12);
+    const char *spawn_file=actor_mode && (argc==11 || argc==12)?argv[10]:NULL;
+    int has_ground=actor_mode && argc==12;size_t ground_owner_flags=0;
+    if (has_ground && (number(argv[11],&ground_owner_flags) || ground_owner_flags>UINT16_MAX)) return 2;
     const char *animation_directory=has_animations?argv[6]:NULL;uint32_t seeds[3]={0};
     if (has_animations) for (unsigned i=0;i<3;++i) {
         size_t value;if (number(argv[7+i],&value) || value>UINT32_MAX) return 2;
         seeds[i]=(uint32_t)value;
     }
-    int has_counter=actor_mode && (argc==6 || argc==10 || argc==11);size_t counter_snapshot=0;
+    int has_counter=actor_mode && (argc==6 || argc==10 || argc==11 || argc==12);size_t counter_snapshot=0;
     if (has_counter && (number(argv[5],&counter_snapshot) || counter_snapshot>UINT32_MAX)) return 2;
     int32_t actor_id=0;
     if (actor_mode) {
@@ -207,7 +252,7 @@ int main(int argc,char **argv) {
     }
     if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
         (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
-        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32 [animation-directory seed0:u32 seed1:u32 seed2:u32 [spawn-set.3dx]]]\n",argv[0]); return 2;
+        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32 [animation-directory seed0:u32 seed1:u32 seed2:u32 [spawn-set.3dx [ground-owner-flags:u16]]]]\n",argv[0]); return 2;
     }
     FILE *file=fopen(argv[1],"rb");
     if (!file) { perror("CMP open"); return 1; }
@@ -261,6 +306,9 @@ int main(int argc,char **argv) {
                 }
                 fprintf(stderr,"Explicit spawn-set metadata: %s point=%g,%g,%g actor_position=%g,%g,%g (scene selection supplied; no world registration)\n",
                     spawn_file,point[0],point[1],point[2],cache.position.positions[0][0],cache.position.positions[0][1],cache.position.positions[0][2]);
+            }
+            if (has_ground && ground_snapshot(&cache,spawn_file,(uint16_t)ground_owner_flags)) {
+                fprintf(stderr,"Initial ground snapshot unavailable or invalid (including disabled action gate)\n");goto done;
             }
             calls.spawn_action=spawn_action;
         }
