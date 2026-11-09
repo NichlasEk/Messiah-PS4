@@ -44,4 +44,12 @@ int messiah_collision_angle(const float a[2],const float b[2],double *angle);
  * atomically; invalid input leaves state unchanged. */
 int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
                              const float facing[2],const float displacement[2]);
+/* Original one-sided plane gate (0x428140), before polygon containment.
+ * All vectors must already share a coordinate space. Stored normal is used
+ * unchanged. Returns 1 if start distance >= radius and end distance < radius,
+ * 0 if rejected, -1 for nonfinite input or output overflow. On 1, distances
+ * receive original float-rounded start/end plane distances; otherwise unchanged.
+ * Passing this gate alone does not establish contact with a finite polygon. */
+int messiah_collision_plane_gate(const float start[3],const float end[3],
+    const float vertex[3],const float normal[3],float radius,float distances[2]);
 #endif

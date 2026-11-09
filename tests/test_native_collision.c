@@ -44,6 +44,25 @@ static void tree_tests(void) {
 
 int main(void) {
     tree_tests();
+    {
+        float start[3]={0,2,0},end[3]={0,-2,0},vertex[3]={0,0,0},normal[3]={0,1,0};
+        float distances[2]={17,19};
+        assert(messiah_collision_plane_gate(start,end,vertex,normal,1,distances)==1);
+        assert(distances[0]==2 && distances[1]==-2);
+        start[1]=1;
+        assert(messiah_collision_plane_gate(start,end,vertex,normal,1,distances)==1);
+        end[1]=1;
+        assert(messiah_collision_plane_gate(start,end,vertex,normal,1,distances)==0);
+        assert(distances[0]==1 && distances[1]==-2);
+        start[1]=0;end[1]=-2;
+        assert(messiah_collision_plane_gate(start,end,vertex,normal,1,distances)==0);
+        normal[1]=NAN;
+        assert(messiah_collision_plane_gate(start,end,vertex,normal,1,distances)==-1);
+        assert(distances[0]==1 && distances[1]==-2);
+        start[1]=FLT_MAX;end[1]=-FLT_MAX;normal[1]=FLT_MAX;
+        assert(messiah_collision_plane_gate(start,end,vertex,normal,1,distances)==-1);
+        assert(distances[0]==1 && distances[1]==-2);
+    }
     float v[2]={3,4},zero[2]={-0.0f,0},x[2]={1,0},y[2]={0,1};
     float opposite[2]={-1,0},bad[2]={NAN,1},big[2]={FLT_MAX,FLT_MAX};
     float tiny[2]={0x1p-149f,0};

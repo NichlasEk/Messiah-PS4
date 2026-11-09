@@ -208,3 +208,12 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next: collision-specific transforms 0x467080/0x467020 and actual contact
   test 0x428140 -> 0x427b90, plus alternate 0x4279f0/0x428260 paths.
   Candidate geometry is now available; intersection/response is not implemented.
+- Implemented one-sided original plane gate 0x428140, preserving x87/double/
+  float staging and start-inclusive/end-strict threshold behavior.
+  11,048 original/native cases pass, 2,149 with exact forwarded float bytes;
+  oracle stops before 0x427b90 containment. artifacts/collision-plane-oracle.json.
+- Six sanitizer tests and PS4 archive pass. Nonfinite/output-overflow failures
+  preserve output. This is an infinite-plane gate, not a full polygon hit.
+- Next 0x427b90 computes bounded fraction, scaled candidate point (stack+0x10
+  at 0x427c72), then polygon basis/containment via 0x420040/0x420150/0x4279b0.
+  Details in docs/COLLISION.md. Actor integration and PS4 executable still absent.

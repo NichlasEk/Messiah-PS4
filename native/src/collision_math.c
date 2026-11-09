@@ -1,5 +1,6 @@
 #include "messiah_collision.h"
 #include <math.h>
+#include <float.h>
 
 static int finite_vector(const float v[2]) {
     return v && isfinite(v[0]) && isfinite(v[1]);
@@ -55,4 +56,34 @@ int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
     state->face_angle=(int16_t)face_angle;
     state->valid|=MESSIAH_COLLISION_ANGLE|MESSIAH_COLLISION_FACE;
     return 0;
+}
+
+int messiah_collision_plane_gate(const float start[3],const float end[3],
+    const float vertex[3],const float normal[3],float radius,float distances[2]) {
+    long double plane,first,last;
+    double rounded_plane;
+    float a,b;
+    if (!start || !end || !vertex || !normal || !distances || !isfinite(radius)) return -1;
+    for (unsigned i=0;i<3;++i)
+        if (!isfinite(start[i]) || !isfinite(end[i]) || !isfinite(vertex[i]) ||
+            !isfinite(normal[i])) return -1;
+    plane=-(long double)normal[0]*vertex[0];
+    plane-=(long double)normal[1]*vertex[1];
+    plane-=(long double)normal[2]*vertex[2];
+    rounded_plane=(double)plane;
+    first=(long double)normal[2]*start[2]+(long double)normal[1]*start[1];
+    first+=(long double)normal[0]*start[0];
+    first+=plane;
+    if (first<radius) return 0;
+    last=(long double)end[2]*normal[2]+(long double)end[1]*normal[1];
+    last+=(long double)end[0]*normal[0];
+    last+=rounded_plane;
+    if (!(radius>last)) return 0;
+    /* Original stages last through double, but retains first in x87 until
+     * the float argument stores for the next contact routine. */
+    if (fabsl(first)>FLT_MAX || fabsl((long double)(double)last)>FLT_MAX) return -1;
+    a=(float)first; b=(float)(double)last;
+    if (!isfinite(a) || !isfinite(b)) return -1;
+    distances[0]=a; distances[1]=b;
+    return 1;
 }

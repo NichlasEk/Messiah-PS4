@@ -130,3 +130,49 @@ uses vertex state from query +0x7c/+0x80/+0x84/+0x8c. These are next tracing
 targets, not yet implemented contact semantics. Current tests do not establish
 collision response, actor movement, script execution on a real scene or PS4
 playability.
+
+## One-sided plane gate
+
+`messiah_collision_plane_gate` implements the decision in original `0x428140`
+up to its call to `0x427b90`. Inputs are start/end positions, first polygon
+vertex, stored normal and the query scalar at +0x48 (used as radius). They must
+already be in the same coordinate space; the function does not transform them.
+
+Plane offset is evaluated as `-nx*vx - ny*vy - nz*vz` with extended
+intermediates. Start distance sums products in Z,Y,X order and adds the extended
+offset. End distance uses the same product order but adds the offset after its
+original double store. The gate accepts `start_distance >= radius` and
+`end_distance < radius`. The start comparison is inclusive; the end comparison
+is strict. Accepted distances are rounded to float as original outgoing
+arguments, with end distance first staged through double. This staging matters
+for cancellation cases. Normal is neither reconstructed nor normalized.
+
+Returns 1 with the two distances on acceptance, 0 on rejection, -1 for invalid
+(nonfinite or unrepresentable output) inputs. Rejection/error preserve output.
+A gate acceptance only means crossing the infinite offset plane; it is not
+proof of contact with a finite triangle/quad.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision_math.c -lm -o build/native-host/libcollision-plane-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_plane.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-plane-compare.so
+```
+
+11,048 original/native cases pass, including equality boundaries, varying
+scales and cancellation: 2,149 accepted cases have byte-identical forwarded
+float distances; rejected cases preserve output. The oracle executes original
+`0x428140` and stops at entry to `0x427b90`, reading its actual arguments. It
+intentionally does not substitute a fake containment/contact result. Native
+sanitizer tests additionally verify nonfinite and output-overflow rejection.
+Six native tests and the PS4 static archive build pass.
+
+Next inside `0x427b90`: fraction is `(d0-radius)/((d0-radius)-(d1-radius))`,
+retained extended then stored double. It requires query +4 > fraction and
+fraction >= query +8. Query +0x38 scales the fraction for the candidate point;
+point is start (+0x14) plus vector (+0x2c) times that scaled fraction, float
+stored, then radius times normal is subtracted and float stored again. At
+`0x427c72` the candidate point is available on stack +0x10. The subsequent
+polygon containment path builds a basis using `0x420040` and `0x420150`, and
+uses `0x4279b0`. Success updates query +4, +0x0c and normal +0x64, plus contact
+globals. These steps and alternate edge/contact modes remain unimplemented.
