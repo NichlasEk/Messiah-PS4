@@ -280,3 +280,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   build pass. Runtime property mutation/name remapping remains unimplemented.
 - Next candidate traversal + filtered initial-scene face queries, then runtime
   materials and edge/vertex contact/response. No playable PKG yet.
+- Added messiah_scene_object_faces: serialized object tree -> bounded original
+  candidate order -> initial material filter -> closest face hit. Explicit local
+  sphere/world sweep and caller workspace; errors discard tentative state.
+- Real-data integration comparison passes 27,118 queries / 13,559 objects /
+  319 files: 311,008 candidates, 2,646 filtered, 26,420 queries with hits.
+  artifacts/scene-object-faces.json, tools/check_scene_object_faces.py.
+  Reference uses independent serialized-tree traversal/filter plus previously
+  verified native leaf tests; not an end-to-end original-world comparison.
+- Six sanitizer tests and PS4 archive pass. Next original covering-sphere
+  construction and scene object selection, then edge/vertex contacts and actor
+  response. Object-local sphere remains explicit, no inverse transform guessed.

@@ -17,4 +17,24 @@ int messiah_scene_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
 int messiah_scene_material_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
     uint32_t object,int32_t query_kind,uint8_t mode,
     MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
+typedef struct {
+    MessiahCollisionNode *nodes;
+    size_t node_capacity;
+    size_t *stack;
+    size_t stack_capacity;
+    uint16_t *candidates;
+    size_t candidate_capacity;
+} MessiahCollisionWorkspace;
+/* Query one object's serialized tree, then filtered faces in original leaf
+ * order. Sphere is explicitly object-local; sweep coordinates are world-space.
+ * Caller is responsible for a sphere covering its sweep. No inverse transform
+ * or sphere construction is guessed. Separate traversal/face budgets are hard
+ * limits. Scratch buffers are caller-owned and may change on error.
+ * Returns 1 hit, 0 no face hit, -1 invalid, -2 capacity/budget. Sweep/contact
+ * commit only on success with a hit; errors discard all tentative hits.
+ * Does not include scene-level object selection, moving poses or edge tests. */
+int messiah_scene_object_faces(const Messiah3dx *view,uint32_t mesh,uint32_t object,
+    const float local_center[3],float local_radius,int32_t query_kind,uint8_t mode,
+    MessiahCollisionWorkspace *workspace,size_t node_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
 #endif

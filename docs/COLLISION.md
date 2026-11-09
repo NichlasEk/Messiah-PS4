@@ -368,7 +368,8 @@ verified special-object contact update, never dereferenced.
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
   native/src/mesh3dx.c native/src/collision_math.c native/src/collision_geometry.c \
-  native/src/collision_face.c native/src/collision_scene.c native/src/collision.c -lm \
+  native/src/collision_face.c native/src/collision_scene.c native/src/collision.c \
+  native/src/collision_tree.c -lm \
   -o build/native-host/libscene-face-compare.so
 .tools/vm-oracle/bin/python tools/check_scene_faces.py \
   media/extracted/app/MessiahD3D.exe build/native-host/libscene-face-compare.so \
@@ -440,3 +441,46 @@ unchanged state. Six native sanitizer tests, 41 Python tests, full 319-file
 native/Python regression, PS4 static archive and host viewer builds pass.
 Next connect candidate traversal to the filtered initial-scene face entry,
 then resolve runtime registration/mutation and edge/vertex response paths.
+
+## Bounded object candidate integration
+
+`messiah_scene_object_faces` now loads a selected object's original sphere tree,
+collects candidate IDs in original traversal order, applies initial material
+properties and runs face tests while retaining the nearest hit. The caller
+provides an explicit object-local query sphere and world-space sweep; the API
+does not guess an inverse transform or claim to construct a correct covering
+sphere. Native workspace arrays for nodes, traversal stack and candidate IDs
+are caller-owned. Traversal and face-count budgets are explicit hard limits.
+
+Sweep/contact changes are tentative until the entire selected candidate list
+succeeds. Capacity/budget/invalid-leaf failures leave both caller states
+unchanged, while scratch arrays may change. Return 1 means a face hit, 0 no
+face hit, -1 invalid data and -2 insufficient capacity/budget. This is an object
+query, not scene-level object selection, moving-object state or sphere-edge
+collision. Original body-level object filters are not silently inferred.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/mesh3dx.c native/src/collision.c native/src/collision_math.c \
+  native/src/collision_tree.c native/src/collision_geometry.c \
+  native/src/collision_face.c native/src/collision_scene.c -lm \
+  -o build/native-host/libscene-object-compare.so
+python tools/check_scene_object_faces.py media/extracted/app/pc/3dxprj \
+  build/native-host/libscene-object-compare.so
+```
+
+All 27,118 queries across all 13,559 objects in 319 files pass integration
+comparison: 311,008 candidates, 2,646 material-filtered entries and 26,420
+queries with face hits. Each object uses a local sphere near the first face
+and a covering sphere. The reference independently reads serialized nodes,
+traverses in left-first order and applies the property predicate, then uses
+previously verified native leaf tests. Final sweep/contact bytes and hit status
+match the combined API. This is integration evidence, not a new end-to-end
+original-world differential test; prior original oracles cover individual
+traversal, filtering and face services.
+
+Six native ASan/UBSan tests pass, including node/face budgets, invalid leaf,
+repeated equal-hit rejection and state preservation. PS4 static archive builds.
+Next trace original covering-sphere construction and scene object selection,
+then integrate edge/vertex contacts and the actor response loop. No executable
+PS4 package or physical-console verification is claimed.

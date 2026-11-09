@@ -1,5 +1,38 @@
 #include "messiah_scene_collision.h"
 #include <string.h>
+#include <math.h>
+
+int messiah_scene_object_faces(const Messiah3dx *view,uint32_t mesh,uint32_t object,
+    const float local_center[3],float local_radius,int32_t query_kind,uint8_t mode,
+    MessiahCollisionWorkspace *workspace,size_t node_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    const uint8_t *tree;
+    size_t size,count,consumed,candidates;
+    int result,hit=0;
+    MessiahCollisionSweep tentative;
+    MessiahCollisionFace contact;
+    if (!view || mesh>=view->mesh_count || !workspace || !sweep || !face ||
+        !local_center || !isfinite(local_radius) || local_radius<0) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(local_center[i])) return -1;
+    if (messiah_3dx_collision_tree(view,mesh+1,&tree,&size)) return -1;
+    result=messiah_collision_tree_load(tree,size,workspace->nodes,workspace->node_capacity,&count,&consumed);
+    if (result) return result;
+    if (!count) return 0;
+    result=messiah_collision_candidates(workspace->nodes,count,0,local_center,local_radius,
+        workspace->candidates,workspace->candidate_capacity,workspace->stack,
+        workspace->stack_capacity,node_budget,&candidates);
+    if (result) return result;
+    if (candidates>face_budget) return -2;
+    tentative=*sweep; contact=*face;
+    for (size_t i=0;i<candidates;++i) {
+        result=messiah_scene_material_face(view,mesh,workspace->candidates[i],object,
+                                          query_kind,mode,&tentative,&contact);
+        if (result<0) return result;
+        if (result) hit=1;
+    }
+    if (hit) { *sweep=tentative; *face=contact; }
+    return hit;
+}
 
 int messiah_scene_material_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
     uint32_t object,int32_t query_kind,uint8_t mode,
