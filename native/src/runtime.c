@@ -195,6 +195,15 @@ static int query_assignment(Runtime *r,const uint8_t *op) {
     for (unsigned i=0;i<4;++i) assignment[4+i]=(uint8_t)(bits>>(i*8));
     return messiah_scalar_operation(assignment,32,r->scope);
 }
+int messiah_script_velocity_add(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,float velocity[3]) {
+    if (!op || size!=32 || op[0]!=6 || !velocity) return -1;
+    const unsigned offsets[3]={4,12,16};double values[3];float result[3];
+    for (unsigned i=0;i<3;++i)
+        if (messiah_scalar_resolve(scope,op[1],(uint8_t)(1u<<i),f32(op+offsets[i]),values+i)) return -1;
+    for (unsigned i=0;i<3;++i) result[i]=(float)((long double)velocity[i]+values[i]);
+    memcpy(velocity,result,sizeof result);return 0;
+}
 static int model_operation(Runtime *r,const uint8_t *op) {
     if (op[0]==4 && u32(op+4)==9) {
         if (!r->calls || !r->calls->aim) return -1;
@@ -320,6 +329,10 @@ static int action(void *context,size_t node,int *value) {
         else if (op[0]==18) {
             if (!r->calls || !r->calls->vector_operation ||
                 r->calls->vector_operation(r->calls->context,op,span.length,r->scope)) return -1;
+        }
+        else if (op[0]==6) {
+            if (!r->calls || !r->calls->animation_velocity ||
+                r->calls->animation_velocity(r->calls->context,op,span.length,r->scope)) return -1;
         }
         else if (op[0]==22) {
             if (!r->calls || !r->calls->rotation_scale ||

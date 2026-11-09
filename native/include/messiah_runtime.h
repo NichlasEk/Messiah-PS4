@@ -98,6 +98,8 @@ typedef struct {
     int (*light_operation)(void *context,const uint8_t *op,size_t size,
                            const MessiahMutableScalarScope *active_scope);
     int (*aim)(void *context,int32_t mask,float unused);
+    int (*animation_velocity)(void *context,const uint8_t *op,size_t size,
+        const MessiahMutableScalarScope *active_scope);
     int (*rotation_scale)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
     int (*init_actor)(void *context,const uint8_t *op,size_t size,
@@ -110,4 +112,9 @@ typedef struct {
 int messiah_run_script_calls(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
                              MessiahMutableScalarScope *scope,MessiahModelState *model,
                              const MessiahScriptCalls *calls,size_t *budget,MessiahScalarRun *report);
+/* Type6: resolve float4/12/16 with selectors1/2/4, add to actor150/154/158.
+ * Original458cc0..458d67. All operands resolve before any write; preserves
+ * float output rounding without clamping. Invalid operand leaves state intact. */
+int messiah_script_velocity_add(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,float velocity[3]);
 #endif

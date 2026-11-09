@@ -745,7 +745,17 @@ static void test_frame_query(void) {
         assert(value==(high<32768?(int32_t)high:(int32_t)high-65536));
     }
 }
+static void test_velocity_add(void) {
+    uint8_t op[32]={6};float x=1,y=-2,z=3,velocity[3]={4,5,6};
+    memcpy(op+4,&x,4);memcpy(op+12,&y,4);memcpy(op+16,&z,4);
+    assert(!messiah_script_velocity_add(op,sizeof op,NULL,velocity));
+    assert(velocity[0]==5 && velocity[1]==3 && velocity[2]==9);
+    op[1]=4;float before[3];memcpy(before,velocity,sizeof before);
+    assert(messiah_script_velocity_add(op,sizeof op,NULL,velocity)==-1);
+    assert(!memcmp(before,velocity,sizeof before));
+}
 int main(void) {
+    test_velocity_add();
     test_frame_query();
     test_rotation_scale();
     test_ai_aim();

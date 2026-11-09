@@ -126,6 +126,13 @@ static void script_fault(void *context,uint16_t id,const MessiahScalarRun *repor
     ScriptServices *c=context;
     fprintf(stderr,"original_world_subroutine_fault id=%u stage=%d command=%zu operation=%zu\n",
         id,report->failure,report->fault_command,report->fault_operation);
+    for (ScriptProgram *p=c->programs;p;p=p->next) if (p->id==id && report->failure==1 &&
+        report->fault_command<p->program.command_count) {
+        const uint8_t *node=p->program.records+32*report->fault_command;
+        unsigned left=node[8]|(unsigned)node[9]<<8;float right;memcpy(&right,node+12,4);
+        fprintf(stderr,"original_world_subroutine_condition compare=%u flags=%02x left=%u right=%.9g\n",
+            node[2],node[10],left,right);
+    }
     for (ScriptProgram *p=c->programs;p;p=p->next) if (p->id==id && report->failure==2 &&
         report->fault_operation<p->program.operation_count) {
         size_t offset=p->program.operations[report->fault_operation].offset;

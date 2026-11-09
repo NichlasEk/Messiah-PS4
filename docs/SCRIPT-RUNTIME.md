@@ -2155,3 +2155,38 @@ flags60, literalX0, globalY49/globalZ50. World already owns animation_velocity[3
 with full operand resolution and shared live motion state, not a diagnostic stub.
 Full scheduler, population, interaction/object playback, node overrides and PS4
 executable/package/hardware gameplay remain incomplete.
+
+
+### Type6 animation velocity addition
+
+Implemented full458cc0..458d67 operand/add contract: float op4/op12/op16 resolve
+with selectors1/2/4 against active scope, then add to actor150/154/158 with x87
+extended intermediates and float output stores. All operands resolve before any
+write; failed native operand lookup preserves velocity. No clamp/damping added.
+World callback mutates existing animation_velocity, consumed by update_pose's
+root-motion stage and cleared by existing finish_motion. Physical velocity13c is
+separate. VM missing-service failures remain explicit; Calls ctypes updated.
+
+Native integration replaces a direct test velocity assignment with real type6 VM
+execution, then actual world pose update: Xvelocity5 gives requestedX6 from X1.
+Regression checks late operand failure leaves all components unchanged.
+check_velocity_add.py executes original458cc0..45ea56 including44d990 without
+hooks:8,192 cases PASS, local/global/immediate/CallSub parameters, integer/float
+storage and exact float outputs. CallSub31cases also PASS after ABI change.
+Seven sanitizer tests and PS4 static archive PASS. Reports velocity-add-oracle.json
+and callsub-type6-oracle.json stay local. Not a complete scheduler/gameplay proof.
+
+Actual Bob City1 --script-probe 0 1 0 0 now71operations179conditions, passes type6.
+Next nested2596 stage1command1, rootCallSub2596 command140operation160 atCMP4860307.
+Added bounded decoded-condition fault logging: compare35,flags00,left4,right6.
+Thus next blocker is unsupported comparison code35, not a missing integer query
+(the current code resolves query4 then scalar_condition rejects code outside1..6).
+Investigate original full condition interpreter before extending comparison codes.
+Expectedexit1, artifacts/world-original-type6.log. Full scene scheduling, actors,
+interactions/object playback, node overrides and PS4 executable/hardware pending.
+
+Environment: zsh heredocs and compiler temporary writes hit /tmp disk quota despite
+3.2GiB filesystem availability. Project volume had375GiB free. No data deleted.
+For subsequent multiline work use exec_command shell=/bin/bash,login=false, and
+export TMPDIR="$PWD/artifacts/shell-tmp" before builds. Rebuild then succeeded;
+the failed heredoc attempts did not modify source. Temporary directory is ignored.

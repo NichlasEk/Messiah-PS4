@@ -278,7 +278,16 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->pose_updates==2 && a->animation_events==8 && a->actor.active_time==0 && (a->actor.state&0x10000));
     assert(!memcmp(a->requested_position,a->position.positions[0],3*sizeof(float)));
-    a->animation_velocity[0]=5;
+    {
+        uint8_t bytes[136]={0},records[32];bytes[56]=1;bytes[75]=255;bytes[88]=1;bytes[104]=6;
+        float x=5;memcpy(bytes+108,&x,4);
+        MessiahCommandLinks link;MessiahCmpCommand command;MessiahCmpSpan operation;
+        MessiahCmpProgram program={records,&link,&command,&operation,1,1,0,0,{0,0}};
+        assert(!messiah_cmp_load_program(bytes,sizeof bytes,0,&program));
+        size_t budget=100;MessiahScalarRun report;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report));
+        assert(report.operations==1 && a->animation_velocity[0]==5);
+    }
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->requested_position[0]==6 && a->position.positions[0][0]==1);
     /* Header-derived180 and runtime186 are different original fields. */
