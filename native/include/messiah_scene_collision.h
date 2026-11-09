@@ -37,4 +37,15 @@ int messiah_scene_object_faces(const Messiah3dx *view,uint32_t mesh,uint32_t obj
     const float local_center[3],float local_radius,int32_t query_kind,uint8_t mode,
     MessiahCollisionWorkspace *workspace,size_t node_budget,size_t face_budget,
     MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
+/* Initial-pose scene face query. Scene candidates run in reverse tree order;
+ * object flags 0x4200 are excluded. Object tokens in contacts are mesh index+1.
+ * Sphere is world-space and must cover the sweep. Scene and object workspace
+ * buffers must be disjoint. node_budget applies to each traversal, face_budget
+ * to each object, object_budget to the complete scene candidate list.
+ * Same return/state semantics as object_faces. No edge/vertex or response. */
+int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
+    float world_radius,int32_t query_kind,uint8_t mode,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    size_t node_budget,size_t object_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
 #endif

@@ -554,3 +554,33 @@ The next integration is scene-level candidate traversal in reverse order,
 object flag filtering, this local sphere conversion, and existing object-face
 queries. These component comparisons do not establish end-to-end movement,
 edge/vertex contacts, or actor collision response.
+
+### Initial-pose scene face integration
+
+`messiah_scene_faces` now composes scene tree traversal, reverse candidate
+consumption, exclusion of objects with flags&0x4200, original local sphere
+conversion, object tree traversal, material filtering and closest face hits.
+Contact object tokens are mesh index+1 (zero remains available for no object).
+The caller supplies an explicit covering world sphere and world-space sweep.
+Two disjoint caller-owned workspaces retain scene candidates while each object
+query reuses scratch storage. Node budget is per traversal, face budget per
+object, and object budget bounds the scene candidate list. Thus worst-case
+work remains bounded by explicit nested limits; these are not one shared
+instruction budget. Return values and atomic sweep/contact behavior match
+object queries: 1 hit, 0 no face hit, -1 invalid, -2 capacity/budget.
+
+`tools/check_scene_faces_integration.py` independently decodes/traverses the
+serialized scene tree and applies reverse object dispatch/flag filtering,
+then uses previously verified local sphere/object queries as its reference.
+Across all 319 files, 1,270 localized/covering queries pass, including 1,174
+hits, 31,198 object candidates and 4,907 excluded objects. Evidence:
+`artifacts/scene-faces-integration.json`. This verifies native composition;
+it does not execute original scene dispatch or actor response. Six native
+sanitizer tests cover the new path, object/face budget errors, flag exclusion,
+invalid object IDs and unchanged failure state. PS4 archive builds.
+
+This entry point still uses serialized initial poses/materials and only face
+contacts. It must not be used as evidence of complete actor movement: edge/
+vertex path 0x428260, response 0x42a270, runtime poses and actor initialization
+remain outstanding. Next verify original scene dispatch and integrate the
+edge/vertex contact path before connecting real actor collision response.

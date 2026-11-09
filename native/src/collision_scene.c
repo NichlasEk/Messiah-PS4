@@ -67,3 +67,49 @@ int messiah_scene_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
         special[0] || special[1] || special[2] || special[3],metadata,
         polygon.vertices,polygon.corners,polygon.normal);
 }
+
+int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
+    float world_radius,int32_t query_kind,uint8_t mode,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    size_t node_budget,size_t object_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    const uint8_t *tree;
+    size_t size,count,consumed,candidates;
+    int result,hit=0;
+    MessiahCollisionSweep tentative;
+    MessiahCollisionFace contact;
+    if (!view || !view->data || !view->meshes || !world_center ||
+        !isfinite(world_radius) || world_radius<0 || !scene_workspace ||
+        !object_workspace || scene_workspace==object_workspace || !sweep || !face) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(world_center[i])) return -1;
+    if (messiah_3dx_collision_tree(view,0,&tree,&size)) return -1;
+    result=messiah_collision_tree_load(tree,size,scene_workspace->nodes,
+        scene_workspace->node_capacity,&count,&consumed);
+    if (result) return result;
+    if (!count) return 0;
+    result=messiah_collision_candidates(scene_workspace->nodes,count,0,world_center,world_radius,
+        scene_workspace->candidates,scene_workspace->candidate_capacity,scene_workspace->stack,
+        scene_workspace->stack_capacity,node_budget,&candidates);
+    if (result) return result;
+    if (candidates>object_budget) return -2;
+    tentative=*sweep;contact=*face;
+    while (candidates) {
+        uint32_t mesh=scene_workspace->candidates[--candidates],flags;
+        size_t offset;
+        const uint8_t *p;
+        float center[3],radius;
+        if (mesh>=view->mesh_count) return -1;
+        offset=view->meshes[mesh].object_offset;
+        if (offset>view->size || view->size-offset<248) return -1;
+        p=view->data+offset+204;
+        flags=(uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+        if (flags&UINT32_C(0x4200)) continue;
+        if (messiah_3dx_collision_local_sphere(view,mesh,world_center,world_radius,center,&radius)) return -1;
+        result=messiah_scene_object_faces(view,mesh,mesh+1,center,radius,query_kind,mode,
+            object_workspace,node_budget,face_budget,&tentative,&contact);
+        if (result<0) return result;
+        if (result) hit=1;
+    }
+    if (hit) { *sweep=tentative;*face=contact; }
+    return hit;
+}

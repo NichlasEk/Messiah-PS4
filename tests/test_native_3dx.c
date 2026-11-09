@@ -185,6 +185,33 @@ int main(int argc,char **argv) {
         assert(messiah_scene_object_faces(&tree_view,0,27,center,2,0,0,&workspace,1,1,&sweep,&face)==-1);
         assert(!memcmp(&before,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));
     }
+    {
+        uint8_t scene_data[1399]={0};
+        Messiah3dx scene; MessiahMesh meshes[1]; MessiahTexture textures[1];
+        MessiahCollisionNode nodes[2];size_t stacks[2];uint16_t ids[2];
+        MessiahCollisionWorkspace a={nodes,1,stacks,1,ids,1},b={nodes+1,1,stacks+1,1,ids+1,1};
+        MessiahCollisionSweep sweep={{1.2f,2.2f,1},{1.2f,2.2f,5},{0,0,4},0,1,0,1,9,{0,0,0}},before;
+        MessiahCollisionFace face={0},old_face;
+        float center[3]={1.2f,2.2f,3};
+        memcpy(scene_data,data,507);memcpy(scene_data+563,data+507,sizeof data-507);
+        put32(scene_data+44,56);
+        put32(scene_data+507,1);putf(scene_data+511+12,10);
+        put32(scene_data+535,1);putf(scene_data+539+12,10);
+        put32(scene_data+128+204,0x200000);putf(scene_data+452+51,-1);
+        assert(!messiah_3dx_open(&scene,scene_data,sizeof scene_data,meshes,1,textures,1));
+        before=sweep;old_face=face;
+        assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,0,1,&sweep,&face)==-2);
+        assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,0,&sweep,&face)==-2);
+        assert(!memcmp(&before,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));
+        assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==1);
+        assert(face.object==1 && sweep.upper==.5f);
+        sweep=before;face=old_face;
+        put32(scene_data+128+204,0x204200);
+        assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==0);
+        put32(scene_data+511+20,1);
+        assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==-1);
+        assert(!memcmp(&before,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));
+    }
     for(size_t n=0;n<sizeof(data);++n)
         assert(messiah_3dx_open(&v,data,n,m,1,t,1)==-1);
     assert(messiah_3dx_open(&v,data,sizeof(data),m,0,t,1)==-1);

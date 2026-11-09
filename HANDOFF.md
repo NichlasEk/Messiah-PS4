@@ -311,3 +311,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next integrate scene tree candidates in REVERSE order, flags&0x4200 skip,
   world-to-local sphere and existing object faces. Then edge/vertex path and
   actor response. Moving poses not yet represented; no playable PKG.
+- Added messiah_scene_faces: world sphere -> scene tree -> reversed object
+  candidates -> flags&0x4200 exclusion -> local sphere -> filtered object faces.
+  Two disjoint caller workspaces; mesh+1 contact tokens; atomic state update;
+  explicit per-traversal/per-object budgets and whole-scene object limit.
+- All 319-file integration passes: 1,270 queries, 1,174 hits, 31,198 object
+  candidates, 4,907 excluded. artifacts/scene-faces-integration.json. Reference
+  independently traverses scene tree/filters/dispatches; native verified object
+  routines provide narrow-phase reference. Not original world-response proof.
+- Six sanitizer tests and PS4 archive pass. Next original dispatch comparison
+  and edge/vertex contact 0x428260, then actual response/actor integration.
+  Scene query only tests faces in initial poses; no playable PKG yet.
