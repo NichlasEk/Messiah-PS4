@@ -125,6 +125,19 @@ int messiah_world_camera_sequence_activate(MessiahWorldActors *world,uint64_t ac
     const uint8_t *name,size_t name_size,size_t *index,uint8_t *matched,
     const MessiahCameraMotion *main_camera,MessiahCameraModeState *mode,
     const MessiahCameraModeControls *controls,uint8_t *sound6,size_t budget);
+/* Persistent type60 cache keyed by stable command token supplied by program
+ * owner, NOT actor identity or raw borrowed pointer. Duplicate token rejects.
+ * Owns copied name; successful match caches ordinal and releases name. Misses
+ * retain name and original ordinal; failures preserve cache. Shared across
+ * actors using that token. All storage freed with world. Separate aggregate
+ * command memory cap. Original CMP is never modified. VM host maps op->token. */
+int messiah_world_camera_command_load(MessiahWorldActors *world,uint64_t token,
+    const uint8_t *op,size_t size,size_t budget,size_t memory_limit);
+int messiah_world_camera_command_run(MessiahWorldActors *world,uint64_t actor,uint64_t token,
+    const MessiahCameraMotion *main_camera,MessiahCameraModeState *mode,
+    const MessiahCameraModeControls *controls,uint8_t *sound6,size_t budget);
+int messiah_world_camera_command_state(const MessiahWorldActors *world,uint64_t token,
+    size_t *index,uint8_t *name_pending,size_t budget);
 int messiah_world_camera_sequence_binding(const MessiahWorldActors *world,
     uint32_t *record_scene,uint32_t *player_scene,size_t *index);
 /* Requires known timeline; preserves all state except selected flags/step. */

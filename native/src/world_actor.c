@@ -13,6 +13,10 @@ typedef struct CameraResource {
     MessiahCameraSequence *sequences;MessiahCameraKey *keys;
     struct CameraResource *next;
 } CameraResource;
+typedef struct CameraCommand {
+    uint64_t token;size_t index,name_size;uint8_t *name;
+    struct CameraCommand *next;
+} CameraCommand;
 typedef struct { uint64_t handle;MessiahWorldActor state;MessiahModel *owned_model; } Slot;
 struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
@@ -23,6 +27,7 @@ struct MessiahWorldActors {
     CameraResource *camera_resources,*camera_selected;
     size_t camera_resource_bytes,camera_sequence;
     uint32_t camera_player_scene;
+    CameraCommand *camera_commands;size_t camera_command_bytes;
     MessiahKeyboard keyboard;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
@@ -114,6 +119,9 @@ void messiah_world_actors_destroy(MessiahWorldActors *w) {
     while (w->camera_resources) {
         CameraResource *r=w->camera_resources;w->camera_resources=r->next;
         free(r->sequences);free(r->keys);free(r);
+    }
+    while (w->camera_commands) {
+        CameraCommand *c=w->camera_commands;w->camera_commands=c->next;free(c->name);free(c);
     }
     free(w->ai.queue.entries);free(w);
 }
@@ -253,6 +261,55 @@ int messiah_world_camera_sequence_activate(MessiahWorldActors *w,uint64_t actor,
         w->camera.update.properties.angle=next.desired_angle;
     }
     *mode=next;*sound6=sound;return 0;
+}
+int messiah_world_camera_command_load(MessiahWorldActors *w,uint64_t token,
+    const uint8_t *op,size_t size,size_t budget,size_t memory_limit) {
+    if (!w || !token) return -1;
+    for (CameraCommand *c=w->camera_commands;c;c=c->next) {
+        if (!budget) return -2;
+        --budget;
+        if (c->token==token) return -1;
+    }
+    MessiahScriptCameraSequence request;
+    if (messiah_script_camera_sequence_decode(op,size,&request)) return -1;
+    if (request.name_size>SIZE_MAX-sizeof(CameraCommand)) return -2;
+    size_t bytes=sizeof(CameraCommand)+request.name_size;
+    if (w->camera_command_bytes>memory_limit || bytes>memory_limit-w->camera_command_bytes) return -2;
+    CameraCommand *c=calloc(1,sizeof *c);if (!c) return -3;
+    if (request.name) {
+        c->name=malloc(request.name_size);
+        if (!c->name) {free(c);return -3;}
+        memcpy(c->name,request.name,request.name_size);
+    }
+    c->token=token;c->index=request.index;c->name_size=request.name_size;
+    c->next=w->camera_commands;w->camera_commands=c;w->camera_command_bytes+=bytes;return 0;
+}
+int messiah_world_camera_command_run(MessiahWorldActors *w,uint64_t actor,uint64_t token,
+    const MessiahCameraMotion *main_camera,MessiahCameraModeState *mode,
+    const MessiahCameraModeControls *controls,uint8_t *sound6,size_t budget) {
+    if (!w || !token) return -1;
+    CameraCommand *c=w->camera_commands;
+    for (;c;c=c->next) {if (!budget) return -2;--budget;if (c->token==token) break;}
+    if (!c) return -4;
+    size_t index=c->index;uint8_t matched;
+    int rc=messiah_world_camera_sequence_activate(w,actor,c->name,c->name_size,&index,&matched,
+        main_camera,mode,controls,sound6,budget);
+    if (rc) return rc;
+    if (matched) {
+        c->index=index;free(c->name);c->name=NULL;
+        w->camera_command_bytes-=c->name_size;c->name_size=0;
+    }
+    return 0;
+}
+int messiah_world_camera_command_state(const MessiahWorldActors *w,uint64_t token,
+    size_t *index,uint8_t *name_pending,size_t budget) {
+    if (!w || !token || !index || !name_pending) return -1;
+    for (const CameraCommand *c=w->camera_commands;c;c=c->next) {
+        if (!budget) return -2;
+        --budget;
+        if (c->token==token) {*index=c->index;*name_pending=c->name!=NULL;return 0;}
+    }
+    return -4;
 }
 int messiah_world_camera_sequence_binding(const MessiahWorldActors *w,
     uint32_t *record_scene,uint32_t *player_scene,size_t *index) {

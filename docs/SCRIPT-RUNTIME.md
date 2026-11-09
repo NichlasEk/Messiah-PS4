@@ -4576,3 +4576,33 @@ context (main camera, mode, audio), not only test adapter. Cache cannot be keyed
 only by actor or stored by mutating original borrowed CMP. Actual frame/scene
 scheduler and renderer remain unfinished. No playable executable/PKG or
 physical-console gameplay proof. Original data remain local.
+
+
+### Persistent world-owned type60 command cache
+
+Added camera_command_load/run/state. Stable nonzero command token is supplied
+by program owner; it is NOT actor identity or a raw borrowed pointer. Loader
+copies decoded name/index, enforces aggregate command memory limit and bounded
+registry lookup, rejects duplicate tokens atomically. Command records share
+world lifetime and are freed at teardown. Run resolves the cached name/index
+through composed activation. Successful NAME MATCH replaces ordinal and frees
+name (subtracts bytes from accounting). Missing names with valid fallback ordinal
+retain name, including after successful activation. Failed activation retains
+all cache fields and mode/sound/world state. Cached ordinal is shared across
+actors/scenes using the same command token, matching original command mutation.
+
+World VM test adapter now calls production cached command_run. Tests cover
+first named type60 activation, released-name cached state, original CMP unchanged,
+zero traversal budget, allocation cap, duplicate token, copied pending name after
+input overwrite, failed invalid-index activation and successful missing-name
+fallback retaining name. Reusing token53 with a second actor/scene whose INTRO
+is at index1 correctly uses cached index0, then switching back preserves normal
+playback. This verifies why cache cannot be keyed per actor or re-resolved per
+scene. World teardown under ASan/UBSan checks resource cleanup.
+
+Native all8 tests pass; PS4 static archive builds. Original assets stay local.
+Remaining host integration must assign stable command tokens from owned program
+identity/operation offset and provide main-camera/mode/audio context. The test
+adapter maps its single command to53; no automatic mapping or complete frame
+loop is claimed. Registry unload/replacement remains unimplemented (world lifetime).
+No playable executable/PKG or physical PS4 gameplay proof.
