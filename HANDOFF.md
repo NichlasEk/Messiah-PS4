@@ -2685,3 +2685,32 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   tick state. Need previous orientation snapshot timing, eligibility gates,
   gravity, association publication and special linked-object handling before
   claiming full original movement. Scene activation remains outstanding.
+
+- Fixed a verified integration defect: root-motion suppression reads original
+  actor+186 bit4000 (46d7xx), whereas core.header_flags is actor+180 from442a1c.
+  WorldActor now owns separate runtime_flags186, zero in the allocation-stage
+  snapshot, and passes it to root motion. Renamed helper argument/documentation
+  to prevent conflation; arithmetic/API types unchanged. Regression: header180
+  bit4000 does NOT suppress+5X; runtime186 bit4000 DOES suppress the same input.
+  Earlier notes calling186 headerflags were misleading. Full startup runtime
+  flag mutations remain unimplemented; do not copy header flags into186.
+- messiah_world_actor_collide_sphere now joins coordinate prepare, world_move
+  and coordinate finish, committing position[0], roundtripped position[2],
+  core response flags and last movement snapshot atomically. Only ordinary
+  positive-feet-radius branch462904..462acc, requires kind0/mode1/iterations5,
+  searches all supplied scene registry entries. Caller explicitly provides real
+  previous orientationa8 and runtime offset1ac plus requested_position/eligibility.
+  No history, gravity, association-to-script publication, pose regeneration or
+  special linked-object processing implied. Old pose matrices remain unchanged.
+- Actor integration tests exercise actual pose-generated+5X target followed by
+  empty-world collision commit: actualX1->6, oldposition stays1, collisionY12
+  restores actorY2 after offset10. Invalid scene/config/nonfinite coordinate
+  preserve entire actor and retained pose bytes. All7host sanitizer tests PASS.
+  Root motion original oracle8192cases PASS, PS4static build PASS.
+  City1Bob120pose regression retains hash63e0536750ded5b2. Worldprobe still
+  does NOT call collision stage or activate scenes, so no gameplay claim.
+- Traced history advancement to END of original actor update46209d..462182:
+  reset velocity150/154/158, clear actor180 bit4, copy actor8 flags->0c,
+  previous position30->3c, current18->30, orientation78->a8 (all12 floats).
+  Must integrate after remaining response/publication services, not before pose.
+  This stage is not implemented yet. No PS4 executable/PKG/hardware proof.

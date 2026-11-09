@@ -229,6 +229,16 @@ static void actor_model_spec_boundaries(void) {
     a->animation_velocity[0]=5;
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->requested_position[0]==6 && a->position.positions[0][0]==1);
+    /* Header-derived180 and runtime186 are different original fields. */
+    assert(a->runtime_flags186==0);
+    uint16_t saved_header=a->actor.core.header_flags;
+    a->actor.core.header_flags|=0x4000;
+    assert(!messiah_world_actor_update_pose(world,first,10000));
+    assert(a->requested_position[0]==6 && a->position.positions[0][0]==1);
+    a->actor.core.header_flags=saved_header;a->runtime_flags186=0x4000;
+    assert(!messiah_world_actor_update_pose(world,first,10000));
+    assert(!memcmp(a->requested_position,a->position.positions[0],3*sizeof(float)));
+    a->runtime_flags186=0;
     a->animation_velocity[0]=NAN;before_pose=*a;memcpy(previous_pose,a->poses,sizeof previous_pose);
     assert(messiah_world_actor_update_pose(world,first,10000)==-1);
     assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
@@ -238,6 +248,37 @@ static void actor_model_spec_boundaries(void) {
     assert(a->requested_position[0]==1 && a->requested_position[2]==-2);
     assert(a->effective_orientation[2]==-1 && a->orientation[0]==1);
     a->action_record[6]=0;a->animation_velocity[0]=0;
+    {
+        MessiahSceneMoveConfig config={0,0,0,1,5,1,1,1};
+        MessiahCollisionWorkspace sw={0},ow={0};
+        float previous_orientation[12]={1,0,0,0,1,0,0,0,1,0,0,0};
+        float offset[3]={0,10,0};
+        a->actor.core.feet_radius=2;
+        a->animation_velocity[0]=5;
+        assert(!messiah_world_actor_update_pose(world,first,10000));
+        assert(a->requested_position[0]==6 && a->position.positions[0][0]==1);
+        before_pose=*a;memcpy(previous_pose,a->poses,sizeof previous_pose);
+        MessiahCollisionScene invalid={NULL,77,0,1,1};
+        assert(messiah_world_actor_collide_sphere(world,first,previous_orientation,offset,
+            &invalid,1,2,&config,&sw,&ow)==-1);
+        assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
+        config.iterations=1;
+        assert(messiah_world_actor_collide_sphere(world,first,previous_orientation,offset,
+            NULL,0,0,&config,&sw,&ow)==-1);
+        assert(!memcmp(a,&before_pose,sizeof *a));config.iterations=5;
+        assert(!messiah_world_actor_collide_sphere(world,first,previous_orientation,offset,
+            NULL,0,0,&config,&sw,&ow));
+        assert(a->position.positions[0][0]==6 && a->position.positions[2][0]==1);
+        assert(a->movement.position[1]==12 && a->position.positions[0][1]==2);
+        assert(a->movement.queries==1 && !a->movement.contacts);
+        assert(a->movement.sweep.radius==2 && a->actor.core.flags==before_pose.actor.core.flags);
+        assert(a->poses==before_pose.poses && !memcmp(a->poses,previous_pose,sizeof previous_pose));
+        /* Failed coordinate preparation must also preserve the last result. */
+        offset[1]=NAN;before_pose=*a;
+        assert(messiah_world_actor_collide_sphere(world,first,previous_orientation,offset,
+            NULL,0,0,&config,&sw,&ow)==-1);
+        assert(!memcmp(a,&before_pose,sizeof *a));
+    }
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000)==-1);

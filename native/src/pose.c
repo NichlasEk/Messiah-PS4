@@ -228,10 +228,10 @@ int messiah_pose_end_rotation(int16_t degrees,float orientation[12],float rotati
     memcpy(orientation,next,sizeof next);memcpy(rotation,r,sizeof r);return 0;
 }
 
-int messiah_pose_root_motion(uint16_t flags,uint16_t header_flags,
+int messiah_pose_root_motion(uint16_t flags,uint16_t runtime_flags186,
     const int16_t motion[3],const float velocity[3],const float orientation[12],
     MessiahRootMotion *state) {
-    if (!motion || !velocity || !state || (!(header_flags&0x4000) && !orientation)) return -1;
+    if (!motion || !velocity || !state || (!(runtime_flags186&0x4000) && !orientation)) return -1;
     MessiahRootMotion next=*state;float local[3];
     if (!(flags&0x80)) next.delta[1]=0;
     if (flags&4) for (unsigned j=0;j<3;++j) next.delta[j]=0;
@@ -241,7 +241,7 @@ int messiah_pose_root_motion(uint16_t flags,uint16_t header_flags,
         v+=next.delta[j];v+=velocity[j];local[j]=(float)v;
         if (!isfinite(local[j])) return -1;
     }
-    if (!(header_flags&0x4000)) for (unsigned j=0;j<3;++j) {
+    if (!(runtime_flags186&0x4000)) for (unsigned j=0;j<3;++j) {
         if (!isfinite(orientation[j]) || !isfinite(orientation[3+j]) || !isfinite(orientation[6+j])) return -1;
         long double v=(long double)local[2]*orientation[6+j];
         v+=(long double)orientation[3+j]*local[1];

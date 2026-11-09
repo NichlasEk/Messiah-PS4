@@ -123,7 +123,12 @@ The clock and model-binding stages each match8192 original-code cases.
 The persistent pose stage also computes a requested position using original
 post-pose root-motion rules: animation delta filtering, signed action offsets,
 additional velocity and orientation. This target is retained separately from
-actual actor position until collision/movement integration is implemented.
+actual actor position. An explicit ordinary sphere-collision stage can now resolve
+that target over the active scene registry and commit position/response flags.
+It requires the caller to supply previous orientation, runtime offset and branch
+eligibility; gravity, position-history advancement and scheduler integration remain.
+The movement suppression bit uses separate runtime actor+186 flags, not the
+header-derived actor+180 flags.
 The arithmetic matches8192 original-code cases. Action-relative transforms now follow the original selector: action+6 zero uses
 orientation directly; nonzero composes the stored action rotation with it. Pose
 and motion target use the same resulting matrix. Linked constraint releases

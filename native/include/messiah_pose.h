@@ -76,11 +76,11 @@ int messiah_pose_end_rotation(int16_t degrees,float orientation[12],float rotati
 typedef struct { float delta[3],position[3]; } MessiahRootMotion;
 /* Original46d793..46d87e +467020: filter pose delta by animation flags,
  * add signed action motion(+0e/+10/+12)*double0.1 and actor+150 velocity,
- * rotate using orientation3x3 and add to position. Headerflags4000 suppresses
+ * rotate using orientation3x3 and add to position. Runtime actor+186 bit4000 suppresses
  * position update but still filters delta. Translation in matrix is ignored.
  * Caller supplies already-resolved signed motion fields. Stages atomically;
  * finite used inputs/results required. Does not run collision or gravity. */
-int messiah_pose_root_motion(uint16_t animation_flags,uint16_t header_flags,
+int messiah_pose_root_motion(uint16_t animation_flags,uint16_t runtime_flags186,
     const int16_t motion[3],const float velocity[3],const float orientation[12],
     MessiahRootMotion *state);
 /* Original461aa2..461aea selects orientation directly when action+6 is zero,

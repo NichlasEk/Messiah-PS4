@@ -35,6 +35,29 @@ int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     return -1;
 }
 size_t messiah_world_actor_count(const MessiahWorldActors *w) {return w?w->count:0;}
+int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
+    const float previous_orientation[12],const float offset[3],
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->position.valid || !a->actor.core.feet_radius || !config ||
+        config->kind!=0 || config->mode!=1 || config->iterations!=5) return -1;
+    MessiahPoseCollisionFrame frame;
+    if (messiah_pose_collision_prepare(a->position.positions[2],a->requested_position,
+        offset,previous_orientation,a->orientation,&frame)) return -1;
+    MessiahCollisionMove next={0};
+    memcpy(next.sweep.start,frame.start,sizeof frame.start);
+    memcpy(next.sweep.end,frame.end,sizeof frame.end);
+    next.sweep.radius=a->actor.core.feet_radius;next.flags=a->actor.core.flags;
+    int status=messiah_world_move(scenes,count,SIZE_MAX,scene_budget,config,
+        scene_workspace,object_workspace,&next);
+    if (status) return status;
+    if (messiah_pose_collision_finish(&frame,next.position,&frame)) return -1;
+    memcpy(a->position.positions[0],frame.end,sizeof frame.end);
+    memcpy(a->position.positions[2],frame.start,sizeof frame.start);
+    a->actor.core.flags=next.flags;a->movement=next;return 0;
+}
 int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     size_t size,int32_t id,const MessiahModel *model,unsigned quality,
     uint32_t scene,uint32_t serial,const float spawn[3],size_t limit,uint64_t *handle) {
@@ -152,7 +175,7 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
         unsigned v=next.playback.action[14+j*2]|(unsigned)next.playback.action[15+j*2]<<8;
         motion[j]=(int16_t)(v<32768?(int32_t)v:(int32_t)v-65536);
     }
-    if (messiah_pose_root_motion(first->flags,next.actor.core.header_flags,motion,
+    if (messiah_pose_root_motion(first->flags,next.runtime_flags186,motion,
         next.animation_velocity,next.effective_orientation,&movement)) {free(poses);return -1;}
     memcpy(next.pose.delta,movement.delta,sizeof movement.delta);
     memcpy(next.requested_position,movement.position,sizeof movement.position);

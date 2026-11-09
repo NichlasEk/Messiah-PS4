@@ -4,6 +4,7 @@
 #include "messiah_ai.h"
 #include "messiah_action_animation.h"
 #include "messiah_pose.h"
+#include "messiah_scene_collision.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
 typedef struct {
@@ -24,8 +25,10 @@ typedef struct {
     size_t pose_count;
     uint32_t pose_updates;
     uint16_t animation_events;
+    uint16_t runtime_flags186; /* Mutable actor+186, distinct from core.header_flags(+180). */
     float animation_velocity[3]; /* Original actor+150, initialized zero. */
     float requested_position[3]; /* Post-pose target; collision not yet applied. */
+    MessiahCollisionMove movement; /* Last successful sphere collision stage. */
 } MessiahWorldActor;
 /* Fixed capacity; registry_limit bounds its allocation. Each spawn separately
  * bounds locals + private model allocation with actor_limit. No total-world
@@ -71,5 +74,20 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
  * Pose matrices include current position; actor scale/view transforms pending. */
 int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
     size_t memory_limit);
+/* Ordinary positive-feet-radius branch462904..462acc only. Caller selects
+ * eligibility and supplies the real previous orientation(+a8), offset(+1ac),
+ * active scene registry and requested_position (pose/motion target).
+ * Requires config kind0/mode1/iterations5. Searches all registry scenes.
+ * Commits resolved position[0], roundtripped position[2], core response flags
+ * and collision snapshot atomically. Requested target remains available.
+ * Does not advance history, apply gravity, publish associations to scripts,
+ * handle special linked objects, update poses or run a complete actor tick.
+ * Returns0 or underlying negative error; actor/owned poses unchanged on error.
+ * Inputs/workspace must not overlap actor storage. */
+int messiah_world_actor_collide_sphere(MessiahWorldActors *world,uint64_t handle,
+    const float previous_orientation[12],const float offset[3],
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace);
 size_t messiah_world_actor_count(const MessiahWorldActors *world);
 #endif
