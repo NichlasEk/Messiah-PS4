@@ -65,3 +65,50 @@ int messiah_trigger_scene_activate(MessiahTriggerScene *s,size_t head,uint16_t f
     return s?messiah_trigger_activate_chain(s->nodes,s->links,s->count,head,s->animations,
         s->mesh_count,frame,mode,state,budget):-1;
 }
+
+typedef struct {
+    MessiahTriggerScene *scene;MessiahTriggerActor *actor;MessiahTriggerPass *pass;
+    MessiahTriggerCameraControls *controls;float *target;size_t budget;
+    MessiahTriggerSceneReport *report;
+} TriggerCheck;
+static int scene_visit(void *context,size_t index,uint8_t *hit) {
+    TriggerCheck *c=context;MessiahTriggerScene *s=c->scene;
+    ++c->report->visited;c->report->stopped_index=index;
+    MessiahTriggerContact trigger=s->contacts[index];
+    trigger.flags=s->nodes[index].flags;trigger.state=s->nodes[index].state;
+    size_t animation=s->links[index].animation;
+    if (animation!=SIZE_MAX && (animation>=s->mesh_count || !s->animation_present[animation])) return -1;
+    trigger.linked_animation_active=animation!=SIZE_MAX && s->animations[animation].state!=0;
+    MessiahTriggerActor actor=*c->actor;actor.actor_flags=c->pass->actor_flags;
+    uint8_t camera=(trigger.flags&0x40) && !(trigger.flags&0x3d);
+    if (camera) trigger.flags&=(uint16_t)~0x40;
+    int status=messiah_trigger_contact(&actor,&trigger,1,hit);if (status) return status;
+    if (camera) {
+        trigger.flags|=0x40;
+        if (*hit) {
+            MessiahTriggerCameraControls controls=*c->controls;
+            controls.scene_camera_count=(uint16_t)s->camera_count;
+            const uint8_t *p=s->source.data+s->records[index].record_offset;
+            status=messiah_trigger_camera_enter(s->nodes,s->count,index,c->pass,&controls,s16(p+44),s16(p+46));
+            if (status==-3) status=messiah_trigger_camera_nearest(s->cameras,s->camera_count,
+                s->camera_count?0:SIZE_MAX,actor.position,&controls,c->target,c->budget);
+            if (status) return status;
+            *c->controls=controls;
+        }
+    }
+    *c->actor=actor;c->pass->actor_flags=actor.actor_flags;
+    s->nodes[index].flags=trigger.flags;s->nodes[index].state=trigger.state;
+    c->report->hits+=*hit!=0;c->report->stopped_index=SIZE_MAX;return 0;
+}
+int messiah_trigger_scene_check(MessiahTriggerScene *s,MessiahTriggerActor *actor,
+    MessiahTriggerPass *pass,MessiahTriggerCameraControls *controls,float target[3],
+    size_t budget,MessiahTriggerSceneReport *report) {
+    if (!s || !actor || !pass || !controls || !target || !report) return -1;
+    *report=(MessiahTriggerSceneReport){0,0,SIZE_MAX};
+    MessiahTriggerPass next=*pass;next.actor_flags=actor->actor_flags;
+    TriggerCheck context={s,actor,&next,controls,target,budget,report};
+    int status=messiah_trigger_pass((uint16_t)s->count,s->nodes,s->count,s->count?0:SIZE_MAX,
+        &next,scene_visit,&context,budget);
+    if (!status || report->visited) {*pass=next;actor->actor_flags=next.actor_flags;}
+    return status;
+}

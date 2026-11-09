@@ -662,6 +662,21 @@ static void trigger_scene_ownership(void) {
     assert(scene->animations[0].state==7 && scene->animations[0].frame==9);
     assert(!messiah_trigger_scene_activate(scene,1,55,2,1,1));
     assert(scene->animations[0].state==1 && scene->animations[0].mode==2 && scene->animations[0].frame==55);
+    MessiahTriggerActor actor={0};actor.body_radius=1;actor.actor_flags=0x2006;
+    MessiahTriggerPass pass={0,1,SIZE_MAX,4,5};MessiahTriggerCameraControls controls={0};
+    float target[3]={7,8,9};MessiahTriggerSceneReport report;
+    scene->nodes[0].flags=0x808;
+    assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
+    assert(report.visited==1 && report.hits==1 && report.stopped_index==SIZE_MAX && !actor.actor_flags);
+    assert(scene->nodes[0].state&0x8000); /* live running animation suppresses actor188 update */
+    scene->animations[0].state=0;
+    assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report) && actor.actor_flags==2);
+    scene->nodes[0].flags=0x40;
+    assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
+    assert(controls.locked && target[0]==1 && target[1]==0 && target[2]==0);
+    scene->nodes[0].flags=1;
+    assert(messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report)==-3);
+    assert(report.visited==1 && report.stopped_index==0 && !(scene->nodes[0].state&0x8000));
     assert(!messiah_trigger_scene_create(&view,100,scene->allocated_bytes,&second));
     assert(second->animations[0].state==7 && second->animations[0].frame==9 && !memcmp(original,data,sizeof data));
     MessiahTriggerScene *unchanged=second;

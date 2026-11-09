@@ -3647,3 +3647,34 @@ Next run contact/camera/interaction passes against these owned arrays and actual
 actor geometry, attach scene state to world registry and wire Call35. Full
 interaction effects and object playback remain. Bob still stops CheckTriggers;
 no PS4 executable/package or physical-console proof added.
+
+
+### Composed owned-scene trigger pass
+
+Added messiah_trigger_scene_check to compose the outer trigger traversal with
+owned mutable nodes, live shared animation state, contact geometry, camera entry,
+nearest-point selection and camera restoration. Caller still supplies actual
+actor geometry/header flags and known camera controls. Selected camera indices
+must belong to this scene; cross-scene camera ownership is not implemented.
+The budget bounds each traversal independently. Report records visits, geometry
+hits and the stopping node; hits need not imply an applied contact effect.
+
+Unsupported reached interaction or message effects return -3. Earlier completed
+nodes and the failing node's outer state-bit clear remain committed. Camera
+message validation is deliberately staged before camera effects; unsupported
+payload failures do not reproduce original partial side effects. No payload
+handler, object playback, time advancement or world Call35 wiring is claimed.
+
+check_trigger_scene_pass.py compares 2,048 cases against complete original4400b0
+calling real43f720 and43f120; only diagnostic print is hooked. Checks actor core
+and188 flags, node flags/state, saved camera fields, selection, camera values,
+nearest target and lock. Cases include skipped nodes, live animation state and
+camera entry/restoration. Interaction and message payload branches are excluded;
+plane geometry has separate helper coverage, not this integration oracle.
+artifacts/trigger-scene-pass-oracle.json PASS. Native ownership test now exercises
+live animation suppression, contact flags, nearest camera and unsupported effect
+failure. Seven sanitizer tests and PS4 static archive build pass.
+
+Next implement interaction effects and attach owned scene state/real actor geometry
+to world Call35. Bob's original script still stops at CheckTriggers. No PS4
+executable/package or physical-console gameplay proof added.
