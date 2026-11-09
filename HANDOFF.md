@@ -2136,3 +2136,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   artifacts/bob-model-pose-skin.log. Next follow5d319c callsites/record streams
   to reconstruct surface topology, normals/materials andrender realBob.
   No PS4 executable/PKG/gameplay proof; goal remainsactive.
+
+- Added topology.c/messiah_topology.h: original46a940 cyclic equal-row joining
+  and46a9f0 explicit unsigned16 triangle triples. Rows output previous[0,n),
+  current[n,2n); closingpair first(0,n,n-1),(n,2n-1,n-1), then eachquad
+  (i,i+1,n+i),(n+i,i+1,n+i+1). Retainsdegenerates. Explicittable preserves
+  callbackwinding; packedrenderer470cc9 writes differentinternalorder.
+  Bounds/capacity/indexchecks, failureatomic, zeroexplicittriangles accepted.
+- tools/check_topology.py COMPLETE46a940/46a9f0:513cases/98688trianglesPASS.
+  Onlytriangle submissioncallback4fd9e0 replaced with pointercapture; validates
+  everytriangle order againstnative indices. Rowcounts1..256, explicit0..256,
+  fullu16references. SevenASan/UBSan tests+PS4staticarchivePASS. Reportlocal
+  artifacts/topology-oracle.json. No LOD/clipping/seams/rendering implied.
+- Important fieldmeaning: partu16+2 previouslycalledpart_flags is explicit
+  trianglecount; part+24 offset points to6B unsigned16triples whennonzero.
+  Existing rawfieldname retained toavoid premature widespreadrename; prior
+  nonzero branchbehavior remainscorrect. Bobpart6:76triangles/72points,
+  tableoffset99870,maxindex71. Other6parts usecyclicrow surfaces.
+- Local bob-topology-inventory.json: part0 32groups varying22..48points;
+  part2 88groups varying44..51; parts1,3,4,5 each36groups/26points; part6one
+  group72points. ThusdoNOT naivelyjoin unequaloriginalrows. Needtrace original
+  resampling/LOD fractionalrowprogress andsharedseams in46fe..4710 code.
+  470c19 invokes46a940,470c6f46bf50 packed path;470c74+ explicitindices.
+  Global5d319c skin calls46ffb1/470764/470841/47092f withinthisproducer.
+  Next reconstruct unequal-row selection/resampling, thenrenderBob. NoPS4
+  executable/PKG/gameplay proof; goalremainsactive.

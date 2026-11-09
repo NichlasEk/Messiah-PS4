@@ -5,6 +5,7 @@
 #include "messiah_model_instance.h"
 #include "messiah_pose.h"
 #include "messiah_skin.h"
+#include "messiah_topology.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -276,6 +277,27 @@ static void model_instance_lifecycle(void) {
     assert(((uint8_t *)v->vectors)[v->vector_capacity*12-1]==0x5a);
     messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
     messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
+}
+static void topology_boundaries(void) {
+    MessiahTriangle triangles[6],saved[6];
+    assert(!messiah_topology_rows(3,triangles,6));
+    const uint32_t expected[18]={0,3,2,3,5,2,0,1,3,3,1,4,1,2,4,4,2,5};
+    assert(!memcmp(triangles,expected,sizeof expected));
+    memcpy(saved,triangles,sizeof saved);
+    assert(messiah_topology_rows(3,triangles,5)==-1);
+    assert(messiah_topology_rows(0,triangles,6)==-1);
+    assert(messiah_topology_rows((size_t)UINT32_MAX,triangles,SIZE_MAX)==-1);
+    assert(!memcmp(triangles,saved,sizeof saved));
+    uint8_t table[12]={0};put16(table+2,2);put16(table+4,1);
+    put16(table+6,1);put16(table+8,2);put16(table+10,3);
+    assert(messiah_topology_indexed(table,12,2,3,triangles,6)==-1);
+    assert(!memcmp(triangles,saved,sizeof saved));
+    assert(messiah_topology_indexed(table,11,2,4,triangles,6)==-1);
+    assert(messiah_topology_indexed(table,12,2,4,triangles,1)==-1);
+    assert(!memcmp(triangles,saved,sizeof saved));
+    assert(!messiah_topology_indexed(table,12,2,4,triangles,6));
+    assert(triangles[0].index[1]==2 && triangles[0].index[2]==1 && triangles[1].index[2]==3);
+    assert(!messiah_topology_indexed(NULL,0,0,0,NULL,0));
 }
 static void skin_boundaries(void) {
     uint8_t record[10]={0};put16(record+2,1);put16(record+4,65535);record[6]=255;record[7]=73;
@@ -905,6 +927,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    topology_boundaries();
     skin_boundaries();
     pose_math_boundaries();
     pose_interpolation_boundaries();
