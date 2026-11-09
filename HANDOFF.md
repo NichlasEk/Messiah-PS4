@@ -1681,3 +1681,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   actor sceneowner/boneposes/gate andregistry lifetime. Probe stillstops201
   (AIcheckfortarget): fullworld actorregistration/scheduler remainsneeded;
   don'tadvertise type30 service support as actualgameplay/PS4playability.
+
+- Added host messiah_world_probe under MESSIAH_BUILD_SCRIPT_PROBE. Reads actual
+  SCN initial states in file order, resolves every model filename with ASCII
+  case-insensitive host matching (rejects ambiguous names/path separators),
+  retains owned models for initial_load OR initial_spawn together until exit.
+  Decodes full existing 3DX geometry and every startup model collision tree,
+  reports original spawn metadata. Does NOT set loaded/enabled or claim the
+  unimplemented streaming/postprocess/restore/actor backend has completed.
+- Eight real SCNs PASS: 319 references resolved, eight startup models decoded;
+  city1 selects scene55/S1R4 itself and spawn -570.75708,190.08728,6310.77979.
+  Local artifacts/world-preflight.log. Missing model, lowercase filename,
+  ambiguous case variants, truncated 3DX, invalid SCN checks PASS. First manual
+  fixture used a dangling uppercase symlink; corrected fixture to actual path.
+  Host build and seven ASan/UBSan regressions PASS. No native library/PS4 code
+  changes in this step. Still no world actor registry,201 execution or PKG.
+- Run build/native-host/messiah_world_probe media/extracted/app/pc/city1.scn
+  media/extracted/app/pc/3dxprj. Next extract reusable owned world resource
+  lifetime and implement verified scene postprocessing/actor registration;
+  avoid declaring geometry preflight a completed original scene load.

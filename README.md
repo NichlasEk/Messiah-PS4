@@ -55,3 +55,18 @@ A standalone **native C host viewer** now renders 3DX sets and STM textures
 without Python. See [build/run instructions and verification](docs/NATIVE.md).
 All 319 3DX files match the reference decoder; the Acs02 static render is pixel
 identical. Gameplay and PS4 rendering remain unimplemented.
+
+The native startup resource probe follows the SCN's original initial-load and
+spawn flags, resolves model names case-insensitively, and retains the selected
+models together while decoding their geometry and collision trees:
+
+```sh
+cmake -S . -B build/native-host -DMESSIAH_BUILD_SCRIPT_PROBE=ON
+cmake --build build/native-host
+build/native-host/messiah_world_probe media/extracted/app/pc/city1.scn media/extracted/app/pc/3dxprj
+```
+
+All eight supplied SCN files pass; their 319 model references resolve and eight
+startup models decode. Missing or ambiguous names and malformed startup models
+fail the probe. This is resource preflight only: it preserves pre-load scene
+flags and does not yet perform scene postprocessing, activation or actor spawning.
