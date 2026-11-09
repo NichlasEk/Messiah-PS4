@@ -66,12 +66,19 @@ def render(vertices, triangles, images, path, azimuth=35, elevation=25, size=900
     return int(np.isfinite(depth).sum())
 
 
-def load_set(source, texture_frame=0):
+def load_set(source, texture_frame=0, native_library=None):
     if texture_frame < 0:
         raise ValueError('negative texture frame')
     data = source.read_bytes()
-    model = read_meshes(data)
-    resources = read_textures(data, model['geometry_end'])
+    if native_library is not None:
+        try:
+            from .native_assets import NativeAssets
+        except ImportError:
+            from native_assets import NativeAssets
+        model, resources = NativeAssets(native_library).read_set(data)
+    else:
+        model = read_meshes(data)
+        resources = read_textures(data, model['geometry_end'])
     if any(m['shared'] for m in model['meshes']):
         raise ValueError('shared meshes not supported')
     images, placeholders = [], []
@@ -103,7 +110,7 @@ def load_set(source, texture_frame=0):
     vertices, triangles = [], []
     for mesh in model['meshes']:
         base = len(vertices)
-        vertices.extend(world_vertices(mesh))
+        vertices.extend(mesh['native_world_vertices'] if native_library is not None else world_vertices(mesh))
         for key in ['triangles', 'quads']:
             for face, uv, material in zip(mesh[key], mesh[key+'_uv'], mesh[key+'_materials']):
                 if not 0 <= material < len(images):

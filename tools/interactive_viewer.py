@@ -96,7 +96,7 @@ def sdl_api():
 
 
 def run(args):
-    model, vertices, triangles, images, missing = load_set(args.model, args.texture_frame)
+    model, vertices, triangles, images, missing = load_set(args.model, args.texture_frame, args.native_library)
     clock = Playback(args.animation_fps, args.texture_frame)
     animated = {}
     for record in model['external_textures']:
@@ -221,6 +221,7 @@ def run(args):
         error=gl.glGetError()
         if error:raise RuntimeError(f'OpenGL error {error}')
         report={'model':args.model.name,'objects':len(model['meshes']),'triangles':len(triangles),
+                'geometry_reader':'native C' if args.native_library else 'Python reference',
                 'animation_fps':args.animation_fps, 'animation_rate_status':'User-selected diagnostic rate; original timing unverified',
                 'texture_playback':{str(m):{'frame':v['frame'],'uploads':v['updates']} for m,v in animated.items()},
                 'texture_readback_verified':args.verify_textures,
@@ -240,6 +241,7 @@ def run(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model',type=Path)
+    parser.add_argument('--native-library',type=Path,help='Host shared library for native 3DX parsing and world transforms')
     parser.add_argument('--animation-fps',type=float,default=0,help='Explicit diagnostic texture rate; 0 keeps static frames')
     parser.add_argument('--test-step',type=float,help='Deterministic seconds per rendered frame, bounded tests only')
     parser.add_argument('--verify-textures',action='store_true',help='Read back final GL textures and compare decoded bytes')

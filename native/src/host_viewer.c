@@ -1,0 +1,222 @@
+/* Native host bring-up; OpenGL/SDL here are a host backend, not PS4 graphics. */
+#include "messiah_3dx.h"
+#include "messiah_stm.h"
+#include <SDL.h>
+#include <SDL_opengl.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#define PI 3.14159265358979323846
+typedef struct {
+    GLuint id;
+    uint8_t *file, *rgb, *indices;
+    MessiahStm stm;
+    unsigned width, height, frame, updates;
+    int animated;
+} Texture;
+static uint8_t *read_file(const char *path,size_t *size) {
+    FILE *f=fopen(path,"rb"); uint8_t *data=NULL; long n;
+    if(!f) return NULL;
+    if(fseek(f,0,SEEK_END) || (n=ftell(f))<=0 || n>1073741824 || fseek(f,0,SEEK_SET)) goto done;
+    data=malloc((size_t)n);
+    if(data && fread(data,1,(size_t)n,f)!=(size_t)n) {free(data);data=NULL;}
+    if(data)*size=(size_t)n;
+done:
+    fclose(f);return data;
+}
+static char *directory_of(const char *path) {
+    const char *slash=strrchr(path,'/'); size_t n=slash?(size_t)(slash-path):1;
+    if(slash==path)n=1;
+    char *result=malloc(n+1);
+    if(result) {memcpy(result,slash?path:".",n);result[n]=0;}
+    return result;
+}
+static uint8_t *external_file(const char *directory,const uint8_t *raw,size_t length,size_t *size) {
+    if(length<15 || raw[length-1] || memchr(raw,0,length-1) || strncasecmp((const char*)raw,"PC\\3DXPRJ\\",10))return NULL;
+    const char *name=(const char*)raw+10;
+    if(strchr(name,'/')||strchr(name,'\\')||strchr(name,':')||strlen(name)<5||strcasecmp(name+strlen(name)-4,".STM"))return NULL;
+    DIR *dir=opendir(directory);struct dirent *entry;char *match=NULL;unsigned matches=0;
+    if(!dir)return NULL;
+    while((entry=readdir(dir))) if(!strcasecmp(entry->d_name,name)) {
+        size_t n=strlen(directory)+strlen(entry->d_name)+2;
+        char *path=malloc(n);struct stat st;
+        if(!path)break;
+        snprintf(path,n,"%s/%s",directory,entry->d_name);
+        /* No external symlink traversal or ambiguous case-fold matches. */
+        if(lstat(path,&st)==0 && S_ISREG(st.st_mode)) {++matches;free(match);match=path;} else free(path);
+    }
+    closedir(dir);
+    uint8_t *data=matches==1?read_file(match,size):NULL;
+    free(match);return data;
+}
+static void expand_rgb(Texture *t,const uint8_t *palette,const uint8_t *indices) {
+    for(size_t i=0;i<(size_t)t->width*t->height;++i)memcpy(t->rgb+i*3,palette+indices[i]*3,3);
+}
+static int load_texture(Texture *t,const Messiah3dx *v,unsigned index,const char *directory) {
+    const MessiahTexture *src=&v->textures[index];size_t size=0;
+    t->width=src->width;t->height=src->height;
+    if(src->external) {
+        t->file=external_file(directory,v->data+src->external_offset,src->external_size,&size);
+        if(!t->file || messiah_stm_open(&t->stm,t->file,size))return -1;
+        if(t->width!=t->stm.width || t->height!=t->stm.height)return -1;
+        t->animated=1;
+    } else if(src->bits!=8) return -1;
+    size_t count=(size_t)t->width*t->height;
+    if(!count || count>16777216)return -1;
+    t->rgb=malloc(count*3);t->indices=malloc(count);
+    if(!t->rgb || !t->indices)return -1;
+    if(t->animated) {
+        if(messiah_stm_frame(&t->stm,0,t->indices,count))return -1;
+        expand_rgb(t,t->file+t->stm.palette_offset,t->indices);
+    } else expand_rgb(t,v->data+v->palette_offset+(size_t)src->palette*768,v->data+src->pixel_offset);
+    return 0;
+}
+static void camera(double *matrix,const double *target,double distance,double yaw,double pitch) {
+    yaw*=PI/180;pitch*=PI/180;
+    double right[3]={cos(yaw),0,-sin(yaw)};
+    double off[3]={sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)};
+    double up[3]={off[1]*right[2],off[2]*right[0]-off[0]*right[2],-off[1]*right[0]};
+    const double *axes[3]={right,up,off};
+    memset(matrix,0,16*sizeof(*matrix));matrix[15]=1;
+    for(unsigned r=0;r<3;++r) for(unsigned c=0;c<3;++c) {
+        matrix[c*4+r]=axes[r][c];
+        matrix[12+r]-=axes[r][c]*(target[c]+off[c]*distance);
+    }
+}
+static int screenshot(const char *path,int w,int h) {
+    /* Exclusive creation preserves previous captures. */
+    FILE *f=fopen(path,"wbx");if(!f)return -1;
+    size_t row=(size_t)w*3;uint8_t *pixels=malloc(row*(size_t)h);
+    if(!pixels){fclose(f);return -1;}
+    glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,w,h,GL_RGB,GL_UNSIGNED_BYTE,pixels);
+    fprintf(f,"P6\n%d %d\n255\n",w,h);
+    int error=0;
+    for(int y=h-1;y>=0;--y)if(fwrite(pixels+(size_t)y*row,1,row,f)!=row)error=1;
+    free(pixels);if(fclose(f))error=1;return error?-1:0;
+}
+int main(int argc,char **argv) {
+    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm]\n",argv[0]);return 2;}
+    unsigned limit=0;double fps=0;char *end;
+    if(argc>2) {unsigned long n=strtoul(argv[2],&end,10);if(!argv[2][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
+    if(argc>3) {fps=strtod(argv[3],&end);if(!argv[3][0]||*end||!isfinite(fps)||fps<0||fps>1000)return 2;}
+    if(argc>4 && !limit)return 2;
+    int result=1,initialized=0;size_t size=0;unsigned frames=0,animated=0;
+    uint8_t *data=read_file(argv[1],&size);char *directory=directory_of(argv[1]);
+    MessiahMesh *meshes=NULL;MessiahTexture *descs=NULL;Texture *textures=NULL;Messiah3dx view={0};
+    SDL_Window *window=NULL;SDL_GLContext context=NULL;
+    if(!data||size<128||!directory)goto cleanup;
+    unsigned nm=data[2]|(unsigned)data[3]<<8,nt=data[16]|(unsigned)data[17]<<8;
+    meshes=calloc(nm?nm:1,sizeof(*meshes));descs=calloc(nt?nt:1,sizeof(*descs));textures=calloc(nt?nt:1,sizeof(*textures));
+    if(!meshes||!descs||!textures||messiah_3dx_open(&view,data,size,meshes,nm,descs,nt))goto cleanup;
+    double lo[3]={INFINITY,INFINITY,INFINITY},hi[3]={-INFINITY,-INFINITY,-INFINITY},target[3],center[3],radius=0;
+    uint64_t vertices=0,triangles=0;
+    for(unsigned i=0;i<nm;++i) {
+        vertices+=meshes[i].vertices;triangles+=meshes[i].triangles+(uint64_t)meshes[i].quads*2;
+        for(unsigned j=0;j<meshes[i].vertices;++j) {
+            float local[3];double world[3];messiah_3dx_vertex(&view,i,j,local,world);
+            for(unsigned k=0;k<3;++k){lo[k]=fmin(lo[k],world[k]);hi[k]=fmax(hi[k],world[k]);}
+        }
+    }
+    if(!vertices||!triangles)goto cleanup;
+    for(unsigned k=0;k<3;++k){center[k]=target[k]=(lo[k]+hi[k])*.5;radius+=(hi[k]-lo[k])*(hi[k]-lo[k]);}
+    radius=fmax(sqrt(radius)*.5,1);
+    if(SDL_Init(SDL_INIT_VIDEO))goto cleanup;
+    initialized=1;SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,2);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,1);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
+    window=SDL_CreateWindow("Messiah native C | drag: orbit | wheel: zoom | WASD/QE | Space: pause | arrows: step | Home: reset",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1100,800,SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
+    if(!window || !(context=SDL_GL_CreateContext(window)))goto cleanup;
+    SDL_GL_SetSwapInterval(1);glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glClearColor(.07f,.09f,.12f,1);
+    GLint max_texture;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&max_texture);
+    for(unsigned i=0;i<nt;++i) {
+        Texture *t=&textures[i];
+        if(load_texture(t,&view,i,directory) || t->width>(unsigned)max_texture || t->height>(unsigned)max_texture) {
+            fprintf(stderr,"cannot load native material %u\n",i);goto cleanup;
+        }
+        animated+=(unsigned)t->animated;
+        glGenTextures(1,&t->id);glBindTexture(GL_TEXTURE_2D,t->id);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,(GLsizei)t->width,(GLsizei)t->height,0,GL_RGB,GL_UNSIGNED_BYTE,t->rgb);
+    }
+    GLuint list=glGenLists(1);glNewList(list,GL_COMPILE);
+    for(unsigned mat=0;mat<nt;++mat) {
+        glBindTexture(GL_TEXTURE_2D,textures[mat].id);glBegin(GL_TRIANGLES);
+        for(unsigned i=0;i<nm;++i)for(int q=0;q<2;++q)for(unsigned j=0;j<(q?meshes[i].quads:meshes[i].triangles);++j) {
+            uint16_t ids[4];float uv[8];int32_t material;messiah_3dx_polygon(&view,i,q,j,ids,uv,&material);
+            if(material!=(int32_t)mat)continue;
+            const unsigned order[]={0,1,3,1,2,3};
+            for(unsigned k=0;k<(q?6u:3u);++k) {
+                unsigned corner=q?order[k]:k;float local[3];double world[3];
+                messiah_3dx_vertex(&view,i,ids[corner],local,world);glTexCoord2fv(uv+corner*2);glVertex3dv(world);
+            }
+        }
+        glEnd();
+    }
+    glEndList();
+    double yaw=35,pitch=20,distance=radius*2.8,position=0;
+    double last=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency();
+    int running=1,paused=0;
+    while(running) {
+        double now=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency(),dt=now-last;last=now;
+        SDL_Event event;
+        while(SDL_PollEvent(&event)) {
+            if(event.type==SDL_QUIT)running=0;
+            if(event.type==SDL_MOUSEMOTION&&(event.motion.state&SDL_BUTTON_LMASK)) {yaw+=event.motion.xrel*.3;pitch=fmax(-89,fmin(89,pitch+event.motion.yrel*.3));}
+            if(event.type==SDL_MOUSEWHEEL) {
+                double steps=event.wheel.preciseY?event.wheel.preciseY:event.wheel.y;
+                if(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED)steps=-steps;
+                distance=fmax(radius*.02,fmin(radius*100,distance*exp(-fmax(-100,fmin(100,steps))*.12)));
+            }
+            if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
+                if(event.key.keysym.sym==SDLK_ESCAPE)running=0;
+                if(event.key.keysym.sym==SDLK_SPACE)paused=!paused;
+                if(event.key.keysym.sym==SDLK_RIGHT){position=floor(position)+1;paused=1;}
+                if(event.key.keysym.sym==SDLK_LEFT){position=fmax(0,floor(position)-1);paused=1;}
+                if(event.key.keysym.sym==SDLK_HOME){memcpy(target,center,sizeof(target));yaw=35;pitch=20;distance=radius*2.8;}
+            }
+        }
+        const Uint8 *keys=SDL_GetKeyboardState(NULL);double matrix[16];
+        camera(matrix,target,distance,yaw,pitch);
+        for(unsigned k=0;k<3;++k)target[k]+=radius*fmin(dt,.1)*(matrix[k*4]*(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A])-matrix[k*4+2]*(keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S])+(k==1?(keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q]):0));
+        if(!paused)position+=dt*fps;
+        for(unsigned i=0;i<nt;++i)if(textures[i].animated) {
+            Texture *t=&textures[i];unsigned frame=(unsigned)fmod(floor(position),t->stm.frames);
+            if(frame==t->frame)continue;
+            if(messiah_stm_frame(&t->stm,frame,t->indices,(size_t)t->width*t->height))goto cleanup;
+            expand_rgb(t,t->file+t->stm.palette_offset,t->indices);t->frame=frame;++t->updates;
+            glBindTexture(GL_TEXTURE_2D,t->id);glTexSubImage2D(GL_TEXTURE_2D,0,0,0,(GLsizei)t->width,(GLsizei)t->height,GL_RGB,GL_UNSIGNED_BYTE,t->rgb);
+        }
+        int w,h;SDL_GL_GetDrawableSize(window,&w,&h);if(w<1)w=1;if(h<1)h=1;
+        glViewport(0,0,w,h);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        glMatrixMode(GL_PROJECTION);glLoadIdentity();double near=radius*.001,top=near*tan(25*PI/180),right=top*w/h;
+        glFrustum(-right,right,-top,top,near,radius*220);
+        camera(matrix,target,distance,yaw,pitch);glMatrixMode(GL_MODELVIEW);glLoadMatrixd(matrix);glCallList(list);
+        ++frames;
+        if(limit&&frames>=limit) {if(argc>4&&screenshot(argv[4],w,h))goto cleanup;running=0;}
+        SDL_GL_SwapWindow(window);SDL_Delay(1);
+    }
+    /* Actual driver readback, including the final animated frames. */
+    glPixelStorei(GL_PACK_ALIGNMENT,1);
+    for(unsigned i=0;i<nt;++i) {
+        Texture *t=&textures[i];size_t count=(size_t)t->width*t->height*3;uint8_t *copy=malloc(count);
+        if(!copy)goto cleanup;
+        glBindTexture(GL_TEXTURE_2D,t->id);glGetTexImage(GL_TEXTURE_2D,0,GL_RGB,GL_UNSIGNED_BYTE,copy);
+        int mismatch=memcmp(copy,t->rgb,count);free(copy);if(mismatch)goto cleanup;
+        if(t->animated)printf("material=%u frame=%u uploads=%u\n",i,t->frame,t->updates);
+    }
+    if(glGetError()!=GL_NO_ERROR)goto cleanup;
+    printf("native_C meshes=%u vertices=%llu triangles=%llu textures=%u animated=%u frames=%u readback=PASS renderer=%s diagnostic_fps=%g\n",nm,(unsigned long long)vertices,(unsigned long long)triangles,nt,animated,frames,glGetString(GL_RENDERER),fps);
+    result=0;
+cleanup:
+    if(result)fprintf(stderr,"Native viewer failed%s%s\n",initialized?": ":"",initialized?SDL_GetError():"");
+    if(context)SDL_GL_DeleteContext(context);
+    if(window)SDL_DestroyWindow(window);
+    if(initialized)SDL_Quit();
+    if(textures)for(unsigned i=0;i<view.texture_count;++i){free(textures[i].file);free(textures[i].rgb);free(textures[i].indices);}
+    free(textures);free(descs);free(meshes);free(data);free(directory);return result;
+}

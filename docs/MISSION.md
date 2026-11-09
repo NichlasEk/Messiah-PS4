@@ -25,9 +25,12 @@ against measured script/engine coverage, not assumed from a successful renderer.
 ## Current evidence and immediate sequence
 
 - PC viewer has decoded 3DX geometry, UVs, textures and diagnostic STM playback.
-- First native C library decodes STM; cross-compiles for OpenOrbis.
-- Next: port 3DX loading and bounded scene/texture data structures to native C,
-  corpus-check them against the Python reader, and render from that library.
+- Native C library decodes STM and complete supplied 3DX geometry/resources;
+  cross-compiles for OpenOrbis and passes differential corpus checks.
+- A standalone C SDL/OpenGL host renderer uses that library and matches the
+  Python reference screenshot exactly for Acs02. No PS4 rendering yet.
+- Next: quantify script/character runtime requirements, establish world
+  placement/visibility, and select/link the PS4 graphics backend.
 - Scene SCN records are a catalog of 3DX references. Their remaining fields have
   not been identified as world transforms. Resolve placement/visibility before
   combining all sets under an assumption that they share world coordinates.

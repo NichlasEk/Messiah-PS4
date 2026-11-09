@@ -43,3 +43,67 @@ program. No PS4 loader, graphics backend or game runtime is linked yet.
 Verified locally: 67 STM files, 26,485 frames, every native output byte equal
 to the Python reference. Report: `artifacts/native-stm-comparison.json`.
 The sanitized host test and OpenOrbis archive build both passed.
+
+## 3DX native reader and host renderer
+
+`messiah_3dx_open` now validates the complete supplied 3DX layout: initial
+transforms, vertices, triangle/quad indices, UVs, aggregate counts, material
+references, trailing metadata blocks, embedded palettes/pixels and external
+name blocks. Shared geometry is explicitly rejected (none occurs in this
+corpus). 4/16-bit texture payloads can be bounded by the reader; the host renderer
+currently requires 8-bit embedded pixels or supported external STM files.
+Descriptor arrays belong to the caller and must remain alive and unchanged,
+along with the input. On failure the view is invalid and arrays may be partial.
+C accessors return local/world vertices and polygon data without unaligned loads.
+
+All 319 original files match the Python reference exactly: 13,559 meshes,
+341,564 local and world vertices, 259,468 source polygons with their UVs and
+material IDs, and 8,330 texture descriptors/payloads. Every palette and external
+name block also matches. Local report: `artifacts/native-3dx-comparison.json`.
+All 319 originals additionally passed native parsing/accessor traversal under
+AddressSanitizer and UndefinedBehaviorSanitizer. Synthetic checks cover every
+truncation, non-finite coordinates, invalid indices/palettes, descriptor capacity,
+and 10,744 individual bit mutations of a complete fixture.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/stm.c native/src/mesh3dx.c -o build/native-host/libassets-compare.so
+python3 tools/check_native_3dx.py build/native-host/libassets-compare.so media/extracted/app/pc/3dxprj > artifacts/native-3dx-comparison-new.json
+build/native-host/test_native_3dx media/extracted/app/pc/3dxprj/*.3dx
+```
+
+The Python viewer can optionally exercise this bridge with
+`--native-library build/native-host/libassets-compare.so`; its default remains
+the independent Python reference. This bridge is only a migration/testing aid.
+
+The standalone native host viewer needs **no Python at runtime**:
+
+```sh
+cmake -S . -B build/viewer-host -DMESSIAH_BUILD_HOST_VIEWER=ON
+cmake --build build/viewer-host
+build/viewer-host/messiah_viewer media/extracted/app/pc/3dxprj/Acs02.3dx 0 16
+```
+
+Arguments after the model are optional: frame limit (0 = interactive), explicit
+diagnostic STM FPS (0 = static), and a new PPM screenshot path (bounded run only).
+It uses system SDL2 2.0.18+ and OpenGL 2.1. Left-drag orbits, wheel zooms, WASD/QE
+pans, Space pauses, arrows step and pause, Home resets the camera, Escape exits.
+Native input controls are implemented but have not yet been manually accepted.
+Missing/invalid external textures cause a diagnostic failure instead of a
+silent placeholder. Local case-insensitive lookup rejects external symlinks.
+This host-specific backend is deliberately excluded from OpenOrbis builds.
+The native asset library, including 3DX, cross-builds successfully for OpenOrbis.
+
+Acs02 native rendering: 121 objects, 2,690 vertices, 2,994 triangulated faces,
+63 textures including two playing STM sequences. All GL textures were read back
+and matched CPU-decoded bytes. A controlled static llvmpipe capture is **pixel
+identical** to the independent Python viewer (1100x800; zero differing pixels).
+Local evidence: `artifacts/native-render-comparison.json`,
+`artifacts/native-c-static.ppm`, `artifacts/python-static.png`.
+An animated 120-frame llvmpipe run passed too (`artifacts/native-c-viewer.png`).
+A real-time 180-frame RTX 4090 run advanced each sequence 47 times and passed
+texture readback (`artifacts/native-c-desktop.log`); its bounded window closed.
+
+These checks establish native/Python consistency for the tested initial pose,
+not parity with the original game. Original timing, transparency, lighting,
+world placement/visibility, characters and gameplay remain outstanding. The
+native executable runs on Linux; it is not a PS4 executable or package.

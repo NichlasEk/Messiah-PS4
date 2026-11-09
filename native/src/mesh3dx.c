@@ -1,0 +1,161 @@
+#include "messiah_3dx.h"
+#include <math.h>
+#include <string.h>
+
+typedef char FloatMustHaveFourBytes[sizeof(float) == 4 ? 1 : -1];
+static uint16_t u16(const uint8_t *p) { return (uint16_t)(p[0] | (unsigned)p[1] << 8); }
+static uint32_t u32(const uint8_t *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
+}
+static int32_t s16(const uint8_t *p) { unsigned n=u16(p); return n<32768 ? (int32_t)n : (int32_t)n-65536; }
+static float f32(const uint8_t *p) { uint32_t n=u32(p); float f; memcpy(&f,&n,4); return f; }
+static int take(size_t *cursor, size_t size, size_t count, size_t stride, size_t *start) {
+    if (*cursor>size || (stride && count>(size-*cursor)/stride)) return -1;
+    if (start) *start=*cursor;
+    *cursor+=count*stride;
+    return 0;
+}
+#define TAKE(n,s,p) do { if(take(&cursor,size,(n),(s),(p))) return -1; } while(0)
+
+int messiah_3dx_open(Messiah3dx *out, const void *input, size_t size,
+                    MessiahMesh *meshes, size_t mesh_capacity,
+                    MessiahTexture *textures, size_t texture_capacity) {
+    const uint8_t *data=input;
+    Messiah3dx v;
+    size_t cursor=128, groups, objects, descriptors, triggers;
+    uint64_t totals[3]={0,0,0};
+    if (!out) return -1;
+    memset(out,0,sizeof(*out));
+    if (!data || size<128) return -1;
+    memset(&v,0,sizeof(v));
+    v.data=data; v.size=size; v.meshes=meshes; v.textures=textures;
+    v.mesh_count=u16(data+2); v.texture_count=u16(data+16);
+    if (v.mesh_count>mesh_capacity || v.texture_count>texture_capacity ||
+        (v.mesh_count && !meshes) || (v.texture_count && !textures)) return -1;
+    TAKE(u16(data+22),152,NULL);
+    TAKE(u16(data+36),16,&groups);
+    for (unsigned i=0;i<u16(data+36);++i) {
+        size_t group=groups+i*16, records;
+        unsigned count=u16(data+group);
+        TAKE(count,28,&records);
+        for (unsigned j=0;j<count;++j) {
+            TAKE(data[records+j*28+18],4,NULL);
+            if (u16(data+group+8)&1) TAKE(1,280,NULL);
+        }
+    }
+    if (u32(data+84)) {
+        size_t grid, cells=1;
+        TAKE(1,32,&grid);
+        /* Check each factor before multiplication, including malicious grids. */
+        for (unsigned j=0;j<3;++j) {
+            uint32_t n=u32(data+grid+16+j*4);
+            if (n && cells>SIZE_MAX/n) return -1;
+            cells*=n;
+        }
+        TAKE(cells,4,NULL);
+    }
+    TAKE(v.mesh_count,248,&objects);
+    for (uint32_t i=0;i<v.mesh_count;++i) {
+        MessiahMesh *m=&meshes[i]; size_t obj=objects+(size_t)i*248, header;
+        memset(m,0,sizeof(*m)); memcpy(m->name,data+obj,16);
+        if (u32(data+obj+216)) return -1;
+        for (unsigned j=0;j<3;++j) {
+            m->position[j]=f32(data+obj+16+j*4);
+            if (!isfinite(m->position[j])) return -1;
+        }
+        for (unsigned j=0;j<9;++j) {
+            m->matrix[j]=f32(data+obj+48+j*4);
+            if (!isfinite(m->matrix[j])) return -1;
+        }
+        TAKE(1,40,&header);
+        m->vertices=u32(data+header); m->triangles=u32(data+header+4); m->quads=u32(data+header+8);
+        totals[0]+=m->vertices; totals[1]+=m->triangles; totals[2]+=m->quads;
+    }
+    for (uint32_t i=0;i<v.mesh_count;++i) {
+        MessiahMesh *m=&meshes[i];
+        TAKE(m->vertices,12,&m->vertex_offset);
+        for (uint32_t j=0;j<m->vertices;++j)
+            for (unsigned k=0;k<3;++k)
+                if (!isfinite(f32(data+m->vertex_offset+(size_t)j*12+k*4))) return -1;
+    }
+    for (unsigned quad=0;quad<2;++quad) {
+        unsigned stride=quad?68:55, corners=quad?4:3, uv=quad?20:15, material=quad?52:39;
+        for (uint32_t i=0;i<v.mesh_count;++i) {
+            MessiahMesh *m=&meshes[i]; size_t start;
+            uint32_t count=quad?m->quads:m->triangles;
+            TAKE(count,stride,&start);
+            if (quad) m->quad_offset=start; else m->triangle_offset=start;
+            for (uint32_t j=0;j<count;++j) {
+                const uint8_t *p=data+start+(size_t)j*stride;
+                for (unsigned k=0;k<corners;++k) if(u16(p+k*2)>=m->vertices) return -1;
+                for (unsigned k=0;k<corners*2;++k) if(!isfinite(f32(p+uv+k*4))) return -1;
+                int32_t mat=s16(p+material);
+                if(mat<0 || (uint32_t)mat>=v.texture_count) return -1;
+            }
+        }
+    }
+    for (unsigned i=0;i<3;++i) if(totals[i]!=u32(data+4+i*4)) return -1;
+    v.geometry_end=cursor;
+    TAKE(u32(data+40),1,NULL); TAKE(u32(data+44),1,NULL);
+    TAKE(u16(data+20),68,&triggers);
+    for(unsigned i=0;i<u16(data+20);++i) {
+        const uint8_t *p=data+triggers+i*68; unsigned flags=u16(p+42);
+        if ((flags&0x40)||(flags&0x2000)||!(flags&0x2bf)) continue;
+        if ((flags&0x20)&&u32(p+36)) TAKE(1,152,NULL);
+        if ((flags&0x200)&&u32(p+60)) TAKE(u32(p+60),1,NULL);
+    }
+    TAKE(u16(data+24),64,NULL); TAKE(u16(data+26),16,NULL);
+    if(u16(data+28)) { TAKE(u16(data+28),80,NULL); TAKE(u16(data+30),48,NULL); }
+    if(u32(data+104)) TAKE(1,16,NULL);
+    TAKE(v.texture_count,56,&descriptors);
+    for(uint32_t i=0;i<v.texture_count;++i) {
+        MessiahTexture *t=&textures[i]; const uint8_t *p=data+descriptors+(size_t)i*56;
+        memset(t,0,sizeof(*t)); memcpy(t->name,p,20);
+        t->width=u16(p+20); t->height=u16(p+22); t->bits=u16(p+24);
+        t->palette=s16(p+34); t->kind=p[54];
+        t->external=t->kind==1||t->kind==17||t->kind==21||t->kind==25;
+        if(t->external) { t->external_size=u32(p+48); TAKE(t->external_size,1,&t->external_offset); }
+    }
+    v.palette_count=(uint32_t)u16(data+18)+u16(data+32);
+    TAKE(v.palette_count,8,NULL); TAKE(v.palette_count,768,&v.palette_offset);
+    size_t pixels, pixel_end;
+    TAKE(u32(data+48),1,&pixels); pixel_end=cursor;
+    for(uint32_t i=0;i<v.texture_count;++i) {
+        MessiahTexture *t=&textures[i];
+        if(t->external) continue;
+        if(t->bits!=4&&t->bits!=8&&t->bits!=16) return -1;
+        uint64_t bytes=(uint64_t)t->width*t->height*t->bits/8;
+        if(bytes>pixel_end-pixels) return -1;
+        t->pixel_offset=pixels; t->pixel_size=(size_t)bytes; pixels+=(size_t)bytes;
+        if(t->bits==8 && (t->palette<0 || (uint32_t)t->palette>=v.palette_count)) return -1;
+    }
+    if(pixels!=pixel_end || cursor!=size) return -1;
+    *out=v;
+    return 0;
+}
+
+int messiah_3dx_vertex(const Messiah3dx *v,uint32_t mesh,uint32_t vertex,float local[3],double world[3]) {
+    if(!v||!v->data||mesh>=v->mesh_count||!local||!world) return -1;
+    const MessiahMesh *m=&v->meshes[mesh];
+    if(vertex>=m->vertices) return -1;
+    for(unsigned k=0;k<3;++k) local[k]=f32(v->data+m->vertex_offset+(size_t)vertex*12+k*4);
+    for(unsigned j=0;j<3;++j) {
+        double sum=0;
+        for(unsigned k=0;k<3;++k) sum+=(double)local[k]*m->matrix[k*3+j];
+        world[j]=(double)m->position[j]+sum;
+    }
+    return 0;
+}
+int messiah_3dx_polygon(const Messiah3dx *v,uint32_t mesh,int quad,uint32_t polygon,
+                        uint16_t indices[4],float uv[8],int32_t *material) {
+    if(!v||!v->data||mesh>=v->mesh_count||!indices||!uv||!material||(quad!=0&&quad!=1)) return -1;
+    const MessiahMesh *m=&v->meshes[mesh];
+    if(polygon>=(quad?m->quads:m->triangles)) return -1;
+    unsigned corners=quad?4:3;
+    const uint8_t *p=v->data+(quad?m->quad_offset:m->triangle_offset)+(size_t)polygon*(quad?68:55);
+    memset(indices,0,4*sizeof(*indices)); memset(uv,0,8*sizeof(*uv));
+    for(unsigned i=0;i<corners;++i) indices[i]=u16(p+i*2);
+    for(unsigned i=0;i<corners*2;++i) uv[i]=f32(p+(quad?20:15)+i*4);
+    *material=s16(p+(quad?52:39));
+    return 0;
+}

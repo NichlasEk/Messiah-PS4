@@ -50,3 +50,8 @@ transparency remain under investigation.
 
 The [full-port mission](docs/MISSION.md) is active. A [native C asset library](docs/NATIVE.md)
 now builds for Linux and OpenOrbis; it is not yet a PS4 executable.
+
+A standalone **native C host viewer** now renders 3DX sets and STM textures
+without Python. See [build/run instructions and verification](docs/NATIVE.md).
+All 319 3DX files match the reference decoder; the Acs02 static render is pixel
+identical. Gameplay and PS4 rendering remain unimplemented.

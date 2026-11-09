@@ -49,7 +49,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 
 - Native C99 STM library and CMake host/OpenOrbis builds added (`docs/NATIVE.md`).
   Sanitized host synthetic test passes. Native asset archive cross-compiles.
-- Next implementation milestone: native 3DX reader with differential corpus
-  checks, then native rendering; also investigate script/character runtime needs.
+- Native 3DX geometry/resource reader and standalone C SDL/OpenGL host viewer
+  implemented. All 319 files match Python geometry/resources/world transforms;
+  all also pass native accessor traversal under ASan/UBSan. See `docs/NATIVE.md`.
+- Static native Acs02 screenshot exactly matches Python (zero differing pixels).
+  Native animated runs pass texture readback on llvmpipe and RTX 4090.
+  Host executable: `build/viewer-host/messiah_viewer`; no Python runtime needed.
+- Next implementation: quantify script/character runtime needs; resolve world
+  placement and choose/link a PS4 renderer backend. No console executable yet.
 - Full native/Python STM comparison passed: 67 files / 26,485 identical frames
   (`artifacts/native-stm-comparison.json`).
