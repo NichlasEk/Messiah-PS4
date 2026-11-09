@@ -888,3 +888,26 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Nextauthenticworldplacementtracefrom4450e0caller/levelrecord; position API
   andrequiredvectorcopiesready. AlternativeparallelprojectworkNOTauthorized;
   stayMessiah. NoPS4executable/PKG/visibleBobanimationyet.
+
+- Foundrealspawnsource! 480fc6..481018 reads128byte3dxheader into sceneentry+1c.
+  Flagsentry+14/+15(20/21decimal)enabled=>481091..4810c1 copiesheader+70/+74/+78
+  (112/116/120decimal) toglobals71530c/10/14;715308=sceneentry. sentinelX=-1.0
+  (80da40),NOTzero. 4f74d8runtimeoverride changesflags;restorecanreplacepoint.
+  InitActornegativeposition45ed70..45eda8passes71530cto4450e0. SourceInitScene1
+  InitActor(Bob1,0,Gactorangle,"luder")routesimplicitpositionratherthanscalar0.
+- Addedmessiah_3dx_spawn_point(header,size,out):0finite,1X=-1unchanged,-1invalid/
+  nonfinite. Header-onlymetadata,notfullmeshvalidation. check_spawn_point.py
+  319realheadersoriginal481091..4810d1nohooksPASS;SCN8inventorydefaultflags:
+  city1=S1R4;city3=ACS02;City2=STOR_04;C3_Mz=MZ_02;cryo=CRYO03;priest=ARENA01;
+  redlite=RLHSNG2C;satan=SATAN. All319headershavepoint(notallsimultaneousstarts).
+- Probeoptionalargv11finalspawnsetpathafterRNGseeds. Readsheaderandactorposition
+  initializer;cache.positionnowpassedvectorcallback. Selectedsetexplicit,no
+  implicitdefault/noassumedboot. CommandCMP --actor1439 1 3 pc 1 2 3
+  pc/3dxprj/S1R4.3dx =>spawn(-570.757080078125,190.0872802734375,6310.77978515625),
+  adjustedactorY225.0872802734375. 534=>586,thenbothvectorcopiesexecute23ops;
+  NEXTquery26mask8192command33missingworldcollision. artifacts/bob-with-spawn-
+  point.logexpectedexit1. Counter3diagnosticnotoriginalstartupclaim.
+- SevenASan/UBSantestsPASSincludingmetadata0/-1/nan/truncated;sanitizedprobe
+  realspawn23ops/legacyunknown21ops/missingfilePASSexpectedexit1. NativePS4
+  archive+hostbuildPASS. Localspawn-point-oracle.json. Nextattachactorworld
+  collisionusingactualselectedset+position,thenrendererpose/skinning;noPKG.

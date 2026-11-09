@@ -218,3 +218,14 @@ int messiah_3dx_collision_tree(const Messiah3dx *v,uint32_t ordinal,
         cursor+=bytes; remaining-=bytes;
     }
 }
+
+int messiah_3dx_spawn_point(const void *input,size_t size,float point[3]) {
+    const uint8_t *data=input;
+    if (!data || size<128 || !point) return -1;
+    float value[3];value[0]=f32(data+112);
+    if (!isfinite(value[0])) return -1;
+    if (value[0]==-1.0f) return 1;
+    value[1]=f32(data+116);value[2]=f32(data+120);
+    if (!isfinite(value[1]) || !isfinite(value[2])) return -1;
+    memcpy(point,value,sizeof(value));return 0;
+}

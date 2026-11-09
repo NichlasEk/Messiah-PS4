@@ -75,7 +75,20 @@ static void local_sphere_test(void) {
     assert(local[0]==2 && radius==5);
 }
 
+static void test_spawn_point(void) {
+    uint8_t header[128]={0};float out[3]={9,8,7};
+    assert(!messiah_3dx_spawn_point(header,sizeof header,out));
+    assert(out[0]==0 && out[1]==0 && out[2]==0);
+    float minus_one=-1;memcpy(header+112,&minus_one,4);out[0]=9;
+    assert(messiah_3dx_spawn_point(header,sizeof header,out)==1 && out[0]==9);
+    for(size_t n=0;n<128;++n) assert(messiah_3dx_spawn_point(header,n,out)==-1 && out[0]==9);
+    uint32_t nan_bits=0x7fc00000;memcpy(header+112,&nan_bits,4);
+    assert(messiah_3dx_spawn_point(header,sizeof header,out)==-1 && out[0]==9);
+    memset(header+112,0,4);memcpy(header+116,&nan_bits,4);
+    assert(messiah_3dx_spawn_point(header,sizeof header,out)==-1 && out[0]==9);
+}
 int main(int argc,char **argv) {
+    test_spawn_point();
     local_sphere_test();
     {
         uint8_t tree_data[160]={0};

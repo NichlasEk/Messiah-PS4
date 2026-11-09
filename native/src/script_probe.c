@@ -4,6 +4,7 @@
 #include "messiah_camera.h"
 #include "messiah_game.h"
 #include "messiah_vector.h"
+#include "messiah_3dx.h"
 #include "messiah_action_animation.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +25,7 @@ typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahA
     uint8_t *animation_index,*animation_data;
     uint16_t header_radius;int16_t header_offset;
     MessiahActorVariables *local_variables,*global_variables;
+    MessiahActorPosition position;
 } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
@@ -165,10 +167,10 @@ static int vector_operation(void *context,const uint8_t *op,size_t size,
     ProgramCache *cache=context;
     if (!cache->local_variables || !cache->global_variables ||
         scope->locals!=cache->local_variables->data || scope->globals!=cache->global_variables->data) return -1;
-    if (size==32 && op[10]==15 && !op[11])
+    if (size==32 && op[10]==15 && !op[11] && !cache->position.valid)
         fprintf(stderr,"Vector settoactorpos unavailable: actor world position not initialized\n");
     return messiah_vector_operation(op,size,cache->local_variables,cache->global_variables,
-        scope->parameters,scope->parameter_count,NULL);
+        scope->parameters,scope->parameter_count,&cache->position);
 }
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
@@ -185,14 +187,15 @@ static int number(const char *text,size_t *out) {
 }
 int main(int argc,char **argv) {
     size_t ordinal,invocations=1;
-    int actor_mode=(argc==5 || argc==6 || argc==10) && !strcmp(argv[2],"--actor");
-    int has_animations=actor_mode && argc==10;
+    int actor_mode=(argc==5 || argc==6 || argc==10 || argc==11) && !strcmp(argv[2],"--actor");
+    int has_animations=actor_mode && (argc==10 || argc==11);
+    const char *spawn_file=actor_mode && argc==11?argv[10]:NULL;
     const char *animation_directory=has_animations?argv[6]:NULL;uint32_t seeds[3]={0};
     if (has_animations) for (unsigned i=0;i<3;++i) {
         size_t value;if (number(argv[7+i],&value) || value>UINT32_MAX) return 2;
         seeds[i]=(uint32_t)value;
     }
-    int has_counter=actor_mode && (argc==6 || argc==10);size_t counter_snapshot=0;
+    int has_counter=actor_mode && (argc==6 || argc==10 || argc==11);size_t counter_snapshot=0;
     if (has_counter && (number(argv[5],&counter_snapshot) || counter_snapshot>UINT32_MAX)) return 2;
     int32_t actor_id=0;
     if (actor_mode) {
@@ -204,7 +207,7 @@ int main(int argc,char **argv) {
     }
     if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
         (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
-        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32 [animation-directory seed0:u32 seed1:u32 seed2:u32]]\n",argv[0]); return 2;
+        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32 [animation-directory seed0:u32 seed1:u32 seed2:u32 [spawn-set.3dx]]]\n",argv[0]); return 2;
     }
     FILE *file=fopen(argv[1],"rb");
     if (!file) { perror("CMP open"); return 1; }
@@ -247,6 +250,18 @@ int main(int argc,char **argv) {
         if (!found) { fprintf(stderr,"Initial action missing: %u\n",actor.current_action);goto done; }
         if (has_animations) {
             if (animation_snapshot(&cache,animation_directory,seeds)) {fprintf(stderr,"Animation snapshot initialization failed\n");goto done;}
+            if (spawn_file) {
+                FILE *spawn_stream=fopen(spawn_file,"rb");uint8_t header[128];float point[3];
+                if (!spawn_stream) {fprintf(stderr,"Spawn set open failed\n");goto done;}
+                size_t n=fread(header,1,sizeof header,spawn_stream);fclose(spawn_stream);
+                if (messiah_3dx_spawn_point(header,n,point) ||
+                    messiah_actor_position_init(&cache.position,data+actor.definition.header_offset,
+                        size-actor.definition.header_offset,point)) {
+                    fprintf(stderr,"Spawn point absent or invalid\n");goto done;
+                }
+                fprintf(stderr,"Explicit spawn-set metadata: %s point=%g,%g,%g actor_position=%g,%g,%g (scene selection supplied; no world registration)\n",
+                    spawn_file,point[0],point[1],point[2],cache.position.positions[0][0],cache.position.positions[0][1],cache.position.positions[0][2]);
+            }
             calls.spawn_action=spawn_action;
         }
         fprintf(stderr,"Action state: current=%u AI=%u class=0x%08x\n",actor.current_action,actor.has_ai,actor.ai_class);

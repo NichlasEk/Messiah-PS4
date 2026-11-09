@@ -501,3 +501,41 @@ Bob's expected missing-position stop, host probe and PS4 archive builds pass.
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/vector.c native/src/actor.c native/src/cmp.c native/src/program.c -lm -o build/native-host/libvector.so
 .tools/vm-oracle/bin/python tools/check_vector.py media/extracted/app/MessiahD3D.exe build/native-host/libvector.so
 ```
+
+### Authentic 3DX startup metadata supplied to the actor probe
+
+Scene loading480fc6..481018 reads each set's128-byte3DX header. With scene
+record bytes20 and21 enabled,481091..4810c1 copies header+112/+116/+120 into
+shared startup position71530c/10/14 and records its scene entry715308. The X
+sentinel is **-1**, not zero (constant80da40). A runtime scene override at4f74d8
+can replace those scene flags; save/transition state can also replace the point.
+The scene inventory identifies S1R4.3dx as city1.scn's default marked start set.
+
+The InitActor negative-position branch45ed70..45eda8 passes71530c to4450e0.
+This explains why the CMP actor definition itself has no position. Startup,
+level selection and saved-state restoration are not fully implemented, so the
+host probe accepts an explicit set selection rather than guessing a scene:
+
+```sh
+build/script-probe/messiah_script_probe media/extracted/app/Messiah.cmp --actor 1439 1 3 media/extracted/app/pc 1 2 3 media/extracted/app/pc/3dxprj/S1R4.3dx
+```
+
+`messiah_3dx_spawn_point` reads this header metadata:0 for a finite point,1 for
+X=-1 without output changes,-1 for invalid/truncated/nonfinite input. It does
+not validate the entire mesh or choose a scene. The optional final probe path
+loads128 bytes and applies the verified actor position initializer. Existing
+CLI forms still leave position unknown. `check_spawn_point.py` compares all319
+local headers to original481091..4810d1 without hooks and inventories the eight
+SCN files' marked sets. All319 metadata copies match. Local report:
+`artifacts/spawn-point-oracle.json`.
+
+Bob now starts from(-570.757080078125,190.0872802734375,6310.77978515625), with
+constructor-adjusted Y225.0872802734375. His position and altitude vector copies
+both execute:23 operations complete, then query26(mask8192) at command33 fails
+because world collision state is absent. This counter3+explicit-placement run
+is a diagnostic scenario, not proof of the original game's boot sequence.
+Evidence: `artifacts/bob-with-spawn-point.log`, expected exit1. Native sanitizer
+tests cover sentinel/zero/truncation/nonfinite inputs, and sanitized probe runs
+cover real metadata, unknown position and missing file. Host and PS4 archive
+builds pass. World registration, active collision material and rendering remain
+separate next steps.

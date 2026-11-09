@@ -63,4 +63,9 @@ int messiah_3dx_collision_tree(const Messiah3dx *view,uint32_t ordinal,
  * Returns 0 or -1; failure leaves outputs unchanged. */
 int messiah_3dx_collision_local_sphere(const Messiah3dx *view,uint32_t mesh,
     const float world_center[3],float world_radius,float local_center[3],float *local_radius);
+/* Header metadata used by scene startup481091..4810c1. Caller chooses the
+ * active scene/set first. 0: finite point, 1: X=-1 sentinel (output unchanged),
+ * -1: truncated/nonfinite input. Does not validate full geometry or select a
+ * scene entry. A zero X is a valid position. */
+int messiah_3dx_spawn_point(const void *header,size_t size,float point[3]);
 #endif
