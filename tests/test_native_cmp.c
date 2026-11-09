@@ -426,6 +426,39 @@ static void actor_model_spec_boundaries(void) {
             assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-2);
             assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
             assert(messiah_world_player(selection)->player==two);
+            {
+                /* Resolve old player's scene, stage both real world queries,
+                 * then publish carry only after player selection succeeds. */
+                MessiahCollisionScene scenes[2]={{.owner=999},{.owner=y->scene}};
+                MessiahSceneMoveConfig config={.iterations=1};
+                MessiahCollisionWorkspace sw={0},ow={0};
+                MessiahWorldCollisionCarry carry=*messiah_world_collision_carry(selection);
+                MessiahWorldPlayer player_before=*messiah_world_player(selection);
+                int16_t runtime_id=x->actor.runtime_id;x->actor.runtime_id=0;
+                assert(messiah_world_camera_source_collision(selection,one,&locked_controls,0,
+                    scenes,2,5,&config,&sw,&ow)==-2);
+                assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
+                assert(!memcmp(&carry,messiah_world_collision_carry(selection),sizeof carry));
+                assert(!memcmp(&player_before,messiah_world_player(selection),sizeof player_before));
+                scenes[1].owner=998;
+                assert(messiah_world_camera_source_collision(selection,one,&locked_controls,10,
+                    scenes,2,5,&config,&sw,&ow)==-4);
+                assert(!memcmp(&carry,messiah_world_collision_carry(selection),sizeof carry));
+                scenes[1].owner=y->scene;
+                assert(!messiah_world_camera_source_collision(selection,one,&locked_controls,10,
+                    scenes,2,5,&config,&sw,&ow));
+                const MessiahWorldCollisionCarry *after=messiah_world_collision_carry(selection);
+                assert(after->scale==100 && after->fraction==1 && !after->contacts);
+                assert(after->start[1]==y->position.positions[0][1]+17);
+                assert(messiah_world_player(selection)->player==one);
+                assert(!memcmp(owned->update.desired_position,y->position.positions[4],12));
+                /* Ordinary locked camera never needs the collision registry. */
+                locked.player_header_flags=0;carry=*after;
+                assert(!messiah_world_camera_source_collision(selection,one,&locked_controls,10,
+                    NULL,0,0,NULL,NULL,NULL));
+                assert(!memcmp(&carry,after,sizeof carry));
+                x->actor.runtime_id=runtime_id;
+            }
             memcpy(y->orientation,old_orientation,sizeof old_orientation);
             assert(!messiah_world_player_select(selection,one,10));
             assert(!messiah_world_camera_restore(selection,&saved_camera));

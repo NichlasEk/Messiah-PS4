@@ -1731,6 +1731,32 @@ int main(int argc,char **argv) {
                 assert(flags==77 && !memcmp(prior,corrected,sizeof prior));
                 assert(!messiah_world_camera_clearance(registry,1,0,&camera_config,&a,&b,desired,0,1,corrected,&flags));
                 assert(!flags && !memcmp(corrected,desired,sizeof desired));
+                {
+                    MessiahCameraGroundSource ground={.player_height=17,.reference={9,10,11},
+                        .orientation={1,0,0,0,1,0,1,1,1}};
+                    memcpy(ground.camera_position,desired,12);memcpy(ground.player_position,desired,12);
+                    memcpy(ground.player_reference,desired,12);
+                    MessiahCameraGroundWorld service={.scenes=registry,.count=1,.selected=0,.scene_budget=3,
+                        .config=&camera_config,.scene_workspace=&a,.object_workspace=&b};
+                    MessiahCameraFollow follow;float angle=99;
+                    assert(!messiah_camera_ground_source(&ground,messiah_world_camera_ground_ray,&service,&follow,&angle));
+                    assert(service.last.contacts==1 && service.last.flags && service.last.sweep.normal[1]==1);
+                    /* Response advances start to one unit before the floor hit. */
+                    assert(fabsf(service.last.sweep.start[1]-3)<0.00001f && service.last.sweep.scale==100);
+                    assert(!memcmp(follow.position,desired,12) && !memcmp(follow.reference,ground.reference,12));
+                    assert(follow.target[1]==4 && angle==20 && follow.ground_clearance==0);
+                    ground.camera_position[0]=1000;
+                    assert(!messiah_camera_ground_source(&ground,messiah_world_camera_ground_ray,&service,&follow,&angle));
+                    assert(service.last.contacts==1 && fabsf(service.last.sweep.start[1]-3)<0.00001f); /* Actual second probe hits floor. */
+                    ground.player_position[0]=1000;
+                    assert(!messiah_camera_ground_source(&ground,messiah_world_camera_ground_ray,&service,&follow,&angle));
+                    assert(!service.last.flags && !service.last.contacts && follow.target[1]==-6);
+                    assert(service.last.sweep.normal[1]==1); /* Miss retains prior shared normal. */
+                    MessiahCollisionMove previous=service.last;float normal[3]={7,8,9};uint32_t bits=77;
+                    service.scene_budget=0;
+                    assert(messiah_world_camera_ground_ray(&service,desired,ground.reference,&bits,normal)==-2);
+                    assert(bits==77 && normal[0]==7 && !memcmp(&previous,&service.last,sizeof previous));
+                }
                 camera_config.mode=1;
                 const float obstacle_end[3]={1.2f,-10,3.2f},reference[3]={1.2f,67,3.2f},zero[3]={0};
                 float adjusted[3]={81,82,83};MessiahCollisionMove last={0};last.sweep.upper=.75f;

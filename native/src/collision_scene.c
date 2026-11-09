@@ -359,6 +359,20 @@ static int camera_clearance_ray(void *context,const float start[3],const float e
     if (status) return status;
     memcpy(response,move.position,sizeof move.position);*flags=move.flags;return 0;
 }
+int messiah_world_camera_ground_ray(void *opaque,const float start[3],const float end[3],
+    uint32_t *flags,float normal[3]) {
+    MessiahCameraGroundWorld *context=opaque;
+    if (!context || !context->config || context->config->mode || context->config->iterations!=1 ||
+        context->config->kind<0 || context->config->kind>1 || context->selected>=context->count ||
+        !start || !end || !flags || !normal) return -1;
+    MessiahCollisionMove next=context->last;
+    memcpy(next.sweep.start,start,sizeof next.sweep.start);memcpy(next.sweep.end,end,sizeof next.sweep.end);
+    next.sweep.radius=0;next.sweep.lower=0;next.flags=*flags;
+    int rc=messiah_world_move(context->scenes,context->count,context->selected,context->scene_budget,
+        context->config,context->scene_workspace,context->object_workspace,&next);
+    if (rc) return rc;
+    context->last=next;*flags=next.flags;memcpy(normal,next.sweep.normal,sizeof next.sweep.normal);return 0;
+}
 int messiah_world_camera_clearance(const MessiahCollisionScene *scenes,size_t count,
     size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,

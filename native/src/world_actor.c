@@ -484,6 +484,32 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     if (rc) return rc;
     w->camera=next;return 0;
 }
+int messiah_world_camera_source_collision(MessiahWorldActors *w,uint64_t actor,
+    const MessiahWorldCameraSourceControls *controls,size_t actor_budget,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace) {
+    if (!w || !controls) return -1;
+    if (controls->mode>=0 || !controls->fixed_smoothing || !controls->locked_source ||
+        !(controls->locked_source->player_header_flags&0x400000))
+        return messiah_world_camera_source(w,actor,controls,actor_budget);
+    MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
+    if (!player || !player->scene || (count && !scenes)) return -1;
+    if (count>scene_budget) return -2;
+    size_t selected=SIZE_MAX;
+    for (size_t i=0;i<count;++i) if (scenes[i].owner==player->scene) {selected=i;break;}
+    if (selected==SIZE_MAX) return -4;
+    MessiahCameraGroundWorld context={.scenes=scenes,.count=count,.selected=selected,
+        .scene_budget=scene_budget,.config=config,.scene_workspace=scene_workspace,.object_workspace=object_workspace};
+    carry_into(&w->collision,&context.last);
+    memcpy(context.last.sweep.start,w->collision.start,sizeof context.last.sweep.start);
+    context.last.contacts=w->collision.contacts;
+    MessiahWorldCameraSourceControls source=*controls;MessiahWorldLockedCamera locked=*controls->locked_source;
+    source.locked_source=&locked;locked.ground_ray=messiah_world_camera_ground_ray;locked.ground_context=&context;
+    int rc=messiah_world_camera_source(w,actor,&source,actor_budget);
+    if (rc) return rc;
+    carry_from(&w->collision,&context.last);return 0;
+}
 int messiah_world_camera_advance(MessiahWorldActors *w,
     const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
     const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,

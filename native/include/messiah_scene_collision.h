@@ -142,6 +142,18 @@ int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
     size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked);
+/* Transaction-local terrain-camera ray service. selected must identify the
+ * actual player's scene; last carries original sticky query state between rays.
+ * Each successful query updates last. To roll back a larger operation, stage
+ * this context and publish last only after that operation succeeds. */
+typedef struct {
+    const MessiahCollisionScene *scenes;size_t count,selected,scene_budget;
+    const MessiahSceneMoveConfig *config;
+    MessiahCollisionWorkspace *scene_workspace,*object_workspace;
+    MessiahCollisionMove last;
+} MessiahCameraGroundWorld;
+int messiah_world_camera_ground_ray(void *context,const float start[3],const float end[3],
+    uint32_t *flags,float normal[3]);
 /* Camera regular clearance through actual initial-pose all-scene collision.
  * kind0/1 from actual global5b1930,mode0,iterations1; budget applies per ray. Carries first
  * ray flags into second response. Output correction/flags atomic; scene scratch

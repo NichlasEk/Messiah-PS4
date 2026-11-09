@@ -4771,3 +4771,34 @@ Next provide real player-scene collision adapter with owned sticky fraction,
 normal, response marker, scale/start/contacts and transaction around source_finish.
 Then remaining pre-collision overrides/frame/particle/render work. No playable
 executable/PKG or physical-console gameplay proof. Original data remain local.
+
+
+### Terrain camera connected to player-scene collision
+
+Added messiah_world_camera_ground_ray, a transaction-local service running
+radius-zero, mode-zero, one-iteration world_move in the selected player scene.
+Carries fraction/normal/response marker and last query scale/start/contacts
+between probes. Outputs and context are preserved on query errors. Collision
+response advances the saved start to one unit before a floor contact; it is
+not the incoming ray origin. The new fixture initially assumed otherwise;
+corrected its expectation without changing the verified response algorithm.
+
+messiah_world_camera_source_collision resolves the OLD live player's scene
+owner, overrides the ground callback locally, and stages owned collision carry
+until source math and source_finish/player selection both succeed. Non-terrain
+sources delegate without accessing collision inputs. Registry lookup and each
+query have a scene budget; actor selection uses its separate actor budget.
+
+Native geometry tests exercise first-probe hit, second-probe hit, both misses,
+sticky normal and query-budget rollback against a transformed horizontal floor.
+World orchestration tests cover missing owner, failed finish after queries,
+unchanged camera/player/carry on error, successful publication of the second
+query carry and collision-free ordinary-source delegation. All eight host
+ASan/UBSan tests pass; PS4 static library builds. These are host fixture and
+cross-compilation checks, not physical PS4 gameplay or an original-executable
+comparison of the entire composed world operation.
+
+Next: remaining camera source overrides and frame orchestration, actor/particle
+activation, renderer/audio/input integration. Scene collision currently uses
+serialized initial poses/materials; dynamic pose/cache integration remains.
+No playable executable/PKG exists. Original assets remain local.

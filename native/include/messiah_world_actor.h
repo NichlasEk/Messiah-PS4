@@ -167,6 +167,16 @@ int messiah_world_camera_timeline_control(MessiahWorldActors *world,
     int32_t selector,int32_t mode,uint32_t value);
 int messiah_world_camera_pair(MessiahWorldActors *world,uint8_t type,float distance,float angle);
 int messiah_world_camera_clearance_set(MessiahWorldActors *world,float value);
+/* Source update with real terrain collision service. Resolves OLD player's
+ * scene token against registry owners; stages shared carry until source and
+ * finish succeed. Non-terrain paths delegate source without collision access.
+ * Actor budget separate from scene lookup/per-query budget. Scratch expendable.
+ * Initial serialized poses/materials only, as world_move; no dynamic cache. */
+int messiah_world_camera_source_collision(MessiahWorldActors *world,uint64_t actor,
+    const MessiahWorldCameraSourceControls *controls,size_t actor_budget,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace);
 int messiah_world_camera_source(MessiahWorldActors *world,uint64_t actor,
     const MessiahWorldCameraSourceControls *controls,size_t budget);
 
