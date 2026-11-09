@@ -2926,3 +2926,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next script/world service integration and remaining contact callbacks/cache/
   dynamic-platform semantics. Fullactor eligibility, startup state and scene
   activation remain pending. No PS4 executable, PKG or hardware gameplay proof.
+
+- Added world_actor_run_script in native/src/world_script.c: actual owned actor
+  variables/model, caller globals, live contact queries18/44/26 with no external
+  fallback. Other queries prefer actor core then explicit external service.
+  ActorFlag and ordinary Direction/State mutate actual actor; linked modes
+  delegate. External lookup/fault/print/camera/action/vector/AI/light/init
+  callbacks preserve original external.context and are installed only if present.
+  Callback must not remove current actor or replace its variable storage. Script
+  execution is deliberately nontransactional, matching existing VM writes.
+- Native tests cover query assignment, missing-contact failure without fallback,
+  external query and camera context, missing camera service, actor flag mutation
+  and nested CallSub lookup/flag mutation (two completed operations). All7host
+  sanitizer tests and OpenOrbis static library build PASS.
+- Motion probe runs three synthetic contact query assignments through this binding
+  after each level diagnostic. check_world_motion.py requires exactly one script
+  report with3operations per level. All8levels/960steps/24script operations PASS;
+  artifacts/world-motion-script-bindings.json. Original Bob scripts are NOT
+  executed by this diagnostic. Next integrate original actor programs and their
+  explicit AI/action/world services; no original scheduler or PS4 executable yet.

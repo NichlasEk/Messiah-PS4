@@ -165,4 +165,13 @@ of the original scheduler, scripts, dynamic platforms or PS4 gameplay.
 The diagnostic movement sequence also publishes actor contact data before
 advancing history. Queries18/44/26 now read computed contact angles and the
 primary ground material snapshot. Angle/normal/history publication matches8192
-complete original-code cases; this does not yet execute the actor scripts.
+complete original-code cases. The diagnostic now runs three synthetic contact
+query assignments through the script VM for each level; original actor scripts
+are not yet part of this movement sequence.
+
+`messiah_world_actor_run_script` binds the VM to owned actor variables, the live
+actor model and contact queries. Actor flags, direction and state update that
+actor; external engine services and nested subroutine lookup retain their own
+context. Missing contact data fails without falling back to an external snapshot.
+Script failures can follow earlier writes; this API does not roll back a script
+or supply scheduling, action transitions or AI services.

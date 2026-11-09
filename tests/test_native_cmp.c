@@ -8,6 +8,19 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct { unsigned queries;float clearance;const MessiahCmpProgram *callee;unsigned lookups; } ScriptExternal;
+static int world_script_query(void *context,int16_t id,int32_t mask,int32_t *out) {
+    ScriptExternal *external=context;(void)mask;++external->queries;
+    if (id!=28) return -1;
+    *out=77;return 0;
+}
+static const MessiahCmpProgram *world_script_lookup(void *context,uint16_t id) {
+    ScriptExternal *external=context;++external->lookups;
+    return id==7?external->callee:NULL;
+}
+static int world_script_clearance(void *context,float value) {
+    ScriptExternal *external=context;external->clearance=value;return 0;
+}
 typedef struct { size_t scene;float start[3],end[3];int fail,hit; } SightRay;
 static int sight_ray(void *context,size_t scene,int32_t kind,const float start[3],const float end[3],int *hit) {
     SightRay *r=context;assert(kind==1);r->scene=scene;memcpy(r->start,start,12);memcpy(r->end,end,12);
@@ -416,6 +429,44 @@ static void actor_model_spec_boundaries(void) {
         assert(a->contact.queries.angle==old.queries.angle && a->contact.queries.face_angle==old.queries.face_angle);
         assert(!memcmp(a->contact.normal,old.normal,sizeof old.normal));
         value=123;assert(messiah_world_actor_collision_query(world,first,999,-1,&value)==-1 && value==123);
+    }
+    {
+        uint8_t bytes[136]={0},records[32],global_data[8]={0};
+        bytes[56]=1;bytes[75]=255;bytes[88]=1;
+        bytes[104]=17;bytes[105]=0x10;bytes[114]=9;
+        float query_id=18;memcpy(bytes+108,&query_id,4);global_data[2]=1;
+        MessiahActorVariables globals={global_data,8,1,8};
+        MessiahCommandLinks link;MessiahCmpCommand command;MessiahCmpSpan operation;
+        MessiahCmpProgram program={records,&link,&command,&operation,1,1,0,0,{0,0}};
+        assert(!messiah_cmp_load_program(bytes,sizeof bytes,0,&program));
+        ScriptExternal context={0};MessiahScriptCalls calls={.context=&context,.max_call_depth=4,
+            .query=world_script_query,.camera_ground_clearance=world_script_clearance};
+        MessiahScalarRun report;size_t budget=100;float result;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);
+        assert(result==(float)a->contact.queries.angle && report.operations==1 && !context.queries);
+        query_id=28;memcpy(bytes+108,&query_id,4);budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==77 && context.queries==1);
+        query_id=18;memcpy(bytes+108,&query_id,4);a->contact.queries.valid=0;budget=100;
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1);
+        assert(context.queries==1);memcpy(&result,global_data+4,4);assert(result==77);
+        memset(bytes+104,0,32);bytes[104]=50;bytes[106]=36;bytes[109]=0x80;budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));
+        assert(a->actor.actor_flags&0x8000);
+        memset(bytes+104,0,32);bytes[104]=38;bytes[108]=9;budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        assert(context.clearance==9);
+        budget=100;assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report)==-1);
+        assert(report.failure==2 && report.operations==0);
+        uint8_t nested_data[168]={0};memcpy(nested_data,bytes,sizeof bytes);
+        memset(nested_data+104,0,32);nested_data[104]=32;nested_data[108]=7;
+        nested_data[136]=50;nested_data[138]=36;nested_data[141]=0x40;
+        MessiahCmpSpan sub_operation={136,32};MessiahCmpProgram subprogram=program;
+        subprogram.operations=&sub_operation;context.callee=&subprogram;calls.lookup=world_script_lookup;
+        budget=100;
+        assert(!messiah_world_actor_run_script(world,first,nested_data,sizeof nested_data,&program,&globals,&calls,&budget,&report));
+        assert(context.lookups==1 && report.operations==2 && (a->actor.actor_flags&0x4000));
     }
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;

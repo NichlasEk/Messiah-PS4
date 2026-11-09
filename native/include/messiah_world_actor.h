@@ -5,6 +5,7 @@
 #include "messiah_action_animation.h"
 #include "messiah_pose.h"
 #include "messiah_scene_collision.h"
+#include "messiah_runtime.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
 typedef struct {
@@ -147,5 +148,20 @@ int messiah_world_actor_finish_motion(MessiahWorldActors *world,uint64_t handle)
 int messiah_world_actor_publish_contact(MessiahWorldActors *world,uint64_t handle);
 int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handle,
     int16_t query,int32_t mask,int32_t *value);
+/* Execute a caller-loaded program against this actor's owned locals/model,
+ * supplied mutable globals and live actor/contact queries. Unknown queries and
+ * other engine services delegate to external with its ORIGINAL context; missing
+ * services fail. Linked Direction42..44/State44 also need external services.
+ * Contact18/44/26 never fall back to stale external snapshots. ActorFlag and
+ * unlinked Direction/State mutate this actor directly. CallSub inherits the same
+ * binding and instruction budget. External callbacks must not remove this
+ * actor or replace owned storage. Program/CMP/globals must remain alive.
+ * Like the underlying VM, failure may follow committed earlier script writes;
+ * this is not a transaction or complete tick. No counters/physics/activation.
+ * Caller selects the actual program and supplies all needed world services. */
+int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+    MessiahActorVariables *globals,const MessiahScriptCalls *external,
+    size_t *budget,MessiahScalarRun *report);
 size_t messiah_world_actor_count(const MessiahWorldActors *world);
 #endif

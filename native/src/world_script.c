@@ -1,0 +1,101 @@
+#include "messiah_world_actor.h"
+typedef struct {
+    MessiahWorldActors *world;
+    uint64_t handle;
+    const MessiahScriptCalls *external;
+} WorldScript;
+static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
+    WorldScript *c=context;
+    if (id==18 || id==44 || id==26)
+        return messiah_world_actor_collision_query(c->world,c->handle,id,mask,value);
+    MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a) return -1;
+    if (!messiah_actor_query(&a->actor,id,mask,value)) return 0;
+    return c->external && c->external->query?
+        c->external->query(c->external->context,id,mask,value):-1;
+}
+static int actor_flag(void *context,uint16_t mode,uint32_t mask) {
+    WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    return a?messiah_actor_flag(&a->actor,mode,mask):-1;
+}
+static int direction(void *context,uint16_t mode,uint32_t mask) {
+    WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a) return -1;
+    if (mode>=42 && mode<=44) return c->external && c->external->direction?
+        c->external->direction(c->external->context,mode,mask):-1;
+    return messiah_actor_direction(&a->actor,NULL,mode,mask);
+}
+static int state(void *context,uint16_t mode,uint32_t mask,uint32_t replacement) {
+    WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a) return -1;
+    if (mode==44) return c->external && c->external->state?
+        c->external->state(c->external->context,mode,mask,replacement):-1;
+    return messiah_actor_state(&a->actor,NULL,mode,mask,replacement);
+}
+static const MessiahCmpProgram * forward_lookup(void *context,uint16_t id) {
+    WorldScript *c=context;
+    return c->external->lookup(c->external->context,id);
+}
+static void forward_fault(void *context,uint16_t id,const MessiahScalarRun *report) {
+    WorldScript *c=context;
+    c->external->fault(c->external->context,id,report);
+}
+static int forward_print(void *context,const MessiahScriptPrint *output) {
+    WorldScript *c=context;
+    return c->external->print(c->external->context,output);
+}
+static int forward_camera_ground_clearance(void *context,float value) {
+    WorldScript *c=context;
+    return c->external->camera_ground_clearance(c->external->context,value);
+}
+static int forward_camera_pair(void *context,uint8_t type,float distance,float angle) {
+    WorldScript *c=context;
+    return c->external->camera_pair(c->external->context,type,distance,angle);
+}
+static int forward_spawn_action(void *context,uint32_t id) {
+    WorldScript *c=context;
+    return c->external->spawn_action(c->external->context,id);
+}
+static int forward_vector_operation(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;
+    return c->external->vector_operation(c->external->context,op,size,scope);
+}
+static int forward_ai_update(void *context) {
+    WorldScript *c=context;
+    return c->external->ai_update(c->external->context);
+}
+static int forward_light_operation(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;
+    return c->external->light_operation(c->external->context,op,size,scope);
+}
+static int forward_init_actor(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;
+    return c->external->init_actor(c->external->context,op,size,scope);
+}
+int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+    MessiahActorVariables *globals,const MessiahScriptCalls *external,
+    size_t *budget,MessiahScalarRun *report) {
+    MessiahWorldActor *a=messiah_world_actor_get(world,handle);
+    if (!a || (globals && (globals->size>globals->capacity || globals->count>globals->size/8 ||
+        (globals->size && !globals->data)))) return -1;
+    WorldScript context={world,handle,external};
+    MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
+        .query=query,.actor_flag=actor_flag,.direction=direction,.state=state};
+    if (external) {
+        calls.suppress_print=external->suppress_print;
+        if (external->lookup) calls.lookup=forward_lookup;
+        if (external->fault) calls.fault=forward_fault;
+        if (external->print) calls.print=forward_print;
+        if (external->camera_ground_clearance) calls.camera_ground_clearance=forward_camera_ground_clearance;
+        if (external->camera_pair) calls.camera_pair=forward_camera_pair;
+        if (external->spawn_action) calls.spawn_action=forward_spawn_action;
+        if (external->vector_operation) calls.vector_operation=forward_vector_operation;
+        if (external->ai_update) calls.ai_update=forward_ai_update;
+        if (external->light_operation) calls.light_operation=forward_light_operation;
+        if (external->init_actor) calls.init_actor=forward_init_actor;
+    }
+    MessiahMutableScalarScope scope={a->actor.variables.data,globals?globals->data:NULL,NULL,
+        a->actor.variables.count,globals?globals->count:0,0};
+    return messiah_run_script_calls(data,size,program,&scope,&a->actor.model,&calls,budget,report);
+}
