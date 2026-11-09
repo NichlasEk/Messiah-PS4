@@ -1182,6 +1182,40 @@ static int particle_image_test_load(void *context,const uint8_t *cmp,size_t size
     assert(!messiah_pik_image_create(data,sizeof data,palette,512,4096,out));
     return state->fail;
 }
+static void particle_script_cache_identity(void) {
+    uint8_t cmp[72+2*48]={0};cmp[20]=2;
+    for (unsigned i=0;i<2;++i) {
+        size_t d=44+i*48;cmp[d+6]=(uint8_t)(7+i);cmp[d+14]=1;
+        cmp[d+28+2]=2;cmp[d+36]=(uint8_t)(70+i);
+    }
+    MessiahParticleScriptCache *cache=NULL,*small=NULL;
+    assert(!messiah_particle_script_cache_create(cmp,sizeof cmp,2,4096,&cache));
+    assert(!messiah_particle_script_cache_create(cmp,sizeof cmp,1,4096,&small));
+    MessiahParticleScriptResource *r=NULL,*again=NULL,*second=NULL;
+    assert(!messiah_particle_script_cache_get(cache,7,&r));
+    MessiahParticleScriptState *a=NULL,*b=NULL,*other=NULL;
+    assert(!messiah_particle_script_state_create(r,&a));
+    uint8_t *v,*shared,*separate;
+    assert(!messiah_particle_script_vector(a,0,&v));v[0]=99;
+    assert(!messiah_particle_script_cache_get(cache,8,&second) && second!=r);
+    assert(!messiah_particle_script_cache_get(cache,7,&again) && again==r);
+    assert(!messiah_particle_script_state_create(again,&b));
+    assert(!messiah_particle_script_state_create(second,&other));
+    assert(!messiah_particle_script_vector(b,0,&shared) && shared==v && shared[0]==99);
+    assert(!messiah_particle_script_vector(other,0,&separate) && separate!=v && separate[0]==71);
+    again=r;
+    assert(messiah_particle_script_cache_get(cache,-1,&again)==1 && again==r);
+    assert(messiah_particle_script_cache_get(cache,65543,&again)==-1 && again==r);
+    assert(!messiah_particle_script_cache_get(small,7,&again));
+    MessiahParticleScriptResource *saved=again;
+    assert(messiah_particle_script_cache_get(small,8,&again)==-2 && again==saved);
+    messiah_particle_script_cache_destroy(small);
+    messiah_particle_script_cache_destroy(cache);memset(cmp,0,sizeof cmp);
+    messiah_particle_script_state_destroy(a);
+    assert(!messiah_particle_script_vector(b,0,&shared) && shared[0]==99);
+    assert(!messiah_particle_script_vector(other,0,&separate) && separate[0]==71);
+    messiah_particle_script_state_destroy(b);messiah_particle_script_state_destroy(other);
+}
 static void particle_vector_vm(void) {
     uint8_t cmp[72+28+24+24]={0};cmp[20]=1;cmp[50]=7;cmp[58]=3;
     cmp[74]=1;cmp[82]=2;cmp[90]=5;
@@ -1297,6 +1331,7 @@ static void particle_cache_lifetime(void) {
     messiah_particle_list_destroy(list);
 }
 int main(int argc,char **argv) {
+    particle_script_cache_identity();
     particle_vector_vm();
     particle_script_sharing();
     particle_cache_lifetime();

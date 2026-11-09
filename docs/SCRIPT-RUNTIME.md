@@ -3428,3 +3428,37 @@ and actual visibility services, and this complete post-copy pipeline in native
 constructor/world/type29. Mutable template caches matter when alternating script
 overrides: preserve source metadata changes rather than copying pristine CMP
 for every spawn. PS4 executable/PKG and physical gameplay remain incomplete.
+
+
+### Persistent particle script-resource identity
+
+Added MessiahParticleScriptCache bound to one immutable CMP. Each signed actor
+ID resolves to the first matching descriptor and owns one shared script resource.
+Repeated lookups reuse that exact resource, including mutable vector payloads;
+changing override A->B->A therefore preserves A's shared vector values. Separate
+IDs keep separate resources even if initial data match. Output resources are
+borrowed; particle states retain them independently and survive cache destruction.
+No compiled program ownership/scheduling is added by this cache.
+
+Capacity bounds entries; a separate per-resource budget bounds initial variable
+storage. Invalid/out-of-range ID and disabled-1 are handled before lookup; cache
+hits allocate nothing. Full cache returns-2 before loading another resource;
+failed creation leaves cache/output unchanged. No eviction. Source CMP must
+remain immutable/alive until cache destruction, while copied resource bytes and
+existing states no longer depend on CMP. Like image cache, non-reentrant single-
+threaded runtime ownership is the intended use.
+
+ASan/UBSan regression checks A->B->A identity, shared mutation across later
+states, independent B vectors, disabled/out-of-range requests, full-cache output
+preservation and surviving states after cache/CMP destruction. All8 host tests
+and PS4 static archive pass. Original override audit now obtains all267 native
+resources through this cache (two lookups each, same identity), creates534
+states and retains exact2855 descriptor/171 vector comparison with original.
+Includes162 zero-variable definitions. PASS local report:
+artifacts/particle-script-cache-oracle.json.
+
+Next compose mutable particle-template bindings and constructor ordering with
+image/script caches and the existing post-copy pipeline. Resource identity is
+now available across separate spawn requests; full type29/world activation,
+actual visibility integration, update/render and PS4 executable/PKG/physical
+verification remain incomplete.

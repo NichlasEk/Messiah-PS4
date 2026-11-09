@@ -424,3 +424,41 @@ int messiah_particle_init_identity(uint8_t *record,size_t size,
     putword(record+0x102,identity->group);record[0x100]=0;
     put32(record,identity->scene);return 0;
 }
+
+typedef struct { int16_t actor_id;MessiahParticleScriptResource *resource; } ParticleScriptEntry;
+struct MessiahParticleScriptCache {
+    const uint8_t *cmp;
+    size_t size,count,capacity,resource_budget;
+    ParticleScriptEntry entries[];
+};
+int messiah_particle_script_cache_create(const uint8_t *cmp,size_t size,
+    size_t capacity,size_t resource_budget,MessiahParticleScriptCache **out) {
+    MessiahCmpStats stats;
+    if (!out || !capacity ||
+        capacity>(SIZE_MAX-sizeof(MessiahParticleScriptCache))/sizeof(ParticleScriptEntry) ||
+        messiah_cmp_scan(cmp,size,&stats,NULL,NULL)) return -1;
+    MessiahParticleScriptCache *cache=calloc(1,sizeof *cache+capacity*sizeof(ParticleScriptEntry));
+    if (!cache) return -3;
+    cache->cmp=cmp;cache->size=size;cache->capacity=capacity;cache->resource_budget=resource_budget;
+    *out=cache;return 0;
+}
+void messiah_particle_script_cache_destroy(MessiahParticleScriptCache *cache) {
+    if (!cache) return;
+    for (size_t i=0;i<cache->count;++i) messiah_particle_script_resource_release(cache->entries[i].resource);
+    free(cache);
+}
+int messiah_particle_script_cache_get(MessiahParticleScriptCache *cache,int32_t actor_id,
+    MessiahParticleScriptResource **out) {
+    if (!cache || !out) return -1;
+    if (actor_id==-1) return 1;
+    if (actor_id<INT16_MIN || actor_id>INT16_MAX) return -1;
+    for (size_t i=0;i<cache->count;++i) {
+        if (cache->entries[i].actor_id==actor_id) { *out=cache->entries[i].resource;return 0; }
+    }
+    if (cache->count==cache->capacity) return -2;
+    MessiahParticleScriptResource *resource=NULL;
+    int result=messiah_particle_script_resource_create(cache->cmp,cache->size,actor_id,cache->resource_budget,&resource);
+    if (result) return result;
+    cache->entries[cache->count++]=(ParticleScriptEntry){(int16_t)actor_id,resource};
+    *out=resource;return 0;
+}

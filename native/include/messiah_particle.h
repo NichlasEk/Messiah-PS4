@@ -111,6 +111,19 @@ int messiah_particle_script_table(MessiahParticleScriptState *state,
  * across states. Invalid type/index/offset preserves output. */
 int messiah_particle_script_vector(MessiahParticleScriptState *state,size_t index,
     uint8_t **vector);
+/* Shared script resource identity within one immutable CMP. The cache owns
+ * one reference per signed actor ID, using the first matching descriptor.
+ * Source CMP is borrowed until cache destruction; retained states survive it.
+ * Capacity bounds entries; resource_budget bounds each owned resource. */
+typedef struct MessiahParticleScriptCache MessiahParticleScriptCache;
+int messiah_particle_script_cache_create(const uint8_t *cmp,size_t size,
+    size_t capacity,size_t resource_budget,MessiahParticleScriptCache **out);
+void messiah_particle_script_cache_destroy(MessiahParticleScriptCache *cache);
+/* Borrow cached resource; create a state before destroying cache to retain it.
+ * 0 success,1 disabled,-1 invalid/missing,-2 capacity/budget,-3 allocation.
+ * No eviction; failure leaves output/cache unchanged. */
+int messiah_particle_script_cache_get(MessiahParticleScriptCache *cache,int32_t actor_id,
+    MessiahParticleScriptResource **out);
 /* One cache per immutable CMP lifetime. Entries key by resolved header, so
  * templates sharing that header share one decoded image. Single-threaded;
  * loader must not reenter/destroy this cache. CMP and context outlive cache. */

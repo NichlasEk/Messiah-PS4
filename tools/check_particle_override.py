@@ -36,7 +36,12 @@ def check(exe,cmp_path,library):
     lib.messiah_particle_script_state_destroy.argtypes=[c.c_void_p]
     lib.messiah_particle_script_table.argtypes=[c.c_void_p,c.POINTER(c.c_void_p),c.POINTER(c.c_size_t),c.POINTER(c.c_size_t)]
     lib.messiah_particle_script_vector.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(c.c_void_p)]
+    lib.messiah_particle_script_cache_create.argtypes=[c.c_void_p,c.c_size_t,c.c_size_t,c.c_size_t,c.POINTER(c.c_void_p)]
+    lib.messiah_particle_script_cache_get.argtypes=[c.c_void_p,c.c_int32,c.POINTER(c.c_void_p)]
+    lib.messiah_particle_script_cache_destroy.argtypes=[c.c_void_p]
     cmp_buffer=c.create_string_buffer(data)
+    cache=c.c_void_p()
+    assert not lib.messiah_particle_script_cache_create(cmp_buffer,len(data),layout['header'][5],1024*1024,c.byref(cache))
     cases=variables=vectors=0;zero=0
     for ordinal in range(layout['header'][5]):
         record=bytearray(data[offset:offset+28]);actor_id=struct.unpack_from('<h',record,6)[0];count=struct.unpack_from('<H',record,14)[0]
@@ -70,9 +75,10 @@ def check(exe,cmp_path,library):
         assert bytes(u.mem_read(source,len(local)))==bytes(local)
         resource=c.c_void_p();states=[c.c_void_p(),c.c_void_p()]
         try:
-            assert not lib.messiah_particle_script_resource_create(cmp_buffer,len(data),actor_id,1024*1024,c.byref(resource))
+            assert not lib.messiah_particle_script_cache_get(cache,actor_id,c.byref(resource))
+            repeated=c.c_void_p()
+            assert not lib.messiah_particle_script_cache_get(cache,actor_id,c.byref(repeated)) and repeated.value==resource.value
             for state in states:assert not lib.messiah_particle_script_state_create(resource,c.byref(state))
-            lib.messiah_particle_script_resource_release(resource);resource=c.c_void_p()
             pointers=[]
             for state in states:
                 pointer=c.c_void_p();native_count=c.c_size_t();native_ordinal=c.c_size_t()
@@ -95,8 +101,8 @@ def check(exe,cmp_path,library):
                 assert a.value==b.value and c.string_at(a,12)==bytes(u.mem_read(original_address,12))
         finally:
             for state in states:lib.messiah_particle_script_state_destroy(state)
-            lib.messiah_particle_script_resource_release(resource)
         cases+=1;variables+=count;zero+=count==0
-    return dict(result='PASS',native_owned_states=cases*2,actors=cases,descriptors=variables,shared_vector_pointers=vectors,zero_variable_actors=zero,scope='Original43b0c5..43b210 with real440650 and actual CMP descriptors. Allocator substituted; program pointer explicit opaque identity. Only descriptor table copied; vector payloads remain shared with template source. No particle script execution.')
+    lib.messiah_particle_script_cache_destroy(cache)
+    return dict(result='PASS',cached_script_resources=cases,native_owned_states=cases*2,actors=cases,descriptors=variables,shared_vector_pointers=vectors,zero_variable_actors=zero,scope='Original43b0c5..43b210 with real440650 and actual CMP descriptors. Allocator substituted; program pointer explicit opaque identity. Only descriptor table copied; vector payloads remain shared with template source. No particle script execution.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('cmp',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.cmp,a.library),indent=2))
