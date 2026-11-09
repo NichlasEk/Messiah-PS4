@@ -969,3 +969,23 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   serializedoffset4853571,23operations. SourceDefines.h confirms208AIupdateAIvars
   andBobGen.hxx invokesit beforeAIcheckfortarget. artifacts/bob-action-history.log.
   Next implementAIstate/init+update208 (notemptycallback), oractualtick/rendering.
+
+- Traced Call208: dispatch451620 table80aae0[208]=>457ad0 calls4b9850.
+  Update computes signed health/headerhealth*100 intoAI+a8 usingx87/intbits,
+  ifAI+178 enabled calls4b8530(grouphealth) and4b8660(group/worldstatistics),
+  handles target/groupdistance; thenAI+6c*=float0.949999988079071, increments
+  +0c/+14, copies+04=>+08, clears+164 unlessclass+160bit80000000.
+  Cannot skip group branch: constructor4b82f0 sets+178=1, allocateszero64group.
+- Added ai.c/h MessiahAIState ownedrecord444+group64+valid. Nativeinit copies
+  alloriginalheaderfields, modes14/14, explicitserialarg, no global effects.
+  +17apointer normalizedzero, inlinegroupowned; no pointer dereferenceallowed.
+  Returns1noAI(type&18==0),-1invalid, bothatomic. CMakewired, cmp test covers
+  noAI/invalidatomic + signedbyte/wordfields/groupclear. ProbeownsAI snapshot
+  serial0explicit; noABIchanges toActorInstanceorScriptCalls.
+- check_ai_init.py original442b74..442c55+4b82f0 onlygroupallocatorhooked,
+  fullrecordsnormalized+group+serialincrementcompare2133cases85realheadersPASS.
+  artifacts/ai-init-oracle.json. SevenASan/UBSantests+PS4archivePASS.
+  SanitizedBoblog artifacts/bob-ai-init.log still208command45operation58.
+- Next implement4b9850 with group/world relationships; 4b8530 averageshealth
+  throughAI+182linkedactors;4b8660 invokes4b8590 and worldlist5d25b4, notno-op.
+  Originalgroup fields initiallyzero. Keep realtarget/world referencesowned.

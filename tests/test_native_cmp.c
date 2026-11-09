@@ -1,5 +1,6 @@
 #include "messiah_cmp.h"
 #include "messiah_actor.h"
+#include "messiah_ai.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,6 +88,20 @@ static void test_global_variables(void) {
     assert(!memcmp(data,saved,sizeof data));
 }
 int main(int argc,char **argv) {
+    {
+        uint8_t h[542]={0};MessiahAIState ai,before;
+        memset(&ai,0xa5,sizeof ai);before=ai;
+        assert(messiah_ai_init(h,sizeof h,7,&ai)==1 && !memcmp(&ai,&before,sizeof ai));
+        h[8]=8;h[0xff]=255;h[0x1a]=255;h[0x100]=0x34;h[0x101]=0x12;
+        assert(!messiah_ai_init(h,sizeof h,7,&ai));
+        assert(ai.valid==1 && ai.record[0]==7 && ai.record[4]==14 && ai.record[8]==14);
+        assert(ai.record[0x98]==255 && ai.record[0x9b]==255 && ai.record[0x178]==1);
+        assert(ai.record[0xb4]==0x34 && ai.record[0xb5]==0x12);
+        for (unsigned i=0;i<64;++i) assert(!ai.group[i]);
+        before=ai;
+        assert(messiah_ai_init(h,541,8,&ai)==-1 && !memcmp(&ai,&before,sizeof ai));
+    }
+
     test_global_variables();
     test_position();
     {

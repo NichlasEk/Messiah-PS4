@@ -565,3 +565,21 @@ Local log: `artifacts/bob-initial-ground.log`. Seven sanitizer tests pass; the
 probe's ground/legacy/invalid-flags/missing-file paths were also checked under
 sanitizers. Actor core comparison passes 2213 original-code cases, including
 165 real headers (`artifacts/actor-core-ground-oracle.json`).
+
+### Owned AI constructor state
+
+`messiah_ai_init` creates the original 444-byte AI record and its owned 64-byte
+initial group, copying header-defined fields without importing original pointers.
+The inline group replaces original record+0x17a; that pointer slot remains zero
+and must never be interpreted as a host address. Initial mode and previous mode
+are both 14; group-enabled byte +0x178 is one. Header type must have bits 0x18.
+The caller supplies a world serial; this function does not alter a global ID
+counter. Invalid/no-AI inputs preserve output. This is constructor state only.
+
+`tools/check_ai_init.py` compares all record bytes and the zeroed group against
+original 442b74..442c55, executing 4b82f0 with only its allocation replaced by an
+owned buffer. It normalizes the group pointer and checks the original serial
+increment separately. All 2133 cases pass, including 85 real AI-bearing headers.
+Local report: artifacts/ai-init-oracle.json. Native sanitizer tests and PS4 static
+archive build pass. The isolated actor probe initializes this state with explicit
+serial zero; it still stops at unimplemented AIupdateAIvars (208).

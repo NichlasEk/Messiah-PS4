@@ -1,6 +1,7 @@
 /* Host-only bounded scalar script probe. Does not launch the original engine. */
 #include "messiah_runtime.h"
 #include "messiah_actor.h"
+#include "messiah_ai.h"
 #include "messiah_camera.h"
 #include "messiah_game.h"
 #include "messiah_vector.h"
@@ -28,6 +29,7 @@ typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahA
     MessiahActorVariables *local_variables,*global_variables;
     MessiahActorPosition position;
     MessiahCollisionState collision;
+    MessiahAIState ai;
 } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
@@ -289,6 +291,10 @@ int main(int argc,char **argv) {
         if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
         ordinal=actor.definition.program_ordinal;
         cache.actor=&actor;cache.game=&game;cache.camera=&camera;cache.camera_controls=&camera_controls;
+        if (actor.has_ai) {
+            if (messiah_ai_init(data+actor.definition.header_offset,size-actor.definition.header_offset,0,&cache.ai)) goto done;
+            fprintf(stderr,"AI constructor snapshot initialized: serial=0 (isolated probe), owned group; no world registry or AI update yet\n");
+        }
         int indexed=messiah_cmp_actions(data,size,NULL,0,&cache.action_count);
         if (indexed!=0 && indexed!=-2) goto done;
         if (cache.action_count>SIZE_MAX/sizeof(*cache.actions)) goto done;
