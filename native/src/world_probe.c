@@ -170,6 +170,13 @@ static int script_target_check(void *context,const MessiahScriptTargetCheck *req
         messiah_world_ai(c->world)->queue.count);
     return result;
 }
+static int script_aim(void *context,int32_t mask,float unused) {
+    ScriptServices *c=context;(void)unused;
+    if (messiah_world_actor_count(c->world)!=1) return -1;
+    int result=messiah_world_actor_aim(c->world,c->handle,0,mask,20);
+    fprintf(stderr,"world_aim status=%d mask=%d; explicit single-actor topology, no target\n",result,mask);
+    return result;
+}
 static int script_update_ai(void *context) {
     ScriptServices *c=context;
     /* This probe has one prepared actor, not a claim of full scene population. */
@@ -289,7 +296,7 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     if (messiah_world_ai(world)->ready && messiah_world_actor_reserve_ai_timers(world,handle,32,4096)) goto done;
     MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
         .check_triggers=script_check_triggers,.interact=script_interact,
-        .nearby=script_nearby,.ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
+        .aim=script_aim,.nearby=script_nearby,.ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
         .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
         .camera_pair=script_camera_pair};
     MessiahScalarRun report={0};size_t budget=1000000;

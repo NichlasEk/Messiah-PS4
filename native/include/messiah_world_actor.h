@@ -52,6 +52,7 @@ typedef struct {
     float body_offset_xz[2],trigger_normal[3];
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
     uint64_t nearby_selected; /* original23c, zero absent */
+    MessiahAIAim aim; /* original248 position and254 angle, allocation zero */
     MessiahAIState ai;
     MessiahWorldAIContact ai_contacts[20];size_t ai_contact_count;
     uint16_t ai_object_range;uint8_t ai_category,ai_sight_bone;
@@ -196,6 +197,10 @@ typedef struct { uint64_t handle;size_t attached_next,group_next; } MessiahWorld
 int messiah_world_actor_update_ai(MessiahWorldActors *world,uint64_t handle,
     const MessiahWorldAILink *links,size_t count,size_t target,size_t group_target,
     size_t budget,size_t memory_limit);
+/* Call9 helper over live owned AI contacts; target is explicit AI+1c handle,
+ * zero absent. Uses AI+38 for a present target; no acquisition is implied. */
+int messiah_world_actor_aim(MessiahWorldActors *world,uint64_t handle,
+    uint64_t target,int32_t mask,size_t budget);
 /* Positive SpawnAction with owned cached resources retained for blend references.
  * Uses the same immutable CMP/archive as preparation; limit bounds total cached
  * resource storage when allocating a new entry. Errors preserve actor/RNG. No-op requests need no resources.

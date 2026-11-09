@@ -1999,3 +1999,46 @@ at CMP6462482. Both expected exit1; logs world-original-level-index-{0,20}.log.
 Next investigate original Call9 and its actual operands/state ownership. Full
 interaction effects, actor population, object playback, scheduler and PS4
 executable/package/hardware gameplay remain unfinished.
+
+
+### Call9 AI aim and query95
+
+Call9 dispatch451a30..451b1e resolves signed words8/10 using scalar selectors1/2,
+converts first via original double/exponent/masked-shift integer conversion and
+passes second as float. Both must resolve, although helper44cc60 never reads its
+second argument. Actual Bob operation at6372554 has flags0,mask152,second10000.
+Native VM callback preserves this evaluation contract; missing service fails.
+
+Implemented full44cc60 helper: clear actor254 angle first; without AI retain248
+position. With AI+1c target copy target18 position and AI+38 angle, bypassing type
+mask and contacts. Otherwise walk ordered AI contacts (BC entries, countB8), skip
+null/nonoverlapping actor18d type, and copy each matching position; LAST match
+wins. Compute float-stored XZ delta(observer-target) and facing(matrix80,-98),
+normalize facing only if abs(matrix8c)>double0.01, always normalize delta, then
+original44df80 supplemental angle. Reuses already verified collision math.
+Finite-math validation/budget errors are atomic in native helper, unlike original
+unchecked partial writes; target position/angle copies preserve raw float bits.
+
+World actor owns aim248/254 (allocation zero), adapter resolves live contact
+handles and explicit AI+1c target handle, uses live AI+38. No invented target
+acquisition or population. Diagnostic passes explicit no-target only with one
+prepared actor. Query95 dispatch44f125 returns converted actor254, ignores mask;
+world VM reads this owned aim before external queries. Pointer slots remain zero.
+
+check_ai_aim.py executes full original44cc60 INCLUDING actual420090 and44df80,
+without hooks:8,192 exact-output cases PASS, covering no-AI, target bypass, null
+contacts, last-match ordering and conditional normalization. Also8,192 full
+query95 finite raw-float-bit cases PASS, including huge/subnormal/negative values.
+Report artifacts/ai-aim-oracle.json. Native tests cover real world contact/target
+mapping, missing target failure, shared VM query, actual Call9 forwarding, and
+failure resolving unused second operand. CallSub31cases regression PASS after
+callback ABI update (artifacts/callsub-ai-aim-oracle.json). Seven sanitizer host
+tests and PS4 static archive PASS; no PS4 executable/package/hardware proof.
+
+Actual City1/Bob1439 --script-probe 0 1 0 0 passes Call9(mask152) and query95,
+now42operations137conditions. Next failure nested2594 stage2command6operation5,
+operation type22 at CMP6372906 (the generic logger's call1064514355 is operand
+bits, NOT a Call ID for type22). Root CallSub2594 command59operation71. Expected
+exit1, artifacts/world-original-call9-query95.log. Investigate original type22
+handler and operands next. Full scheduler, actor population, interactions,
+object playback and PS4 executable/package/gameplay still pending.

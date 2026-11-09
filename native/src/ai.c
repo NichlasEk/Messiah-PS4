@@ -464,3 +464,36 @@ int messiah_ai_visibility(const MessiahAISearchActor *observer,
         observer->scene==target->scene?observer->scene:SIZE_MAX,1,start,end,&hit)) return -1;
     *blocked=hit!=0;return 0;
 }
+
+int messiah_ai_aim(uint8_t has_ai,const float position[3],const float matrix[12],
+    const MessiahAIAimCandidate *target,float target_angle,
+    const MessiahAIAimCandidate *const *contacts,size_t count,int32_t mask,
+    size_t budget,MessiahAIAim *state) {
+    if (!state) return -1;
+    MessiahAIAim next=*state;next.angle=0;
+    if (has_ai && target) {
+        memcpy(next.position,target->position,sizeof next.position);next.angle=target_angle;
+    } else if (has_ai) {
+        if (count>budget) return -2;
+        if (count && !contacts) return -1;
+        for (size_t i=0;i<count;++i) {
+            const MessiahAIAimCandidate *c=contacts[i];
+            if (!c || !((uint32_t)mask&c->type)) continue;
+            if (!position || !matrix || !isfinite(matrix[5])) return -1;
+            float delta[2]={(float)((long double)position[0]-c->position[0]),
+                (float)((long double)position[2]-c->position[2])};
+            float facing[2]={matrix[2],-matrix[8]};double length,angle;
+            if (fabsl(matrix[5])>(long double)0.01 && messiah_collision_normalize(facing,&length)) return -1;
+            if (messiah_collision_normalize(delta,&length) || messiah_collision_angle(delta,facing,&angle)) return -1;
+            memcpy(next.position,c->position,sizeof next.position);next.angle=(float)angle;
+        }
+    }
+    *state=next;return 0;
+}
+
+int messiah_ai_aim_query(const MessiahAIAim *state,int32_t *value) {
+    if (!state || !value) return -1;
+    uint32_t bits=integer_bits(state->angle);
+    *value=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
+    return 0;
+}

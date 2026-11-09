@@ -97,6 +97,7 @@ typedef struct {
      * A successful intentional skip returns0; missing service is an error. */
     int (*light_operation)(void *context,const uint8_t *op,size_t size,
                            const MessiahMutableScalarScope *active_scope);
+    int (*aim)(void *context,int32_t mask,float unused);
     int (*init_actor)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
 } MessiahScriptCalls;

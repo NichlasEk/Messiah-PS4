@@ -9,6 +9,9 @@
 #include <string.h>
 
 typedef struct { unsigned queries;float clearance;const MessiahCmpProgram *callee;unsigned lookups; } ScriptExternal;
+static int world_script_aim_capture(void *context,int32_t mask,float unused) {
+    int *calls=context;assert(mask==152 && unused==10000);++*calls;return 0;
+}
 static int world_script_query(void *context,int16_t id,int32_t mask,int32_t *out) {
     ScriptExternal *external=context;(void)mask;++external->queries;
     if (id!=999) return -1;
@@ -560,11 +563,41 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_level_index_set(world,0x80000001u));budget=100;
         assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==(-2147483647) && !context.queries);
+        query_id=95;memcpy(bytes+108,&query_id,4);budget=100;
+        float saved_aim=a->aim.angle;a->aim.angle=-123.75f;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-123 && !context.queries);a->aim.angle=saved_aim;
         query_id=103;memcpy(bytes+108,&query_id,4);budget=100;
         assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
         assert(!messiah_world_script_flags_set(world,2));budget=100;
         assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==2 && !context.queries);
+        {
+            MessiahWorldActor saved=*a;
+            a->actor.has_ai=1;a->ai.valid=1;a->ai_contact_count=2;
+            a->ai_contacts[0]=(MessiahWorldAIContact){0,0};
+            a->ai_contacts[1]=(MessiahWorldAIContact){second,0};
+            MessiahWorldActor *b=messiah_world_actor_get(world,second);
+            MessiahWorldActor saved_b=*b;b->position.valid=1;b->actor.core.type=2;
+            b->position.positions[0][0]=100;b->position.positions[0][1]=200;b->position.positions[0][2]=300;
+            a->position.valid=1;memset(a->orientation,0,sizeof a->orientation);a->orientation[8]=1;
+            assert(!messiah_world_actor_aim(world,first,0,2,20));
+            assert(a->aim.position[0]==100 && a->aim.position[1]==200);
+            float angle=123;memcpy(a->ai.record+0x38,&angle,4);
+            assert(!messiah_world_actor_aim(world,first,second,0,0) && a->aim.angle==123);
+            MessiahAIAim before=a->aim;
+            assert(messiah_world_actor_aim(world,first,UINT64_MAX,0,20)==-1);
+            assert(!memcmp(&before,&a->aim,sizeof before));
+            *a=saved;*b=saved_b;
+            uint8_t operation[32];memcpy(operation,bytes+104,32);memset(bytes+104,0,32);
+            bytes[104]=4;bytes[108]=9;bytes[112]=152;bytes[114]=0x10;bytes[115]=0x27;
+            int calls_count=0;MessiahScriptCalls capture={.context=&calls_count,.max_call_depth=4,.aim=world_script_aim_capture};
+            budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&capture,&budget,&report));
+            assert(calls_count==1);
+            bytes[105]=2; /* Missing local10000 must fail, even though second argument is unused by helper. */
+            budget=100;assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&capture,&budget,&report)==-1);
+            assert(calls_count==1);memcpy(bytes+104,operation,32);
+        }
         uint8_t saved_op[32];memcpy(saved_op,bytes+104,32);memset(bytes+104,0,32);
         bytes[104]=4;bytes[105]=0x11;bytes[108]=135;bytes[112]=36;bytes[114]=255;bytes[115]=255;
         budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));

@@ -13,6 +13,7 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
         return messiah_world_actor_collision_query(c->world,c->handle,id,mask,value);
     MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     if (!a) return -1;
+    if (id==95) return messiah_ai_aim_query(&a->aim,value);
     if (id==61) {
         if (!a->animation_ready || !value) return -1;
         *value=a->previous_action;return 0;
@@ -94,6 +95,9 @@ static int forward_light_operation(void *context,const uint8_t *op,size_t size,c
     WorldScript *c=context;
     return c->external->light_operation(c->external->context,op,size,scope);
 }
+static int forward_aim(void *context,int32_t mask,float unused) {
+    WorldScript *c=context;return c->external->aim(c->external->context,mask,unused);
+}
 static int forward_init_actor(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     WorldScript *c=context;
     return c->external->init_actor(c->external->context,op,size,scope);
@@ -123,6 +127,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         if (external->check_triggers) calls.check_triggers=forward_check_triggers;
         if (external->ai_update) calls.ai_update=forward_ai_update;
         if (external->light_operation) calls.light_operation=forward_light_operation;
+        if (external->aim) calls.aim=forward_aim;
         if (external->init_actor) calls.init_actor=forward_init_actor;
     }
     MessiahMutableScalarScope scope={a->actor.variables.data,globals?globals->data:NULL,NULL,

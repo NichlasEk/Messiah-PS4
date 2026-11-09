@@ -737,3 +737,31 @@ int messiah_world_script_flag(MessiahWorldActors *w,uint16_t mode,int16_t bit) {
 int messiah_world_level_index_set(MessiahWorldActors *w,uint32_t index) {
     return w?messiah_game_level_index_set(&w->game,index):-1;
 }
+
+int messiah_world_actor_aim(MessiahWorldActors *w,uint64_t handle,
+    uint64_t target,int32_t mask,size_t budget) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || (a->actor.has_ai && !a->ai.valid)) return -1;
+    MessiahAIAimCandidate candidates[20],target_value;
+    const MessiahAIAimCandidate *contacts[20]={0},*selected=NULL;
+    float angle=0;size_t count=0;
+    if (a->actor.has_ai && target) {
+        MessiahWorldActor *t=messiah_world_actor_get(w,target);
+        if (!t || !t->position.valid) return -1;
+        memcpy(target_value.position,t->position.positions[0],sizeof target_value.position);
+        selected=&target_value;memcpy(&angle,a->ai.record+0x38,4);
+    } else if (a->actor.has_ai) {
+        count=a->ai_contact_count;if (count>20 || count>budget) return -2;
+        for (size_t i=0;i<count;++i) {
+            if (!a->ai_contacts[i].handle) continue;
+            MessiahWorldActor *t=messiah_world_actor_get(w,a->ai_contacts[i].handle);
+            if (!t) return -1;
+            candidates[i].type=t->actor.core.type;
+            if (((uint32_t)mask&candidates[i].type) && (!t->position.valid || !a->position.valid)) return -1;
+            memcpy(candidates[i].position,t->position.positions[0],sizeof candidates[i].position);
+            contacts[i]=&candidates[i];
+        }
+    }
+    return messiah_ai_aim(a->actor.has_ai,a->position.positions[0],a->orientation,
+        selected,angle,contacts,count,mask,budget,&a->aim);
+}

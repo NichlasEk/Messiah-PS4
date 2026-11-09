@@ -196,6 +196,19 @@ static int query_assignment(Runtime *r,const uint8_t *op) {
     return messiah_scalar_operation(assignment,32,r->scope);
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==9) {
+        if (!r->calls || !r->calls->aim) return -1;
+        MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+            r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+        unsigned a=u16(op+8),b=u16(op+10);uint32_t mask;double unused;
+        int32_t first=a<32768?(int32_t)a:(int32_t)a-65536;
+        int32_t second=b<32768?(int32_t)b:(int32_t)b-65536;
+        if (integer_operand(&scope,op[1],1,(uint32_t)first,&mask) ||
+            messiah_scalar_resolve(&scope,op[1],2,(float)second,&unused)) return -1;
+        int32_t signed_mask=mask<UINT32_C(0x80000000)?(int32_t)mask:
+            (int32_t)((int64_t)mask-INT64_C(4294967296));
+        return r->calls->aim(r->calls->context,signed_mask,(float)unused);
+    }
     if (op[0]==4 && u32(op+4)==135) {
         unsigned bit=u16(op+10);
         return r->calls && r->calls->script_flag?r->calls->script_flag(r->calls->context,u16(op+8),

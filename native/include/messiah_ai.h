@@ -176,4 +176,17 @@ int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
     size_t observer,size_t parent,size_t target,int32_t interval,size_t budget,
     const MessiahAISearchServices *services,uint8_t *scratch,uint8_t *seen,
     MessiahAISearchResult *out);
+typedef struct { float position[3];uint8_t type; } MessiahAIAimCandidate;
+typedef struct { float position[3],angle; } MessiahAIAim;
+/* Original44cc60: target bypasses type mask and copies AI+38 angle;
+ * otherwise last matching contact wins. Empty/no-AI clears angle only.
+ * NULL contact slots are skipped. Caller supplies known ordered contacts.
+ * Budget bounds contacts; finite geometry required only for matching entries.
+ * Output preserved on failure. Unused Call9 second operand is handled by VM. */
+int messiah_ai_aim(uint8_t has_ai,const float position[3],const float matrix[12],
+    const MessiahAIAimCandidate *target,float target_angle,
+    const MessiahAIAimCandidate *const *contacts,size_t count,int32_t mask,
+    size_t budget,MessiahAIAim *state);
+/* Query95 ignores mask and converts original254 using x86 masked shifts. */
+int messiah_ai_aim_query(const MessiahAIAim *state,int32_t *value);
 #endif

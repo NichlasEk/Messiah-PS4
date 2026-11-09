@@ -697,7 +697,28 @@ static void test_level_index(void) {
     assert(!messiah_game_query(&level,27,-1,&value) && value==-128);
     assert(!messiah_game_level_index_set(&level,20) && level.script_flags==0x100001);
 }
+static void test_ai_aim(void) {
+    float pos[3]={0},matrix[12]={0};matrix[8]=1;
+    MessiahAIAimCandidate first={{0,2,10},1},last={{10,4,0},2};
+    const MessiahAIAimCandidate *contacts[]={&first,NULL,&last};
+    MessiahAIAim state={{9,8,7},6};
+    assert(!messiah_ai_aim(0,NULL,NULL,NULL,0,NULL,99,0,0,&state));
+    assert(state.angle==0 && state.position[0]==9);
+    assert(!messiah_ai_aim(1,NULL,NULL,&first,123,NULL,99,0,0,&state));
+    assert(state.angle==123 && state.position[1]==2);
+    MessiahAIAim before=state;
+    assert(messiah_ai_aim(1,pos,matrix,NULL,0,contacts,3,3,2,&state)==-2);
+    assert(!memcmp(&before,&state,sizeof state));
+    assert(!messiah_ai_aim(1,pos,matrix,NULL,0,contacts,3,3,3,&state));
+    assert(state.position[0]==10 && state.position[1]==4);
+    assert(!messiah_ai_aim(1,pos,matrix,NULL,0,contacts,3,1,3,&state));
+    assert(state.position[0]==0 && state.position[1]==2);
+    before=state;matrix[5]=NAN;
+    assert(messiah_ai_aim(1,pos,matrix,NULL,0,contacts,3,3,3,&state)==-1);
+    assert(!memcmp(&before,&state,sizeof state));
+}
 int main(void) {
+    test_ai_aim();
     test_level_index();
     test_script_flags();
     test_interaction_selection();
