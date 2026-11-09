@@ -4007,3 +4007,34 @@ world ownership/link validation needed before declaring full source update.
 Next connect source selection and remaining tail to world actor registry and
 owned camera, then frame lifecycle/particle29. Do not replace caller-selected
 mode with an assumed ordinary branch.
+
+
+### Owned player selection and attached-chain flags
+
+Added MessiahWorldPlayer with owned player715398 and selected5ce2cc handles,
+initially absent, read-only accessor and messiah_world_player_select. Reproduces
+445000: when old selected exists and its immutable header104 lacks bit10,
+set header180 bit2 along its attached230 chain; always publish requested actor
+and clear bit2 along requested chain. The old-header condition does NOT veto
+the requested selection. Old-chain writes precede new-chain writes, including
+shared nodes and selection of the same actor. All native actors have a header;
+original null-header old actor branch is not representable by native spawn.
+Uses existing actor.header_class and core.header_flags, not new copied flags.
+
+Both traversals are validated before any mutation; shared node budget spans
+old and new chains, missing handles/cycles fail atomically. Old chain is not
+validated or touched when its header bit10 bypasses it. Native remove clears
+matching owned player/selected handles; original actor teardown still separate.
+This is a selection service, not possession or automatic camera/frame wiring.
+
+Host integration uses three actually spawned registry actors. Checks initial
+absence, budget rollback, old/new overlapping chains, preserved unrelated bits,
+invalid/cyclic links, skipped old-chain validation under bit10, same-actor
+selection, removal and stale-handle rejection. All8 ASan/UBSan tests pass;
+PS4 static archive builds. No new executable-oracle parity claim for this API.
+
+Next complete camera4bfbdd tail: signed actor17e eligibility is not yet a named
+owned runtime field (trace constructor/updates before mapping), actorY debug
+movement, published715f10 position and attached/header0d==2 property override.
+Then wire world-owned camera source/update lifecycle and particle29. No playable
+PS4 executable/PKG or physical gameplay proof.

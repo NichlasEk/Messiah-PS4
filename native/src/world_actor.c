@@ -13,6 +13,7 @@ struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
     MessiahWorldCollisionCarry collision;
     MessiahGameState game;
+    MessiahWorldPlayer player;
     MessiahKeyboard keyboard;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
@@ -106,9 +107,45 @@ MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *w,uint64_t handle
     for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle==handle) return &w->slots[i].state;
     return NULL;
 }
+const MessiahWorldPlayer *messiah_world_player(const MessiahWorldActors *w) {
+    return w?&w->player:NULL;
+}
+static int player_chain_validate(MessiahWorldActors *w,uint64_t handle,size_t *budget) {
+    size_t count=0;
+    while (handle) {
+        if (count++>=w->count) return -1;
+        MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+        if (!a) return -1;
+        if (!*budget) return -2;
+        --*budget;handle=a->attached_next;
+    }
+    return 0;
+}
+static void player_chain_flags(MessiahWorldActors *w,uint64_t handle,int set) {
+    while (handle) {
+        MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+        if (set) a->actor.core.header_flags|=2;
+        else a->actor.core.header_flags&=(uint16_t)~2u;
+        handle=a->attached_next;
+    }
+}
+int messiah_world_player_select(MessiahWorldActors *w,uint64_t handle,size_t budget) {
+    if (!messiah_world_actor_get(w,handle)) return -1;
+    MessiahWorldActor *old=messiah_world_actor_get(w,w->player.selected);
+    if (w->player.selected && !old) return -1;
+    uint64_t previous=old && !(old->actor.header_class&0x10)?w->player.selected:0;
+    int rc=player_chain_validate(w,previous,&budget);
+    if (!rc) rc=player_chain_validate(w,handle,&budget);
+    if (rc) return rc;
+    player_chain_flags(w,previous,1);
+    player_chain_flags(w,handle,0);
+    w->player=(MessiahWorldPlayer){handle,handle};return 0;
+}
 int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
     for (size_t i=0;i<w->capacity;++i) if (&w->slots[i].state==a) {
+        if (w->player.player==handle) w->player.player=0;
+        if (w->player.selected==handle) w->player.selected=0;
         release(a);messiah_model_destroy(w->slots[i].owned_model);
         w->slots[i].owned_model=NULL;w->slots[i].handle=0;--w->count;return 0;
     }

@@ -35,6 +35,17 @@ int messiah_world_camera_override_set(MessiahWorldActors *world,uint8_t value);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
 int messiah_world_counter_advance(MessiahWorldActors *world);
 
+typedef struct { uint64_t player,selected; } MessiahWorldPlayer;
+/* Owned715398/5ce2cc handles, initially absent. Selection445000 marks the
+ * old selected attached chain with header180 bit2 when header104 lacks bit10,
+ * then clears bit2 on the requested chain and publishes both handles.
+ * Both chains are validated before mutation, including missing links/cycles.
+ * budget counts visited nodes across both traversals. 0/-1 invalid/-2 budget.
+ * Does not implement possession, camera source gates or actor scheduling.
+ * Native removal clears matching handles; no original teardown is implied. */
+const MessiahWorldPlayer *messiah_world_player(const MessiahWorldActors *world);
+int messiah_world_player_select(MessiahWorldActors *world,uint64_t handle,size_t budget);
+
 typedef struct {
     float fraction,normal[3];
     uint32_t response_marker;

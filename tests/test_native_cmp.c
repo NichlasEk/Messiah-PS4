@@ -257,6 +257,50 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,1,2,24,point,100000,&second));
     assert(first!=second && messiah_world_actor_get(world,first)==a);
     {
+        MessiahWorldActors *selection=NULL;uint64_t one,two,three;
+        assert(!messiah_world_actors_create(3,100000,&selection));
+        assert(!messiah_world_actor_spawn(selection,data,sizeof data,7,model,0,1,1,point,100000,&one));
+        assert(!messiah_world_actor_spawn(selection,data,sizeof data,7,model,0,1,2,point,100000,&two));
+        assert(!messiah_world_actor_spawn(selection,data,sizeof data,7,model,0,1,3,point,100000,&three));
+        MessiahWorldActor *x=messiah_world_actor_get(selection,one);
+        MessiahWorldActor *y=messiah_world_actor_get(selection,two);
+        MessiahWorldActor *z=messiah_world_actor_get(selection,three);
+        const MessiahWorldPlayer *player=messiah_world_player(selection);
+        assert(!player->player && !player->selected);
+        x->actor.header_class=0;x->attached_next=three;
+        x->actor.core.header_flags=y->actor.core.header_flags=z->actor.core.header_flags=0x1236;
+        assert(messiah_world_player_select(selection,one,1)==-2);
+        assert(!player->player && x->actor.core.header_flags==0x1236);
+        assert(!messiah_world_player_select(selection,one,2));
+        assert(player->player==one && player->selected==one);
+        assert(x->actor.core.header_flags==0x1234 && z->actor.core.header_flags==0x1234);
+        /* Old chain sets bit2, then new chain clears it, even on overlap. */
+        y->attached_next=three;y->actor.header_class=0;
+        assert(messiah_world_player_select(selection,two,3)==-2);
+        assert(player->player==one && y->actor.core.header_flags==0x1236);
+        assert(!messiah_world_player_select(selection,two,4));
+        assert(x->actor.core.header_flags==0x1236 && y->actor.core.header_flags==0x1234 && z->actor.core.header_flags==0x1234);
+        assert(player->player==two && player->selected==two);
+        /* A cyclic or missing new chain fails without marking the old chain. */
+        x->attached_next=one;
+        assert(messiah_world_player_select(selection,one,100)==-1);
+        assert(player->player==two && y->actor.core.header_flags==0x1234);
+        x->attached_next=99999;
+        assert(messiah_world_player_select(selection,one,100)==-1);
+        assert(player->player==two && y->actor.core.header_flags==0x1234);
+        x->attached_next=0;y->actor.header_class=0x10;
+        /* Header bit10 suppresses old-chain traversal and writes. */
+        y->attached_next=two;
+        assert(!messiah_world_player_select(selection,one,1));
+        assert(y->actor.core.header_flags==0x1234 && player->player==one);
+        assert(!messiah_world_player_select(selection,one,2));
+        assert(x->actor.core.header_flags==0x1234);
+        assert(!messiah_world_actor_remove(selection,one));
+        assert(!player->player && !player->selected);
+        assert(messiah_world_player_select(selection,one,100)==-1);
+        messiah_world_actors_destroy(selection);
+    }
+    {
         MessiahWorldActors *family=NULL;uint64_t parent,source,child=999;
         assert(!messiah_world_actors_create(3,100000,&family));
         assert(!messiah_world_actor_spawn(family,data,sizeof data,7,model,0,1,1,point,100000,&parent));
