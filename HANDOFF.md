@@ -1499,3 +1499,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   prepends thenresolvesowner via47dda0. Next investigate templateformat/loading
   and update before wiring live lightregistry; don't treat constructor-only
   zero colors as working lighting. Scene/world/script201/gameplay stillopen.
+
+- Located real light templates in CMPsection2, header[2], after44+h0*264+
+  h1*516. Added messiah_cmp_lights returning borrowed103-byte-record table
+  span/count, wholeCMP validation and atomicoutputs. Preserves fileorder and
+  rawserializedID+4 (does not reorder byID). Templates remain originalbytes
+  for constructor/update parsing; no invented defaults orlight colors.
+- check_cmp_lights.py PASS32realtemplates3296bytes atoffset562340, complete
+  original4b32e0+4cdcf0 with ONLYallocator/file-read hooks; each registered
+  pointer's103bytes match native span. Headerreal(1954,90,32,...). Native
+  prefixcounts/emptytable/nonsequentialIDs/truncatedtail/oversizedcount atomic
+  PASS;7ASan/UBSan+PS4archivePASS. Localartifacts/cmp-lights-oracle.json.
+  Test sharedlib cmp.c+program.c -lm. Originalloader allocates103bytes, sets
+  ordinal+4 then overwrites entire103bytes fromfile, so no IDfixup occurs.
+- Real templates flags predominantly8, template0flags11;19..22flags18 with
+  extent300/300/300/35. Template+8 oftenfloat1 or0, +5dglobalownerbyte,+5e
+  durationu32,+62extentfloat; +66lastbyte stillopaque. Otherfieldsnotdecoded.
+- Found liveupdate4ce870.. (multiplebranches beyond4ceb2e): walks7febbc,
+  ownerNULL orowner+16enabled/+17loaded gates; counters7fe8b0active/7fe8b4total.
+  Uses runtime+1a4template. NULLtemplate at4ce8e7 jumpsback4ce8b0 without
+  advancing (potential originalinfinite loop; don't copyunsafe behavior).
+  Runtime+198float controlsradius behavior; non-equal-constant branch computes
+  baseRadius188*(factor198+(1-factor198)*signedremaining19c/signedtotal1a0),
+  storescurrentradius18c. Calls4408d0 RNG3times, uses templatefloat+0c/10/14
+  andbaseposition+f0/f4/f8 for jitter. Need fullroutine/constants/color/timer/
+  deletion decode, especially4ceba0 alternatebranch. Constructor4cdd70 and
+  liveupdate still notimplemented; actualrecords/actorservices integration
+  remains. Current lighting math verified, gameplay/world201/PS4PKG notdone.

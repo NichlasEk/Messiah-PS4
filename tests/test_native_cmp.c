@@ -477,6 +477,22 @@ int main(int argc,char **argv) {
         assert(instance.variables.data==storage && instance.variables.count==1 && instance.state==0 && storage[2]==1);
     }
     uint8_t data[137]={0}; MessiahCmpStats stats;
+    {
+        uint8_t fixture[72+264+516+206]={0};fixture[0]=1;fixture[4]=1;fixture[8]=2;
+        size_t offset=44+264+516;fixture[offset+4]=19;fixture[offset+103+4]=7;
+        MessiahCmpSpan table={0};size_t count=0;
+        assert(!messiah_cmp_lights(fixture,sizeof fixture,&table,&count));
+        assert(table.offset==offset && table.length==206 && count==2);
+        assert(fixture[table.offset+4]==19 && fixture[table.offset+107]==7);
+        MessiahCmpSpan saved=table;
+        assert(messiah_cmp_lights(fixture,sizeof fixture-1,&table,&count)==-1);
+        assert(!memcmp(&table,&saved,sizeof table) && count==2);
+        fixture[8]=255;
+        assert(messiah_cmp_lights(fixture,sizeof fixture,&table,&count)==-1);
+        assert(!memcmp(&table,&saved,sizeof table) && count==2);
+        assert(!messiah_cmp_lights(data,72,&table,&count));
+        assert(table.offset==44 && table.length==0 && count==0);
+    }
     MessiahCmpProgramInfo info={0};
     assert(messiah_cmp_program_info(data,72,0,&info)==0);
     assert(info.owner_kind==0 && info.owner_offset==44 && info.variable_offset==72 && info.variable_count==0);
