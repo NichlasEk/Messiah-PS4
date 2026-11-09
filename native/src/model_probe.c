@@ -1,6 +1,7 @@
 /* Host model/instance/pose/position skinning check; no rendering. */
 #include "messiah_dcr_model.h"
 #include "messiah_model_loader.h"
+#include "messiah_world_actor.h"
 #include <dirent.h>
 #include <strings.h>
 #include "messiah_model_instance.h"
@@ -174,6 +175,33 @@ done:
     free(poses);free(ib);free(db);return result;
 }
 int main(int argc,char **argv) {
+    if (argc==4 && !strcmp(argv[1],"--spawn-pair")) {
+        size_t size=0;uint8_t *cmp=read_blob(argv[2],&size);
+        FileProvider provider={cmp,argv[3]};MessiahWorldActors *world=NULL;
+        uint64_t bob=0,halo=0;float point[3]={0,0,0};int rc=1;
+        if (messiah_world_actors_create(2,1024*1024,&world)) goto pair_done;
+        if (messiah_world_actor_load(world,cmp,size,1439,0,1,1,point,0,NULL,NULL,
+            8,0x40,64*1024*1024,16*1024*1024,model_read,model_release,&provider,&bob)) goto pair_done;
+        if (messiah_world_actor_load(world,cmp,size,1442,0,1,2,point,bob,NULL,NULL,
+            8,0x40,64*1024*1024,16*1024*1024,model_read,model_release,&provider,&halo)) goto pair_done;
+        MessiahWorldActor *child=messiah_world_actor_get(world,halo);
+        if (!child || child->animation_source!=bob) goto pair_done;
+        printf("owned world actors=%zu Bob=%llu HALO=%llu HALO_source=%llu action=%u\n",
+            messiah_world_actor_count(world),(unsigned long long)bob,(unsigned long long)halo,
+            (unsigned long long)child->animation_source,child->actor.current_action);
+        /* Source is an independently owned resource: deleting child must not
+         * invalidate Bob's model, nor leave the child's model allocated. */
+        if (messiah_world_actor_remove(world,halo)) goto pair_done;
+        MessiahWorldActor *parent=messiah_world_actor_get(world,bob);
+        const MessiahModelInstanceView *instance=parent?messiah_model_instance_get(parent->model_instance):NULL;
+        const MessiahModelView *model=instance?messiah_model_get(instance->model):NULL;
+        if (!model || model->node_count!=25 || messiah_world_actor_count(world)!=1) goto pair_done;
+        printf("child removal passed; Bob model nodes=%zu. Constructor stages only: explicit origin/scene, no activation or tick.\n",model->node_count);
+        rc=0;
+    pair_done:
+        messiah_world_actors_destroy(world);free(cmp);return rc;
+    }
+
     if (argc==5 && !strcmp(argv[1],"--actor")) {
         char *end;long id=strtol(argv[3],&end,10);
         if (!*argv[3] || *end || id<INT16_MIN || id>INT16_MAX) return 2;
@@ -207,7 +235,7 @@ int main(int argc,char **argv) {
     }
 
     int shared=argc==5 && !strcmp(argv[1],"--shared");
-    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT\n",argv[0]);return 2;}
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;
     void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
     MessiahModel *model=NULL;int status;

@@ -1,4 +1,5 @@
 #include "messiah_model_loader.h"
+#include "messiah_world_actor.h"
 #include "messiah_trigger_scene.h"
 #include "messiah_object_queue.h"
 #include "messiah_3dx.h"
@@ -266,6 +267,36 @@ static void loader_lifecycle(const uint8_t *geometry,size_t geometry_size,const 
     LoaderFiles files={geometry,cache,geometry_size,cache_size,0};MessiahModel *out=NULL;
     assert(messiah_actor_model_load(cmp,sizeof cmp,7,8,0x40,0,
         loader_read,loader_release,&files,&out)==-2 && !files.calls && !out);
+    {
+        cmp[a+0x3c]=100; /* Small explicit instance capacity, not the 19000-vector default. */
+        MessiahWorldActors *world=NULL;uint64_t handle=999;
+        float position[3]={1,2,3},angles[3]={4,5,6};
+        assert(!messiah_world_actors_create(1,100000,&world));
+        assert(messiah_world_actor_load(world,cmp,sizeof cmp,7,0,1,1,position,0,NULL,angles,
+            8,0x40,10000,0,loader_read,loader_release,&files,&handle)==-2);
+        assert(handle==999 && !messiah_world_actor_count(world) && !files.active && files.releases==3);
+        files.calls=files.releases=0;
+        assert(!messiah_world_actor_load(world,cmp,sizeof cmp,7,0,1,1,position,0,NULL,angles,
+            8,0x40,10000,100000,loader_read,loader_release,&files,&handle));
+        assert(files.calls==3 && files.releases==3 && !files.active);
+        MessiahWorldActor *actor=messiah_world_actor_get(world,handle);
+        assert(actor && !memcmp(actor->rotation_delta,angles,sizeof angles));
+        const MessiahModelInstanceView *instance=messiah_model_instance_get(actor->model_instance);
+        const MessiahModelView *view=messiah_model_get(instance->model);
+        assert(view->cache[808]==123 && view->vertices[0].position[0]==20);
+        uint64_t unchanged=999;
+        assert(messiah_world_actor_load(world,cmp,sizeof cmp,7,0,1,1,position,0,NULL,NULL,
+            8,0x40,10000,100000,loader_read,loader_release,&files,&unchanged)==-2);
+        assert(unchanged==999 && files.calls==3 && messiah_world_actor_count(world)==1);
+        assert(!messiah_world_actor_remove(world,handle));
+        files.calls=files.releases=0;
+        uint64_t replacement=0;
+        assert(!messiah_world_actor_load(world,cmp,sizeof cmp,7,0,1,2,position,0,NULL,NULL,
+            8,0x40,10000,100000,loader_read,loader_release,&files,&replacement));
+        assert(replacement!=handle && !messiah_world_actor_get(world,handle));
+        messiah_world_actors_destroy(world);
+    }
+    files.calls=files.releases=0;
     files.geometry_size=1;
     assert(messiah_actor_model_load(cmp,sizeof cmp,7,8,0x40,10000,
         loader_read,loader_release,&files,&out)==-1 && !out);

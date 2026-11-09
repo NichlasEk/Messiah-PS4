@@ -8,7 +8,7 @@ struct MessiahWorldActionResource {
     uint8_t record[52];
     struct MessiahWorldActionResource *next;
 };
-typedef struct { uint64_t handle;MessiahWorldActor state; } Slot;
+typedef struct { uint64_t handle;MessiahWorldActor state;MessiahModel *owned_model; } Slot;
 struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
     MessiahWorldCollisionCarry collision;
@@ -82,7 +82,9 @@ int messiah_world_actors_create(size_t capacity,size_t limit,MessiahWorldActors 
 }
 void messiah_world_actors_destroy(MessiahWorldActors *w) {
     if (!w) return;
-    for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle) release(&w->slots[i].state);
+    for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle) {
+        release(&w->slots[i].state);messiah_model_destroy(w->slots[i].owned_model);
+    }
     free(w->ai.queue.entries);free(w);
 }
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *w,uint64_t handle) {
@@ -93,7 +95,8 @@ MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *w,uint64_t handle
 int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
     for (size_t i=0;i<w->capacity;++i) if (&w->slots[i].state==a) {
-        release(a);w->slots[i].handle=0;--w->count;return 0;
+        release(a);messiah_model_destroy(w->slots[i].owned_model);
+        w->slots[i].owned_model=NULL;w->slots[i].handle=0;--w->count;return 0;
     }
     return -1;
 }
@@ -295,6 +298,29 @@ int messiah_world_actor_spawn_parented(MessiahWorldActors *w,const uint8_t *cmp,
     memcpy(a->rotation_alternate,orientation,sizeof orientation);
     memcpy(a->rotation_delta,delta,sizeof delta);
     a->animation_source=link;
+    *handle=created;return 0;
+}
+
+int messiah_world_actor_load(MessiahWorldActors *w,const uint8_t *cmp,size_t size,
+    int32_t id,unsigned quality,uint32_t scene,uint32_t serial,
+    const float spawn[3],uint64_t parent,const float matrix[12],const float angles[3],
+    unsigned depth,unsigned options,size_t model_limit,size_t actor_limit,
+    MessiahModelRead read,MessiahModelRelease release_blob,void *context,uint64_t *handle) {
+    if (!w || !handle || !spawn || !scene || quality>2 ||
+        (parent && !messiah_world_actor_get(w,parent))) return -1;
+    if (w->count==w->capacity || w->next==UINT64_MAX) return -2;
+    MessiahModel *model=NULL;
+    int rc=messiah_actor_model_load(cmp,size,id,depth,options,model_limit,read,release_blob,context,&model);
+    if (rc) return rc;
+    uint64_t created;
+    rc=messiah_world_actor_spawn_parented(w,cmp,size,id,model,quality,scene,serial,
+        spawn,parent,matrix,angles,actor_limit,&created);
+    if (rc) {messiah_model_destroy(model);return rc;}
+    /* No fallible work remains after publication. Keep ownership in the slot,
+     * outside copied public actor snapshots used by transactional updates. */
+    for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle==created) {
+        w->slots[i].owned_model=model;break;
+    }
     *handle=created;return 0;
 }
 

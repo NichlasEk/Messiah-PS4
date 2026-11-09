@@ -1,6 +1,7 @@
 #ifndef MESSIAH_WORLD_ACTOR_H
 #define MESSIAH_WORLD_ACTOR_H
 #include "messiah_model_instance.h"
+#include "messiah_model_loader.h"
 #include "messiah_ai.h"
 #include "messiah_action_animation.h"
 #include "messiah_pose.h"
@@ -135,6 +136,17 @@ int messiah_world_actor_spawn_parented(MessiahWorldActors *world,const uint8_t *
     size_t size,int32_t actor_id,const MessiahModel *model,unsigned quality,
     uint32_t scene,uint32_t serial,const float spawn[3],uint64_t parent,
     const float matrix[12],const float angles[3],size_t actor_limit,uint64_t *handle);
+/* Load a private owned model and run the known parented constructor stages.
+ * Registry owns model until removal/destruction; callers must not destroy it.
+ * Provider callbacks must not mutate this registry or CMP. Failure releases
+ * resources and preserves output/count. A full registry fails before file I/O.
+ * model_limit and actor_limit bound separate operations, not total memory.
+ * No action preparation, activation/list insertion or script execution yet. */
+int messiah_world_actor_load(MessiahWorldActors *world,const uint8_t *cmp,size_t size,
+    int32_t actor_id,unsigned quality,uint32_t scene,uint32_t serial,
+    const float spawn[3],uint64_t parent,const float matrix[12],const float angles[3],
+    unsigned depth,unsigned options,size_t model_limit,size_t actor_limit,
+    MessiahModelRead read,MessiahModelRelease release,void *context,uint64_t *handle);
 /* Borrowed state valid until this actor is removed or registry destroyed.
  * Owning members (variables.data/model_instance/animations/poses) must not be
  * replaced/freed. Keep animation resource metadata and archive bytes immutable. */

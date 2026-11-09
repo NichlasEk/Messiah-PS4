@@ -4851,3 +4851,31 @@ Next integrate loader/resource lifetime with parented world creation, action
 binding and actual type1 service; do not prematurely free model borrowed by
 an actor. Activation/list ordering, preallocation collision and rigid actor
 update/lifecycle remain. No PS4 executable/PKG or physical gameplay proof.
+
+### World-owned automatically loaded actor models
+
+messiah_world_actor_load now joins CMP/provider model loading to known parented
+constructor stages. The slot privately owns the loaded model; public actor
+snapshots still only borrow the model through their instance. Removal and
+registry destruction destroy instance/action state before owned model. Borrowed
+model spawns remain borrowed. Failed construction frees the newly loaded model;
+full registry fails before provider I/O. Provider callbacks must not mutate
+registry/CMP. No action preparation or activation/list semantics are implied.
+
+Actual integration probe:
+build/native-host/messiah_model_probe --spawn-pair media/extracted/app/Messiah.cmp media/extracted/app
+loaded Bob1439 plus HALO1442 using real dependency chain, registered2 actors,
+HALO source handle points to Bob, action294 retained. Removed HALO and verified
+Bob's live model still has25nodes, then destroyed registry under sanitizers.
+Position0,0,0 and scene token1 are explicit diagnostic inputs, not a new-game
+spawn or original type1 dispatch. No animation binding or ticks in this probe.
+
+Native tests cover provider storage already released while actor/model remain
+readable, actor-budget failure after model loading, full registry without I/O,
+removal/reuse with nonrepeating handles and registry teardown. Initial fixture
+used capacity0 (19000-vector default), exceeding100KB actor budget; corrected
+fixture to explicit100 rather than weakening production budget checks.
+All7 ASan/UBSan tests PASS and OpenOrbis archive builds. Next bind actual initial
+actions in loaded creation and supply type1 service only after its collision,
+activation/list and rigid child lifecycle prerequisites are represented.
+No PS4 executable/PKG or physical gameplay validation.

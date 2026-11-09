@@ -2684,3 +2684,13 @@ Host example: `messiah_model_probe --actor Messiah.cmp 1442 INSTALL_ROOT`.
 Its component-wise case-insensitive provider loads .000max caches in explicit
 8-bit mode. Actual HALO and Bob models load under sanitizers directly from
 actor IDs. This is resource loading, not world activation or PS4 rendering.
+
+World-owned loading: `messiah_world_actor_load` loads a private model and runs
+the known parented spawn stages. Ownership resides in a private registry slot,
+not the public actor state copied by transactional updates. Actor removal or
+registry destruction releases the model after its instance. Failed creation
+releases temporary resources; full capacity rejects before file callbacks.
+`messiah_model_probe --spawn-pair Messiah.cmp INSTALL_ROOT` verifies real Bob
+and HALO resources coexist, the HALO parent-source link is established and
+child removal preserves Bob. This uses explicit origin/scene and performs no
+action binding, activation or scheduler tick.
