@@ -108,4 +108,12 @@ int messiah_collision_face(MessiahCollisionSweep *sweep,MessiahCollisionFace *fa
  * outputs unchanged on invalid/nonrepresentable input. */
 int messiah_collision_motion_sphere(const float start[3],const float direction[3],
     float scale,float body_radius,float center[3],float *radius);
+/* Original vertex quadratic-root selection after coefficient construction.
+ * a,b,discriminant are the original stored doubles, not recomputed here.
+ * Requires a>0; discriminant<=0 means no hit. Strict root limits (0,1) and
+ * upper bound apply; preserves original double-underflow sentinel behavior.
+ * Face lower bound does not apply. Returns 1/0/-1, preserves
+ * fraction on miss/error. Does not perform vertex broad phase or state writes. */
+int messiah_collision_vertex_time(double a,double b,double discriminant,
+    float upper,double *fraction);
 #endif

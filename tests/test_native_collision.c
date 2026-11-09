@@ -45,6 +45,20 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        double fraction=77;
+        /* Original extended-positive root may round to zero in its double store;
+           the default 1 survives selection when the upper bound exceeds 1. */
+        assert(messiah_collision_vertex_time(1e308,0,0x1p-1074,2,&fraction)==1 && fraction==1);
+        assert(messiah_collision_vertex_time(1e308,0,0x1p-1074,1,&fraction)==0 && fraction==1);
+        assert(messiah_collision_vertex_time(1,-1,.25,1,&fraction)==1 && fraction==.25);
+        assert(messiah_collision_vertex_time(1,-1,.25,.25f,&fraction)==0 && fraction==.25);
+        assert(messiah_collision_vertex_time(1,-1,0,1,&fraction)==0 && fraction==.25);
+        assert(messiah_collision_vertex_time(1,1,.25,1,&fraction)==0 && fraction==.25);
+        assert(messiah_collision_vertex_time(0,-1,.25,1,&fraction)==-1 && fraction==.25);
+        assert(messiah_collision_vertex_time(1,NAN,.25,1,&fraction)==-1 && fraction==.25);
+        assert(messiah_collision_vertex_time(1,-1,1,1,&fraction)==0 && fraction==.25);
+    }
+    {
         float start[3]={1,2,3},direction[3]={0,0,1},center[3]={7,8,9},radius=11;
         assert(!messiah_collision_motion_sphere(start,direction,6,2,center,&radius));
         assert(center[0]==1 && center[1]==2 && center[2]==6 && radius==5);

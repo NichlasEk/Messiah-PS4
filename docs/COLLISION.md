@@ -630,3 +630,33 @@ and helpers execute successfully in the probe with a 20,000-instruction cap.
 Next translate both root/projection branches preserving intermediate stores,
 strict root limits, per-branch state writes and scale dependency. Extend the
 probe into a native comparison before replacing the scene face-only path.
+
+### Native vertex root selection
+
+`messiah_collision_vertex_time` translates the root-selection block
+0x4284dd..0x4285de (including fallback 0x428c60). It accepts the already stored
+double quadratic coefficient a, coefficient b and discriminant, plus float
+upper bound. It preserves extended sqrt/reciprocal/root arithmetic and the
+original double root stores, returns the selected double on hit, and leaves
+output unchanged on miss/error. It requires positive finite a; discriminant
+<=0 rejects. The caller must still supply original coefficient generation and
+broad phase, then apply vertex-specific normal/contact writes.
+
+The first positivity comparison uses the extended plus root before the double
+store; subsequent comparisons use stored doubles. This matters even for the
+original's pathological inputs: a=1e308,b=0,discriminant=smallest positive double
+rounds both double roots to zero, but the extended plus root remains positive.
+The original then retains its default selected value 1 and accepts it when
+upper>1. Native code preserves this behavior rather than replacing the block
+with a generic minimum-positive-root function. For ordinary inputs, it selects
+the smaller root strictly between 0 and 1 and strictly below upper. No query
+lower bound is applied.
+
+`tools/check_collision_vertex_time.py` executes the original block with
+synthetic stored coefficients, stopping at the acceptance/rejection boundaries;
+no arithmetic is replaced. All 10,009 cases match, including 1,102 hits with
+byte-identical selected doubles and the underflow sentinel case. Evidence:
+`artifacts/collision-vertex-time-oracle.json`. Six sanitizer tests and PS4 static
+archive build pass. This does not yet implement a complete vertex contact;
+coefficient generation, broad phase, normal updates and the separate edge
+projection/roots remain next.

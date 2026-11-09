@@ -213,3 +213,23 @@ int messiah_collision_motion_sphere(const float start[3],const float direction[3
     *radius=r;
     return 0;
 }
+
+int messiah_collision_vertex_time(double a,double b,double discriminant,
+    float upper,double *fraction) {
+    long double inverse,root,plus_extended;
+    double plus,minus,selected=1;
+    if (!fraction || !isfinite(a) || a<=0 || !isfinite(b) ||
+        !isfinite(discriminant) || !isfinite(upper)) return -1;
+    if (discriminant<=0) return 0;
+    inverse=1.0L/(2.0L*a);
+    root=sqrtl((long double)discriminant);
+    plus_extended=(-(long double)b+root)*inverse;
+    plus=(double)plus_extended;
+    minus=(double)((-(long double)b-root)*inverse);
+    if (!(plus_extended>0 && plus<1) && !(minus>0 && minus<1)) return 0;
+    if (plus>0 && plus<1) selected=plus;
+    if (minus<selected && minus>0 && minus<1) selected=minus;
+    if (selected>=upper) return 0;
+    *fraction=selected;
+    return 1;
+}

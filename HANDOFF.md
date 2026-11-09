@@ -333,3 +333,12 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   roots and 0x4286c3 edge projection/roots with explicit response-loop scale;
   extend probe into differential comparison. Do not reuse face lower-bound
   predicate or assume both branches have identical contact/global writes.
+- Added messiah_collision_vertex_time: original stored-double a/b/discriminant
+  -> extended roots -> exact root selection/upper bound. No face lower bound.
+  Atomic output, explicit invalid/degenerate input handling.
+- Original root-block comparison: 10,009 cases, 1,102 hits, selected double bytes
+  exact. artifacts/collision-vertex-time-oracle.json. Includes underflow case:
+  positive extended root rounds to double zero, sentinel1 accepted if upper>1.
+- Six sanitizer tests/PS4 archive pass. Full vertex contact not yet complete:
+  next original coefficient generation 0x4283b0 plus broad phase/normal writes,
+  then edge projection/root path. Existing scene API still face-only.
