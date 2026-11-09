@@ -2,6 +2,7 @@
 #include "messiah_runtime.h"
 #include "messiah_actor.h"
 #include "messiah_camera.h"
+#include "messiah_game.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,7 +11,7 @@
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; MessiahCameraControls *camera_controls; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; MessiahCameraControls *camera_controls; MessiahGameState *game; } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -51,6 +52,7 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     ProgramCache *cache=context;
+    if (cache->game && !messiah_game_query(cache->game,id,mask,value)) return 0;
     if (cache->actor && id==59 && !messiah_actor_action_query(cache->actor,cache->data,
         cache->size,cache->actions,cache->action_count,mask,value)) return 0;
     if (cache->actor && !messiah_actor_query(cache->actor,id,mask,value)) return 0;
@@ -99,7 +101,9 @@ static uint8_t *scope_copy(const uint8_t *data,const MessiahCmpProgramInfo *info
 }
 int main(int argc,char **argv) {
     size_t ordinal,invocations=1;
-    int actor_mode=argc==5 && !strcmp(argv[2],"--actor");
+    int actor_mode=(argc==5 || argc==6) && !strcmp(argv[2],"--actor");
+    int has_counter=actor_mode && argc==6;size_t counter_snapshot=0;
+    if (has_counter && (number(argv[5],&counter_snapshot) || counter_snapshot>UINT32_MAX)) return 2;
     int32_t actor_id=0;
     if (actor_mode) {
         char *end;errno=0;long value=strtol(argv[3],&end,10);
@@ -110,7 +114,7 @@ int main(int argc,char **argv) {
     }
     if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
         (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
-        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations\n",argv[0]); return 2;
+        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32]\n",argv[0]); return 2;
     }
     FILE *file=fopen(argv[1],"rb");
     if (!file) { perror("CMP open"); return 1; }
@@ -122,6 +126,11 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
+    MessiahGameState game={0};
+    if (has_counter) {
+        messiah_game_counter_set(&game,(uint32_t)counter_snapshot);
+        fprintf(stderr,"Explicit game-counter snapshot=%u (no scheduler advancement)\n",game.counter);
+    }
     MessiahCameraState camera={0};
     MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
     ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair};
@@ -135,7 +144,7 @@ int main(int argc,char **argv) {
         actor.variables.data=locals;actor.variables.capacity=actor.variables.size;
         if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
         ordinal=actor.definition.program_ordinal;
-        cache.actor=&actor;cache.camera=&camera;cache.camera_controls=&camera_controls;
+        cache.actor=&actor;cache.game=&game;cache.camera=&camera;cache.camera_controls=&camera_controls;
         int indexed=messiah_cmp_actions(data,size,NULL,0,&cache.action_count);
         if (indexed!=0 && indexed!=-2) goto done;
         if (cache.action_count>SIZE_MAX/sizeof(*cache.actions)) goto done;

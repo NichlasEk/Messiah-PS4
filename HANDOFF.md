@@ -665,3 +665,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Sub_ChangeStateToNormalcomplete. Nextquery28VGameCounter right2 atcommand30;
   original44e532. Needglobalcounterproducer/orderbeforewiring. Evidence
   bob-after-camera-pairs.log expectedexit1. NoPS4PKG/executable/hardwaretest.
+
+- SharedMessiahGameState(newgame.c/h,CMake) counter+validity,query28global715390
+  ignoremask,signedbitpattern; setknownsnapshot andisolatedmod32advance. Unknown
+  statefailsquery/advance. Noimplicitactor/script/frameadvancement.
+- Originalreset42e0ba/47239a=>0,444009=>2.463240globalstagecallsprogram46340a,
+  increments463724; outer46425ecallbeforeactorloops4642ba/da. Completelevel/
+  scheduler/restoreNOTimplemented. check_game_counter.py4096queries+4096increments
+  and3resetblocksPASS;artifacts/game-counter-oracle.json.
+- ActorprobeCLIoptionalcounter snapshot: --actor 1439 1 2 (or3). Withoutfinal
+  valuequery28stillunknown; this avoidsclaiminganunexecutedbootphase. Badnegative/
+  >u32/textargumentsverifiedexit2. Counter2=>19ops,query26mask8192atcommand33,
+  missingworldcollision. Counter3=>19ops,type7SpawnActionID586,offset4852355,
+  command30/op35,handler458d70. Bothlogs bob-game-counter-{2,3}.log exit1expected.
+- NextimplementactualSpawnActionresources/playback (notjustcurrentIDassignment)
+  andactor/worldattachment; snapshotbranchesarebothlegitimateprobeinputs,not
+  provenfullstartup. Sixsanitizertests,scalar266,viewer/PS4archivePASS;noPKG/hardware.

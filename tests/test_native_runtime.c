@@ -2,10 +2,14 @@
 #include "messiah_collision.h"
 #include "messiah_actor.h"
 #include "messiah_camera.h"
+#include "messiah_game.h"
 #include <assert.h>
 #include <string.h>
 
 static void setfloat(uint8_t *p,float value) { memcpy(p,&value,4); }
+static int game_query(void *context,int16_t id,int32_t mask,int32_t *value) {
+    return messiah_game_query(context,id,mask,value);
+}
 static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return messiah_collision_query(context,id,mask,value);
 }
@@ -301,5 +305,22 @@ int main(void) {
     collision.valid=0; budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),&program,&scope,NULL,&services,&budget,&report)==-1);
     assert(report.failure==1 && report.operations==0);
+    MessiahGameState game={0},prior=game;answer=123;
+    assert(messiah_game_query(&game,28,0,&answer)==-1 && answer==123);
+    assert(messiah_game_counter_advance(&game)==-1 && !memcmp(&game,&prior,sizeof game));
+    assert(!messiah_game_counter_set(&game,UINT32_MAX));
+    assert(!messiah_game_query(&game,28,0,&answer) && answer==-1);
+    assert(!messiah_game_counter_advance(&game) && !game.counter);
+    assert(!messiah_game_counter_set(&game,2));
+    services.query=game_query;services.context=&game;
+    records[8]=28;setfloat(records+12,2);setfloat(data+140,28);budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&services,&budget,&report));
+    assert(report.conditions==1 && report.operations==2 && game.counter==2);
+    game.valid=0;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&services,&budget,&report)==-1);
+    assert(report.failure==1 && !report.operations && game.counter==2);
+    answer=123;
+    assert(messiah_game_query(&game,99,-1,&answer)==-1 && answer==123);
+    assert(messiah_game_counter_set(NULL,2)==-1);
     return 0;
 }

@@ -1036,3 +1036,40 @@ Evidence: `artifacts/bob-after-camera-pairs.log`, expectedexit1. Investigate the
 global counter's producer/update ordering before exposing a snapshot. Six
 sanitizer tests, scalar266100-invocation regression, viewer and PS4 archive builds
 pass; no rendered-camera/PS4 executable/PKG/physical-console proof yet.
+
+### Shared game-counter snapshots
+
+Query28 VGameCounter reads global715390 directly (44e532), ignoring its mask.
+It is distinct from actor active_time. Reset blocks42e0ba/47239a set it to0;
+444009 explicitly sets2 on the examined level-transition path.463724 increments
+it modulo32 bits. The463240 stage runs the global program at46340a before this
+increment; the inspected outer loop calls463240 at46425e and actor updates later
+at4642ba/4642da. Therefore this counter must not be incremented once per actor or
+once per nested script call. Complete startup/restore/scheduler behavior remains
+outside the current probe.
+
+`MessiahGameState` is a separate caller-owned shared snapshot with explicit
+validity. `messiah_game_counter_set` publishes a known value; query28 and advance
+fail while it is unknown. `messiah_game_counter_advance` is only the verified
+counter stage, not a full tick. `tools/check_game_counter.py` compares4,096 reads
+through original44e1f0 and4,096 original463724 increments plus the three reset
+blocks. Signed/wraparound boundaries pass. Evidence: game-counter-oracle.json.
+Native tests verify unknown-state failures, query integration and that script
+execution does not implicitly advance this counter.
+
+The actor probe accepts an optional final `game-counter-snapshot:u32` argument:
+`messiah_script_probe Messiah.cmp --actor 1439 1 2`. This is an explicit snapshot,
+not a claim that complete level initialization ran. Without it, query28 still
+fails as unknown. Invalid/negative/out-of-u32 arguments fail before execution.
+Counter2 and3 both execute19 operations, then diverge as expected:
+
+- Counter2: command33 query26 mask8192 (collision material context missing), local evidence
+`artifacts/bob-game-counter-2.log`.
+- Counter3: command30/op35 type7 SpawnAction, ID586, serialized4852355, handler458d70;
+`artifacts/bob-game-counter-3.log`.
+
+Both stop with exit1; neither branch is bypassed. Next work must attach actual
+actor/world collision state and implement action resource selection/playback.
+In particular, updating only current_action without original spawn effects is
+not a complete SpawnAction service. Six sanitizer tests, scalar266 regression,
+viewer and PS4 static archive builds pass. No full frame or PS4 gameplay yet.
