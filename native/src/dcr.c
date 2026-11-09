@@ -430,3 +430,6 @@ int messiah_dcr_palette_argb(const void *data,size_t size,unsigned depth,
     }
     return 0;
 }
+uint16_t messiah_dcr_argb_rgb555(uint32_t argb) {
+    return (uint16_t)(((argb>>19)&31)<<10 | ((argb>>11)&31)<<5 | ((argb>>3)&31));
+}

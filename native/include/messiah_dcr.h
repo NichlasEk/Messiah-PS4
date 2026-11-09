@@ -101,4 +101,7 @@ int messiah_dcr_uv_prepare(const void *prepared,size_t size,
  * Disjoint buffers; return0/-1invalid/-2capacity; unchanged output on error. */
 int messiah_dcr_palette_argb(const void *data,size_t size,unsigned depth,
     uint32_t *out,size_t capacity);
+/* Original425f60 indexed32-bit-palette to16-bit atlas path (4268f0).
+ * Alpha is discarded; upload color key0 applies to this quantized RGB555. */
+uint16_t messiah_dcr_argb_rgb555(uint32_t argb);
 #endif

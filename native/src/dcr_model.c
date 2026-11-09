@@ -83,3 +83,10 @@ finish:
     if (result) messiah_model_destroy(model);else *out=model;
     return result;
 }
+
+uint16_t messiah_model_material_flags_from_class(uint32_t header_class) {
+    return (header_class&0x10)?0x80:0;
+}
+int messiah_model_color_key_enabled(uint16_t flags,int disabled) {
+    return (flags&0x80)!=0 && !disabled;
+}

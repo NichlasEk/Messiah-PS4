@@ -2323,3 +2323,35 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   state before implementing transparency. Bob wing cache texture6 contains
   40512 pixels at index0 RGB(0,0,0); this is asset evidence, not an alpha rule.
   No PS4 executable/PKG/hardware gameplay proof; full goal remains active.
+
+- Color-key chain established and used in viewer from actual CMP actor:
+  442350 tests header+104 bit0x10 -> loader options+10 materialflags0x80.
+  468870 copies that to texturedescriptor+6. Normal draw407b47 enables
+  D3DRENDERSTATE_COLORKEYENABLE(41) iff0x80 && global5bc0fc==0. Cached state
+  4ea9b8 is inverse (0 means key enabled). Special bump path bypass is separate.
+  40bd55 sets texture surface SetColorKey(flags8=DDCKEY_SRCBLT,low0,high0),
+  constants8025c8/cc both0. Local Wine headers confirm numeric API enums.
+- Prior palette alpha255 is still correct: complete425f60 indexed8->atlas16
+  path4268f0 discards alpha and quantizes toRGB555. Key0 therefore includes
+  source channels0..7 regardless of index. Added messiah_dcr_argb_rgb555;
+  original no-hook atlas oracle2048 cases/554970 pixels PASS including padded
+  rectangles and untouched destination borders/source/palette. Mipmap disabled.
+- messiah_model_material_flags_from_class and normal-branch color_key_enabled
+  matched original blocks8192 randomcases including state-cache suppression and
+  zero/nonzero disable override; only COM API stubbed. Also captured original
+  upload SetColorKey0. tools/check_model_color_key.py/check_dcr_indexed_555.py,
+  local artifacts/model-color-key-oracle.json and dcr-indexed-555-oracle.json.
+- model_viewer accepts optional trailing CMP path + actorID after snapshot.
+  Existing validated CMP actor resolver supplies headerclass; serialized model
+  path must match hostpath suffix, case/slash normalized. Bob1439 ->header157
+  class0x00102010 ->flags0x80. Invalid IDs65536/junk/actor1 rejected before SDL.
+  No CMP means defaultflags0 as before. RGB remains full precision; alpha0 for
+  quantizedkey0, GL_ALPHA_TEST GREATER0.5 pluslinearfilter is diagnostic edge
+  approximation, NOT Direct3D pixel parity. No speculative universal black key.
+- Native7 ASan/UBSan tests and PS4staticarchive PASS. PC bounded1/300tick runs
+  with CMP actor1439 exit0/noGLerror. Inspected bob-keyed-0.png and
+  bob-keyed-300.png: opaque black wing background removed, feather silhouettes
+  visible. Arm/hand appearance still unresolved. Docs command updated to use
+  CMP actor flags. Next investigate arm/hand geometry vs original (possible
+  caps/row endpoint behavior), then world actor/model binding; no PS4 executable,
+  PKG or hardware gameplay proof. Goal remains active.

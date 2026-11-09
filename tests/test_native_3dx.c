@@ -1017,6 +1017,16 @@ static void topology_seam_boundaries(void) {
     assert(triangles[0].index[0]==2 && triangles[0].index[1]==1 && triangles[0].index[2]==0);
 }
 static void dcr_palette_boundaries(void) {
+    assert(messiah_model_material_flags_from_class(0x102010)==0x80);
+    assert(messiah_model_material_flags_from_class(0xffffffef)==0);
+    assert(messiah_model_color_key_enabled(0x80,0));
+    assert(!messiah_model_color_key_enabled(0,0));
+    assert(!messiah_model_color_key_enabled(0xffff,-1));
+    assert(messiah_dcr_argb_rgb555(0xff070707)==0);
+    assert(messiah_dcr_argb_rgb555(0x00080000)==0x400);
+    assert(messiah_dcr_argb_rgb555(0xff000800)==0x20);
+    assert(messiah_dcr_argb_rgb555(0xff000008)==1);
+    assert(messiah_dcr_argb_rgb555(0xffffffff)==0x7fff);
     uint8_t input[768]={0};uint32_t out[256],saved[256];
     memset(out,0xa5,sizeof out);memcpy(saved,out,sizeof out);
     assert(messiah_dcr_palette_argb(input,767,24,out,256)==-1);

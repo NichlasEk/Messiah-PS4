@@ -1,6 +1,8 @@
 /* Diagnostic native actor preview. Timing/camera are viewer inputs, not gameplay. */
 #include "messiah_model_mesh.h"
 #include "messiah_pose.h"
+#include "messiah_cmp.h"
+#include <ctype.h>
 #include <SDL.h>
 #include <SDL_opengl.h>
 #include <math.h>
@@ -25,16 +27,37 @@ static int screenshot(const char *path,int w,int h) {
     int rc=SDL_SaveBMP(s,path);free(pixels);SDL_FreeSurface(s);return rc;
 }
 int main(int argc,char **argv) {
-    if (argc<6 || argc>8) {
-        fprintf(stderr,"usage: %s model.dcr cache.000max anim.idx anim.dta EXACT_ANIMATION [frames=300] [snapshot.bmp]\n",argv[0]);return 2;
+    if (argc<6 || (argc>8 && argc!=10)) {
+        fprintf(stderr,"usage: %s model.dcr cache.000max anim.idx anim.dta EXACT_ANIMATION [frames=300] [snapshot.bmp] [Messiah.cmp ACTOR_ID]\n",argv[0]);return 2;
     }
     char *end=NULL;unsigned long frames=argc>=7?strtoul(argv[6],&end,10):300;
     if (!frames || frames>36000 || (end && *end)) return 2;
-    int result=1;void *blobs[4]={0};size_t sizes[4]={0};MessiahModel *model=NULL;
+    int result=1;void *blobs[5]={0};size_t sizes[5]={0};MessiahModel *model=NULL;
     MessiahModelMesh *mesh=NULL;float *poses=NULL;GLuint *textures=NULL;
     SDL_Window *window=NULL;SDL_GLContext context=NULL;int sdl=0;
     for (unsigned i=0;i<4;++i) {blobs[i]=read_blob(argv[i+1],sizes+i);if (!blobs[i]) goto done;}
-    if (messiah_model_create_cached(blobs[0],sizes[0],blobs[1],sizes[1],1,8,0x40,0,1000000,&model)) goto done;
+    uint16_t material_flags=0;
+    if (argc==10) {
+        char *tail=NULL;long id=strtol(argv[9],&tail,10);MessiahCmpActor actor;
+        if (!tail || *tail || id<INT16_MIN || id>INT16_MAX) goto done;
+        blobs[4]=read_blob(argv[8],sizes+4);
+        if (!blobs[4] || messiah_cmp_find_actor(blobs[4],sizes[4],(int32_t)id,&actor)) goto done;
+        const uint8_t *header=(const uint8_t *)blobs[4]+actor.header_offset;
+        const char *path=(const char *)header+542;size_t n=actor.header_payload_size;
+        const char *zero=memchr(path,0,n);if (!zero) goto done;n=(size_t)(zero-path);
+        size_t hostlen=strlen(argv[1]);if (!n || n>hostlen) goto done;
+        for (size_t i=0;i<n;++i) {
+            unsigned char a=(unsigned char)path[i],b=(unsigned char)argv[1][hostlen-n+i];
+            if (a=='\\') a='/';
+            if (b=='\\') b='/';
+            if (tolower(a)!=tolower(b)) goto done;
+        }
+        uint32_t cls=header[0x104]|(uint32_t)header[0x105]<<8|
+            (uint32_t)header[0x106]<<16|(uint32_t)header[0x107]<<24;
+        material_flags=messiah_model_material_flags_from_class(cls);
+        printf("actor material: id=%ld header=%u class=%08x flags=%04x\n",id,actor.header_id,cls,material_flags);
+    }
+    if (messiah_model_create_cached(blobs[0],sizes[0],blobs[1],sizes[1],1,8,0x40,material_flags,1000000,&model)) goto done;
     MessiahAnimationArchive archive;MessiahAnimation animation;MessiahAnimationSequence sequence;
     if (messiah_animation_archive_open(&archive,blobs[2],sizes[2],blobs[3],sizes[3]) ||
         messiah_animation_find(&archive,argv[5],&animation) ||
@@ -60,11 +83,17 @@ int main(int argc,char **argv) {
             uint32_t color=palette[v->cache[tex->pixel_offset+i]];
             rgb[i*4]=(uint8_t)(color>>16);rgb[i*4+1]=(uint8_t)(color>>8);
             rgb[i*4+2]=(uint8_t)color;rgb[i*4+3]=(uint8_t)(color>>24);
+            /* Original4268f0 quantizes RGB to555; upload40bd55 keys packed0.
+             * RGB remains full precision in this diagnostic viewer. */
+            if (messiah_model_color_key_enabled(v->material_flags,0) && !messiah_dcr_argb_rgb555(color)) rgb[i*4+3]=0;
         }
         glBindTexture(GL_TEXTURE_2D,textures[t]);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
         glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,tex->width,tex->height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgb);free(rgb);
+    }
+    if (messiah_model_color_key_enabled(v->material_flags,0)) {
+        glEnable(GL_ALPHA_TEST);glAlphaFunc(GL_GREATER,0.5f);
     }
     glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);glDisable(GL_CULL_FACE);
     MessiahPoseState state={0};state.flags=1;state.world[0]=state.world[4]=state.world[8]=1;
@@ -111,7 +140,7 @@ int main(int argc,char **argv) {
                 }
             glEnd();
         }
-        if (argc==8 && frame+1==frames && screenshot(argv[7],w,h)) goto done;
+        if (argc>=8 && frame+1==frames && screenshot(argv[7],w,h)) goto done;
         if (glGetError()!=GL_NO_ERROR) goto done;
         SDL_GL_SwapWindow(window);messiah_model_mesh_destroy(mesh);mesh=NULL;if (!paused) ++tick;
         Uint64 elapsed=SDL_GetTicks64()-started;if (elapsed<16) SDL_Delay((Uint32)(16-elapsed));
@@ -124,6 +153,6 @@ done:
     if (window) SDL_DestroyWindow(window);
     if (sdl) SDL_Quit();
     free(textures);free(poses);messiah_model_mesh_destroy(mesh);messiah_model_destroy(model);
-    for (unsigned i=0;i<4;++i) free(blobs[i]);
+    for (unsigned i=0;i<5;++i) free(blobs[i]);
     return result;
 }

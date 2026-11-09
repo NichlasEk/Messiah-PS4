@@ -27,4 +27,10 @@ int messiah_model_create_cached(const void *dcr,size_t dcr_size,
     uint16_t material_flags,size_t budget,MessiahModel **out);
 const MessiahModelView *messiah_model_get(const MessiahModel *model);
 void messiah_model_destroy(MessiahModel *model);
+/* Original442350 derives loader material flags from actor header+104.
+ * Original407b47..407f5c enables color key for material0x80 unless the
+ * global override5bc0fc is nonzero. This is the normal draw branch; special
+ * bump paths and other draw/blend state are separate. */
+uint16_t messiah_model_material_flags_from_class(uint32_t header_class);
+int messiah_model_color_key_enabled(uint16_t flags,int disabled);
 #endif

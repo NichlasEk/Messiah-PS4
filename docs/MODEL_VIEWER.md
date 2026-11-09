@@ -16,11 +16,16 @@ build/viewer-host/messiah_model_viewer \
   media/extracted/app/pc/anim.idx \
   media/extracted/app/pc/anim.dta \
   'PC\ACTORS\BOB\XXX\BBRNIDLE.SKE' \
-  300 artifacts/bob-preview.bmp
+  300 artifacts/bob-preview.bmp \
+  media/extracted/app/Messiah.cmp 1439
 ```
 
-The preview stops after 300 rendered frames. The optional last argument saves
-its final frame as a BMP. Frame limits are 1–36000; the default is 300. Escape
+The preview stops after 300 rendered frames. The optional snapshot argument
+saves its final frame as a BMP. The trailing CMP path and actor ID are optional
+as a pair, after the snapshot. They resolve the actor's real model definition
+and material flags; the model path must match its serialized path (ignoring
+case and slash direction). Without CMP/actor inputs, material flags remain zero
+and color keying is disabled. Frame limits are 1–36000; the default is 300. Escape
 or closing the window stops early. Left/right rotate by ten degrees; Space
 pauses animation. For a headless check, prefix the command with `xvfb-run -a`.
 
@@ -34,12 +39,28 @@ this is not the original game's timing or root-motion integration.
 
 This is a PC OpenGL preview, not a PS4 executable or gameplay implementation.
 Full-detail shared-part seams include endpoint overrides and closing UV.
-The palette conversion makes every entry opaque, including black/index zero;
-transparency must come from later upload/draw rules. Those rules, normals,
-lighting, LOD, and one-row animations
-remain incomplete. The open abdomen seam in the initial Bob capture is now
-closed; dark wing edges and other visual differences still need investigation. The bounded
+The palette conversion makes every entry opaque. For an actor with header-class
+bit0x10, the original loader selects material flag0x80; the normal render-state
+branch enables color keying unless its global disable override is nonzero.
+The original indexed atlas conversion discards alpha and quantizes RGB to555;
+the upload sets packed zero as the key. Thus all three source RGB channels below
+eight qualify, regardless of palette index. Bob actor1439 resolves to header157,
+class0x00102010, and enables this rule for all its material parts.
+
+The preview expresses this key as per-texel alpha and uses OpenGL alpha testing
+at0.5 with linear filtering. That filtering is a diagnostic approximation,
+not verified Direct3D edge parity; RGB stays at full palette precision. Atlas
+packing, mipmapping, other blend modes, normals, lighting, LOD and one-row
+animations remain incomplete. The abdomen slit is closed and the keyed Bob
+captures no longer have the opaque black wing background. Arm/hand appearance
+and remaining visual differences still need investigation. The bounded
 300-frame run establishes rendering and changing poses, not visual parity.
+
+Verification follows original442350 loader flag selection,407b47 render state
+(including cached-state suppression),40bd55 surface color key, and complete
+425f60 indexed-to-RGB555 atlas transfer. Reproduce the local oracle checks with
+`tools/check_model_color_key.py` and `tools/check_dcr_indexed_555.py`; both take
+the local executable and a shared library containing dcr.c/dcr_model.c.
 
 Keep screenshots, caches and game data under the ignored local artifact/media
 folders. The viewer does not distribute or embed original game resources.
