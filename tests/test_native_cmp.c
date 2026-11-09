@@ -49,7 +49,26 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
     }
     free(p.records); free(p.links); free(p.commands); free(p.operations);
 }
+static void test_position(void) {
+    uint8_t header[542]={0};float spawn[3]={1,-2,3};
+    MessiahActorPosition position;
+    header[8]=8;header[32]=40;header[34]=10;
+    assert(!messiah_actor_position_init(&position,header,sizeof header,spawn));
+    for(unsigned i=0;i<5;++i)
+        assert(position.positions[i][0]==1 && position.positions[i][1]==33 && position.positions[i][2]==3);
+    assert(position.valid==1 && spawn[1]==-2);
+    MessiahActorPosition saved=position;
+    assert(messiah_actor_position_init(&position,header,541,spawn)==-1);
+    assert(!memcmp(&saved,&position,sizeof position));
+    uint32_t nan_bits=0x7fc00000;memcpy(spawn,&nan_bits,4);
+    assert(messiah_actor_position_init(&position,header,sizeof header,spawn)==-1);
+    assert(!memcmp(&saved,&position,sizeof position));
+    spawn[0]=1;header[8]=0;
+    assert(!messiah_actor_position_init(&position,header,sizeof header,spawn));
+    assert(!memcmp(position.positions[0],spawn,12));
+}
 int main(int argc,char **argv) {
+    test_position();
     {
         MessiahActorInstance actor={0};int32_t value=-1;
         assert(!messiah_actor_query(&actor,16,123,&value) && value==0);
