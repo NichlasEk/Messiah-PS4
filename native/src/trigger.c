@@ -61,3 +61,46 @@ int messiah_trigger_pass(uint16_t scene_count,MessiahTriggerNode *nodes,size_t c
     }
     return 0;
 }
+
+int messiah_trigger_contact(MessiahTriggerActor *actor,MessiahTriggerContact *trigger,
+    uint8_t check_distance,uint8_t *hit) {
+    if (!actor || !trigger || !hit) return -1;
+    MessiahTriggerActor a=*actor;MessiahTriggerContact t=*trigger;uint8_t result=0;
+    if (t.flags&0x20) {
+        if (t.has_planes) {
+            if (messiah_trigger_plane_test(a.position,a.previous,t.planes,&result)) return -1;
+            if (result) {
+                a.core_flags|=0x2000000;t.state|=0x8000;
+                for (unsigned i=0;i<3;++i) a.normal[i]=t.planes[0][i];
+            }
+        }
+    } else {
+        if (messiah_trigger_sphere_test(a.position,a.body_offset,a.body_radius,
+            t.position,t.radius,check_distance,&result)) return -1;
+        if (result) {
+            if (t.flags&5) return -3; /* Prioritized interaction branches1/4. */
+            uint8_t mark=0;
+            if (t.flags&8) mark=1;
+            else if (t.flags&0x10) {
+                for (unsigned i=0;i<3;++i)
+                    if (!isfinite(a.facing[i]) || !isfinite(t.direction[i])) return -1;
+                long double facing=((long double)a.facing[1]*t.direction[1]+
+                    (long double)a.facing[0]*t.direction[0])-(long double)a.facing[2]*t.direction[2];
+                mark=facing>(long double)0.8;
+            } else if (t.flags&0x40) return -3;
+            if (mark) {
+                a.core_flags|=0x2000000;t.state|=0x8000;
+                if ((t.flags&0x2000) || !t.linked_animation_active) {
+                    if (t.flags&0x800) a.actor_flags|=2;
+                    else if (t.flags&0x1000) a.actor_flags|=4;
+                    else if (t.flags&0x4000) a.actor_flags|=0x2000;
+                }
+            }
+        }
+    }
+    if ((t.flags&0x200) && (t.state&0x8000) && a.is_player) {
+        if (t.has_message) return -3;
+        t.flags&=(uint16_t)~0x200;
+    }
+    *actor=a;*trigger=t;*hit=result;return 0;
+}

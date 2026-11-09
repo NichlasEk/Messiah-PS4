@@ -508,6 +508,21 @@ static void test_vectors(void) {
     table[4]=16;uint8_t parameter[6]={0};scope.parameters=parameter;scope.parameter_count=1;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static void test_trigger_contact(void) {
+    MessiahTriggerActor a={0};MessiahTriggerContact t={0};uint8_t hit=77;
+    a.body_radius=1;t.radius=1;t.flags=0x5818;t.linked_animation_active=1;
+    assert(!messiah_trigger_contact(&a,&t,1,&hit) && hit==1 && a.core_flags==0x2000000 && t.state==0x8000 && !a.actor_flags);
+    t.flags|=0x2000;
+    assert(!messiah_trigger_contact(&a,&t,1,&hit) && a.actor_flags==2);
+    a.core_flags=0;a.actor_flags=0;t.state=0;t.flags=0x10;
+    assert(!messiah_trigger_contact(&a,&t,1,&hit) && hit==1 && !a.core_flags && !t.state);
+    t.flags=1;hit=77;MessiahTriggerActor saved_a=a;MessiahTriggerContact saved_t=t;
+    assert(messiah_trigger_contact(&a,&t,1,&hit)==-3 && hit==77 && !memcmp(&a,&saved_a,sizeof a) && !memcmp(&t,&saved_t,sizeof t));
+    t.flags=0x208;t.has_message=1;a.is_player=1;saved_a=a;saved_t=t;
+    assert(messiah_trigger_contact(&a,&t,1,&hit)==-3 && hit==77 && !memcmp(&a,&saved_a,sizeof a) && !memcmp(&t,&saved_t,sizeof t));
+    t.has_message=0;
+    assert(!messiah_trigger_contact(&a,&t,1,&hit) && hit==1 && t.flags==8);
+}
 static int trigger_visit(void *context,size_t index,uint8_t *hit) {
     unsigned *calls=context;++*calls;*hit=index==0;return index==2?-9:0;
 }
@@ -541,6 +556,7 @@ static void test_trigger_sphere(void) {
 int main(void) {
     test_trigger_sphere();
     test_trigger_pass();
+    test_trigger_contact();
     {
         float p[3]={0,0,0},previous[3]={1,0,0};
         float planes[5][4]={{1,0,0,0},{0,1,0,-1},{0,-1,0,-1},{0,0,1,-1},{0,0,-1,-1}};

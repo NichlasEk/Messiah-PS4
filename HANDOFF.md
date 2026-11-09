@@ -3430,3 +3430,37 @@ Sphere branches prioritize flags1,4,8,10,40 after geometry; actor188 masks800/10
 4000 map to2/4/2000 with priority, only when linked animation is not already active
 (or trigger2000 overrides). Interaction, animation propagation and camera setup
 remain required. Bob still stops call35; no executable or hardware proof added.
+
+### Trigger contact effects
+
+Added messiah_trigger_contact, composing real sphere/plane gates with43f720
+plane and ordinary/directional contact effects. Plane hits set actor8 bit2000000,
+trigger28 bit8000 and copy first-plane normal to actor6c. Sphere branch8 marks
+contact unconditionally after geometry; branch10 requires original extended
+(facing8c*direction1c + facing80*direction18) - facing98*direction20 > double0.8.
+Branch8 takes precedence over10. Original return remains1 after spherical
+geometry passes even if direction prevents marking; it is not equivalent to
+trigger28 bit8000. Plane result is actual crossing.
+
+When marking sphere contact, trigger flags800/1000/4000 select actor188 bits2/4/
+2000 in that priority. Linked animation's nonzero state suppresses this update,
+unless trigger2000 is set. Core/trigger contact marks still occur. Missing message
+payload on a selected-player trigger with flag200 and state8000 clears flag200,
+including a stale state8000 on a geometry miss, matching the shared tail.
+
+Reached interaction branches1/4, camera40 or actual message dispatch return-3,
+with caller state and hit output preserved. These are unsupported effects, not
+successful skipped operations. Geometric misses can legitimately succeed even
+for an interaction trigger when no message tail is due. Native function stages
+its field changes until completion; it does not reproduce partial side effects
+on unsupported services. Debug print is not emitted. Mutable scene ownership,
+full interaction/animation/camera effects and original Call35 wiring remain.
+
+check_trigger_contact.py executes complete original43f720 for supported flag
+combinations, with only4248f0 diagnostic print replaced.8,192cases/5,199hits PASS:
+compares return, actor8/188, actor6c normal, trigger28/2a across linked-animation
+suppression, priority, facing, NaN radius, stale trigger state and empty messages.
+Native tests additionally ensure late-message/interaction failure rollback and
+facing-failed hit semantics. Seven sanitizer tests and PS4 static archive pass.
+artifacts/trigger-contact-oracle.json. Bob still stops CheckTriggers; no complete
+PS4 executable, package or console gameplay proof added.

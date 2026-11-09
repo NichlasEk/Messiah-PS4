@@ -39,4 +39,22 @@ typedef int (*MessiahTriggerVisit)(void *context,size_t index,uint8_t *hit);
  * No callback is required for an empty/entirely skipped chain. */
 int messiah_trigger_pass(uint16_t scene_count,MessiahTriggerNode *nodes,size_t count,
     size_t head,MessiahTriggerPass *state,MessiahTriggerVisit visit,void *context,size_t budget);
+typedef struct {
+    float position[3],previous[3],body_offset[3],facing[3],normal[3];
+    uint32_t core_flags,actor_flags;
+    uint16_t body_radius;
+    uint8_t is_player;
+} MessiahTriggerActor;
+typedef struct {
+    float position[3],direction[3],radius,planes[5][4];
+    uint16_t flags,state;
+    uint8_t has_planes,linked_animation_active,has_message;
+} MessiahTriggerContact;
+/*43f720 plane/ordinary/directional contact branches. Returns0 with hit, -1 on
+ * invalid inputs, -3 when a reached interaction/camera/message effect needs a
+ * service not implemented here. All failures preserve actor/trigger/hit.
+ * hit is the original return, which may be1 even when facing prevents marking.
+ * Does not clear trigger state before entry (outer pass owns that step). */
+int messiah_trigger_contact(MessiahTriggerActor *actor,MessiahTriggerContact *trigger,
+    uint8_t check_distance,uint8_t *hit);
 #endif
