@@ -4672,3 +4672,36 @@ audio sink as part of its frame loop. Camera sequence VM/ownership integration
 is now available without a bespoke test adapter. Remaining negative7fddb8 source,
 pre-collision overrides, scene/frame lifecycle, particle29 and rendering prevent
 playability. No executable/PKG or physical-console gameplay proof.
+
+
+### Negative locked camera source: ordinary orientation branch
+
+Implemented messiah_camera_locked_source for4c045c..4c063d (negative mode,
+7fddb8 set, current player header160 bit400000 CLEAR, after optional alignment).
+Uses actor18 as reference, desired angle10, local(0,0,-100) rotated by camera
+Euler and717c70 yaw then normalized/scaled100. Desired target adds actor position
+and10Y; desired position subtracts stored offset from stored target, preserving
+cancellation rounding. Clearance0. Math exactly shares detached_source with
+explicit angle10; no additional rotation implementation. Diagnostic4248f0 omitted.
+
+World source supports this branch with explicit MessiahWorldLockedCamera snapshot
+(player header160 flags,7fddac alignment flag,yaw). Requires live selected player.
+Locked path takes priority over timeline, even if timeline unknown/special flag1;
+orbit bypass/finish remain existing behavior. No projection/planes update in this
+negative branch. Unknown snapshot, requested player alignment or terrain branch
+still return-4; do not silently substitute ordinary orientation for terrain.
+
+check_camera_locked.py executes4096 original4c045c..4c063d cases with real math
+helpers and only diagnostic hook. All512 camera bytes match, covering all40
+follow bytes, desired angle and untouched camera data. Native world test verifies
+reference/current position rather than previous position, +10Y, zero clearance,
+priority over unknown special state and unsupported-branch rollback. All8 host
+ASan/UBSan tests pass; PS4 static archive builds.
+
+Remaining locked branches:4c0068..4c00b2 optional7fddac aligns camera Euler from
+OLD player's matrix78 via4210c0 (yaw717c70=0; Euler0/2=0; Euler1=stored Yangle*
+float651.8986206054688).4c00b2 reads player258 header160; bit400000 triggers up to
+two42b0d0 ground queries, frame construction from normal5b1994 or player's matrix,
+then4c0385 targets anchored at PLAYER positions48 and angle20. Reference still
+CALLER positions48. Need query carry and frame construction before enabling it.
+Original data remain local; no playable executable/PKG or physical-console proof.

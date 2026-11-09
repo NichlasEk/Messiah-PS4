@@ -377,6 +377,11 @@ int messiah_camera_detached_source(const float reference[3],float actor_y,float 
     *out=next;*desired_angle=angle;return 0;
 }
 
+int messiah_camera_locked_source(const float position[3],const float euler[3],float yaw,
+    MessiahCameraFollow *out,float *desired_angle) {
+    return messiah_camera_detached_source(position,0,10,euler,yaw,out,desired_angle);
+}
+
 static long double camera_path_ease(float time,float ease_out,float ease_in) {
     long double t=time,a=ease_out,b=ease_in,sum=a+b;
     if (t==0 || t==1 || sum==0) return t;

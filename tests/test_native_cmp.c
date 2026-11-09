@@ -367,6 +367,28 @@ static void actor_model_spec_boundaries(void) {
         assert(owned->update.desired_position[1]==point[1]+60 && owned->update.desired_position[2]==point[2]-100);
         assert(owned->update.desired_target[1]==point[1]+40 && owned->update.properties.ground_clearance==70);
         assert(x->position.positions[0][1]==point[1]+69);
+        {
+            MessiahWorldCamera saved_camera=*owned,locked_camera=*owned;
+            memset(locked_camera.euler,0,sizeof locked_camera.euler);locked_camera.timeline_known=0;
+            assert(!messiah_world_camera_restore(selection,&locked_camera));
+            MessiahWorldLockedCamera locked={0};
+            MessiahWorldCameraSourceControls locked_controls=source_controls;
+            locked_controls.mode=-1;locked_controls.fixed_smoothing=1;locked_controls.special_mode=1;
+            locked_controls.debug_enabled=0;locked_controls.locked_source=&locked;
+            float before_y=x->position.positions[0][1];
+            assert(!messiah_world_camera_source(selection,one,&locked_controls,10));
+            assert(owned->update.reference[1]==before_y);
+            assert(owned->update.desired_position[1]==before_y+10 && owned->update.properties.angle==10);
+            assert(owned->update.desired_target[2]==x->position.positions[0][2]-100);
+            assert(owned->update.properties.ground_clearance==0 && !owned->timeline_known);
+            locked_camera=*owned;locked.align_player=1;
+            assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-4);
+            assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
+            locked.align_player=0;locked.player_header_flags=0x400000;
+            assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-4);
+            assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
+            assert(!messiah_world_camera_restore(selection,&saved_camera));
+        }
         /* Holding source preserves pre-debug target values; finish still runs. */
         source_controls.hold_source=1;source_controls.debug_enabled=0;
         source=*owned;

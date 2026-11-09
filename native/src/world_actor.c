@@ -364,9 +364,13 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     const MessiahWorldCameraSourceControls *controls,size_t budget) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !controls || !w->camera_valid) return -1;
-    if (controls->mode<0 && controls->fixed_smoothing) return -4;
+    if (controls->mode<0 && controls->fixed_smoothing &&
+        (!controls->locked_source || controls->locked_source->align_player ||
+         (controls->locked_source->player_header_flags&0x400000))) return -4;
+    if (controls->mode<0 && controls->fixed_smoothing &&
+        !messiah_world_actor_get(w,w->player.player)) return -1;
     uint32_t special=w->camera.timeline_known?w->camera.timeline.active:controls->special_mode;
-    if (controls->mode<0 && special && !w->camera.timeline_known) return -4;
+    if (controls->mode<0 && !controls->fixed_smoothing && special && !w->camera.timeline_known) return -4;
     if (controls->mode>=0 && !controls->fixed_source && !controls->detached_known) return -4;
     MessiahWorldCamera next=w->camera;
     if (controls->mode>=0) {
@@ -397,6 +401,14 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
             messiah_camera_planes(next.projection.angle_x,next.projection.angle_y,next.view,
                 next.update.motion.position,next.planes)) return -1;
         next.projection_known=1;
+        memcpy(next.update.reference,follow.reference,sizeof follow.reference);
+        memcpy(next.update.desired_position,follow.position,sizeof follow.position);
+        memcpy(next.update.desired_target,follow.target,sizeof follow.target);
+        messiah_camera_ground_clearance(&next.update.properties,0);
+    } else if (controls->fixed_smoothing) {
+        MessiahCameraFollow follow;
+        if (messiah_camera_locked_source(a->position.positions[0],next.euler,
+            controls->locked_source->yaw,&follow,&next.update.properties.angle)) return -1;
         memcpy(next.update.reference,follow.reference,sizeof follow.reference);
         memcpy(next.update.desired_position,follow.position,sizeof follow.position);
         memcpy(next.update.desired_target,follow.target,sizeof follow.target);

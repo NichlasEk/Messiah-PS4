@@ -55,6 +55,12 @@ int messiah_camera_fixed_source(const float offset[3],const float source[12],
  * Does not select attached actor or build projection/planes. Atomic outputs. */
 int messiah_camera_detached_source(const float reference[3],float actor_y,float attached_y,
     const float euler[3],float yaw,MessiahCameraFollow *out,float *desired_angle);
+/* Negative mode with7fddb8 set, player header160 bit400000 clear, after optional
+ * player alignment. Original4c045c..4c063d. Uses actor18 rather than actor48,
+ * fixed desired angle10, zero clearance. Omits diagnostic4248f0 only. */
+int messiah_camera_locked_source(const float position[3],const float euler[3],float yaw,
+    MessiahCameraFollow *out,float *desired_angle);
+
 typedef struct { float angles[3],factor; } MessiahCameraOrbit;
 /* Common camera tail4bfbd5..4bfbdd: decay residual global7fdde8 angles and
  * rotate desired position around actor. Bypass is OR of7fddb8/b4/b0.

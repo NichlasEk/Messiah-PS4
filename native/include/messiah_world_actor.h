@@ -71,6 +71,9 @@ typedef struct {
 typedef struct { uint64_t actor,target; } MessiahWorldCameraLink;
 /* Actual resolved7fddc8+9c,7fddbc and4f89c0[mode], supplied by host. */
 typedef struct { float matrix[12],offset[3],angle; } MessiahWorldFixedCamera;
+/* Explicit current player's original header160 and7fddac/yaw717c70 snapshot.
+ * Alignment and terrain-oriented branch currently return-4; no silent fallback. */
+typedef struct {uint32_t player_header_flags;float yaw;uint8_t align_player;} MessiahWorldLockedCamera;
 typedef struct {
     int32_t mode;
     uint8_t fixed_smoothing,special_mode,alternative_bypass,hold_source,linked_lookup;
@@ -79,6 +82,7 @@ typedef struct {
     float detached_yaw,detached_angle;uint8_t detached_known; /*717c70,4f89c0[mode]*/
     const MessiahCameraTracks *tracks; /* Borrowed only during source call. */
     const MessiahWorldFixedCamera *fixed_source;
+    const MessiahWorldLockedCamera *locked_source;
     const MessiahWorldCameraLink *links;size_t link_count;uint8_t links_known;
 } MessiahWorldCameraSourceControls;
 /* Explicit snapshot restore, not invented original defaults. View is NULL
@@ -88,8 +92,8 @@ typedef struct {
  * source projection/planes consume previous known view and current position,
  * before orbit/finish. A known timeline supplies active/flags for source and
  * advance, overriding caller special-mode snapshots. Selected registry tracks are owned; otherwise caller tracks are borrowed.
- * Negative fixed_smoothing and
- * linked-source lookup without a known ordered link snapshot return-4.
+ * Negative fixed_smoothing requires locked_source and live player. Player
+ * alignment/terrain-oriented locked branch and linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
  * No collision, view recomputation or frame scheduling here. */
 const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);
