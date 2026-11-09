@@ -1,4 +1,21 @@
 #include "messiah_program.h"
+#ifdef __FAST_MATH__
+#error "Script conditions require IEEE unordered comparisons; disable fast-math"
+#endif
+
+int messiah_scalar_condition(uint8_t code, float left, float right, int *result) {
+    if (!result || code < 1 || code > 6) return -1;
+    int unordered = left != left || right != right;
+    switch (code) {
+        case 1: *result = unordered || left == right; break;
+        case 2: *result = !unordered && left != right; break;
+        case 3: *result = unordered || left < right; break;
+        case 4: *result = unordered || left <= right; break;
+        case 5: *result = left > right; break;
+        case 6: *result = left >= right; break;
+    }
+    return 0;
+}
 
 static int depth(const uint8_t *node) {
     return node[0] < 128 ? node[0] : (int)node[0] - 256;

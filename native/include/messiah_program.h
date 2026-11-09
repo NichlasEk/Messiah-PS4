@@ -14,4 +14,9 @@ typedef struct {
  */
 int messiah_program_links(const uint8_t *records, size_t bytes,
                           MessiahCommandLinks *links, size_t capacity);
+
+/* Original scalar condition codes 1..6. Preserve x87 unordered behavior.
+ * Returns -1 for unsupported codes or NULL output, 0 on success.
+ */
+int messiah_scalar_condition(uint8_t code, float left, float right, int *result);
 #endif

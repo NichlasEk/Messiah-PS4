@@ -74,3 +74,10 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   and OpenOrbis archive build pass. This is not script execution.
 - Next: identify command dispatch/opcode meanings and argument relocation;
   integrate native CMP loading only once a minimal program can execute faithfully.
+- Native scalar predicate codes 1–6 implemented with original x87 unordered
+  behavior. All 7,350 original-x86/native comparisons pass, including special
+  floats and random bit patterns (`artifacts/scalar-condition-oracle.json`).
+- Runtime operation dispatcher identified at 0x451270; type 4 has a second
+  0–248 dispatch. INITACTOR=2, SPAWNPARTICLE=29, CALLSUB=32 have compiler
+  evidence. See `docs/SCRIPT-RUNTIME.md` for exact evidence and next targets:
+  condition chain around 0x46161a and scalar operand resolver 0x44d990.

@@ -1,8 +1,24 @@
 #include "messiah_program.h"
 #include <assert.h>
 #include <string.h>
+#include <math.h>
 
 int main(void) {
+    int result = 123;
+    assert(messiah_scalar_condition(0, 1, 2, &result) == -1 && result == 123);
+    assert(messiah_scalar_condition(7, 1, 2, &result) == -1);
+    assert(messiah_scalar_condition(1, 1, 2, NULL) == -1);
+    const int less[6] = {0, 1, 1, 1, 0, 0};
+    const int equal[6] = {1, 0, 0, 1, 0, 1};
+    const int unordered[6] = {1, 0, 1, 1, 0, 0};
+    for (uint8_t code = 1; code <= 6; ++code) {
+        assert(messiah_scalar_condition(code, -1, 2, &result) == 0);
+        assert(result == less[code - 1]);
+        assert(messiah_scalar_condition(code, -0.0f, 0.0f, &result) == 0);
+        assert(result == equal[code - 1]);
+        assert(messiah_scalar_condition(code, NAN, 2, &result) == 0);
+        assert(result == unordered[code - 1]);
+    }
     uint8_t nodes[6 * 32] = {0};
     MessiahCommandLinks links[6];
     nodes[0] = 1;

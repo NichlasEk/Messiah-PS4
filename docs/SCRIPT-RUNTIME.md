@@ -97,7 +97,44 @@ archive. It takes already separated 32-byte records; native CMP file loading
 and VM execution are not implemented. The scan follows original behavior and
 can be quadratic in program length; apply input limits when integrating it.
 
-Next trace command dispatch and variable/argument relocation in the original;
+### Scalar conditions and dispatch entry points
+
+Native `messiah_scalar_condition` now implements original predicate codes 1–6
+from routine `0x44d510`. It is called by the condition-chain evaluator at
+`0x46161a`; the code is byte +2 of the command record. For ordered operands,
+codes are respectively equal, unequal, less, less-or-equal, greater,
+greater-or-equal. The original x87 status handling treats unordered comparisons
+as true for codes 1, 3 and 4 and false for 2, 5 and 6. This behavior is preserved,
+including signed zero, subnormals and infinities. Unsupported codes fail
+explicitly; integer/bitwise and remaining operations are not implemented.
+The native source rejects fast-math, which would invalidate NaN handling.
+
+`tools/check_scalar_conditions.py` runs the original routine in isolated Unicorn
+and compares native results for 1,225 operand pairs × six codes = 7,350 cases.
+Inputs include quiet/signaling NaN encodings and 1,000 seeded random bit pairs.
+All pass (`artifacts/scalar-condition-oracle.json`). This verifies boolean
+results, not x87 exception flags, a complete VM, or PS4 execution.
+
+```sh
+.tools/vm-oracle/bin/python tools/check_scalar_conditions.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libprogram-compare.so
+```
+
+Further original-code evidence for the next step:
+
+- Operation dispatcher `0x451270` reads signed byte +0 of an argument/operation
+  record, checks 1–78, and branches through `0x80aedc + type*4` at `0x4512bb`.
+- Type 4 enters `0x451620`, switches on u32 +4 through table `0x80aae0`, and
+  accepts values 0–248. Do not confuse these fields with command word +8.
+- Compiler branches associate INITACTOR with type 2 (`0x4a51f9`),
+  SPAWNPARTICLE with 29 (`0x4a5bfb`) and CALLSUB with 32 (`0x4ae0d3`).
+  Runtime destinations are respectively `0x451460`, `0x45b9b0`, `0x45bc30`.
+  These services are identified, not implemented or dynamically validated.
+- Scalar operand resolver `0x44d990` distinguishes immediate values from local
+  and global variable references via flag masks; reference conversion and
+  relocation still need faithful implementation.
+
+Next trace condition-chain control flow and variable/argument relocation;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor
 deformation, collision, audio and possession remain separate runtime work.
