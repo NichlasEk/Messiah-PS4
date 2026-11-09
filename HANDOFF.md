@@ -1937,3 +1937,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   andmodelpose/renderconsumer. Cache-backed modelresources nowhaveverified
   geometry,vertexexpansion,materialdescriptors/images,UVstage butnotassembled
   intoownedruntime model yet. HostVMstill201, noPS4executable/PKG/gameplay.
+
+- Added owned cache-backed MessiahModel resource in messiah_dcr_model.h/
+  dcr_model.c (existing messiah_model.h/model.c remain ModelAmbient state).
+  create_cached composes4677c0 node/header scaling ->4679b0 geometry ->optional
+  flags0x40 vertex expansion ->cached material descriptors ->468320 UV rewrite.
+  Geometry/cache/groups/parts/textures/optionalvertices independently owned;
+  all source buffers can be released. Exposes const MessiahModelView with
+  node span, post-loader group spans, material rectangles andtexture offsets.
+  Header/nodes scaled in owned geometry bytes; counts captured AFTER rewrites,
+  not by reinterpreting preparedfile asraw DCR. material_flags retained forlater
+  GPU finalization. Work budget perstage, failure leaves caller model pointer
+  unchanged andcleansstaging. flags0x80 reuse rejected: notimplemented.
+- Added host messiah_model_probe MODEL.dcr MATERIAL.000max. Explicitcache,
+  scale1/depth8/flags0x40, loads thenoverwrites/frees inputbuffers beforeusing
+  resource, reports counts/checksum. All12localcache combinations PASS under
+  hostsanitizers; artifacts/model-preflight.log. Bob25nodes/265groups/9287records/
+  12419vertexslots/7maxtextures or1mintexture. No pose/render proof.
+- Lifecycle tests cover two independentmodels withsameinputs, different scales/
+  UVflags, expansion on/off, destroyingone leavesother valid, immutableinput,
+  callerinput destruction, malformedcache/NAN/budget failure preservesexisting
+  model, NULL destroy/get. SevenASan/UBSan tests andPS4staticarchivePASS.
+- Next integrate actualmodelinstance442510/pose data consumption andcachedBob
+  rendering; uncachedmaterial atlaspacking/resizing467eb0 remainsneeded for
+  completeactor coverage. This isresourceassembly only, notpendingactivation,
+  startup/restore, animation/renderloop orGPUupload. HostVMstill201. NoPKG.

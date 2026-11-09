@@ -1,6 +1,7 @@
 #include "messiah_3dx.h"
 #include "messiah_scn.h"
 #include "messiah_dcr.h"
+#include "messiah_dcr_model.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -213,6 +214,38 @@ static void dcr_uv_boundaries(void) {
     put16(data+46,0);
     assert(!messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,out,sizeof out));
     assert(out[103]==104 && out[113]==104);
+}
+static void dcr_model_lifecycle(void) {
+    uint8_t data[400]={1},cache[810]={0};
+    putf(data+8,3);put16(data+28,1);put32(data+32,160);put32(data+36,320);
+    put32(data+40,44);data[44]=1;put16(data+46,1);put32(data+80,84);
+    data[84]=2;put32(data+88,96);data[102]=128;data[103]=100;
+    put16(data+320,10);putf(data+160,7);putf(data+296,4);
+    put16(cache,1);put16(cache+2,3);put16(cache+4,5);put16(cache+6,128);
+    put16(cache+8,100);put16(cache+12,256);put16(cache+14,201);
+    put16(cache+16,2);put16(cache+18,1);cache[808]=123;
+    MessiahModel *model=NULL;
+    assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,100,&model));
+    const MessiahModelView *v=messiah_model_get(model);
+    assert(v && v->node_count==1 && v->spans.vertex_count==1 && v->vertices[0].position[0]==20);
+    assert(v->part_count==1 && v->texture_count==1 && v->material_flags==17);
+    assert(v->geometry[102]==67 && v->geometry[103]==54);
+    assert(v->groups[0].records_offset==96 && v->groups[0].record_count==2);
+    float value;memcpy(&value,v->geometry+160,4);assert(value==14);
+    memcpy(&value,v->geometry+8,4);assert(value==60);
+    MessiahModel *before=model;
+    assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache-1,2,8,0x40,17,100,&model)==-1 && model==before);
+    assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,0,&model)==-2 && model==before);
+    assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache,NAN,8,0x40,17,100,&model)==-1 && model==before);
+    MessiahModel *second=NULL;
+    assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,0.5f,8,0x400,0,100,&second));
+    const MessiahModelView *other=messiah_model_get(second);
+    assert(other->geometry!=v->geometry && other->cache!=v->cache && !other->vertices);
+    assert(other->geometry[102]==131 && other->geometry[103]==132);
+    messiah_model_destroy(second);
+    memset(data,0,sizeof data);memset(cache,0,sizeof cache);
+    assert(v->geometry[102]==67 && v->cache[808]==123 && v->vertices[0].position[0]==20);
+    messiah_model_destroy(model);messiah_model_destroy(NULL);assert(!messiah_model_get(NULL));
 }
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
@@ -699,6 +732,7 @@ int main(int argc,char **argv) {
     dcr_material_boundaries();
     dcr_image_boundaries();
     dcr_uv_boundaries();
+    dcr_model_lifecycle();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

@@ -1,0 +1,85 @@
+#include "messiah_dcr_model.h"
+#include <stdlib.h>
+#include <string.h>
+struct MessiahModel { MessiahModelView view; };
+static unsigned word(const uint8_t *p) {return p[0]|(unsigned)p[1]<<8;}
+static uint32_t dword(const uint8_t *p) {return word(p)|(uint32_t)word(p+2)<<16;}
+static void store_float(uint8_t *p,float value) {
+    uint32_t bits;memcpy(&bits,&value,4);
+    for (unsigned i=0;i<4;++i)p[i]=(uint8_t)(bits>>(8*i));
+}
+static int aliases(const void *a,size_t an,const void *b,size_t bn) {
+    uintptr_t x=(uintptr_t)a,y=(uintptr_t)b;
+    return an && bn && (x>=y?x-y<bn:y-x<an);
+}
+const MessiahModelView *messiah_model_get(const MessiahModel *model) {return model?&model->view:NULL;}
+void messiah_model_destroy(MessiahModel *model) {
+    if (!model) return;
+    free((void *)model->view.geometry);free((void *)model->view.cache);
+    free((void *)model->view.groups);free((void *)model->view.parts);
+    free((void *)model->view.textures);free((void *)model->view.vertices);free(model);
+}
+int messiah_model_create_cached(const void *dcr,size_t dcr_size,
+    const void *cache,size_t cache_size,float scale,unsigned depth,unsigned flags,
+    uint16_t material_flags,size_t budget,MessiahModel **out) {
+    MessiahDcr raw;MessiahDcrGeometry spans;
+    if (!out || !cache || cache_size<2 || (flags&0x80) ||
+        aliases(out,sizeof(*out),dcr,dcr_size) || aliases(out,sizeof(*out),cache,cache_size) ||
+        messiah_dcr_open(dcr,dcr_size,&raw)) return -1;
+    int result=messiah_dcr_geometry(&raw,budget,&spans);
+    if (result) return result;
+    MessiahModel *model=calloc(1,sizeof(*model));
+    if (!model) return -3;
+    MessiahModelView *v=&model->view;
+    v->geometry_size=dcr_size;v->cache_size=cache_size;v->spans=spans;
+    v->node_offset=raw.node_offset;v->node_count=raw.node_count;
+    v->part_count=raw.data[0];v->texture_count=word(cache);
+    v->depth=depth;v->flags=flags;v->material_flags=material_flags;
+    uint8_t *scaled=malloc(dcr_size),*prepared=malloc(dcr_size),*geometry=malloc(dcr_size);
+    uint8_t *owned_cache=malloc(cache_size);
+    MessiahDcrNode *nodes=calloc(raw.node_count?raw.node_count:1,sizeof(*nodes));
+    MessiahDcrGroup *groups=calloc(spans.group_count?spans.group_count:1,sizeof(*groups));
+    MessiahDcrMaterialPart *parts=calloc(v->part_count?v->part_count:1,sizeof(*parts));
+    MessiahDcrMaterialTexture *textures=calloc(v->texture_count?v->texture_count:1,sizeof(*textures));
+    MessiahDcrVertex *vertices=(flags&0x40)?calloc(spans.vertex_count?spans.vertex_count:1,sizeof(*vertices)):NULL;
+    v->geometry=geometry;v->cache=owned_cache;v->groups=groups;v->parts=parts;
+    v->textures=textures;v->vertices=vertices;
+    result=-3;
+    if (!scaled || !prepared || !geometry || !owned_cache || !nodes || !groups || !parts || !textures || ((flags&0x40) && !vertices)) goto finish;
+    memcpy(scaled,dcr,dcr_size);memcpy(owned_cache,cache,cache_size);
+    float header;
+    result=messiah_dcr_prepare(&raw,scale,nodes,raw.node_count,&header);
+    if (result) goto finish;
+    store_float(scaled+8,header);memcpy(scaled+raw.node_offset,nodes,raw.node_count*sizeof(*nodes));
+    MessiahDcr scaled_view=raw;scaled_view.data=scaled;
+    result=messiah_dcr_geometry_prepare(&scaled_view,budget,prepared,dcr_size);
+    if (result) goto finish;
+    if (flags&0x40) {
+        result=messiah_dcr_vertices(prepared,dcr_size,spans.vertex_offset,spans.vertex_count,scale,vertices,spans.vertex_count);
+        if (result) goto finish;
+    }
+    result=messiah_dcr_material_cache(owned_cache,cache_size,v->part_count,depth,parts,v->part_count,textures,v->texture_count);
+    if (result<0) goto finish;
+    result=messiah_dcr_uv_prepare(prepared,dcr_size,parts,v->part_count,flags,budget,geometry,dcr_size);
+    if (result) goto finish;
+    /* Capture actual post-loader counts: transformed files are not raw DCRs. */
+    size_t n=0;v->spans.record_count=0;
+    for (size_t i=0;i<v->part_count;++i) {
+        size_t at=dword(geometry+40+i*4);
+        if (at>dcr_size || dcr_size-at<36 || geometry[at]>(dcr_size-at-36)/4) {result=-1;goto finish;}
+        for (size_t j=0;j<geometry[at];++j) {
+            size_t sub=dword(geometry+at+36+j*4);
+            if (n>=spans.group_count || sub>dcr_size || dcr_size-sub<8) {result=-1;goto finish;}
+            size_t count=(size_t)geometry[at+1]*256+geometry[sub],records=dword(geometry+sub+4);
+            if (records>dcr_size || count>(dcr_size-records)/10) {result=-1;goto finish;}
+            if (count>SIZE_MAX-v->spans.record_count) {result=-1;goto finish;}
+            v->spans.record_count+=count;
+            groups[n++]=(MessiahDcrGroup){i,j,at,sub,records,count,(uint16_t)word(geometry+at+2),0};
+        }
+    }
+    if (n!=spans.group_count) {result=-1;goto finish;}
+finish:
+    free(nodes);free(scaled);free(prepared);
+    if (result) messiah_model_destroy(model);else *out=model;
+    return result;
+}
