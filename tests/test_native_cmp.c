@@ -400,6 +400,21 @@ static void actor_model_spec_boundaries(void) {
         assert(owned->projection_known && owned->projection.angle_y==45);
         assert(owned->planes[4][2]==1 && owned->planes[4][3]==-33);
         assert(owned->update.motion.position[2]==33);
+        source_controls.fixed_source=NULL;source_controls.detached_known=1;
+        source_controls.detached_angle=45;source_controls.detached_yaw=0;
+        x->attached_next=two;y->attached_next=one;y->actor.core.type=0;
+        source=*owned;
+        assert(messiah_world_camera_source(selection,one,&source_controls,100)==-1);
+        assert(!memcmp(owned,&source,sizeof source));
+        y->attached_next=0;y->actor.core.type=0x81;y->position.positions[0][1]=100;
+        assert(!messiah_world_camera_source(selection,one,&source_controls,5));
+        float delta=100-x->position.positions[0][1];
+        assert(owned->update.properties.angle==delta);
+        assert(owned->update.reference[1]==x->position.positions[4][1]);
+        assert(owned->update.desired_target[1]==x->position.positions[4][1]+delta);
+        assert(owned->update.desired_target[2]==x->position.positions[4][2]-100);
+        assert(owned->update.properties.ground_clearance==0);
+        x->attached_next=0;
         /* The owned motion stage uses live selected actor flags, ignoring
          * a caller snapshot claiming no actor and flag20000. */
         memset(&source,0,sizeof source);source.script_controls.interpolate=1;source.update.properties.valid=31;source.update.property_speed=1;

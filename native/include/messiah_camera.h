@@ -48,6 +48,12 @@ int messiah_camera_actor_linked(const float position[3],const float linked_matri
  * reference/position and offset+(0,0,500) into target; clearance becomes0. */
 int messiah_camera_fixed_source(const float offset[3],const float source[12],
     MessiahCameraFollow *out);
+/* Nonnegative source without7fddc8,4bfe5b..4c004f target math. Euler94
+ * in4096 units, yaw717c70 in radians, reference actor48, height delta from
+ * selected attached type81 Y minus actorY. Returns desired angle1b0 too.
+ * Does not select attached actor or build projection/planes. Atomic outputs. */
+int messiah_camera_detached_source(const float reference[3],float actor_y,float attached_y,
+    const float euler[3],float yaw,MessiahCameraFollow *out,float *desired_angle);
 typedef struct { float angles[3],factor; } MessiahCameraOrbit;
 /* Common camera tail4bfbd5..4bfbdd: decay residual global7fdde8 angles and
  * rotate desired position around actor. Bypass is OR of7fddb8/b4/b0.

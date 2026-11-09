@@ -75,12 +75,14 @@ typedef struct {
     uint8_t fixed_smoothing,special_mode,alternative_bypass,hold_source,linked_lookup;
     uint8_t debug_enabled,debug_up,debug_down;
     float orbit_response;
+    float detached_yaw,detached_angle;uint8_t detached_known; /*717c70,4f89c0[mode]*/
     const MessiahWorldFixedCamera *fixed_source;
     const MessiahWorldCameraLink *links;size_t link_count;uint8_t links_known;
 } MessiahWorldCameraSourceControls;
 /* Explicit snapshot restore, not invented original defaults. View is NULL
  * until restored; source update owns follow/orbit/finish and actor selection.
- * Supports negative ordinary/held source and nonnegative fixed source. Fixed
+ * Supports negative ordinary/held source and nonnegative fixed/detached source.
+ * Detached state requires explicit yaw/angle and searches owned attached links. Fixed
  * source projection/planes consume previous known view and current position,
  * before orbit/finish. Other modes and
  * linked-source lookup without a known ordered link snapshot return-4.

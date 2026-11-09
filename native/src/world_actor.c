@@ -187,14 +187,33 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !controls || !w->camera_valid) return -1;
     if (controls->mode<0 && (controls->fixed_smoothing || controls->special_mode)) return -4;
-    if (controls->mode>=0 && !controls->fixed_source) return -4;
+    if (controls->mode>=0 && !controls->fixed_source && !controls->detached_known) return -4;
     MessiahWorldCamera next=w->camera;
     if (controls->mode>=0) {
         if (!next.view_known) return -4;
         MessiahCameraFollow follow;
         const MessiahWorldFixedCamera *fixed=controls->fixed_source;
-        if (messiah_camera_fixed_source(fixed->offset,fixed->matrix,&follow) ||
-            messiah_camera_projection(fixed->angle,next.width,next.height,&next.projection) ||
+        float projection_angle;
+        if (fixed) {
+            if (messiah_camera_fixed_source(fixed->offset,fixed->matrix,&follow)) return -1;
+            projection_angle=fixed->angle;
+        } else {
+            uint64_t link=a->attached_next;size_t visited=0;
+            float attached_y=a->position.positions[0][1];
+            while (link) {
+                if (visited++>=w->count) return -1;
+                if (!budget) return -2;
+                --budget;
+                MessiahWorldActor *attached=messiah_world_actor_get(w,link);
+                if (!attached) return -1;
+                if (attached->actor.core.type==0x81) {attached_y=attached->position.positions[0][1];break;}
+                link=attached->attached_next;
+            }
+            if (messiah_camera_detached_source(a->position.positions[4],a->position.positions[0][1],
+                attached_y,next.euler,controls->detached_yaw,&follow,&next.update.properties.angle)) return -1;
+            projection_angle=controls->detached_angle;
+        }
+        if (messiah_camera_projection(projection_angle,next.width,next.height,&next.projection) ||
             messiah_camera_planes(next.projection.angle_x,next.projection.angle_y,next.view,
                 next.update.motion.position,next.planes)) return -1;
         next.projection_known=1;

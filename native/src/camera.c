@@ -343,3 +343,36 @@ int messiah_camera_fixed_source(const float offset[3],const float source[12],
         messiah_collision_transform(target,source,1,next.target)) return -1;
     memcpy(next.reference,next.position,sizeof next.reference);*out=next;return 0;
 }
+
+int messiah_camera_detached_source(const float reference[3],float actor_y,float attached_y,
+    const float euler[3],float yaw,MessiahCameraFollow *out,float *desired_angle) {
+    if (!reference || !euler || !out || !desired_angle || !isfinite(actor_y) ||
+        !isfinite(attached_y) || !isfinite(yaw) || fabsl((long double)yaw)>=0x1p63L) return -1;
+    long double sine;
+#if defined(__i386__) || defined(__x86_64__)
+    __asm__("fsin" : "=t"(sine) : "0"((long double)yaw));
+#else
+    sine=sinl((long double)yaw);
+#endif
+    double stored_sine=(double)sine;float y[12]={0},rotation[12],combined[12]={0};
+    y[0]=y[8]=(float)camera_cosine(yaw);y[2]=(float)-stored_sine;y[6]=(float)stored_sine;y[4]=1;
+    if (messiah_collision_rotation(euler,rotation)) return -1;
+    for (unsigned r=0;r<3;++r) for (unsigned c=0;c<3;++c)
+        combined[r*3+c]=(float)(((long double)rotation[r*3+2]*y[6+c]+
+            (long double)rotation[r*3+1]*y[3+c])+(long double)rotation[r*3]*y[c]);
+    const float local[3]={0,0,-100};float offset[3];
+    if (messiah_collision_transform(local,combined,0,offset)) return -1;
+    camera_normalize(offset);
+    for (unsigned i=0;i<3;++i) offset[i]=(float)((long double)offset[i]*100);
+    float angle=(float)((long double)attached_y-actor_y);
+    if (!isfinite(angle)) return -1;
+    MessiahCameraFollow next={0};
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(reference[i])) return -1;
+        next.reference[i]=reference[i];
+        next.target[i]=(float)((i==1?(long double)angle+reference[i]:(long double)reference[i])+offset[i]);
+        next.position[i]=(float)((long double)next.target[i]-offset[i]);
+        if (!isfinite(next.target[i]) || !isfinite(next.position[i])) return -1;
+    }
+    *out=next;*desired_angle=angle;return 0;
+}

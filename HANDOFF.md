@@ -6511,3 +6511,35 @@ render-loop view recomputation or implicit complete frame introduced.
 Remaining source paths: nonnegative no-fixed-source4bfe5b, negative7fddb8 and
 7fddb0. Then pre-collision overrides and frame lifecycle/particle29/rendering.
 No playable PS4 executable/PKG or physical console gameplay proof.
+
+
+### Nonnegative camera without fixed source
+
+Added messiah_camera_detached_source: Euler94 uses4096 units/revolution;
+717c70 yaw is already radians (420b80). Compose Euler * Y rotation with reverse
+sum order, transform(0,0,-100), normalize420040, store scaled100 offset. Desired
+angle1b0 is float(attachedY-currentActorY). Reference copies actor48 (native
+positions[4]); target adds rotated offset, Y additionally uses angle, then
+position subtracts offset from STORED target. Do not simplify the roundtrip to
+reference, since float cancellation differs. Clearance0. Finite math policy,
+x87 sine/cosine onx86 with double sine spill; portable trig fallback unverified.
+Original preliminary transform(0,0,1) is overwritten and omitted natively.
+
+New check_camera_detached.py executes4bfe5b..4c004f with real projection/math
+helpers and no hooks.4096 cases compare all40 target bytes and desired angle
+exactly, with empty or single type81 attachment. This oracle compares target
+math, not the original plane/projection side effects or general list traversal.
+
+World source accepts explicit known detached_yaw and selected mode angle when
+mode>=0 and fixed_source absent. Searches live attached230 chain for first
+core.type81, fallback actor itself; validates visited handles and rejects cycles
+or budget exhaustion. Uses existing actor positions[4] for48, positions[0] for18.
+Projection/planes still use previous known view/current camera position before
+orbit/finish. Desired distance and current pairs unchanged; only desired angle
+is assigned (does not mark an otherwise unknown distance/angle pair valid).
+
+Spawned-world test verifies cyclic-chain rollback, attached height delta,
+reference48 instead of current18, target direction and clearance0. All8 host
+ASan/UBSan tests pass; PS4 static archive builds. Remaining source paths are
+negative7fddb8 and7fddb0, plus pre-collision overrides and full frame lifecycle,
+particle29 and renderer. No playable PS4 executable/PKG or physical gameplay.
