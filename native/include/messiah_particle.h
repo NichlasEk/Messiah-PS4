@@ -42,6 +42,19 @@ typedef struct {
  * -1 invalid. Failure leaves template unchanged. No dereferences/allocation. */
 int messiah_particle_template_script(uint8_t *record,size_t size,int32_t override_value,
     const MessiahParticleScriptBinding *source);
+typedef struct {
+    uint32_t header,image; /* Opaque resolved resource tokens; header0=missing. */
+    uint16_t flags,radius;
+} MessiahParticleImageBinding;
+/* Original43af8e..43b068 image branch on mutable template. cached_image is the
+ * current image in the already-bound header (not the template's image slot).
+ * resolved is required only on lookup; header0 reports missing. 0 success,
+ * 1 original resource rejection (prefix/header writes retained),-2 non-image or
+ * unsupported cold zero-ID branch,-3 resolution required,-1 invalid cache/input.
+ * Negative returns preserve template; positive rejection intentionally mutates.
+ * No loader, atlas, dereferences or owned reference changes. */
+int messiah_particle_template_image(uint8_t *record,size_t size,uint32_t cached_image,
+    const MessiahParticleImageBinding *resolved);
 /* Original43b9e8..43baa3 final numeric initialization stage on a516-byte
  * particle record. Legacy pointer slots are opaque and never dereferenced.
  * Caller passes resolved image frame count; required only for random frame

@@ -3501,3 +3501,43 @@ resource/scene/visibility sequence and this verified post-allocation chain into
 native constructor/type29. Nine non-image resource branches and real scene
 visibility remain separate unimplemented work. No executable/PKG or physical
 PS4 gameplay proof yet.
+
+
+### Mutable particle image-template cache binding
+
+Added messiah_particle_template_image, original43af8e..43b068 image branch.
+Always sets d3=f2 and, when ce==0, d2=1. A bound header with missing cached image,
+or empty template image with nonzero header ID, requires fresh lookup. Warm
+binding refreshes only template1f8 from the bound header's current cached image;
+it preserves d4 flags and104 radius. Fresh lookup stores header1f4/low flagsd4,
+rejectsflags30, otherwise storesimage1f8 andradius104. Missing header rejects
+after prefix mutations; flag rejection retains header/flag changes. Thus these
+valid original rejections intentionally do not roll back template mutation.
+
+API takes opaque cached-image/resolved-header tokens, never dereferences legacy
+slots. Missing required resolution returns-3 without writes; unsupported non-
+image/cold-zero-ID returns-2; invalid inconsistent null-header/image cache fails
+rather than reproducing a null dereference. Caller must resolve the actual
+bound header's current image, not assume template1f8 remains authoritative.
+No file loader/atlas or native ownership changes are performed by this stage.
+
+New check_particle_image_binding.py executes original branches/real440610 with
+explicit cached image metadata, no substitutions:4096 exact full-record cases,
+536warm,1226resolved,2334missing/flag rejects. Bothce image branches covered;
+actual image loader42b1b0 is not executed. Native tests cover warm metadata
+preservation, partial writes on rejection, missing header and unsupported path.
+Report artifacts/particle-image-binding-oracle.json.
+
+Full constructor trace native chain now begins with the original CMP template,
+then native image binding -> script binding -> identity -> vectors -> owned
+numeric instance. Intermediate original records are comparisons only, not native
+inputs. Explicit resolved image/scene/owner tokens and identity matrix still come
+from the controlled fixture; actual cache/scene orchestration remains pending.
+All16created records/RNG match, plus16visibility and6scene rejects in original
+trace. Report artifacts/particle-template-image-owned.json. All8 host ASan/UBSan
+tests and PS4 static archive pass.
+
+Next compose this complete record-building chain with entry/scene gates, actual
+image/script caches, mutable template storage and visibility services into one
+native spawn operation, then world/type29 dispatch. No playable executable/PKG
+or physical PS4 gameplay proof yet.

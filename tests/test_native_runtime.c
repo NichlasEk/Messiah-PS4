@@ -959,6 +959,26 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_template_image(void) {
+    uint8_t record[516]={0},before[516];record[0xd0]=26;record[0xf2]=7;
+    MessiahParticleImageBinding source={123,456,0x42,99};
+    memcpy(before,record,516);
+    assert(messiah_particle_template_image(record,516,0,NULL)==-3);
+    assert(!memcmp(record,before,516));
+    assert(!messiah_particle_template_image(record,516,0,&source));
+    assert(record[0xd2]==1 && record[0xd3]==7 && record[0xd4]==0x42 && record[0x104]==99);
+    source.flags=0x30;source.radius=88;
+    assert(!messiah_particle_template_image(record,516,789,&source));
+    assert(record[0x104]==99 && record[0xd4]==0x42); /* Warm path ignores new flags/radius. */
+    assert(messiah_particle_template_image(record,516,0,&source)==1);
+    assert(record[0xd4]==0x30 && record[0x104]==99); /* Rejection keeps original partial writes. */
+    memset(record,0,516);record[0xd0]=26;record[0xf2]=9;source.header=0;
+    assert(messiah_particle_template_image(record,516,0,&source)==1);
+    assert(record[0xd2]==1 && record[0xd3]==9 && !record[0x1f4]);
+    record[0xce]=1;record[0xd2]=0;memcpy(before,record,516);
+    assert(messiah_particle_template_image(record,516,0,&source)==-2);
+    assert(!memcmp(record,before,516));
+}
 static void test_particle_template_script(void) {
     uint8_t record[516]={0},before[516];
     MessiahParticleScriptBinding source={123,456,3};
@@ -1143,6 +1163,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_template_image();
     test_particle_template_script();
     test_particle_identity();
     test_particle_entry_gate();

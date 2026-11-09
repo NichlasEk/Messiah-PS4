@@ -478,3 +478,24 @@ int messiah_particle_template_script(uint8_t *record,size_t size,int32_t overrid
     put32(record+0x184,source->program);put32(record+0x180,source->variables);
     putword(record+0x17c,source->count);return 0;
 }
+
+int messiah_particle_template_image(uint8_t *record,size_t size,uint32_t cached_image,
+    const MessiahParticleImageBinding *resolved) {
+    if (!record || size!=516) return -1;
+    if (record[0xce] && !record[0xd2]) return -2;
+    uint32_t header=u32(record+0x1f4),image=u32(record+0x1f8);
+    unsigned id=word(record+0xd0);
+    if (!header && image) return -1; /* Original would dereference null header. */
+    if (!header && !id) return -2;
+    int lookup=(header && !cached_image) || (!image && id);
+    if (lookup && !resolved) return -3;
+    if (!record[0xce]) record[0xd2]=1;
+    record[0xd3]=record[0xf2];
+    if (lookup) {
+        if (!resolved->header) return 1;
+        put32(record+0x1f4,resolved->header);record[0xd4]=(uint8_t)resolved->flags;
+        if (resolved->flags&0x30) return 1;
+        put32(record+0x1f8,resolved->image);putword(record+0x104,resolved->radius);
+    } else put32(record+0x1f8,cached_image);
+    return 0;
+}

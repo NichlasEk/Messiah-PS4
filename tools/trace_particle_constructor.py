@@ -121,7 +121,13 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             class Identity(c.Structure):_fields_=[('scene',c.c_uint32),('owner',c.c_uint32),('transform',c.c_uint32),('previous',c.c_uint32),('script_variables',c.c_uint32),('override_value',c.c_int32),('group',c.c_uint16),('mode',c.c_uint8)]
             identity=Identity(scene,actor,matrix,previous,0,-1,0,0)
             assert len(script_inputs)==1
-            vector_record=c.create_string_buffer(script_inputs[0])
+            class ImageBinding(c.Structure):_fields_=[('header',c.c_uint32),('image',c.c_uint32),('flags',c.c_uint16),('radius',c.c_uint16)]
+            image_binding=ImageBinding(header_addr,cached,struct.unpack_from('<H',header,6)[0],struct.unpack_from('<H',header,0x20)[0])
+            vector_record=c.create_string_buffer(template)
+            lib.messiah_particle_template_image.argtypes=[c.c_void_p,c.c_size_t,c.c_uint32,c.POINTER(ImageBinding)]
+            assert not lib.messiah_particle_template_image(vector_record,516,0,c.byref(image_binding))
+            assert vector_record.raw[:516]==script_inputs[0]
+            report['native_template_image_match']=True
             lib.messiah_particle_template_script.argtypes=[c.c_void_p,c.c_size_t,c.c_int32,c.c_void_p]
             assert not lib.messiah_particle_template_script(vector_record,516,-1,None)
             assert vector_record.raw[:516]==identity_inputs[0]
@@ -186,7 +192,7 @@ def audit(root,exe,library=None):
             assert not r['allocations'] and not r['visibility_calls']
             assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
     return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
-        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),native_template_script_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),native_template_script_compared=bool(library),native_template_image_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
         scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional complete native numeric stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))
