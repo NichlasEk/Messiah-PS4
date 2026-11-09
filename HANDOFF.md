@@ -573,3 +573,17 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   mutationservice andwire runtime; don't skip unsupportedoperations.
 - Sixsanitizertests,scalar266100invocations,viewer/PS4archive builds pass.
   ctypesInstance updatedincheck_actor_queries.py. No PKG/physicalPS4test.
+
+- Type50ActorFlag nowdecoded via signedint+4->float->scalarselector1 thenexact
+  originaldoublebits/x86maskedshift conversion (safe unsignedC,includinglarge/
+  nonfinite/highbitresults). Mutationactor+188:8/36OR,38AND~mask,othersno-op.
+  ExplicitScriptCalls.actor_flag callback appended; probeactualmutableinstance;
+  missingcallback/invalidoperandfail. check_callsub.py ctypesABIupdated.
+- check_actor_flag.py original45cbc0->45ea56 resolver+mutation without hooks:
+  5000cases PASS immediate/local/global/int/float/nonfinite/highbit/unknownmodes.
+  artifacts/actor-flag-oracle.json. 31CallSuboraclecases andscalar266regressionpass.
+- Bobadvances tocommand28/op32,type9flags0,offset4852195,4completedops;
+  bob-after-actor-flag.log expectedexit1. NextDirectiontype9 handler459080;
+  sameoperanddecode,mode8/36=>45f800,38=>45f7f0,42=>45f7d0,43=>45f7b0,44=>45f790.
+  Actualopmode38,mask8000. Inspectfields/sideeffects,thenimplementexplicitservice.
+- SixASan/UBSantests,viewer/PS4archivebuildspass. NoPS4executable/PKG/hardware.

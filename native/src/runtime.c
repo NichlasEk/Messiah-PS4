@@ -40,6 +40,34 @@ static int print_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (messiah_script_print_decode(op,size,&scope,&output)) return -1;
     return r->calls->print(r->calls->context,&output);
 }
+int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
+    if (!op || size!=32 || op[0]!=50 || op[1]==255 || !mode || !mask) return -1;
+    uint32_t raw=u32(op+4);
+    int32_t integer=raw<UINT32_C(0x80000000)?(int32_t)raw:(int32_t)((int64_t)raw-INT64_C(4294967296));
+    double resolved;
+    if (messiah_scalar_resolve(scope,op[1],1,(float)integer,&resolved)) return -1;
+    /* Original45cbf0..45cc42 uses SHLD and an x86 masked shift count. Avoid
+     * C floating-to-integer overflow; this also preserves the original's
+     * unusual results outside the conventional signed integer range. */
+    uint64_t bits;memcpy(&bits,&resolved,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits;
+    unsigned exponent=(high>>20)&0x7ff;
+    uint32_t result=0;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    *mode=(uint16_t)u16(op+2);*mask=result;return 0;
+}
+static int actor_flag_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || !r->calls->actor_flag) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    uint16_t mode;uint32_t mask;
+    if (messiah_script_actor_flag_decode(op,size,&scope,&mode,&mask)) return -1;
+    return r->calls->actor_flag(r->calls->context,mode,mask);
+}
 static int integer_query(Runtime *r,int16_t id,int32_t mask,int32_t *value) {
     if (!r->calls || !r->calls->query || r->calls->query(r->calls->context,id,mask,value)) return -1;
     /* Original uses this reserved result to select a separate float payload. */
@@ -123,6 +151,7 @@ static int action(void *context,size_t node,int *value) {
             }
             chain_value=nested.value;
         } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }
         else if (op[0]==4) { if (model_operation(r,op)) return -1; }
         else if (op[0]==17 && u16(op+10)==9) { if (query_assignment(r,op)) return -1; }
         else if (messiah_scalar_operation(op,span.length,r->scope)) return -1;

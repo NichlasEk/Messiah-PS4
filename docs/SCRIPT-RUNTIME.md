@@ -832,3 +832,36 @@ implemented by this step. Next implement the exact mutation/operand semantics
 and connect it as an explicit service. Six sanitizer tests, program266 over100
 invocations, viewer build and PS4 static archive build pass. No PS4 executable,
 package or physical gameplay verification yet.
+
+### ActorFlag mutation (type50)
+
+`messiah_script_actor_flag_decode` resolves signedint32+4 converted to float
+through the existing scalar resolver (selector1), then reproduces the original
+45cbf0..45cc42 double-bit conversion. It uses unsigned bit operations and the
+x86 masked shift count, avoiding undefined C floating-to-integer overflow.
+This matters for masks such as0x80000000, rounding at24-bit precision, and values
+outside the usual signed integer range. Truncated/unsupported payloads and
+invalid scalar references fail without publishing outputs.
+
+`messiah_actor_flag` applies mode8 or36 as OR to actor_flags (+188), mode38 as
+AND with complemented mask. Mode8 is not replacement. Other modes are original
+no-ops after operand evaluation. The runtime dispatches type50 through an
+explicit actor_flag callback in `MessiahScriptCalls`; no callback means failure.
+The host probe mutates the actual instance, so later VActorFlag queries observe
+these changes. The callback struct ABI and the CallSub oracle were updated.
+
+`tools/check_actor_flag.py` executes original45cbc0 through45ea56, including
+44d990 operand resolution and460c80/460ca0 mutation, without hooks. All5,000
+comparisons pass: immediate/local/global operands, scalar integer/float types,
+high-bit/large/nonfinite values, modes8/36/38 and no-op modes0/65535. Evidence:
+`artifacts/actor-flag-oracle.json`. Runtime tests check mutation visibility,
+set-as-OR behavior, missing callbacks, malformed spans and failed resolution.
+The31 original CallSub cases and scalar program266100-invocation regression pass.
+
+Bob now completes4 operations and stops at command28/operation32, type9flags0,
+serialized4852195 (`artifacts/bob-after-actor-flag.log`, expectedexit1). Type9
+is Direction: handler459080 uses the same operand conversion, then mode8/36
+branches45f800,38->45f7f0,42->45f7d0,43->45f7b0,44->45f790. Current operation is
+mode38 with mask0x8000. Its state mutation remains unsupported pending exact
+field/side-effect checks. Six sanitizer tests, viewer and PS4 static archive
+builds pass; still no executable/PKG or physical-PS4 gameplay verification.

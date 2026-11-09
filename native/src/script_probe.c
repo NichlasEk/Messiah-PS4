@@ -9,7 +9,7 @@
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; const MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -49,6 +49,10 @@ static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *valu
     return -1;
 }
 
+static int actor_flag(void *context,uint16_t mode,uint32_t mask) {
+    ProgramCache *cache=context;
+    return messiah_actor_flag(cache->actor,mode,mask);
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -93,7 +97,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {

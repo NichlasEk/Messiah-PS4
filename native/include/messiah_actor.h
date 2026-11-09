@@ -59,4 +59,6 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
  * a zero query returns zero without reading AI. Does not advance animation. */
 int messiah_actor_action_query(const MessiahActorInstance *actor,const uint8_t *data,
     size_t size,const MessiahCmpAction *actions,size_t count,int32_t query_id,int32_t *value);
+/* Type50: modes8/36 OR,38 clears bits; other modes are original no-ops. */
+int messiah_actor_flag(MessiahActorInstance *actor,uint16_t mode,uint32_t mask);
 #endif

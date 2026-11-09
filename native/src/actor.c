@@ -142,3 +142,10 @@ int messiah_actor_action_query(const MessiahActorInstance *actor,const uint8_t *
     return messiah_cmp_action_match(data,size,actions,count,(uint16_t)query_id,
         actor->current_action,actor->ai_class,value);
 }
+
+int messiah_actor_flag(MessiahActorInstance *actor,uint16_t mode,uint32_t mask) {
+    if (!actor) return -1;
+    if (mode==8 || mode==36) actor->actor_flags|=mask;
+    else if (mode==38) actor->actor_flags&=~mask;
+    return 0;
+}
