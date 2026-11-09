@@ -52,6 +52,12 @@ int messiah_script_camera_clearance_decode(const uint8_t *op,size_t size,
  * scalar selectors1/2, independently converted to float. Atomic outputs. */
 int messiah_script_camera_pair_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,float *distance,float *angle);
+typedef struct { uint32_t key;int32_t interval;uint8_t force; } MessiahScriptTargetCheck;
+/* Call201, original4575e0..457691: signedword+8 via scalar selector1 and
+ * original integer conversion; raw word+10 is boolean, key+24 is full uint32.
+ * Decoding does not schedule or search. Failure preserves output. */
+int messiah_script_target_check_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,MessiahScriptTargetCheck *out);
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -73,6 +79,7 @@ typedef struct {
     int (*vector_operation)(void *context,const uint8_t *op,size_t size,
                             const MessiahMutableScalarScope *active_scope);
     int (*ai_update)(void *context);
+    int (*ai_target_check)(void *context,const MessiahScriptTargetCheck *request);
     /* Type30: host resolves owned vector payloads and creates/skips light.
      * A successful intentional skip returns0; missing service is an error. */
     int (*light_operation)(void *context,const uint8_t *op,size_t size,

@@ -65,6 +65,10 @@ static int forward_vector_operation(void *context,const uint8_t *op,size_t size,
     WorldScript *c=context;
     return c->external->vector_operation(c->external->context,op,size,scope);
 }
+static int forward_ai_target_check(void *context,const MessiahScriptTargetCheck *request) {
+    WorldScript *c=context;
+    return c->external->ai_target_check(c->external->context,request);
+}
 static int forward_ai_update(void *context) {
     WorldScript *c=context;
     return c->external->ai_update(c->external->context);
@@ -96,6 +100,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         if (external->camera_pair) calls.camera_pair=forward_camera_pair;
         if (external->spawn_action) calls.spawn_action=forward_spawn_action;
         if (external->vector_operation) calls.vector_operation=forward_vector_operation;
+        if (external->ai_target_check) calls.ai_target_check=forward_ai_target_check;
         if (external->ai_update) calls.ai_update=forward_ai_update;
         if (external->light_operation) calls.light_operation=forward_light_operation;
         if (external->init_actor) calls.init_actor=forward_init_actor;

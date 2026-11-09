@@ -207,3 +207,8 @@ health, flags and positions and commits the updated AI and target counter reset
 together. Invalid/stale/duplicate references, traversal exhaustion or arithmetic
 failures leave actor states unchanged. The host still supplies actual list order
 and membership; this API does not acquire targets or advance a scheduler.
+
+Call201 now decodes and dispatches target-check requests to an explicit service.
+The decoder matches8192original-code cases. Bob requests key5450, interval10,
+force0 (deferred search). The probe still returns an error because world target
+scheduling/search is not connected; dispatch alone does not execute a search.

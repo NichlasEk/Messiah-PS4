@@ -3032,3 +3032,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   artifacts/world-original-script-ai.log. Next201 decode/dispatch and world target
   scheduling/search integration using existing timers/queue/perception helpers.
   No PS4executable/PKG/hardwaregameplay proof or complete scene population yet.
+
+- Call201 decoder/VM dispatch added: MessiahScriptTargetCheck{key,uint32;
+  interval,int32;force,uint8}. Original4575e0..457691 resolves signedword+8
+  through scalar selector1, spillsdouble and custommaskedshift conversion;
+  force is raw word+10!=0, not scalar resolved; key preserves all32bits at+24.
+  Callback ai_target_check required, forwarded through world binding with its
+  original external context. Missing/failed service remains VM operation failure.
+- check_target_check_decode.py runs full original operandblock including actual
+  44d990, nohooks, stops before4b79b0.8192immediate/local/global cases PASS,
+  including nonfinite floats/highbit integers, signedshort intervals, forcewords.
+  artifacts/target-check-decode-oracle.json. Existing CallSub ctypes service table
+  updated to complete current callback layout (including light/init slots).
+- Native tests verify key0x800000ff, interval-2, force0x8000 normalized1, VM
+  callback execution without model, missing service failure and malformed/input
+  failure preserving decoded output. All7sanitizer tests/PS4static build PASS.
+- Actual Bob call reaches forwarded service: key5450 interval10 force0.
+  Probe explicitly logs unavailable scheduler/search and returnsfailure; still
+ 24ops/30conditions command45/op59, not an implemented search. Local log
+  artifacts/world-original-target-check.log. Next wire timer/RNG/queue commit
+  and eventual search against explicit world snapshots; never treat accepting
+  an unprocessed queued job as completed search or gameplay.

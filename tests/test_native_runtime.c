@@ -132,6 +132,28 @@ static int update_ai(void *context) {
     if (!status) *ai=next.state;
     return status;
 }
+static int target_check(void *context,const MessiahScriptTargetCheck *request) {
+    *(MessiahScriptTargetCheck *)context=*request;return 0;
+}
+static void test_target_check(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=201;
+    data[112]=254;data[113]=255;data[115]=128;data[128]=255;data[131]=128;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahScriptTargetCheck request={0};MessiahScriptCalls calls={.context=&request,.max_call_depth=1,.ai_target_check=target_check};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(report.operations==1 && request.key==0x800000ff && request.interval==-2 && request.force==1);
+    calls.ai_target_check=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(report.operations==0);
+    MessiahScriptTargetCheck before=request;data[105]=1;data[112]=0;data[113]=0;
+    assert(messiah_script_target_check_decode(data+104,32,NULL,&request)==-1);
+    assert(!memcmp(&before,&request,sizeof request));
+    data[105]=0;assert(messiah_script_target_check_decode(data+104,31,NULL,&request)==-1);
+    data[108]=202;assert(messiah_script_target_check_decode(data+104,32,NULL,&request)==-1);
+}
 static void test_ai_update(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=208;
     uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
@@ -451,6 +473,7 @@ int main(void) {
     test_pending_actors();
     test_script_light();
     test_ai_update();
+    test_target_check();
     test_vectors();
     test_spawn_action();
     test_camera_pairs();
