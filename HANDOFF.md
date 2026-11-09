@@ -2432,3 +2432,29 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   or gameplay added by this registry. Next bind action/animation state and script
   services to these owned actors, preserving verified constructor stages; PS4
   executable/PKG/physical-console gameplay remain outstanding.
+
+
+- World actor current-action animation preparation now integrated. New
+  messiah_world_actor_prepare_animation accepts validated CMP action entry,
+  borrowed archive, explicit shared RNG and combined class. Owns group/part
+  arrays and copied52-byte action record; no CMP bytes retained. Archive bytes
+  must outlive actors. Allocation budget checked before arrays; selected group
+  must match model node count and have a valid model/animation height ratio.
+- One-time preparation rejects already-bound actor, missing action/group,
+  invalid heights and failures without changing actor/RNG. Registry cleanup
+  frees animation arrays along with locals and private model instance. No
+  original constructor-order, time advancement or transition claim added.
+- world_probe optional trailing anim.idx anim.dta seed0 seed1 seed2 loads shared
+  archive/action index, looks up actual current action then selects using actor
+  AI class (no linked actors) and core.flags. Seeds are explicit snapshots.
+  With1,2,3 Bob1439 currentaction534 ->group0,1part,51rows,25samples,
+  scale0.822774,speed52428. This is NOT manually chosen BBRNIDLE (41rows/ratio1).
+- All8SCN actual-start-position preparations + animation binding PASS under
+  ASan/UBSan: artifacts/world-animation-corpus.json and per-level logs. Seven
+  native tests PASS and PS4static archive builds. Added rollback tests for
+  budget, missing archive clip, no eligible group, zero reference height,
+  repeated binding; copied record and stable group->parts ownership checked.
+- Next connect selected current-action sequence to world pose/script service
+  state and trace initial frame/flags/timing rather than assuming viewer's
+  half-row-per-render policy. No world animation playback, complete game loop,
+  PS4 executable/PKG or physical-console validation yet.

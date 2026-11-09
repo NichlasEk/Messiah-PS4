@@ -90,3 +90,19 @@ selection by the original startup scripts. Handles are native ownership tokens,
 not original traversal order. Removing/replacing actors invalidates old handles.
 Action validation, animation scheduling, collision association, scene activation
 and gameplay remain to be connected.
+
+
+The optional trailing `anim.idx anim.dta seed0 seed1 seed2` arguments also
+prepare each actor's actual current action. For the command above, append:
+
+```sh
+media/extracted/app/pc/anim.idx media/extracted/app/pc/anim.dta 1 2 3
+```
+
+This is an explicit PRNG snapshot, not the original boot seed. The registry owns
+copied action metadata and animation group/part arrays; archive bytes remain
+shared until registry destruction. With seeds1,2,3, Bob's initial action534
+selects group0, one part,51 rows,25 nodes, height ratio0.822774 and packed
+speed52428. All eight level preparations pass. This differs from the model
+viewer's manually selected idle clip. Time advancement, action transitions and
+pose playback in the world remain pending.

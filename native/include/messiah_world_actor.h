@@ -2,6 +2,7 @@
 #define MESSIAH_WORLD_ACTOR_H
 #include "messiah_model_instance.h"
 #include "messiah_ai.h"
+#include "messiah_action_animation.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
 typedef struct {
@@ -10,6 +11,10 @@ typedef struct {
     MessiahAIState ai;
     MessiahModelInstance *model_instance;
     uint32_t scene,serial;
+    MessiahActionAnimations animations; /* Owned arrays; archive bytes borrowed. */
+    uint8_t action_record[52],animation_ordinal,animation_ready;
+    size_t selected_group;
+    float animation_scale;
 } MessiahWorldActor;
 /* Fixed capacity; registry_limit bounds its allocation. Each spawn separately
  * bounds locals + private model allocation with actor_limit. No total-world
@@ -27,8 +32,19 @@ int messiah_world_actor_spawn(MessiahWorldActors *world,const uint8_t *cmp,
     size_t size,int32_t actor_id,const MessiahModel *model,unsigned quality,
     uint32_t scene,uint32_t serial,const float spawn[3],size_t actor_limit,uint64_t *handle);
 /* Borrowed state valid until this actor is removed or registry destroyed.
- * Owning members (variables.data/model_instance) must not be replaced/freed. */
+ * Owning members (variables.data/model_instance/animations) must not be
+ * replaced/freed. Keep animation resource metadata and archive bytes immutable. */
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *world,uint64_t handle);
 int messiah_world_actor_remove(MessiahWorldActors *world,uint64_t handle);
+/* Prepare current-action resources once, using a validated CMP action entry.
+ * Copies the action record; archive bytes must outlive the actor. Consumes the
+ * caller's RNG only on success. combined_class includes linked actors supplied
+ * by caller. Budget bounds arrays. No action transition, frame advance or pose
+ * evaluation. Missing match/model skeleton mismatch rejects atomically.
+ * Same error codes as spawn; actor and RNG unchanged on failure. */
+int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *cmp,size_t size,const MessiahCmpAction *action,
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,
+    uint32_t combined_class,size_t memory_limit);
 size_t messiah_world_actor_count(const MessiahWorldActors *world);
 #endif

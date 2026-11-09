@@ -1,10 +1,12 @@
 #include "messiah_world_actor.h"
+#include "messiah_pose.h"
 #include <stdlib.h>
 #include <string.h>
 typedef struct { uint64_t handle;MessiahWorldActor state; } Slot;
 struct MessiahWorldActors { size_t count,capacity;uint64_t next;Slot slots[]; };
 static void release(MessiahWorldActor *a) {
     messiah_model_instance_destroy(a->model_instance);
+    free(a->animations.parts);free(a->animations.groups);
     free(a->actor.variables.data);memset(a,0,sizeof *a);
 }
 int messiah_world_actors_create(size_t capacity,size_t limit,MessiahWorldActors **out) {
@@ -62,4 +64,43 @@ int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     rc=-2;
 fail:
     release(&a);return rc;
+}
+
+int messiah_world_actor_prepare_animation(MessiahWorldActors *w,uint64_t handle,
+    const uint8_t *cmp,size_t size,const MessiahCmpAction *action,
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,
+    uint32_t combined_class,size_t limit) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || a->animation_ready || !random || !cmp || !action || !archive ||
+        action->id!=a->actor.current_action || action->record_offset>size ||
+        size-action->record_offset<52) return -1;
+    const uint8_t *record=cmp+action->record_offset;
+    if ((record[0]|(uint16_t)record[1]<<8)!=action->id) return -1;
+    MessiahActionAnimations resources={0};
+    int rc=messiah_action_animations_build(cmp,size,action,archive,&resources);
+    if (rc && rc!=-2) return -1;
+    if (resources.part_count>limit/sizeof(*resources.parts)) return -2;
+    size_t bytes=resources.part_count*sizeof(*resources.parts);
+    if (resources.group_count>(limit-bytes)/sizeof(*resources.groups)) return -2;
+    if (!resources.group_count) return -1;
+    resources.parts=calloc(resources.part_count,sizeof(*resources.parts));
+    resources.groups=calloc(resources.group_count,sizeof(*resources.groups));
+    if (!resources.parts || !resources.groups) {rc=-3;goto done;}
+    resources.part_capacity=resources.part_count;resources.group_capacity=resources.group_count;
+    rc=messiah_action_animations_build(cmp,size,action,archive,&resources);if (rc) goto done;
+    MessiahAnimationRandom next=*random;size_t selected;uint8_t ordinal=0;
+    rc=messiah_action_animation_select(resources.groups,resources.group_count,&next,
+        combined_class,a->actor.core.flags,&selected,&ordinal);
+    if (rc || selected==SIZE_MAX) {rc=-1;goto done;}
+    const MessiahModelInstanceView *instance=messiah_model_instance_get(a->model_instance);
+    const MessiahModelView *model=messiah_model_get(instance->model);
+    const MessiahAnimationSequence *sequence=&resources.groups[selected].sequence;
+    float height,scale;memcpy(&height,model->geometry+8,sizeof height);
+    if (sequence->sample_count!=model->node_count ||
+        messiah_pose_animation_scale(height,sequence,&scale)) {rc=-1;goto done;}
+    a->animations=resources;memcpy(a->action_record,record,52);
+    a->selected_group=selected;a->animation_ordinal=ordinal;a->animation_scale=scale;
+    a->animation_ready=1;*random=next;return 0;
+done:
+    free(resources.parts);free(resources.groups);return rc;
 }
