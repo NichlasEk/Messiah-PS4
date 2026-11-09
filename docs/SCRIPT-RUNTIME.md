@@ -131,10 +131,45 @@ Further original-code evidence for the next step:
   Runtime destinations are respectively `0x451460`, `0x45b9b0`, `0x45bc30`.
   These services are identified, not implemented or dynamically validated.
 - Scalar operand resolver `0x44d990` distinguishes immediate values from local
-  and global variable references via flag masks; reference conversion and
-  relocation still need faithful implementation.
+  and global variable references via flag masks; native equivalent is described
+  below. Full CMP relocation and VM integration remain unimplemented.
 
-Next trace condition-chain control flow and variable/argument relocation;
+### Scalar operand resolution
+
+`messiah_scalar_resolve` reproduces the valid scalar paths in `0x44d990`:
+
+- Selector 1, 2, 4 or 8 picks its low/high flag bits. Neither bit means an
+  immediate float; the high bit takes precedence and selects global scope.
+- Float-encoded indices truncate toward zero. Global variables use the table
+  pointed to by original global `0x5d25c8`; locals use actor field +0x218.
+- Optional call parameters (`0x5ce328`) redirect low-bit references through
+  six-byte entries: u16 kind plus float. Kind zero is an immediate, otherwise
+  bit 0x10 selects a global reference and its absence selects a local reference.
+  The redirect is one level, not recursively reapplied.
+- Eight-byte variable records have their type at +2 and value at +4. Types
+  1/4 contain float32; 2/5 are nonscalar; remaining types use signed int32.
+
+Native tables are caller-owned bounded byte views. Invalid indices, missing
+tables, nonscalar types and unsupported selectors return an error without
+changing output. The original does not bounds-check and logs/returns zero for
+nonscalar types; native failures deliberately prevent that from being mistaken
+for supported behavior. Output uses double to preserve every int32 value, as
+the original x87 result does. Conversion to float belongs at the original
+consumer's rounding point, not at variable lookup.
+
+`tools/check_scalar_resolver.py` compares 16,384 native results with the actual
+original routine in isolated Unicorn: all 256 flags, four selectors, eight
+fractional indices, with and without parameter redirects. Float/int types,
+int32 extrema, signed values, subnormals and values above float's exact integer
+range are included. All pass (`artifacts/scalar-resolver-oracle.json`). Native
+ASan/UBSan tests additionally check invalid references and error behavior.
+
+```sh
+.tools/vm-oracle/bin/python tools/check_scalar_resolver.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libprogram-compare.so
+```
+
+Next trace condition-chain control flow and integrate decoded operands;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor
 deformation, collision, audio and possession remain separate runtime work.

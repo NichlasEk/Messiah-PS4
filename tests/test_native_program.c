@@ -4,6 +4,30 @@
 #include <math.h>
 
 int main(void) {
+    uint8_t locals[16] = {0,0,1,0,0,0,0xc0,0x3f, 0,0,3,0,0xff,0xff,0xff,0x7f};
+    uint8_t globals[8] = {0,0,3,0,0,0,0,0x80};
+    uint8_t parameters[12] = {0,0,0,0,0x20,0x40, 0x10,0,0,0,0,0};
+    MessiahScalarScope scope = {locals, globals, NULL, 2, 1, 0};
+    double value = 987;
+    assert(messiah_scalar_resolve(NULL, 0, 1, 4.5f, &value) == 0 && value == 4.5);
+    assert(messiah_scalar_resolve(&scope, 1, 1, 0.9f, &value) == 0 && value == 1.5);
+    assert(messiah_scalar_resolve(&scope, 1, 1, 1, &value) == 0 && value == 2147483647.0);
+    assert(messiah_scalar_resolve(&scope, 0x11, 1, 0, &value) == 0 && value == -2147483648.0);
+    scope.parameters = parameters; scope.parameter_count = 2;
+    assert(messiah_scalar_resolve(&scope, 1, 1, 0, &value) == 0 && value == 2.5);
+    assert(messiah_scalar_resolve(&scope, 1, 1, 1, &value) == 0 && value == -2147483648.0);
+    value = 987;
+    assert(messiah_scalar_resolve(&scope, 1, 1, 2, &value) == -1 && value == 987);
+    assert(messiah_scalar_resolve(&scope, 1, 1, -1, &value) == -1);
+    assert(messiah_scalar_resolve(&scope, 1, 1, NAN, &value) == -1);
+    assert(messiah_scalar_resolve(&scope, 1, 1, INFINITY, &value) == -1);
+    assert(messiah_scalar_resolve(&scope, 1, 3, 0, &value) == -1);
+    assert(messiah_scalar_resolve(&scope, 1, 1, 0, NULL) == -1);
+    assert(messiah_scalar_resolve(NULL, 1, 1, 0, &value) == -1);
+    globals[2] = 2;
+    assert(messiah_scalar_resolve(&scope, 0x10, 1, 0, &value) == -1);
+    globals[2] = 5;
+    assert(messiah_scalar_resolve(&scope, 0x10, 1, 0, &value) == -1);
     int result = 123;
     assert(messiah_scalar_condition(0, 1, 2, &result) == -1 && result == 123);
     assert(messiah_scalar_condition(7, 1, 2, &result) == -1);

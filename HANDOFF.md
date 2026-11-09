@@ -81,3 +81,11 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   0–248 dispatch. INITACTOR=2, SPAWNPARTICLE=29, CALLSUB=32 have compiler
   evidence. See `docs/SCRIPT-RUNTIME.md` for exact evidence and next targets:
   condition chain around 0x46161a and scalar operand resolver 0x44d990.
+- Native scalar operand resolver implemented: immediate/local/global values,
+  optional call-parameter redirects, exact int32 results and bounded failures.
+  All 16,384 native/original-x86 comparisons pass
+  (`artifacts/scalar-resolver-oracle.json`), as do native sanitizers and PS4
+  archive compilation. No actual program execution yet.
+- Next: connect the condition-chain semantics around 0x46161a to these scalar
+  primitives and reconstructed links; decode command operands without assuming
+  that every command word +8 is an engine opcode.

@@ -19,4 +19,21 @@ int messiah_program_links(const uint8_t *records, size_t bytes,
  * Returns -1 for unsupported codes or NULL output, 0 on success.
  */
 int messiah_scalar_condition(uint8_t code, float left, float right, int *result);
+
+/* Borrowed original-layout variable tables: 8-byte local/global entries,
+ * optional 6-byte call-parameter entries. Counts are entries, not bytes.
+ * Keep all buffers alive and at least count*stride bytes long.
+ */
+typedef struct {
+    const uint8_t *locals, *globals, *parameters;
+    size_t local_count, global_count, parameter_count;
+} MessiahScalarScope;
+
+/* Operand selector must be 1, 2, 4 or 8. Unflagged values are immediates;
+ * flagged values encode indices as floats (truncated toward zero).
+ * Bounded failure (-1) for invalid references or nonscalar variables.
+ * Output is unchanged on failure. Double preserves original int32 values.
+ */
+int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
+                           uint8_t selector, float value, double *result);
 #endif
