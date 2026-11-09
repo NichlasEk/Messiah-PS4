@@ -27,6 +27,23 @@ int main(void) {
     assert(messiah_animation_archive_open(&archive,idx,128,data,32)==-1);
     idx[120]=0; memset(idx,'x',120);
     assert(messiah_animation_archive_open(&archive,idx,128,data,32)==-1);
+    MessiahAnimation parts[3]={a,a,a};
+    MessiahAnimationSequence sequence, saved;
+    assert(!messiah_animation_sequence_open(&sequence,parts,3));
+    saved=sequence;
+    assert(sequence.field0==6 && sequence.track_count==3 && sequence.sample_count==1);
+    for(unsigned i=0;i<3;++i) {
+        assert(!messiah_animation_sequence_track(&sequence,i,&t));
+        assert(t.id==7+i*2 && t.values[0]==-0.1f);
+        assert(!messiah_animation_sequence_sample(&sequence,i,0,q));
+        assert(q[0]==1 && q[3]==-2);
+    }
+    assert(messiah_animation_sequence_track(&sequence,3,&t)==-1);
+    assert(messiah_animation_sequence_sample(&sequence,2,1,q)==-1);
+    assert(messiah_animation_sequence_open(&sequence,parts,0)==-1);
+    parts[1].sample_count=2;
+    assert(messiah_animation_sequence_open(&sequence,parts,3)==-1);
+    assert(!memcmp(&sequence,&saved,sizeof(sequence)));
     data[20]=255; data[21]=255; data[22]=255; data[23]=255;
     assert(messiah_animation_open(&a,data,32)==-1);
     assert(messiah_animation_open(NULL,data,32)==-1);

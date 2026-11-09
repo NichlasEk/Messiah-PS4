@@ -705,3 +705,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   constraint446a70, classmask gates then446710 and actor_flagsOR0x10000.
   446710 phase retention dependsactionflags+3&8, actor+164group,+168phase,+170counter.
   Do not emulate SpawnAction by setting current_action alone. No PKG/hardware.
+
+- AnimationSequence added: borrowed immutable Animation parts, no payloadcopy,
+  combinesrows, field0sumu16, laterrowIDs+precedingfield0sumu16, firstfield4 and
+  samplecount. Matches440700. Rejectsdifferentsamplecounts/rowcountoverflow,
+  originalhasunsafeoverreads/truncation. SevenASan/UBSantests+PS4archivePASS.
+- check_animation_sequence.py full440700 allocator/freeonly oraclePASS1076real
+  compatiblepairs (everyasset) +256synthetic2..4parts includingzero rows/samples,
+  u16duration/IDwrap;139050rows3342150samplevectorsbitwise. Localreport
+  animation-sequence-oracle.json. Pairsverifycodec,notactualactiongrouping.
+- 440a70 groupsconsecutivechildren byexact+4byte,+0c/+10mask. Newgroup28:
+  +0animationptr,+4thresholdbyte,+5initial0,+6initial255,+8(percentage<<16)/100,
+  +0c/+10filters,+14resolvedsoundptr(ifchild+14!=-1calls43ee40(id,1)),+18next.
+  Writesactionflagsbyte+3 intoexpandedanimationu16+10. Matchingnextchildmerges
+  440700. Oddoriginaldetail: accumulatoratstack+0c addsFULLmergedfield0 each
+  iteration; child+5nonzero storeslowbyteaccumulator into group+6; else stores
+  lowbyte(accumulator-1) into group+5. Preservethisin futureoracle/nativebuilder.
+- 440910 selection: ifnoaction+24groupsreturnNULLwithoutactorwrite. Elsealways
+  calls439d30(random), scalesbyfloat809cc8 andcustomintconversion. Picksfirst
+  group with byte+4>=signedrandom and filters+0c/+10 eitherFFFFFFFFor subsets
+  of classargument/actorflagsargument. Writesactor+16c skippedgroupcountu8 even
+  onnomatch, logs424170thenreturnsNULL. 440a10 collectsAIclassORfromactor and
+  linked+230chain. Not yet implemented; mustincludePRNGstate/producers.
+- NextgroupbuilderfromCMP+sequence, selection, then446710phase/transition. No
+  SpawnAction shortcut, actualrenderedactoranimation/PS4executable stillpending.

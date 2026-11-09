@@ -180,3 +180,31 @@ The seven sanitizer tests cover malformed/truncated animation input as well as
 previous native components. PS4 static-library compilation also passes. This
 establishes resource decoding, not interpolation, skinning, actor transitions,
 rendered animation, or console execution.
+
+### Concatenated action animation resources
+
+`MessiahAnimationSequence` represents consecutive resources without copying
+original bytes. Its borrowed parts must be validated animation views and stay
+alive and unchanged. `sequence_open` validates all parts before publishing the
+view; accessors expose the combined rows/samples. This matches original 440700:
+field0 sums modulo 65536, field4 and sample count come from the first part, rows
+append in order, and each later row ID gains the sum of earlier field0 values
+modulo 65536. Vector/sample data remains unchanged.
+
+The native API rejects mismatched sample counts and total row counts above
+65535. The original does not guard these cases and may read beyond an input or
+truncate its result count. No such unsafe original behavior is reproduced.
+This is resource composition, not interpolation or playback scheduling.
+
+`tools/check_animation_sequence.py` compares the full original 440700 function
+with only allocator/free replacements. 1,076 pairs cover every real archive
+resource, paired with another resource with the same sample count; these are
+codec tests, not claims that every pair is used by a game action. An additional
+256 synthetic sequences cover two through four parts, zero rows/samples,
+signed packed values, different field4 values, and wrapping field0/row IDs.
+All 139,050 rows and 3,342,150 sample vectors matched bitwise. Report is local:
+`artifacts/animation-sequence-oracle.json`. Use the same shared library as above:
+
+```sh
+.tools/vm-oracle/bin/python tools/check_animation_sequence.py media/extracted/app/MessiahD3D.exe media/extracted/app/pc build/native-host/libanimation.so
+```
