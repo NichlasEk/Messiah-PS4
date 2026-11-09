@@ -60,6 +60,7 @@ int messiah_world_camera_source_finish(MessiahWorldActors *world,uint64_t actor,
 typedef struct {
     MessiahCameraUpdate update;
     MessiahCameraOrbit orbit;
+    MessiahCameraControls script_controls; /* Owned4f89d8/7fdd80/7fdb18. */
     float euler[3];
 } MessiahWorldCamera;
 typedef struct {
@@ -76,6 +77,11 @@ typedef struct {
  * No collision, view/projection, scheduling, or script-property wiring here. */
 const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);
 int messiah_world_camera_restore(MessiahWorldActors *world,const MessiahWorldCamera *camera);
+/* Script15/16 and38 setters require restored camera state; no per-actor copy.
+ * Pair setter also updates owned override distance. Script failure semantics
+ * retain earlier successful commands, as for other world services. */
+int messiah_world_camera_pair(MessiahWorldActors *world,uint8_t type,float distance,float angle);
+int messiah_world_camera_clearance_set(MessiahWorldActors *world,float value);
 int messiah_world_camera_source(MessiahWorldActors *world,uint64_t actor,
     const MessiahWorldCameraSourceControls *controls,size_t budget);
 
@@ -95,7 +101,8 @@ typedef struct {
 const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *world);
 /* Owned collision/motion/property stage. Caller has applied actual source
  * and pre-collision overrides. Uses shared world query carry and live player
- * flags; controls.motion actor flags/presence are ignored. Atomically commits
+ * flags and owned interpolation; controls.motion actor flags/presence and
+ * interpolate are ignored. Atomically commits
  * owned camera, carry, flags and snap; workspaces are expendable on error.
  * No implicit source recomputation, frame scheduling or view/projection. */
 int messiah_world_camera_advance(MessiahWorldActors *world,

@@ -174,6 +174,14 @@ int messiah_world_camera_restore(MessiahWorldActors *w,const MessiahWorldCamera 
     if (!w || !camera) return -1;
     w->camera=*camera;w->camera_valid=1;return 0;
 }
+int messiah_world_camera_pair(MessiahWorldActors *w,uint8_t type,float distance,float angle) {
+    if (!w || !w->camera_valid) return -1;
+    return messiah_camera_pair(&w->camera.update.properties,&w->camera.script_controls,type,distance,angle);
+}
+int messiah_world_camera_clearance_set(MessiahWorldActors *w,float value) {
+    if (!w || !w->camera_valid) return -1;
+    return messiah_camera_ground_clearance(&w->camera.update.properties,value);
+}
 int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     const MessiahWorldCameraSourceControls *controls,size_t budget) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
@@ -211,6 +219,7 @@ int messiah_world_camera_advance(MessiahWorldActors *w,
     uint32_t *flags,uint8_t *snapped) {
     if (!w || !w->camera_valid || !controls || !flags || !snapped) return -1;
     MessiahCameraUpdateControls selected=*controls;
+    selected.motion.interpolate=w->camera.script_controls.interpolate;
     MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
     if (w->player.player && !player) return -1;
     selected.motion.actor_present=player!=NULL;

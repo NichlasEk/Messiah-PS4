@@ -6422,3 +6422,31 @@ Next wire world script camera setters to owned state, implement source special
 modes/overrides, and advance frame lifecycle/particle29/render path. Source and
 advance remain separately atomic stages, not an atomic whole frame. No playable
 PS4 executable/PKG or physical console gameplay proof.
+
+
+### Script camera commands use world ownership
+
+World camera snapshot now owns MessiahCameraControls (interpolate4f89d8,
+override_enabled7fdd80, override_distance7fdb18). Added world pair/clearance
+setters requiring restored camera. World script15/16/38 callbacks default to
+these services; explicitly supplied external callbacks retain precedence.
+No ScriptCalls ABI change. Earlier successful commands remain applied when a
+later command fails, matching existing VM semantics.
+
+Owned camera_advance reads interpolation from owned script_controls; caller
+motion.interpolate is now ignored alongside caller actor presence/flags. This
+keeps type15/16 current-pair writes and motion smoothing on one control value.
+Other source/motion globals remain explicit snapshots as documented previously.
+
+Spawned-actor VM tests execute actual encoded commands from three actors into
+one camera, verify unknown-camera failure, current-pair writes when interpolation
+off, desired-only updates when on, override-distance writes, shared clearance,
+and script-produced current distance feeding source targets. External clearance
+callback leaves owned camera untouched; default callback updates it. Motion
+test intentionally passes interpolate0 while owned value1 and still smooths.
+Updated old missing-callback expectation for now-supported owned fallback.
+All8 ASan/UBSan host tests pass; PS4 static archive builds.
+
+Next implement remaining special source modes/overrides and connect frame
+lifecycle/particle29/render path. No full game frame, playable executable/PKG,
+or physical PS4 gameplay proof yet.

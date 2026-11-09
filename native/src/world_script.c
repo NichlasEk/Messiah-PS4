@@ -122,11 +122,15 @@ static int forward_print(void *context,const MessiahScriptPrint *output) {
 }
 static int forward_camera_ground_clearance(void *context,float value) {
     WorldScript *c=context;
-    return c->external->camera_ground_clearance(c->external->context,value);
+    if (c->external && c->external->camera_ground_clearance)
+        return c->external->camera_ground_clearance(c->external->context,value);
+    return messiah_world_camera_clearance_set(c->world,value);
 }
 static int forward_camera_pair(void *context,uint8_t type,float distance,float angle) {
     WorldScript *c=context;
-    return c->external->camera_pair(c->external->context,type,distance,angle);
+    if (c->external && c->external->camera_pair)
+        return c->external->camera_pair(c->external->context,type,distance,angle);
+    return messiah_world_camera_pair(c->world,type,distance,angle);
 }
 static int forward_spawn_action(void *context,uint32_t id) {
     WorldScript *c=context;
@@ -180,6 +184,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         (globals->size && !globals->data)))) return -1;
     WorldScript context={world,handle,external,globals};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
+        .camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
         .query=query,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (external) {
         calls.suppress_print=external->suppress_print;

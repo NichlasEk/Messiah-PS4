@@ -311,6 +311,37 @@ static void actor_model_spec_boundaries(void) {
         assert(player->player==two && player->camera_actor_position[1]==point[1]-69);
         assert(!messiah_world_player_select(selection,one,1));
         assert(!messiah_world_camera(selection));
+        {
+            uint8_t script[136]={0},records[32];script[56]=1;script[75]=255;script[88]=1;
+            script[104]=15;script[108]=200;script[112]=60;
+            MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+            MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+            assert(!messiah_cmp_load_program(script,sizeof script,0,&program));
+            MessiahScalarRun report;size_t budget=100;
+            assert(messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,NULL,&budget,&report)==-1);
+            assert(!messiah_world_camera(selection));
+            MessiahWorldCamera initial={0};initial.script_controls.override_enabled=1;initial.script_controls.override_distance=10;
+            assert(!messiah_world_camera_restore(selection,&initial));budget=100;
+            assert(!messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,NULL,&budget,&report));
+            const MessiahWorldCamera *live=messiah_world_camera(selection);
+            assert(live->update.properties.current_distance==200 && live->update.properties.current_angle==60);
+            assert(live->script_controls.override_distance==200);
+            script[104]=16;script[108]=100;script[112]=40;budget=100;
+            assert(!messiah_world_actor_run_script(selection,two,script,sizeof script,&program,NULL,NULL,&budget,&report));
+            assert(live->update.properties.current_target_distance==100 && live->update.properties.current_target_angle==40);
+            assert(live->script_controls.override_distance==200);
+            script[104]=38;script[108]=25;budget=100;
+            assert(!messiah_world_actor_run_script(selection,three,script,sizeof script,&program,NULL,NULL,&budget,&report));
+            assert(live->update.properties.ground_clearance==25);
+            initial=*live;initial.script_controls.interpolate=1;
+            assert(!messiah_world_camera_restore(selection,&initial));
+            script[104]=15;script[108]=240;budget=100;
+            assert(!messiah_world_actor_run_script(selection,two,script,sizeof script,&program,NULL,NULL,&budget,&report));
+            assert(live->update.properties.distance==240 && live->update.properties.current_distance==200);
+            MessiahWorldCameraSourceControls from_script={.mode=-1};
+            assert(!messiah_world_camera_source(selection,one,&from_script,2));
+            assert(live->update.desired_position[2]==x->position.positions[0][2]+200);
+        }
         MessiahWorldCamera source={0};
         MessiahWorldCameraSourceControls source_controls={.mode=-1,.debug_enabled=1,.debug_up=1};
         MessiahCameraControls pairs={0};
@@ -339,11 +370,11 @@ static void actor_model_spec_boundaries(void) {
         assert(!memcmp(owned,&source,sizeof source));
         /* The owned motion stage uses live selected actor flags, ignoring
          * a caller snapshot claiming no actor and flag20000. */
-        memset(&source,0,sizeof source);source.update.properties.valid=31;source.update.property_speed=1;
+        memset(&source,0,sizeof source);source.script_controls.interpolate=1;source.update.properties.valid=31;source.update.property_speed=1;
         source.update.reference[0]=-100;source.update.desired_position[0]=65;source.update.desired_target[0]=65;
         assert(!messiah_world_camera_restore(selection,&source));
         x->actor.core.flags=0;
-        MessiahCameraUpdateControls advance={.motion={.interpolate=1,.actor_flags=0x20000},.skip_zero_clearance=1};
+        MessiahCameraUpdateControls advance={.motion={.actor_flags=0x20000},.skip_zero_clearance=1};
         MessiahSceneMoveConfig camera_config={.iterations=1};uint32_t camera_flags;uint8_t camera_snap;
         assert(!messiah_world_camera_advance(selection,NULL,0,0,&camera_config,NULL,NULL,&advance,&camera_flags,&camera_snap));
         assert(!camera_snap && !camera_flags && messiah_world_camera(selection)->update.motion.position[0]==5);
@@ -689,7 +720,7 @@ static void actor_model_spec_boundaries(void) {
         /* Last successful actor ground query is shared with the next actor. */
         const MessiahWorldCollisionCarry *shared=messiah_world_collision_carry(world);
         assert(shared->fraction==1 && shared->scale==a->ground_ray.sweep.scale && shared->scale>10);
-        MessiahWorldCamera follow={0};follow.update.properties.valid=31;follow.update.property_speed=1;
+        MessiahWorldCamera follow={0};follow.script_controls.interpolate=1;follow.update.properties.valid=31;follow.update.property_speed=1;
         follow.update.reference[0]=-10;follow.update.desired_position[0]=65;follow.update.desired_target[0]=65;
         assert(!messiah_world_camera_restore(world,&follow));
         MessiahCameraUpdateControls control={.motion={.interpolate=1},.skip_zero_clearance=1};
@@ -993,8 +1024,9 @@ static void actor_model_spec_boundaries(void) {
         memset(bytes+104,0,32);bytes[104]=38;bytes[108]=9;budget=100;
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         assert(context.clearance==9);
-        budget=100;assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report)==-1);
-        assert(report.failure==2 && report.operations==0);
+        assert(messiah_world_camera(world)->update.properties.ground_clearance==0);
+        budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));
+        assert(report.operations==1 && messiah_world_camera(world)->update.properties.ground_clearance==9);
         uint8_t nested_data[168]={0};memcpy(nested_data,bytes,sizeof bytes);
         memset(nested_data+104,0,32);nested_data[104]=32;nested_data[108]=7;
         nested_data[136]=50;nested_data[138]=36;nested_data[141]=0x40;
