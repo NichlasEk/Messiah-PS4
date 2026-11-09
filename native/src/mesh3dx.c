@@ -402,3 +402,27 @@ int messiah_3dx_grid_position(const Messiah3dxGrid *grid,const float position[3]
         grid->dimensions[0]+(size_t)next.cell[0];
     *out=next;return 0;
 }
+
+int messiah_3dx_grid_sample(const Messiah3dx *view,const Messiah3dxGrid *grid,
+    const float position[3],float out[3]) {
+    Messiah3dxGridPosition p;
+    if (!view || !view->data || !out ||
+        messiah_3dx_grid_position(grid,position,&p) ||
+        grid->cells_offset>view->size || grid->count>(view->size-grid->cells_offset)/4) return -1;
+    long double x=p.fraction[0],y=p.fraction[1];
+    long double w[4]={(1-x)*(1-y),x*(1-y),(1-x)*y,x*y};
+    size_t row=grid->dimensions[0],plane=row*grid->dimensions[1];
+    size_t offsets[4]={0,1,row,row+1};
+    uint8_t channels[2][3];
+    for (unsigned z=0;z<2;++z) for (unsigned c=0;c<3;++c) {
+        long double sum=0;
+        for (unsigned i=0;i<4;++i)
+            sum+=view->data[grid->cells_offset+(p.base+z*plane+offsets[i])*4+c]*w[i];
+        channels[z][c]=(uint8_t)grid_integer((double)sum);
+    }
+    double complement=(double)(1.0L-p.fraction[2]);
+    float next[3];
+    for (unsigned c=0;c<3;++c)
+        next[c]=(float)(channels[0][c]*(long double)complement+channels[1][c]*p.fraction[2]);
+    memcpy(out,next,sizeof(next));return 0;
+}

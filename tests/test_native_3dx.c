@@ -115,7 +115,26 @@ static void grid_boundaries(void) {
         float point[3]={128,64,192};Messiah3dxGridPosition out;
         assert(!messiah_3dx_grid_position(&grid,point,&out));
         assert(out.base==0 && out.fraction[0]==.5L && out.fraction[1]==.25L && out.fraction[2]==.75L);
+        uint8_t cells[32];
+        for (unsigned i=0;i<8;++i) {
+            cells[i*4]=(uint8_t)((i&1)+(i/4));cells[i*4+1]=255;
+            cells[i*4+2]=0;cells[i*4+3]=173;
+        }
+        Messiah3dx samples={0};samples.data=cells;samples.size=sizeof cells;
+        float color[3]={-1,-1,-1};
+        assert(!messiah_3dx_grid_sample(&samples,&grid,point,color));
+        /* XY truncation happens before Z: ordinary trilinear would give1.25. */
+        assert(color[0]==.75f && color[1]==255 && color[2]==0);
+        float saved_color[3];memcpy(saved_color,color,sizeof color);
+        samples.size--;
+        assert(messiah_3dx_grid_sample(&samples,&grid,point,color)==-1);
+        assert(!memcmp(color,saved_color,sizeof color));
+        samples.size++;grid.cells_offset=SIZE_MAX;
+        assert(messiah_3dx_grid_sample(&samples,&grid,point,color)==-1);
+        assert(!memcmp(color,saved_color,sizeof color));grid.cells_offset=0;
         point[0]=512;point[1]=-1;point[2]=256;
+        assert(!messiah_3dx_grid_sample(&samples,&grid,point,color));
+        assert(color[0]==0 && color[1]==255 && color[2]==0);
         assert(!messiah_3dx_grid_position(&grid,point,&out));
         assert(!out.fraction[0] && !out.fraction[1] && !out.fraction[2]);
         Messiah3dxGridPosition saved=out;grid.dimensions[0]=1;

@@ -1301,3 +1301,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   intermediates, output/callerradiussemantics. DoNOT substituteordinaryfloat
   trilinearlerp withoutcomparison; upperboundaryandroundingalreadyunusual.
   Scene/runtimeintegration201stillpending;noPS4PKG/hardwaregameplay.
+
+- Added messiah_3dx_grid_sample, original46b630..46bd6c: first three byte
+  channels of eight neighboring cells. Extended XY weights; each plane sum
+  rounded to double then original integer conversion and low-byte extraction,
+  before Z interpolation using double fraction/complement and float outputs.
+  Fourth cell byte unused here. Upper boundary retains original fraction0.
+  Validated cell spans and coordinate helper; output unchanged on failure.
+- check_grid_sample.py PASS8192 no-hook original-prefix comparisons, all three
+  float outputs byte-exact; random byte grids plus uniform/0/127/255 channel
+  fixtures, interior/negative/upper coordinates. Unit fixture distinguishes
+  per-plane truncation from ordinary trilinear interpolation (.75 vs1.25),
+  verifies unused fourth byte, upper clamp and malformed spans atomically.
+  7ASan/UBSan tests PASS; OpenOrbis static archive builds. Report local at
+  artifacts/grid-sample-oracle.json. No executable PKG or physical PS4 proof.
+- Next original46bd6c..46becb: gains globals4f7508/0c/10, intensity extrema
+  5d31f0/5d31f4, optional dynamic service4ce3c0 and contribution5d2b40/44/48,
+  sequential cross-channel saturation. Flag0 still adds cached contribution;
+  do not silently substitute zero or call this full lighting yet. Scene
+  loading/world integration and script201 remain unfinished.

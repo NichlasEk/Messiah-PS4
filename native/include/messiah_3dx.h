@@ -132,4 +132,10 @@ typedef struct { size_t base;int32_t cell[3];long double fraction[3]; } Messiah3
  * 0 success,-1 invalid/unsafe coordinates; output unchanged on failure. */
 int messiah_3dx_grid_position(const Messiah3dxGrid *grid,const float position[3],
     Messiah3dxGridPosition *out);
+/* Original46b630..46bd6c: sample the first three cell bytes. Each XY plane
+ * is quantized to a byte before Z interpolation. Excludes channel gains,
+ * dynamic contributions and final saturation. 0 success,-1 invalid input;
+ * output unchanged on failure. */
+int messiah_3dx_grid_sample(const Messiah3dx *view,const Messiah3dxGrid *grid,
+    const float position[3],float out[3]);
 #endif
