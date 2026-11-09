@@ -30,7 +30,9 @@ def check(root,library,point=False,auxiliary=False):
     move_fn=native.messiah_collision_move_motion if auxiliary else native.messiah_collision_move
     scene_fn.argtypes=native.messiah_scene_move.argtypes+([c.POINTER(Motion)] if auxiliary else [])
     move_fn.argtypes=native.messiah_collision_move.argtypes+([c.POINTER(Motion)] if auxiliary else [])
-    stats=dict(files=0,motions=0,queries=0,contacts=0,adjusted_positions=0)
+    from check_sight_scene import Scene
+    native.messiah_world_move.argtypes=[c.POINTER(Scene),c.c_size_t,c.c_size_t,c.c_size_t,c.POINTER(Config),c.POINTER(Workspace),c.POINTER(Workspace),c.POINTER(Move)]
+    stats=dict(files=0,motions=0,queries=0,contacts=0,adjusted_positions=0,world_motions=0)
     for path in sorted(root.iterdir()):
         if path.suffix.lower()!='.3dx':continue
         data=path.read_bytes();nm=struct.unpack_from('<H',data,2)[0];nt=struct.unpack_from('<H',data,16)[0]
@@ -60,6 +62,7 @@ def check(root,library,point=False,auxiliary=False):
                 start=vector(*(center[j]+3*sign*p.normal[j] for j in range(3)))
                 end=vector(*(center[j]-3*sign*p.normal[j] for j in range(3)))
                 actual=Move();actual.sweep=Sweep(start,end,vector(),0 if point else .25,0,0,0,9,vector(7,8,9))
+                initial=Move.from_buffer_copy(actual)
                 expected=Move.from_buffer_copy(actual)
                 motion=Motion(vector(7,8,9),0 if sign==1 else 2,(c.c_double*3)(7,8,9))
                 expected_motion=Motion.from_buffer_copy(motion)
@@ -67,11 +70,21 @@ def check(root,library,point=False,auxiliary=False):
                 s=move_fn(c.byref(expected),3,reference,None,*([c.byref(expected_motion)] if auxiliary else []))
                 if auxiliary and bytes(motion)!=bytes(expected_motion):raise ValueError("Auxiliary mismatch")
                 if r or s or bytes(actual)!=bytes(expected):raise ValueError(f'Movement mismatch/failure {path.name}/{i}/{sign}: {r}/{s}')
+                if not auxiliary:
+                    # Repeated scene geometry must not double collision response.
+                    # One disabled entry also exercises registry ordering/skips.
+                    scenes=(Scene*3)(Scene(c.pointer(view),76,3,0,1),Scene(c.pointer(view),77,3,1,1),Scene(c.pointer(view),78,3,1,1))
+                    whole=Move.from_buffer_copy(initial)
+                    assert not native.messiah_world_move(scenes,3,c.c_size_t(-1).value,15,c.byref(config),c.byref(a),c.byref(b),c.byref(whole))
+                    for field in ('position','flags','material_flags','queries','contacts'):
+                        left,right=getattr(whole,field),getattr(actual,field)
+                        assert (bytes(left)==bytes(right) if field=='position' else left==right),(path.name,field)
+                    stats['world_motions']+=1
                 stats['motions']+=1;stats['queries']+=actual.queries;stats['contacts']+=actual.contacts
                 stats['adjusted_positions']+=bytes(actual.position)!=bytes(end)
         stats['files']+=1
     if not stats['motions']:raise ValueError('No movements')
-    return dict(result='PASS',**stats,point=point,auxiliary=auxiliary,scope='Native initial-scene movement vs independently wired contact/material callback on the verified generic loop. Not full original actor/gameplay comparison.')
+    return dict(result='PASS',**stats,point=point,auxiliary=auxiliary,scope='Native initial-scene movement vs independently wired contact/material callback on the verified generic loop. Also checks three-entry registries with duplicate geometry and disabled scenes against single-scene sphere/point response. Not full original actor/gameplay comparison.')
 
 
 if __name__=='__main__':

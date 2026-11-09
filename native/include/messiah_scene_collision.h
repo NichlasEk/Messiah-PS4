@@ -126,6 +126,17 @@ typedef struct {
  * config.owner/owner_flags are ignored in favor of registry entries. kind0/1,
  * mode0,iterations1 required. scene_budget bounds registry validation/traversal.
  * Outputs commit atomically; workspace is expendable. No dynamic scene cache. */
+/* Multi-scene sphere movement: each response iteration queries all selected
+ * enabled/loaded scenes against one shared nearest-contact sweep. Same registry
+ * validation as world_sight_ray; scene_budget covers validation plus scene
+ * visits across ALL iterations. mode enables boundaries; radius0 requires mode0.
+ * Input/output follows scene_move, including atomic rollback on late errors.
+ * Initial serialized geometry/materials only; no dynamic objects, cache or
+ * special linked-object processing. config owner fields are ignored. */
+int messiah_world_move(const MessiahCollisionScene *scenes,size_t count,
+    size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *result);
 int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
     size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,

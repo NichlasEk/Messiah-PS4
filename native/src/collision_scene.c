@@ -264,21 +264,24 @@ typedef struct {
     size_t count,selected;
     const MessiahSceneMoveConfig *config;
     MessiahCollisionWorkspace *scene_workspace,*object_workspace;
-} WorldSightContext;
-static int world_sight_query(void *opaque,const float center[3],float radius,
+    size_t visits_left;
+} WorldMoveContext;
+static int world_move_query(void *opaque,const float center[3],float radius,
     MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
     MessiahCollisionAssociation *association,uint32_t *material_flags) {
-    WorldSightContext *world=opaque;
+    WorldMoveContext *world=opaque;
     const MessiahSceneMoveConfig *config=world->config;
     const MessiahCollisionScene *last=NULL;
     uint32_t flags=0;int hit=0;
     size_t begin=world->selected==SIZE_MAX?0:world->selected;
     size_t end=world->selected==SIZE_MAX?world->count:begin+1;
     for (size_t i=begin;i<end;++i) {
+        if (!world->visits_left) return -2;
+        --world->visits_left;
         const MessiahCollisionScene *entry=world->scenes+i;
         if (!entry->enabled || !entry->loaded) continue;
         MessiahSceneContactQuery query={{center[0],center[1],center[2]},radius,sweep->scale,
-            entry->owner,config->kind,0};
+            entry->owner,config->kind,config->mode};
         int status=messiah_scene_contacts(entry->view,&query,world->scene_workspace,
             world->object_workspace,config->node_budget,config->object_budget,
             config->face_budget,sweep,face,association);
@@ -301,13 +304,14 @@ static int world_sight_query(void *opaque,const float center[3],float radius,
     }
     *material_flags=flags;return hit;
 }
-int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
+int messiah_world_move(const MessiahCollisionScene *scenes,size_t count,
     size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
-    const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked) {
+    MessiahCollisionMove *result) {
     if ((!scenes && count) || !config || !scene_workspace || !object_workspace ||
-        scene_workspace==object_workspace || !start || !end || !result || !blocked ||
-        (selected!=SIZE_MAX && selected>=count) || config->mode || config->iterations!=1 ||
+        scene_workspace==object_workspace || !result ||
+        (selected!=SIZE_MAX && selected>=count) ||
+        (result->sweep.radius==0 && config->mode) ||
         (config->kind!=0 && config->kind!=1)) return -1;
     /* Includes duplicate-token validation work in the caller's budget. */
     for (size_t i=0;i<count;++i) {
@@ -322,11 +326,19 @@ int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
     }
     size_t visits=selected==SIZE_MAX?count:1;
     if (visits>scene_budget) return -2;
+    WorldMoveContext context={scenes,count,selected,config,scene_workspace,object_workspace,scene_budget};
+    return messiah_collision_move(result,config->iterations,world_move_query,&context);
+}
+int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
+    size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked) {
+    if (!config || config->mode || config->iterations!=1 || !start || !end || !result || !blocked) return -1;
     MessiahCollisionMove next={0};
     memcpy(next.sweep.start,start,sizeof next.sweep.start);
     memcpy(next.sweep.end,end,sizeof next.sweep.end);
-    WorldSightContext context={scenes,count,selected,config,scene_workspace,object_workspace};
-    int status=messiah_collision_move(&next,1,world_sight_query,&context);
+    int status=messiah_world_move(scenes,count,selected,scene_budget,config,
+        scene_workspace,object_workspace,&next);
     if (status) return status;
     *blocked=next.flags!=0;*result=next;return 0;
 }

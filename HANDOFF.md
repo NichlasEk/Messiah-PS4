@@ -2654,3 +2654,34 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   shape branch462679 remain separate. Scene activation, gravity and final
   association publication461e5c are not implemented by the new helpers.
   No PS4 executable/PKG or hardware gameplay proof.
+
+- Added messiah_world_move: ordered enabled/loaded scene registry now supports
+  sphere/boundary movement with multiple response iterations, using one nearest
+  contact sweep across selected scenes per iteration. Existing world_sight_ray
+  delegates to this service with its original point/mode0/one-iteration contract.
+  Registry validation and all iteration scene visits share a hard scene_budget;
+  late query/budget failures preserve the entire movement state.
+  No dynamic object preprocessing, scene cache or linked special-object effects.
+- Corrected462a46 argument mapping from42a270 prologue and existing oracle:
+  first explicit argument0 is NULL scene owner (all active scenes), NOT kind.
+  Arguments are owner,start,end,radius,optional direction,iterations,auxiliary,
+  boundary mode,flags pointer,kind,cache enable,cache force. Thus ordinary actor
+  branch uses ownerNULL,feet radius,initialNULL,5iterations,auxiliaryNULL,mode1,
+  actor+8 flags,kind0,cache1,force0. The previous note's lower0 was incorrectly
+  identifying the optional-direction argument. Static native queries skip cache.
+  Global5b1940 affects special linked objects through42a140; it is not actor+8
+  response flags or a general material filter. That service remains outstanding.
+- Tests: sphere across duplicate scene geometry gives a single response sequence;
+  disabled/selected/empty registries; radius0/mode1 rejection; budget exhaustion
+  during second response query leaves every output byte unchanged. All7host
+  sanitizer tests and OpenOrbis static build PASS.
+- Extended check_scene_movement.py checks multi-scene sphere/point movement
+  against single-scene response with duplicate geometry and disabled entries.
+  Real3193DX files:1270sphere moves,1890queries,636contacts,635adjusted endpoints,
+  1270world comparisons PASS. check_sight_scene.py regression:3810rays,
+  3798two-scene comparisons,3810AI visibility results PASS. These are native
+  integration checks, not end-to-end original actor or hardware proof.
+- Next combine collision coordinate helpers with world_move and actual actor
+  tick state. Need previous orientation snapshot timing, eligibility gates,
+  gravity, association publication and special linked-object handling before
+  claiming full original movement. Scene activation remains outstanding.

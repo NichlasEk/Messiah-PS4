@@ -1323,6 +1323,38 @@ int main(int argc,char **argv) {
             assert(!memcmp(&movement,&saved,sizeof saved));
         }
         {
+            /* A sphere must share the nearest contact across scenes BEFORE
+             * response. Duplicate geometry must not cause duplicate responses. */
+            MessiahSceneMoveConfig config={77,3,0,1,5,1,1,1};
+            MessiahCollisionScene scenes[2]={{&scene,77,1,1,1},{&scene,78,2,1,1}};
+            MessiahCollisionMove initial={0},world,single;
+            initial.sweep=before;initial.sweep.radius=.5f;initial.flags=0x100;
+            single=world=initial;
+            assert(!messiah_scene_move(&scene,&config,&a,&b,&single));
+            assert(!messiah_world_move(scenes,2,SIZE_MAX,7,&config,&a,&b,&world));
+            assert(world.contacts==1 && world.queries==2);
+            assert(!memcmp(world.position,single.position,sizeof world.position));
+            assert(world.flags==single.flags && world.material_flags==0x30000);
+            /* Budget expires during the second response query: no partial
+             * position, flags or contact snapshot may escape. */
+            world=initial;
+            assert(messiah_world_move(scenes,2,SIZE_MAX,6,&config,&a,&b,&world)==-2);
+            assert(!memcmp(&world,&initial,sizeof world));
+            scenes[0].loaded=0;world=initial;
+            assert(!messiah_world_move(scenes,2,SIZE_MAX,7,&config,&a,&b,&world));
+            assert(world.association.owner==78 && world.material_flags==0x20000);
+            world=initial;
+            assert(!messiah_world_move(scenes,2,0,4,&config,&a,&b,&world));
+            assert(world.contacts==0 && world.queries==1);
+            assert(!memcmp(world.position,initial.sweep.end,sizeof world.position));
+            world=initial;
+            assert(!messiah_world_move(NULL,0,SIZE_MAX,0,&config,&a,&b,&world));
+            assert(!memcmp(world.position,initial.sweep.end,sizeof world.position));
+            world=initial;world.sweep.radius=0;initial=world;
+            assert(messiah_world_move(scenes,2,SIZE_MAX,7,&config,&a,&b,&world)==-1);
+            assert(!memcmp(&world,&initial,sizeof world));
+        }
+        {
             MessiahSceneMoveConfig config={77,0,1,0,1,1,1,1};
             MessiahCollisionMove movement={0},saved;int blocked=99;
             assert(!messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked));
