@@ -2405,3 +2405,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   byte-identical to bob-bound-scale-300.bmp (SHA25637cd84cf4d319ab06b3f2e69750f6bbb83cfe9af9e30cad05e6ac5d62f24ba3a).
   No visual change claimed. Next integrate actor/resource ownership into world
   registry and animation scheduling; PS4 executable/PKG/gameplay still absent.
+
+
+- New native MessiahWorldActors ownership registry (world_actor.c/.h) with
+  fixed capacity, stable state pointers until removal, unique nonzero u64
+  handles never reused within registry, lookup/remove/destruction. Registry
+  allocation and per-actor locals/private-buffer budgets are separate; models
+  borrowed and released by host after actors. Not original list-order semantics.
+- Spawn stages CMP actor/spec resolution, owned locals, original constructor
+  position adjustment, optional AI init with caller serial, private model
+  instance at explicit quality. Commits slot/handle only after all succeed;
+  failure releases staged memory. No action validation/animation/pending script
+  override/collision association/activation or original global counter effects.
+- world_probe accepts optional CMP ACTOR_ID model.dcr cache.000max; checks model
+  path suffix against CMP, loads shared model using actual scale/flags, prepares
+  actor at each SCN initial_spawn 3DX point. Host chooses quality0 and serials
+  starting0; Bob1439 is explicit diagnostic input, not original startup selection.
+- All8 supplied SCNs passed actor preparation under ASan/UBSan; 1Bob per level,
+  ai.valid1 and34locals. artifacts/world-actors-corpus.json and per-scene logs.
+  City1 scene token56 (index55/S1R4), point(-570.75708,190.08728,6310.77979)
+  becomes actor position(-570.75708,225.08728,6310.77979), constructor+35Y.
+- Registry tests cover budget/capacity failure, stable pointers across another
+  spawn, distinct quality capacities, removal, invalid/stale handles, slot reuse
+  with fresh handle, failed NaN position rollback, and destruction with live
+  actors. All7 sanitizer tests and PS4static archive build PASS. No rendering
+  or gameplay added by this registry. Next bind action/animation state and script
+  services to these owned actors, preserving verified constructor stages; PS4
+  executable/PKG/physical-console gameplay remain outstanding.

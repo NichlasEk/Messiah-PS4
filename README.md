@@ -69,4 +69,24 @@ build/native-host/messiah_world_probe media/extracted/app/pc/city1.scn media/ext
 All eight supplied SCN files pass; their 319 model references resolve and eight
 startup models decode. Missing or ambiguous names and malformed startup models
 fail the probe. This is resource preflight only: it preserves pre-load scene
-flags and does not yet perform scene postprocessing, activation or actor spawning.
+flags and does not yet perform scene postprocessing or activation.
+
+To prepare a native Bob actor at each flagged startup position, add explicit
+CMP/actor/model/cache inputs:
+
+```sh
+build/native-host/messiah_world_probe \
+  media/extracted/app/pc/city1.scn media/extracted/app/pc/3dxprj \
+  media/extracted/app/Messiah.cmp 1439 \
+  media/extracted/app/pc/actors/bob/Mod/Test/bob.dcr \
+  media/extracted/app/pc/actors/bob/Mod/Test/BOB.000max
+```
+
+This owns the actor's locals, AI constructor state, adjusted position and private
+model instance in `MessiahWorldActors`; the model resource stays shared and is
+released after the registry. All eight SCN startup positions pass this path
+under ASan/UBSan. Bob and quality index0 are explicit diagnostic inputs, not
+selection by the original startup scripts. Handles are native ownership tokens,
+not original traversal order. Removing/replacing actors invalidates old handles.
+Action validation, animation scheduling, collision association, scene activation
+and gameplay remain to be connected.

@@ -2,6 +2,9 @@
 #include "messiah_scn.h"
 #include "messiah_3dx.h"
 #include "messiah_collision.h"
+#include "messiah_world_actor.h"
+#include <inttypes.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,7 +74,15 @@ static int prepare(Scene *scene) {
 }
 
 int main(int argc,char **argv) {
-    if (argc!=3) {fprintf(stderr,"Usage: %s level.scn 3dx-directory\n",argv[0]);return 2;}
+    if (argc!=3 && argc!=7) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max]\n",argv[0]);return 2;}
+    int32_t actor_id=0;
+    if (argc==7) {
+        char *end;long id=strtol(argv[4],&end,10);
+        if (!*argv[4] || *end || id<INT16_MIN || id>INT16_MAX) return 2;
+        actor_id=(int32_t)id;
+    }
+    uint8_t *cmp=NULL,*dcr=NULL,*cache=NULL;size_t cmp_size=0,dcr_size=0,cache_size=0;
+    MessiahModel *actor_model=NULL;MessiahWorldActors *actors=NULL;
     size_t size=0,prepared=0,spawns=0;int result=1;
     uint8_t *data=read_blob(argv[1],&size);MessiahScn view={0};Scene *scenes=NULL;MessiahScnInitial *states=NULL;
     if (!data || messiah_scn_open(data,size,&view)) {
@@ -81,6 +92,21 @@ int main(int argc,char **argv) {
     states=calloc(view.count?view.count:1,sizeof(*states));if (!states) goto done;
     for (size_t i=0;i<view.count;++i)
         if (messiah_scn_initial(&view,i,SIZE_MAX,states+i)) goto done;
+    if (argc==7) {
+        MessiahActorModelSpec spec;
+        cmp=read_blob(argv[3],&cmp_size);dcr=read_blob(argv[5],&dcr_size);cache=read_blob(argv[6],&cache_size);
+        if (!cmp || !dcr || !cache || messiah_actor_model_spec(cmp,cmp_size,actor_id,&spec)) goto done;
+        size_t n=spec.model_path.length,hostlen=strlen(argv[5]);
+        if (n>hostlen) goto done;
+        for (size_t j=0;j<n;++j) {
+            unsigned char a=cmp[spec.model_path.offset+j],b=(unsigned char)argv[5][hostlen-n+j];
+            if (a=='\\') a='/';
+            if (b=='\\') b='/';
+            if (tolower(a)!=tolower(b)) goto done;
+        }
+        if (messiah_model_create_cached(dcr,dcr_size,cache,cache_size,spec.resource_scale,8,0x40,spec.material_flags,1000000,&actor_model) ||
+            messiah_world_actors_create(view.count?view.count:1,16*1024*1024,&actors)) goto done;
+    }
     MessiahScnRegistry registry={states,view.count,view.count?0:SIZE_MAX,view.count};
     for (size_t i=0;i<view.count;++i) {
         Scene *s=scenes+i;MessiahScnInitial *state=states+i;
@@ -101,15 +127,28 @@ int main(int argc,char **argv) {
         if (state->entry.initial_spawn) {
             float point[3];int status=messiah_3dx_spawn_point(s->model.data,s->model.size,point);
             if (status<0) {fprintf(stderr,"Invalid spawn metadata: %s\n",s->path);goto done;}
-            if (!status) {++spawns;printf("spawn_scene=%zu position=%.9g,%.9g,%.9g\n",i,point[0],point[1],point[2]);}
+            if (!status) {
+                ++spawns;printf("spawn_scene=%zu position=%.9g,%.9g,%.9g\n",i,point[0],point[1],point[2]);
+                if (actors) {
+                    uint64_t handle;
+                    if (messiah_world_actor_spawn(actors,cmp,cmp_size,actor_id,actor_model,0,
+                        (uint32_t)i+1,(uint32_t)spawns-1,point,4*1024*1024,&handle)) goto done;
+                    MessiahWorldActor *a=messiah_world_actor_get(actors,handle);
+                    printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
+                        handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,
+                        a->position.positions[0][0],a->position.positions[0][1],a->position.positions[0][2]);
+                }
+            }
             else printf("spawn_scene=%zu position=absent\n",i);
         }
     }
     printf("PASS resource preflight: scenes=%u resolved=%u prepared=%zu spawn_points=%zu\n",
         view.count,view.count,prepared,spawns);
-    puts("Resources retained together until exit. Scene postprocessing, activation, actor registration and scheduler remain pending.");
+    printf("Owned prepared actors=%zu. Resources retained together until exit; scene postprocessing, actor activation and scheduler remain pending.\n",messiah_world_actor_count(actors));
     result=0;
 done:
+    messiah_world_actors_destroy(actors);messiah_model_destroy(actor_model);
+    free(cmp);free(dcr);free(cache);
     if (scenes) for (size_t i=0;i<view.count;++i) {
         free(scenes[i].textures);free(scenes[i].meshes);free(scenes[i].bytes);free(scenes[i].path);
     }

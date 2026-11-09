@@ -1,6 +1,8 @@
 #include "messiah_cmp.h"
 #include "messiah_actor.h"
 #include "messiah_ai.h"
+#include "messiah_world_actor.h"
+#include <math.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -170,6 +172,33 @@ static void actor_model_spec_boundaries(void) {
     assert(out.model_path.offset==h+542 && out.model_path.length==sizeof path-1);
     assert(out.resource_scale==0.125f && out.material_flags==0x80);
     assert(out.instance_capacity[0]==100 && out.instance_capacity[1]==200 && out.instance_capacity[2]==255);
+    uint8_t geometry[200]={0},cache[2]={0};geometry[32]=44;geometry[36]=184;
+    MessiahModel *model=NULL;
+    assert(!messiah_model_create_cached(geometry,sizeof geometry,cache,2,out.resource_scale,8,0,out.material_flags,1000,&model));
+    MessiahWorldActors *world=NULL;
+    assert(messiah_world_actors_create(2,0,&world)==-2 && !world);
+    assert(!messiah_world_actors_create(2,10000,&world));
+    uint64_t first=999,second=999,third=999;float point[3]={1,2,3};
+    assert(messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,23,point,0,&first)==-2 && first==999);
+    assert(!messiah_world_actor_count(world));
+    assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,23,point,100000,&first));
+    MessiahWorldActor *a=messiah_world_actor_get(world,first);
+    assert(a && a->scene==1 && a->serial==23 && a->position.positions[0][0]==1);
+    assert(a->actor.definition.actor_id==7 && messiah_model_instance_get(a->model_instance)->vector_capacity==120);
+    assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,1,2,24,point,100000,&second));
+    assert(first!=second && messiah_world_actor_get(world,first)==a);
+    assert(messiah_world_actor_count(world)==2);
+    assert(messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,25,point,100000,&third)==-2 && third==999);
+    assert(!messiah_world_actor_remove(world,first));
+    assert(!messiah_world_actor_get(world,first) && messiah_world_actor_remove(world,first)==-1);
+    point[0]=NAN;
+    assert(messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,25,point,100000,&third)==-1 && third==999);
+    assert(messiah_world_actor_count(world)==1);point[0]=1;
+    assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,2,1,25,point,100000,&third));
+    assert(third!=first && third!=second && !messiah_world_actor_get(world,first));
+    assert(messiah_world_actor_get(world,second)->scene==2);
+    messiah_world_actors_destroy(world);messiah_world_actors_destroy(NULL);
+    messiah_model_destroy(model);
     MessiahActorModelSpec before=out;
     for (size_t n=0;n<sizeof data;++n) {
         assert(messiah_actor_model_spec(data,n,7,&out)==-1);
