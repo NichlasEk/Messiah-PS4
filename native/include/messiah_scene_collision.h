@@ -112,4 +112,22 @@ int messiah_scene_ground_check(const Messiah3dx *view,const MessiahSceneMoveConf
 int messiah_scene_sight_ray(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked);
+typedef struct {
+    const Messiah3dx *view;
+    uint32_t owner;
+    uint16_t owner_flags;
+    uint8_t enabled,loaded; /* original scene+0x16/+0x17 */
+} MessiahCollisionScene;
+/* Ordered registry represents original715320 scene list. SIZE_MAX selects
+ * all scenes; otherwise selected is an index. Disabled/unloaded scenes skip.
+ * A single shared sweep selects the nearest contact across all scenes before
+ * one response; do not run independent movement responses per scene.
+ * Initial serialized poses only. All entries need unique nonzero owner tokens.
+ * config.owner/owner_flags are ignored in favor of registry entries. kind0/1,
+ * mode0,iterations1 required. scene_budget bounds registry validation/traversal.
+ * Outputs commit atomically; workspace is expendable. No dynamic scene cache. */
+int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
+    size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked);
 #endif

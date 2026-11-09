@@ -1153,3 +1153,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   liveworld scene/actor registration, then201scheduling+search integration. Ray
   backend currentlyserializedinitialpose; mustnotcall one-scene resolution a
   completeglobal ray service. Probeunchanged24ops/201; noPKG/hardwaregameplay.
+
+- Traced NULLscene42a270: global715320 linkedlist, nextscene+20, enabled+16
+  andloaded+17 bothnonzero required. All eligible429760 queries share SAMEsweep
+  upper/association before single response. Neverrunseparate scene_movements
+  thencombinepositions. Global42ae61 testsaccumulatedmaterialpointer, so after
+  firsthit latereligibleowner_flags accumulate evenif no nearerhit; finalmaterial
+  propertiesonlyfromfinalnearesthit. Originalspecialobjectflags canaccumulate.
+- Added MessiahCollisionScene{view,owner,owner_flags,enabled,loaded}, ordered
+  registry and messiah_world_sight_ray(selectedindex orSIZE_MAXglobal). Owner
+  tokensunique/nonzero; scene_budget boundsvalidationincludingduplicatechecks
+  andtraversal. Onegenericcollision_move withworldcallbacksharingcontacts across
+  scenes. Failureatomicresult+blocked; scratchworkspaceexpendable. No dynamic
+  poses/cache/liveSCNregistration. kind0/1,mode0,iterations1 required.
+- Nativefixture verifiesone sharedresponse, globalownerflagaccumulation,
+  selecteddisabledskip, globalfallbacktolaterenabledscene, emptyregistryclear,
+  invalidduplicateowner andbudgetfailureatomic.7ASan/UBSantests+PS4archivePASS.
+- check_sight_scene.py extended adjacentassetpairs as2scene registries.3798world
+  rays across319filesPASS blockedunion andnearestfraction versus independent
+  single-scenequeries; earlier3810rays/visibilitychecks stillPASS. Theseare
+  nativecompositionchecks, NOT originalendtoendworldoracle. Localreport
+  artifacts/sight-world-integration.json. No claims aboutrealconnectedrooms.
+- Next populateownedscene/actorworld fromactualSCN/spawnsets, connect201 queue/
+  search andperceptioneffects. Worldraycore nowacceptsregistry; noactualworld
+  loader/scheduler yet. Probe24ops/201 unchanged. NoPS4PKG/hardwaregameplay.

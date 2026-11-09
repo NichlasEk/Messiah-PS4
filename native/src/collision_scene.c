@@ -258,3 +258,75 @@ int messiah_scene_sight_ray(const Messiah3dx *view,const MessiahSceneMoveConfig 
     if (status) return status;
     *blocked=next.flags!=0;*result=next;return 0;
 }
+
+typedef struct {
+    const MessiahCollisionScene *scenes;
+    size_t count,selected;
+    const MessiahSceneMoveConfig *config;
+    MessiahCollisionWorkspace *scene_workspace,*object_workspace;
+} WorldSightContext;
+static int world_sight_query(void *opaque,const float center[3],float radius,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    MessiahCollisionAssociation *association,uint32_t *material_flags) {
+    WorldSightContext *world=opaque;
+    const MessiahSceneMoveConfig *config=world->config;
+    const MessiahCollisionScene *last=NULL;
+    uint32_t flags=0;int hit=0;
+    size_t begin=world->selected==SIZE_MAX?0:world->selected;
+    size_t end=world->selected==SIZE_MAX?world->count:begin+1;
+    for (size_t i=begin;i<end;++i) {
+        const MessiahCollisionScene *entry=world->scenes+i;
+        if (!entry->enabled || !entry->loaded) continue;
+        MessiahSceneContactQuery query={{center[0],center[1],center[2]},radius,sweep->scale,
+            entry->owner,config->kind,0};
+        int status=messiah_scene_contacts(entry->view,&query,world->scene_workspace,
+            world->object_workspace,config->node_budget,config->object_budget,
+            config->face_budget,sweep,face,association);
+        if (status<0) return status;
+        if (status) {hit=1;last=entry;}
+        /* Original42ae61 tests the accumulated material pointer, not whether
+         * this scene improved the nearest hit. Later eligible owner flags
+         * therefore accumulate even when their query misses. */
+        if (last) {
+            flags|=(uint32_t)entry->owner_flags<<16;
+            if (!association->object || association->object>last->view->mesh_count) return -1;
+            const uint8_t *p=last->view->data+
+                last->view->meshes[association->object-1].object_offset+228;
+            if (p[0] || p[1] || p[2] || p[3]) flags|=0x400;
+        }
+    }
+    if (last) {
+        if (!association->material || association->material>last->view->texture_count) return -1;
+        flags|=last->view->textures[association->material-1].properties;
+    }
+    *material_flags=flags;return hit;
+}
+int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
+    size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked) {
+    if ((!scenes && count) || !config || !scene_workspace || !object_workspace ||
+        scene_workspace==object_workspace || !start || !end || !result || !blocked ||
+        (selected!=SIZE_MAX && selected>=count) || config->mode || config->iterations!=1 ||
+        (config->kind!=0 && config->kind!=1)) return -1;
+    /* Includes duplicate-token validation work in the caller's budget. */
+    for (size_t i=0;i<count;++i) {
+        if (!scene_budget) return -2;
+        --scene_budget;
+        if (!scenes[i].owner || (scenes[i].enabled && scenes[i].loaded && !scenes[i].view)) return -1;
+        for (size_t j=0;j<i;++j) {
+            if (!scene_budget) return -2;
+            --scene_budget;
+            if (scenes[i].owner==scenes[j].owner) return -1;
+        }
+    }
+    size_t visits=selected==SIZE_MAX?count:1;
+    if (visits>scene_budget) return -2;
+    MessiahCollisionMove next={0};
+    memcpy(next.sweep.start,start,sizeof next.sweep.start);
+    memcpy(next.sweep.end,end,sizeof next.sweep.end);
+    WorldSightContext context={scenes,count,selected,config,scene_workspace,object_workspace};
+    int status=messiah_collision_move(&next,1,world_sight_query,&context);
+    if (status) return status;
+    *blocked=next.flags!=0;*result=next;return 0;
+}

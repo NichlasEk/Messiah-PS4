@@ -282,6 +282,33 @@ int main(int argc,char **argv) {
             MessiahCollisionMove movement={0},saved;int blocked=99;
             assert(!messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked));
             assert(blocked==1 && movement.contacts==1 && movement.queries==1);
+            {
+                MessiahCollisionScene scenes[2]={{&scene,77,1,1,1},{&scene,78,2,1,1}};
+                MessiahCollisionMove world;
+                assert(!messiah_world_sight_ray(scenes,2,SIZE_MAX,5,&config,&a,&b,
+                    before.start,before.end,&world,&blocked));
+                assert(blocked && world.contacts==1 && world.queries==1);
+                assert((world.material_flags&0xffff0000)==0x30000);
+                assert(!memcmp(world.position,movement.position,sizeof world.position));
+                scenes[0].enabled=0;
+                assert(!messiah_world_sight_ray(scenes,2,0,5,&config,&a,&b,
+                    before.start,before.end,&world,&blocked));
+                assert(!blocked && !world.contacts);
+                assert(!messiah_world_sight_ray(scenes,2,SIZE_MAX,5,&config,&a,&b,
+                    before.start,before.end,&world,&blocked));
+                assert(blocked && world.association.owner==78 && world.material_flags==0x20000);
+                MessiahCollisionMove prior=world;blocked=99;
+                assert(messiah_world_sight_ray(scenes,2,SIZE_MAX,4,&config,&a,&b,
+                    before.start,before.end,&world,&blocked)==-2);
+                assert(blocked==99 && !memcmp(&world,&prior,sizeof world));
+                scenes[1].owner=77;
+                assert(messiah_world_sight_ray(scenes,2,SIZE_MAX,5,&config,&a,&b,
+                    before.start,before.end,&world,&blocked)==-1);
+                assert(blocked==99 && !memcmp(&world,&prior,sizeof world));
+                assert(!messiah_world_sight_ray(NULL,0,SIZE_MAX,0,&config,&a,&b,
+                    before.start,before.end,&world,&blocked));
+                assert(!blocked && !world.contacts);
+            }
             saved=movement;config.object_budget=0;blocked=99;
             assert(messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked)==-2);
             assert(blocked==99 && !memcmp(&movement,&saved,sizeof saved));
