@@ -644,6 +644,22 @@ static void scn_boundaries(void) {
     assert(messiah_scn_open(data,sizeof data,&view)==-1 && !memcmp(&view,&saved,sizeof view));
     assert(messiah_scn_entry(&view,0,&entry)==-1);
 }
+static void camera_points_boundaries(void) {
+    uint8_t data[512]={0};Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;
+    put16(data+24,1);put16(data+26,2);put32(data+192,0x3f800000);put32(data+208+4,0xc0000000);
+    MessiahTriggerCameraPoint points[2]={0};size_t count=77;
+    assert(!messiah_3dx_camera_points(&view,points,2,&count,2) && count==2);
+    assert(points[0].position[0]==1 && points[1].position[1]==-2 && points[0].next==1 && points[1].next==SIZE_MAX);
+    MessiahTriggerCameraPoint before[2];memcpy(before,points,sizeof before);count=77;
+    assert(messiah_3dx_camera_points(&view,points,1,&count,2)==-2 && count==77 && !memcmp(before,points,sizeof before));
+    assert(messiah_3dx_camera_points(&view,points,2,&count,1)==-2 && count==77 && !memcmp(before,points,sizeof before));
+    put32(data+208,0x7f800000);
+    assert(messiah_3dx_camera_points(&view,points,2,&count,2)==-1 && count==77 && !memcmp(before,points,sizeof before));
+    view.size=223;
+    assert(messiah_3dx_camera_points(&view,points,2,&count,2)==-1 && count==77);
+    put16(data+26,0);
+    assert(!messiah_3dx_camera_points(&view,NULL,0,&count,0) && !count);
+}
 static void trigger_boundaries(void) {
     uint8_t data[1024]={0};MessiahMesh mesh={0};Messiah3dx view={0};
     view.data=data;view.size=sizeof data;view.geometry_end=128;view.mesh_count=1;view.meshes=&mesh;
@@ -1145,6 +1161,7 @@ int main(int argc,char **argv) {
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();
+    camera_points_boundaries();
     binding_boundaries();
     group_boundaries();
     light_selection();

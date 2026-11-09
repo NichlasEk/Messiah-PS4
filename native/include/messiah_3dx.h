@@ -2,6 +2,7 @@
 #define MESSIAH_3DX_H
 #include <stddef.h>
 #include <stdint.h>
+#include "messiah_trigger.h"
 
 typedef struct {
     char name[17];
@@ -95,6 +96,13 @@ typedef struct {
  * Failure preserves output; an unresolved nonzero resource is not empty. */
 int messiah_3dx_trigger_geometry(const Messiah3dx *view,size_t index,size_t budget,
     Messiah3dxTriggerGeometry *out);
+/* Original41d310 camera list, header1a records of16 bytes. Resolves preceding
+ * trigger payloads and header18 metadata; preserves original sequential order.
+ * Caller owns points. Both points and count stay unchanged on failure.
+ * -1 invalid/nonfinite data; -2 capacity or traversal budget exhausted. */
+int messiah_3dx_camera_points(const Messiah3dx *view,MessiahTriggerCameraPoint *points,
+    size_t capacity,size_t *count,size_t budget);
+
 typedef struct {
     size_t record_offset,mesh,next;
     uint32_t serialized_reference;

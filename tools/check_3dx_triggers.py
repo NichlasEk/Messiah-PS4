@@ -2,6 +2,7 @@
 import argparse,ctypes as c,hashlib,json,struct
 from pathlib import Path
 from native_assets import NativeAssets,View,Mesh,Texture
+from check_trigger_camera_nearest import Point
 class Trigger(c.Structure):
     _fields_=[('record_offset',c.c_size_t),('mesh',c.c_size_t),('auxiliary_offset',c.c_size_t),('payload_offset',c.c_size_t),('payload_size',c.c_size_t),('next',c.c_size_t),('flags',c.c_uint16),('object_id',c.c_int16),('active',c.c_uint8)]
 class Geometry(c.Structure):
@@ -28,7 +29,8 @@ def check(root,exe,library):
     lib=NativeAssets(library).lib;fn=lib.messiah_3dx_trigger
     fn.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.POINTER(Trigger)]
     geometry=lib.messiah_3dx_trigger_geometry;geometry.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.POINTER(Geometry)]
-    stats=dict(files=0,triggers=0,active=0,mesh_links=0,auxiliary=0,payloads=0,spheres=0,planes=0,nonfinite_radii=0)
+    cameras=lib.messiah_3dx_camera_points;cameras.argtypes=[c.POINTER(View),c.POINTER(Point),c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t]
+    stats=dict(camera_points=0,camera_sets=0,files=0,triggers=0,active=0,mesh_links=0,auxiliary=0,payloads=0,spheres=0,planes=0,nonfinite_radii=0)
     for path in sorted(root.iterdir()):
         if path.suffix.lower()!='.3dx':continue
         data=path.read_bytes();nm=struct.unpack_from('<H',data,2)[0];nt=struct.unpack_from('<H',data,16)[0];n=struct.unpack_from('<H',data,20)[0]
@@ -70,8 +72,25 @@ def check(root,exe,library):
                 stats['spheres']+=1
             stats['triggers']+=1
         assert actual_reads==reads,(path.name,actual_reads,reads)
+        nc=struct.unpack_from('<H',data,26)[0]
+        camera_start=cursor+struct.unpack_from('<H',data,24)[0]*64
+        cursor=camera_start;reads.clear();put(base+0x64,0)
+        u.mem_write(stack,struct.pack('<III',stop,123,base));u.reg_write(UC_X86_REG_ESP,stack)
+        u.emu_start(0x41d310,stop,count=2000000);assert u.reg_read(UC_X86_REG_EIP)==stop
+        assert u.reg_read(UC_X86_REG_EAX)==nc*16
+        points=(Point*nc)();point_count=c.c_size_t(77)
+        assert not cameras(c.byref(view),points,nc,c.byref(point_count),n+nc),(path.name,'camera')
+        assert point_count.value==nc
+        assert reads==([(camera_start,nc*16)] if nc else [])
+        assert read(base+0x64)==(blob+camera_start if nc else 0)
+        for i in range(nc):
+            address=blob+camera_start+i*16
+            assert bytes(points[i].position)==bytes(u.mem_read(address,12))
+            assert points[i].next==(i+1 if i+1<nc else c.c_size_t(-1).value)
+            assert read(address+12)==(address+16 if i+1<nc else 0)
+        stats['camera_points']+=nc;stats['camera_sets']+=nc>0
         assert source.raw[:len(data)]==data
         stats['files']+=1
-    return dict(result='PASS',**stats,scope='Complete original41d1e0 with only bounded file-read hook; mesh references, linked order and auxiliary/payload read spans compared. Decoded geometry compared to original loaded records and auxiliary plane arrays. No trigger execution.')
+    return dict(result='PASS',**stats,scope='Complete original41d1e0 with only bounded file-read hook; mesh references, linked order and auxiliary/payload read spans compared. Decoded geometry compared to original loaded records and auxiliary plane arrays. Original41d310 camera coordinates and linked order also compared. No trigger execution.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.root,a.exe,a.library),indent=2))

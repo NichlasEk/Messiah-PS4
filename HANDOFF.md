@@ -3528,3 +3528,28 @@ header18 metadata) through original loader verification, then compose camera
 services with mutable scene triggers. Interaction effects and full Call35 world
 binding remain. Bob still stops CheckTriggers; no PS4 executable or hardware
 proof added. Full playable-port objective remains active.
+
+### Serialized camera points
+
+Verified original41d310: header1a counts16-byte camera records, reads them after
+header18's64-byte metadata, links each record0c to the following record and clears
+the last link; scene64 becomes the head. Zero count returns without touching the
+head. Added messiah_3dx_camera_points resolving both preceding variable trigger
+payloads and fixed metadata. Returns owned native point coordinates and sequential
+indices usable by messiah_trigger_camera_nearest. Empty output has count0; caller
+chooses SIZE_MAX head. Does not interpret serialized pointer bytes as pointers.
+
+Capacity, traversal budget, full spans and all finite coordinates are validated
+before outputs/count are modified. Tests cover two points, fixed metadata skip,
+capacity/budget failure, truncated list, nonfinite later point and empty list.
+Extended check_3dx_triggers.py executes original41d310 with bounded file-read hook
+and compares native positions, count, exact original pointers mapped to indices,
+read span and head across all3193DX files. Existing2,053-trigger/geometry oracle
+still passes. Only4camera points in3sets: Fact_17.3dx(2), Rlldg2.3dx(1), Stor_04.3dx(1).
+Evidence artifacts/trigger-camera-assets-oracle.json. Seven sanitizer tests and
+PS4 static archive build pass. No transforms/interpolation are added to points.
+
+Camera data and selection stage are now available, but mutable scene ownership,
+composition with entry gates/contact effects and interaction branches remain
+before CheckTriggers wiring. Original Bob still stops call35. This step provides
+actual game camera data, not PS4 executable/package/hardware proof.

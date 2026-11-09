@@ -298,6 +298,34 @@ int messiah_3dx_trigger_geometry(const Messiah3dx *view,size_t index,size_t budg
     *out=next;return 0;
 }
 
+int messiah_3dx_camera_points(const Messiah3dx *view,MessiahTriggerCameraPoint *points,
+    size_t capacity,size_t *count,size_t budget) {
+    if (!view || !count || !view->data || view->size<128) return -1;
+    const uint8_t *data=view->data;size_t size=view->size,n=u16(data+26);
+    if (n>capacity) return -2;
+    if (n && !points) return -1;
+    if (!n) {*count=0;return 0;}
+    size_t cursor=view->geometry_end,records,start,triggers=u16(data+20);
+    if (take(&cursor,size,u32(data+40),1,NULL) || take(&cursor,size,u32(data+44),1,NULL) ||
+        take(&cursor,size,triggers,68,&records)) return -1;
+    for (size_t i=0;i<triggers;++i) {
+        if (!budget) return -2;
+        --budget;const uint8_t *p=data+records+i*68;unsigned flags=u16(p+42);
+        if ((flags&0x40) || (flags&0x2000) || !(flags&0x2bf)) continue;
+        if ((flags&0x20) && u32(p+36) && take(&cursor,size,1,152,NULL)) return -1;
+        if ((flags&0x200) && u32(p+60) && take(&cursor,size,u32(p+60),1,NULL)) return -1;
+    }
+    if (take(&cursor,size,u16(data+24),64,NULL) || take(&cursor,size,n,16,&start)) return -1;
+    if (budget<n) return -2;
+    for (size_t i=0;i<n;++i) for (unsigned j=0;j<3;++j)
+        if (!isfinite(f32(data+start+i*16+j*4))) return -1;
+    for (size_t i=0;i<n;++i) {
+        for (unsigned j=0;j<3;++j) points[i].position[j]=f32(data+start+i*16+j*4);
+        points[i].next=i+1<n?i+1:SIZE_MAX;
+    }
+    *count=n;return 0;
+}
+
 int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
     Messiah3dxBinding *out) {
     if (!view || !out || !view->data || view->size<128 ||
