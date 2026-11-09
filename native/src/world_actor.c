@@ -13,6 +13,7 @@ struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
     MessiahWorldCollisionCarry collision;
     MessiahGameState game;
+    MessiahKeyboard keyboard;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
     Slot slots[];
@@ -31,6 +32,15 @@ int messiah_world_ai_vision_set(MessiahWorldActors *w,uint8_t enabled) {
 }
 int messiah_world_cheat_keys_set(MessiahWorldActors *w,uint32_t value) {
     return w?messiah_game_cheat_keys_set(&w->game,value):-1;
+}
+int messiah_world_keyboard_prepare(MessiahWorldActors *w,const uint8_t mode[256],int32_t suppressed) {
+    return w?messiah_keyboard_prepare(&w->keyboard,mode,suppressed):-1;
+}
+int messiah_world_keyboard_step(MessiahWorldActors *w,const uint8_t raw[256]) {
+    return w?messiah_keyboard_step(&w->keyboard,raw):-1;
+}
+int messiah_world_key_query(const MessiahWorldActors *w,int32_t index,int32_t *value) {
+    return w?messiah_keyboard_query(&w->keyboard,index,value):-1;
 }
 int messiah_world_counter_set(MessiahWorldActors *w,uint32_t counter) {
     return w?messiah_game_counter_set(&w->game,counter):-1;

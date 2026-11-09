@@ -7,6 +7,7 @@
 #include "messiah_scene_collision.h"
 #include "messiah_runtime.h"
 #include "messiah_game.h"
+#include "messiah_keyboard.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
 /* Shared game state begins unknown. Explicit restore/set initializes counter;
@@ -17,6 +18,9 @@ int messiah_world_ai_vision_set(MessiahWorldActors *world,uint8_t enabled);
 int messiah_world_cheats_set(MessiahWorldActors *world,const uint32_t codes[3]);
 int messiah_world_cheat_query(MessiahWorldActors *world,int16_t id,int32_t mask,int32_t *value);
 int messiah_world_cheat_keys_set(MessiahWorldActors *world,uint32_t value);
+int messiah_world_keyboard_prepare(MessiahWorldActors *world,const uint8_t mode[256],int32_t suppressed);
+int messiah_world_keyboard_step(MessiahWorldActors *world,const uint8_t raw[256]);
+int messiah_world_key_query(const MessiahWorldActors *world,int32_t index,int32_t *value);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
 int messiah_world_counter_advance(MessiahWorldActors *world);
 

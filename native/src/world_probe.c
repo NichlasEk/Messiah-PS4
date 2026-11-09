@@ -464,6 +464,9 @@ int main(int argc,char **argv) {
             messiah_world_actors_create(view.count?view.count:1,16*1024*1024,&actors)) goto done;
     }
     if (argc>=14) {
+        const uint8_t keys[256]={0};
+        if (messiah_world_keyboard_prepare(actors,keys,-1) || messiah_world_keyboard_step(actors,keys)) goto done;
+        fprintf(stderr,"Explicit released keyboard snapshot; no OS/controller polling\n");
         const uint32_t cheats[3]={0};
         if (messiah_world_cheat_keys_set(actors,0)) goto done;
         fprintf(stderr,"Explicit cheat-key mode=0; no debug-key toggle processing\n");

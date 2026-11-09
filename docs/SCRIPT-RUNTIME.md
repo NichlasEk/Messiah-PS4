@@ -1187,3 +1187,38 @@ Next establish input-table extent/lifecycle and native ownership/input bindings;
 do not replace the query with unconditional0. AI queue drains and action586
 post-script pose remains valid. Evidence: artifacts/world-original-cheat-keys.log
 (expected exit1). Still no full scene scheduler, PS4 executable or hardware test.
+
+### Native keyboard stage and VKey
+
+Established256-byte arrays: mode4fdfa4, held4fe0a4, active4fe1a4. Original41126d
+clears64 dwords per array, and successful device loop4119af..411a42 iterates256
+entries. The raw device high bit means down; low bits are ignored. Nonzero mode
+emits only the first pressed update using held as a latch; zero mode stays active
+while down. Suppressed key4eab50 emits nothing until release clears suppression
+to-1. Release clears held and active; held is otherwise unchanged for level mode
+or a suppressed press. Added native MessiahKeyboard with prepare, step and query,
+owned by the world and unknown until explicit preparation. Preparation accepts
+explicit mode configuration and suppression, not an assumed game key binding.
+
+VKey21 at44e47a returns its index when active, otherwise0, without consuming.
+Native rejects indices outside0..255; original has an unchecked memory read.
+VM assignment syntax supplies mask-1, so using VKey as an assignment deliberately
+fails; conditional syntax supplies the actual key index. Tests check unknown and
+invalid-index failures without external fallback, repeated reads, edge/hold/release/
+repress behavior. The real Bob conditional is exercised by the world probe.
+
+check_keyboard.py compares the full original successful input loop (no hooks)
+over3 consecutive frames in1,024 randomized scenarios, including arbitrary
+mode/held bytes and suppression. All3,072 updates match all arrays and suppression;
+786,432 full dispatcher query21 reads match. Local artifacts/keyboard-oracle.json.
+Seven sanitizer tests and PS4 static archive build pass. Device polling/reacquire,
+mode changes by scripts, OS/controller mapping and game input scheduling remain
+unimplemented; callers must not run the successful stage after a polling failure.
+
+Diagnostic world probe explicitly prepares zero modes/no suppressed key and one
+all-released input snapshot. Real Bob now reaches34 operations/107 conditions,
+stopping nested2134 stage2 command108/op177, type4 call35 CheckTriggers atCMP6460978.
+Root remains CallSub command55/op65. QueuedAI work drains and post-script action586
+pose remains valid. artifacts/world-original-keyboard.log (expected exit1).
+Next implement actual trigger checking from original code and scene ownership;
+no full gameplay, native PS4 executable/package or physical-controller proof yet.

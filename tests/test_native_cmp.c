@@ -486,6 +486,22 @@ static void actor_model_spec_boundaries(void) {
         budget=100;
         assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==-1 && messiah_world_game(world)->cheat_keys==UINT32_MAX);
+        query_id=21;memcpy(bytes+108,&query_id,4);budget=100;
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
+        uint8_t keys[256]={0},modes[256]={0};modes[9]=1;keys[9]=128;
+        assert(!messiah_world_keyboard_prepare(world,modes,-1));
+        assert(!messiah_world_keyboard_step(world,keys));budget=100;
+        /* Assignment syntax queries mask=-1; VKey needs a bounded index. */
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
+        int32_t key_value=99;
+        assert(!messiah_world_key_query(world,9,&key_value) && key_value==9);
+        assert(!messiah_world_key_query(world,9,&key_value) && key_value==9);
+        assert(!messiah_world_keyboard_step(world,keys));
+        assert(!messiah_world_key_query(world,9,&key_value) && key_value==0);
+        keys[9]=0;assert(!messiah_world_keyboard_step(world,keys));
+        keys[9]=128;assert(!messiah_world_keyboard_step(world,keys));
+        assert(!messiah_world_key_query(world,9,&key_value) && key_value==9);
+        assert(messiah_world_key_query(world,-1,&key_value)==-1 && key_value==9);
         query_id=999;memcpy(bytes+108,&query_id,4);budget=100;
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==77 && context.queries==1);
