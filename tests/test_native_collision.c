@@ -45,6 +45,19 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        float start[3]={1,2,3},direction[3]={0,0,1},center[3]={7,8,9},radius=11;
+        assert(!messiah_collision_motion_sphere(start,direction,6,2,center,&radius));
+        assert(center[0]==1 && center[1]==2 && center[2]==6 && radius==5);
+        direction[2]=INFINITY;
+        assert(messiah_collision_motion_sphere(start,direction,6,2,center,&radius)==-1);
+        assert(center[2]==6 && radius==5);
+        direction[2]=1;
+        assert(messiah_collision_motion_sphere(start,direction,FLT_MAX,FLT_MAX,center,&radius)==-1);
+        assert(center[2]==6 && radius==5);
+        assert(!messiah_collision_motion_sphere(start,direction,0,2,start,&radius));
+        assert(start[0]==1 && start[2]==3 && radius==2);
+    }
+    {
         float matrix[12]={0,1,0,-1,0,0,0,0,1,10,20,30};
         float input[3]={2,3,4},out[3]={0};
         assert(!messiah_collision_transform(input,matrix,0,out));

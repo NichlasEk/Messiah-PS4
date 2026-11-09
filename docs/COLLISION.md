@@ -484,3 +484,41 @@ repeated equal-hit rejection and state preservation. PS4 static archive builds.
 Next trace original covering-sphere construction and scene object selection,
 then integrate edge/vertex contacts and the actor response loop. No executable
 PS4 package or physical-console verification is claimed.
+
+### Motion broad-phase sphere and scene dispatch
+
+The response loop constructs its world-space broad-phase sphere at
+`0x42a48e..0x42a4f6`. Query base is `0x5b1930`: start is +0x14,
+provided direction +0x2c, scale +0x38, body radius +0x48, sphere center
++0x4c and sphere radius +0x58. The executable's constant at `0x807de8`
+is float 0.5. It retains `half = scale * 0.5` in x87 extended precision,
+computes each `center[i] = float(direction[i] * half + start[i])`, and
+`radius = float(half + body_radius)`. It does not average stored endpoints
+or compute a Euclidean distance in this block. Correct covering behavior
+therefore depends on the caller's direction/scale convention.
+
+`messiah_collision_motion_sphere` reproduces these operations with explicit
+inputs and atomic output. Invalid pointers, nonfinite inputs, negative scale
+or body radius, and unrepresentable float outputs return -1. Zero motion is
+accepted; in-place center/start is supported. This API does not yet initialize
+an actor or connect the response loop.
+
+`tools/check_collision_motion_sphere.py` executes the original construction
+block without replacing its instructions and compares all sixteen output
+bytes against native code: 5,003 cases pass. Evidence is local at
+`artifacts/collision-motion-sphere-oracle.json`. A short 100ms emulator timeout
+once expired; the checker now allows one second while retaining a strict
+100-instruction bound (the block is straight-line code).
+
+Static inspection of scene dispatch `0x429760` shows a further ordering rule:
+after tree traversal `0x428ca0`, it consumes the candidate array **backwards**
+(`0x429843` loads index count-1). It selects 248-byte object records from scene
++0x3c, skips objects whose flags at +0xcc contain `0x4200`, then calls
+`0x428d40`. Its optional bookkeeping mode allocates/populates additional
+records; that behavior is not implemented. This is disassembly evidence,
+not yet a differential test of scene dispatch. Preserve reverse object order
+when adding scene-wide queries; tree leaf order itself remains left-first.
+
+Next implement and compare this scene selection, recover world-to-object
+sphere transformation, and connect object-face searches. Edge/vertex contacts,
+response, dynamic actors and material mutation remain necessary for gameplay.

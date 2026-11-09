@@ -192,3 +192,24 @@ int messiah_collision_contains(const float vertices[4][3],unsigned corners,
     for (unsigned i=0;i<4;++i) edges[i]=results[i];
     return 1;
 }
+
+int messiah_collision_motion_sphere(const float start[3],const float direction[3],
+    float scale,float body_radius,float center[3],float *radius) {
+    float result[3],r;
+    long double half,value;
+    if (!start || !direction || !center || !radius || !isfinite(scale) ||
+        !isfinite(body_radius) || scale<0 || body_radius<0) return -1;
+    half=(long double)scale*0.5L;
+    value=half+body_radius;
+    if (value>FLT_MAX) return -1;
+    r=(float)value;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(start[i]) || !isfinite(direction[i])) return -1;
+        value=(long double)direction[i]*half+start[i];
+        if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+        result[i]=(float)value;
+    }
+    for (unsigned i=0;i<3;++i) center[i]=result[i];
+    *radius=r;
+    return 0;
+}

@@ -102,4 +102,10 @@ typedef struct {
 int messiah_collision_face(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
     uint32_t object,int has_special_state,const uint8_t metadata[68],
     const float vertices[4][3],unsigned corners,const float normal[3]);
+/* Original motion broad-phase sphere: center = start + direction*(scale/2),
+ * radius = body_radius + scale/2. Direction is supplied by the caller;
+ * this does not normalize it or infer scale from end-start. Returns 0 or -1;
+ * outputs unchanged on invalid/nonrepresentable input. */
+int messiah_collision_motion_sphere(const float start[3],const float direction[3],
+    float scale,float body_radius,float center[3],float *radius);
 #endif

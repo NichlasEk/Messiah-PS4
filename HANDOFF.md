@@ -291,3 +291,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Six sanitizer tests and PS4 archive pass. Next original covering-sphere
   construction and scene object selection, then edge/vertex contacts and actor
   response. Object-local sphere remains explicit, no inverse transform guessed.
+- Added messiah_collision_motion_sphere from original response-loop block:
+  center=start+direction*(scale/2), radius=body_radius+scale/2, original x87
+  rounding retained. No endpoint averaging or guessed direction normalization.
+- Original block vs native output bytes: 5,003 cases pass, evidence
+  artifacts/collision-motion-sphere-oracle.json. Six sanitizer tests and PS4
+  archive build pass. Original checker uses strict 100-instruction bound.
+- Scene dispatch 0x429760 consumes tree candidates BACKWARDS, skips object
+  flags&0x4200, calls 0x428d40; static evidence, not yet oracle-tested.
+  Next scene selection + world-to-object sphere conversion and composition;
+  edge/vertex contacts/actor response still missing. No playable PKG.
