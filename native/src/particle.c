@@ -147,6 +147,7 @@ int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_fra
 struct MessiahParticle {
     struct MessiahParticle *next;
     MessiahPikImage *image;
+    MessiahParticleScriptState *script;
     uint8_t record[516];
 };
 struct MessiahParticleList {
@@ -164,13 +165,19 @@ void messiah_particle_list_destroy(MessiahParticleList *list) {
     MessiahParticle *p=list->first;
     while (p) {
         MessiahParticle *next=p->next;
-        messiah_pik_image_release(p->image);free(p);p=next;
+        messiah_particle_script_state_destroy(p->script);messiah_pik_image_release(p->image);free(p);p=next;
     }
     free(list);
 }
 int messiah_particle_list_insert(MessiahParticleList *list,
     const uint8_t *prepared,size_t size,MessiahPikImage *image,
     MessiahAnimationRandom *random,const MessiahParticle **out) {
+    return messiah_particle_list_insert_script(list,prepared,size,image,NULL,random,out);
+}
+int messiah_particle_list_insert_script(MessiahParticleList *list,
+    const uint8_t *prepared,size_t size,MessiahPikImage *image,
+    MessiahParticleScriptResource *script,MessiahAnimationRandom *random,
+    const MessiahParticle **out) {
     if (!list || !prepared || size!=516 || !image || !random || !out) return -1;
     MessiahPikFrameView view;
     if (messiah_pik_image_frame(image,0,&view)) return -1;
@@ -178,11 +185,15 @@ int messiah_particle_list_insert(MessiahParticleList *list,
     MessiahParticle *p=malloc(sizeof *p);
     if (!p) return -3;
     if (messiah_pik_image_retain(image)) { free(p);return -3; }
+    p->script=NULL;
+    if (script && messiah_particle_script_state_create(script,&p->script)) {
+        messiah_pik_image_release(image);free(p);return -3;
+    }
     p->image=image;memcpy(p->record,prepared,516);
     MessiahAnimationRandom state=*random;
     p->next=list->first;list->first=p; /* Original publication precedes numeric init. */
     if (messiah_particle_init_numeric(p->record,516,view.info.frames,&state)) {
-        list->first=p->next;messiah_pik_image_release(image);free(p);return -1;
+        list->first=p->next;messiah_particle_script_state_destroy(p->script);messiah_pik_image_release(image);free(p);return -1;
     }
     ++list->count;*random=state;*out=p;return 0;
 }
@@ -204,7 +215,7 @@ int messiah_particle_list_remove(MessiahParticleList *list,const MessiahParticle
     while (*link && *link!=particle) link=&(*link)->next;
     if (!*link) return -1;
     MessiahParticle *p=*link;*link=p->next;--list->count;
-    messiah_pik_image_release(p->image);free(p);return 0;
+    messiah_particle_script_state_destroy(p->script);messiah_pik_image_release(p->image);free(p);return 0;
 }
 
 int messiah_particle_init_vectors(uint8_t *record,size_t size,
@@ -318,4 +329,70 @@ int messiah_particle_script_spec(const uint8_t *cmp,size_t size,int32_t actor_id
     }
     next.vectors.length=(size_t)next.vector_count*12;
     *out=next;return 0;
+}
+
+struct MessiahParticleScriptResource {
+    size_t references,count,program_ordinal,bytes;
+    uint8_t data[];
+};
+struct MessiahParticleScriptState {
+    MessiahParticleScriptResource *resource;
+    uint8_t descriptors[];
+};
+int messiah_particle_script_resource_create(const uint8_t *cmp,size_t size,
+    int32_t actor_id,size_t budget,MessiahParticleScriptResource **out) {
+    if (!out) return -1;
+    MessiahParticleScriptSpec spec;
+    int result=messiah_particle_script_spec(cmp,size,actor_id,&spec);
+    if (result) return result;
+    size_t bytes=spec.descriptors.length+spec.vectors.length;
+    if (bytes>SIZE_MAX-sizeof(MessiahParticleScriptResource) ||
+        sizeof(MessiahParticleScriptResource)+bytes>budget) return -2;
+    MessiahParticleScriptResource *resource=malloc(sizeof *resource+bytes);
+    if (!resource) return -3;
+    resource->references=1;resource->count=spec.variable_count;
+    resource->program_ordinal=spec.program_ordinal;resource->bytes=bytes;
+    memcpy(resource->data,cmp+spec.descriptors.offset,bytes);
+    size_t cursor=spec.descriptors.length;
+    for (size_t i=0;i<resource->count;++i) {
+        uint8_t *entry=resource->data+i*8;
+        if (entry[2]==2 || entry[2]==5) { put32(entry+4,(uint32_t)cursor);cursor+=12; }
+    }
+    *out=resource;return 0;
+}
+void messiah_particle_script_resource_release(MessiahParticleScriptResource *resource) {
+    if (resource && !--resource->references) free(resource);
+}
+int messiah_particle_script_state_create(MessiahParticleScriptResource *resource,
+    MessiahParticleScriptState **out) {
+    if (!resource || !out) return -1;
+    if (resource->references==SIZE_MAX) return -3;
+    MessiahParticleScriptState *state=malloc(sizeof *state+resource->count*8);
+    if (!state) return -3;
+    ++resource->references;state->resource=resource;
+    memcpy(state->descriptors,resource->data,resource->count*8);
+    *out=state;return 0;
+}
+void messiah_particle_script_state_destroy(MessiahParticleScriptState *state) {
+    if (!state) return;
+    messiah_particle_script_resource_release(state->resource);free(state);
+}
+int messiah_particle_script_table(MessiahParticleScriptState *state,
+    uint8_t **descriptors,size_t *count,size_t *program_ordinal) {
+    if (!state || !descriptors || !count || !program_ordinal) return -1;
+    *descriptors=state->descriptors;*count=state->resource->count;
+    *program_ordinal=state->resource->program_ordinal;return 0;
+}
+int messiah_particle_script_vector(MessiahParticleScriptState *state,size_t index,
+    uint8_t **vector) {
+    if (!state || !vector || index>=state->resource->count) return -1;
+    const uint8_t *entry=state->descriptors+index*8;
+    if (entry[2]!=2 && entry[2]!=5) return -1;
+    size_t offset=u32(entry+4);MessiahParticleScriptResource *resource=state->resource;
+    if (offset<resource->count*8 || offset>resource->bytes || resource->bytes-offset<12) return -1;
+    *vector=resource->data+offset;return 0;
+}
+
+MessiahParticleScriptState *messiah_particle_script(const MessiahParticle *particle) {
+    return particle?particle->script:NULL;
 }

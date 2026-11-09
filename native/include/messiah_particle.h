@@ -60,6 +60,29 @@ typedef struct {
  * preserved unless0. No vector deep copy, program execution or allocation. */
 int messiah_particle_script_spec(const uint8_t *cmp,size_t size,int32_t actor_id,
     MessiahParticleScriptSpec *out);
+typedef struct MessiahParticleScriptResource MessiahParticleScriptResource;
+typedef struct MessiahParticleScriptState MessiahParticleScriptState;
+/* Owned initial descriptors plus shared mutable vector payloads. Source CMP can
+ * be freed; program ordinal is metadata only (no compiled program ownership).
+ * Create once per descriptor identity and reuse for all its particles.
+ * Budget covers resource allocation; 0 success,1 disabled,-1 invalid,-2 budget,
+ * -3 allocation. Output unchanged on failure. Single-threaded references. */
+int messiah_particle_script_resource_create(const uint8_t *cmp,size_t size,
+    int32_t actor_id,size_t budget,MessiahParticleScriptResource **out);
+void messiah_particle_script_resource_release(MessiahParticleScriptResource *resource);
+/* Own descriptor copy, retain shared resource; no vector copies. */
+int messiah_particle_script_state_create(MessiahParticleScriptResource *resource,
+    MessiahParticleScriptState **out);
+void messiah_particle_script_state_destroy(MessiahParticleScriptState *state);
+/* Borrow mutable count*8 descriptor bytes. Vector entries hold checked offsets
+ * into shared resource storage, never pointers. Only valid until state destroy.
+ * Do not use MessiahActorVariables' single-buffer vector resolver on this table. */
+int messiah_particle_script_table(MessiahParticleScriptState *state,
+    uint8_t **descriptors,size_t *count,size_t *program_ordinal);
+/* Borrow shared mutable12-byte vector. Same resource+offset means same payload
+ * across states. Invalid type/index/offset preserves output. */
+int messiah_particle_script_vector(MessiahParticleScriptState *state,size_t index,
+    uint8_t **vector);
 /* One cache per immutable CMP lifetime. Entries key by resolved header, so
  * templates sharing that header share one decoded image. Single-threaded;
  * loader must not reenter/destroy this cache. CMP and context outlive cache. */
@@ -94,6 +117,14 @@ void messiah_particle_list_destroy(MessiahParticleList *list);
 int messiah_particle_list_insert(MessiahParticleList *list,
     const uint8_t *prepared,size_t size,MessiahPikImage *image,
     MessiahAnimationRandom *random,const MessiahParticle **out);
+/* Same insertion, additionally creates per-particle script state. Null script
+ * disables it. Resource's caller reference remains owned by caller. */
+int messiah_particle_list_insert_script(MessiahParticleList *list,
+    const uint8_t *prepared,size_t size,MessiahPikImage *image,
+    MessiahParticleScriptResource *script,MessiahAnimationRandom *random,
+    const MessiahParticle **out);
+/* Borrow state until particle removal; null if disabled. */
+MessiahParticleScriptState *messiah_particle_script(const MessiahParticle *particle);
 const MessiahParticle *messiah_particle_list_first(const MessiahParticleList *list);
 const MessiahParticle *messiah_particle_next(const MessiahParticle *particle);
 /* Borrowed516 bytes, valid until removal/destruction. */

@@ -28,8 +28,14 @@ def check(exe,cmp_path,library):
     table=44+layout['header'][0]*264;template=data[table+41*516:table+42*516]
     class Span(c.Structure):_fields_=[('offset',c.c_size_t),('length',c.c_size_t)]
     class Spec(c.Structure):_fields_=[('program_ordinal',c.c_size_t),('descriptors',Span),('vectors',Span),('variable_count',c.c_uint16),('vector_count',c.c_uint16),('actor_id',c.c_int16)]
-    fn=c.CDLL(str(library.resolve())).messiah_particle_script_spec
+    lib=c.CDLL(str(library.resolve()));fn=lib.messiah_particle_script_spec
     fn.argtypes=[c.c_void_p,c.c_size_t,c.c_int32,c.POINTER(Spec)]
+    lib.messiah_particle_script_resource_create.argtypes=[c.c_void_p,c.c_size_t,c.c_int32,c.c_size_t,c.POINTER(c.c_void_p)]
+    lib.messiah_particle_script_resource_release.argtypes=[c.c_void_p]
+    lib.messiah_particle_script_state_create.argtypes=[c.c_void_p,c.POINTER(c.c_void_p)]
+    lib.messiah_particle_script_state_destroy.argtypes=[c.c_void_p]
+    lib.messiah_particle_script_table.argtypes=[c.c_void_p,c.POINTER(c.c_void_p),c.POINTER(c.c_size_t),c.POINTER(c.c_size_t)]
+    lib.messiah_particle_script_vector.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(c.c_void_p)]
     cmp_buffer=c.create_string_buffer(data)
     cases=variables=vectors=0;zero=0
     for ordinal in range(layout['header'][5]):
@@ -62,7 +68,35 @@ def check(exe,cmp_path,library):
         assert struct.unpack_from('<2I',out,0x180)==(dest,program)
         assert bytes(u.mem_read(dest,count*8))==bytes(local[:count*8])
         assert bytes(u.mem_read(source,len(local)))==bytes(local)
+        resource=c.c_void_p();states=[c.c_void_p(),c.c_void_p()]
+        try:
+            assert not lib.messiah_particle_script_resource_create(cmp_buffer,len(data),actor_id,1024*1024,c.byref(resource))
+            for state in states:assert not lib.messiah_particle_script_state_create(resource,c.byref(state))
+            lib.messiah_particle_script_resource_release(resource);resource=c.c_void_p()
+            pointers=[]
+            for state in states:
+                pointer=c.c_void_p();native_count=c.c_size_t();native_ordinal=c.c_size_t()
+                assert not lib.messiah_particle_script_table(state,c.byref(pointer),c.byref(native_count),c.byref(native_ordinal))
+                assert native_count.value==count and native_ordinal.value==ordinal
+                native=bytearray(c.string_at(pointer,count*8));pointers.append(pointer.value)
+                expected=bytearray(local[:count*8])
+                for j in range(count):
+                    if expected[j*8+2] in (2,5):
+                        address=struct.unpack_from('<I',expected,j*8+4)[0]
+                        struct.pack_into('<I',expected,j*8+4,address-source)
+                assert native==expected
+            if count:assert pointers[0]!=pointers[1]
+            for j in range(count):
+                if local[j*8+2] not in (2,5):continue
+                a=c.c_void_p();b=c.c_void_p()
+                assert not lib.messiah_particle_script_vector(states[0],j,c.byref(a))
+                assert not lib.messiah_particle_script_vector(states[1],j,c.byref(b))
+                original_address=struct.unpack_from('<I',local,j*8+4)[0]
+                assert a.value==b.value and c.string_at(a,12)==bytes(u.mem_read(original_address,12))
+        finally:
+            for state in states:lib.messiah_particle_script_state_destroy(state)
+            lib.messiah_particle_script_resource_release(resource)
         cases+=1;variables+=count;zero+=count==0
-    return dict(result='PASS',actors=cases,descriptors=variables,shared_vector_pointers=vectors,zero_variable_actors=zero,scope='Original43b0c5..43b210 with real440650 and actual CMP descriptors. Allocator substituted; program pointer explicit opaque identity. Only descriptor table copied; vector payloads remain shared with template source. No particle script execution.')
+    return dict(result='PASS',native_owned_states=cases*2,actors=cases,descriptors=variables,shared_vector_pointers=vectors,zero_variable_actors=zero,scope='Original43b0c5..43b210 with real440650 and actual CMP descriptors. Allocator substituted; program pointer explicit opaque identity. Only descriptor table copied; vector payloads remain shared with template source. No particle script execution.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('cmp',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.cmp,a.library),indent=2))

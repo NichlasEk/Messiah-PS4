@@ -5568,3 +5568,41 @@ payloads and per-particle descriptor tables, then bind program state into the
 particle constructor/world/type29. Existing single-buffer actor variable layout
 cannot preserve this sharing by merely cloning it. No complete native particle
 script operation, executable/PKG or physical PS4 gameplay proof yet.
+
+
+### Owned particle script resources with shared vectors
+
+Added MessiahParticleScriptResource/State. Resource owns initial descriptors and
+mutable vector payloads copied once from CMP; serialized vector pointers become
+checked32-bit offsets. Each state owns only count*8 descriptor bytes and retains
+the resource. Scalar writes remain private; vector writes resolve into shared
+resource storage. Resource survives source CMP destruction and caller release
+until the last state disappears. Program ordinal is metadata only; no compiled
+program execution/ownership is supplied. Caller must create once per descriptor
+identity and reuse it; a world-level resource registry is still needed.
+
+Resource allocation has an explicit budget, state allocation is count-bounded
+by validated signed16 variable count, refcount overflow is guarded. Invalid
+vector index/type/offset preserves output. Table views are compatible with
+scalar descriptor consumers but NOT the existing single-buffer actor vector
+resolver; a split-storage VM adapter is still required. This avoids silently
+changing original sharing semantics through actor-style deep copying.
+
+Added messiah_particle_list_insert_script and borrowed script accessor. It
+creates the per-particle state before publication/numeric initialization, rolls
+back both image and script ownership on failure, and destroys state on removal
+or list destruction. Existing list_insert delegates with no script. Record
+legacy pointer fields remain opaque; the attached native state lives separately.
+
+Native ASan/UBSan tests check scalar isolation, both vector types, shared writes,
+invalid/corrupt offsets, caller resource/CMP destruction, surviving sibling and
+particle state, and final list cleanup. Extended original override oracle builds
+534 native states from all267 real definitions and compares2855 normalized
+variable descriptors and171 shared vector payload pointers against original
+constructor copies. Includes162 zero-variable definitions. PASS report:
+artifacts/particle-script-owned-oracle.json. All8 host tests and PS4 static
+archive pass; no script execution or console evidence is claimed.
+
+Next integrate shared script-resource identity and split vector storage with VM,
+then complete constructor pre-vector owner fields/eligibility and type29 world
+service. No native executable/PKG or physical PS4 gameplay proof yet.
