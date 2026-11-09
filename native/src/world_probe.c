@@ -9,7 +9,6 @@
 #include <strings.h>
 
 typedef struct {
-    MessiahScnInitial state;
     char *path;
     uint8_t *bytes;
     MessiahMesh *meshes;
@@ -74,24 +73,32 @@ static int prepare(Scene *scene) {
 int main(int argc,char **argv) {
     if (argc!=3) {fprintf(stderr,"Usage: %s level.scn 3dx-directory\n",argv[0]);return 2;}
     size_t size=0,prepared=0,spawns=0;int result=1;
-    uint8_t *data=read_blob(argv[1],&size);MessiahScn view={0};Scene *scenes=NULL;
+    uint8_t *data=read_blob(argv[1],&size);MessiahScn view={0};Scene *scenes=NULL;MessiahScnInitial *states=NULL;
     if (!data || messiah_scn_open(data,size,&view)) {
         fprintf(stderr,"SCN invalid or unreadable: %s\n",argv[1]);goto done;
     }
     scenes=calloc(view.count?view.count:1,sizeof(*scenes));if (!scenes) goto done;
+    states=calloc(view.count?view.count:1,sizeof(*states));if (!states) goto done;
+    for (size_t i=0;i<view.count;++i)
+        if (messiah_scn_initial(&view,i,SIZE_MAX,states+i)) goto done;
+    MessiahScnRegistry registry={states,view.count,view.count?0:SIZE_MAX,view.count};
     for (size_t i=0;i<view.count;++i) {
-        Scene *s=scenes+i;
-        if (messiah_scn_initial(&view,i,SIZE_MAX,&s->state)) goto done;
-        s->path=resolve(argv[2],s->state.entry.filename);
-        if (!s->path) {fprintf(stderr,"Missing or ambiguous model: %s\n",s->state.entry.filename);goto done;}
-        if (!s->state.entry.initial_load && !s->state.entry.initial_spawn) continue;
+        Scene *s=scenes+i;MessiahScnInitial *state=states+i;
+        uint32_t token=0;
+        if (messiah_scn_lookup(&registry,(const uint8_t *)state->entry.filename,
+            strlen(state->entry.filename),&token) || token!=i+1) {
+            fprintf(stderr,"Scene registry self-lookup failed: %s\n",state->entry.filename);goto done;
+        }
+        s->path=resolve(argv[2],state->entry.filename);
+        if (!s->path) {fprintf(stderr,"Missing or ambiguous model: %s\n",state->entry.filename);goto done;}
+        if (!state->entry.initial_load && !state->entry.initial_spawn) continue;
         if (prepare(s)) {fprintf(stderr,"Startup geometry invalid: %s\n",s->path);goto done;}
         ++prepared;
         printf("scene=%zu id=%u owner_flags=%u model=%s initial_load=%u initial_spawn=%u meshes=%u textures=%u tree_nodes=%zu enabled=%u loaded=%u\n",
-            i,s->state.entry.id,s->state.entry.owner_flags,s->state.entry.filename,
-            s->state.entry.initial_load,s->state.entry.initial_spawn,s->model.mesh_count,
-            s->model.texture_count,s->tree_nodes,s->state.entry.enabled,s->state.loaded);
-        if (s->state.entry.initial_spawn) {
+            i,state->entry.id,state->entry.owner_flags,state->entry.filename,
+            state->entry.initial_load,state->entry.initial_spawn,s->model.mesh_count,
+            s->model.texture_count,s->tree_nodes,state->entry.enabled,state->loaded);
+        if (state->entry.initial_spawn) {
             float point[3];int status=messiah_3dx_spawn_point(s->model.data,s->model.size,point);
             if (status<0) {fprintf(stderr,"Invalid spawn metadata: %s\n",s->path);goto done;}
             if (!status) {++spawns;printf("spawn_scene=%zu position=%.9g,%.9g,%.9g\n",i,point[0],point[1],point[2]);}
@@ -106,5 +113,5 @@ done:
     if (scenes) for (size_t i=0;i<view.count;++i) {
         free(scenes[i].textures);free(scenes[i].meshes);free(scenes[i].bytes);free(scenes[i].path);
     }
-    free(scenes);free(data);return result;
+    free(states);free(scenes);free(data);return result;
 }

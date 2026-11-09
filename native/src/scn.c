@@ -36,6 +36,29 @@ int messiah_scn_initial(const MessiahScn *view,size_t index,size_t selected,Mess
     *out=next;return 0;
 }
 
+int messiah_scn_lookup(void *context,const uint8_t *name,size_t length,uint32_t *token) {
+    const MessiahScnRegistry *registry=context;
+    if (!registry || !token || (!name && length) || registry->count>UINT32_MAX ||
+        (registry->count && !registry->entries) || (length && memchr(name,0,length))) return -1;
+    size_t base=0;
+    while (base<length && name[base]!='.') ++base;
+    size_t current=registry->head,budget=registry->budget;
+    while (current!=SIZE_MAX) {
+        if (current>=registry->count) return -1;
+        if (!budget--) return -2;
+        const MessiahScnInitial *entry=registry->entries+current;
+        const char *end=memchr(entry->entry.filename,0,16);
+        if (!end) return -1;
+        size_t candidate=0;
+        while (entry->entry.filename+candidate<end && entry->entry.filename[candidate]!='.') ++candidate;
+        if (base && base==candidate && !memcmp(name,entry->entry.filename,base)) {
+            *token=(uint32_t)current+1;return 0;
+        }
+        current=entry->next;
+    }
+    *token=0;return 0;
+}
+
 int messiah_scn_load(MessiahScnInitial *state,int32_t budget,
     const MessiahScnLoadServices *services,int32_t *used) {
     if (!state || !services || !services->advance || !used) return -1;

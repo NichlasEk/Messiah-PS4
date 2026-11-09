@@ -1763,3 +1763,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   hostfilename resolver as scriptlookup withouttracingloadernormalization.
   Need realworldscene registry andstartup/restoreconstructor, thenpending
   activation442120/441b30, actorregistration/201. NoPKG/hardwaregameplay.
+
+- Implemented MessiahScnRegistry/messiah_scn_lookup: explicitownedstatearray,
+  head/nextindices, budgeted linked traversal; outputtoken=index+1,0missing.
+  Mirrors47de40/47dde0 case-sensitive nonemptybasenamefirstmatch, ignoresdot
+  suffix, doesnotfilterloaded/enabled. Malformedunterminatedentry/badindex
+  failsatomic; cycles exhaustbudget. Index tokens independentofserializedID.
+  Adapter signature plugs directly into InitActor.scene_lookup.
+- Worldprobe now keeps contiguous ownedSCNstates alongsidepreparedmodels and
+  usesregistrylookup toverifyeachmodel's scene token. EightSCNs/319lookupsPASS.
+  NativeInitActor test usesactualSCNlookup andqueuesactorforunloadedscene;
+  it doesnotactivate scene. Unitduplicates/reorderedlinks/case/suffix/budget/
+  cycle/malformedtestsPASS. SevenASan/UBSan+PS4staticarchivePASS.
+- check_scn_lookup.py4096PASS2463matches, full47de40+47dde0 withNOhooks,
+  shuffledrealSCNnames/syntheticduplicates/empty/dot/casevariants andrandom
+  loaded/enabled flags. artifacts/scn-lookup-oracle.json. Crosscorpus CMP
+  check found893of898namedInitActor ops exactbasenameamongallSCNs,0case-only,
+  5unmatched; don'tnormalizecase tohideunresolvedreferences. Someoperations
+  useplayerstartupandignorethename; actualperlevel execution remainsneeded.
+- Next actualpendingactivation442120: traversepending inlistorder, scene!=0
+  &&enabled&&loaded ->441b30 then440e10 removal; otherentriesremain. 440e10
+  alwaysunlinks/freesentry;kind1additionallyfrees+57savedstateifpresent.
+  Newnativeentries havenosavedstate. Needactualactorconstruction/modelposes,
+  notcallbackstubsuccess, and startupglobalplayer path remainsunimplemented.
+  Hostscriptprobe stillstops201; noPS4executable/PKG/hardwareproof.

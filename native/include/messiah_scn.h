@@ -29,6 +29,19 @@ typedef struct {
 } MessiahScnInitial;
 int messiah_scn_initial(const MessiahScn *view,size_t index,size_t selected,
     MessiahScnInitial *out);
+/* Owned scene order, equivalent to original715320. head/next are indices;
+ * SIZE_MAX ends a list. Token index+1 uniquely identifies each entry, independent
+ * of serialized IDs. Entries may include unloaded/disabled scenes. */
+typedef struct {
+    const MessiahScnInitial *entries;
+    size_t count,head,budget;
+} MessiahScnRegistry;
+/* InitActor.scene_lookup-compatible service. Original47de40/47dde0 compares
+ * case-sensitive nonempty basenames, ignoring suffix from the first dot.
+ * First match in linked order wins, including unloaded/disabled entries.
+ * name is a bounded span without NUL. 0 success (token0 means missing),
+ * -1 malformed/reference, -2 traversal budget. Output unchanged on error. */
+int messiah_scn_lookup(void *registry,const uint8_t *name,size_t length,uint32_t *token);
 /* Original47de80 load controller. Services own resource work and must stage
  * their effects until success. advance corresponds to41f5b0 and returns the
  * original signed work/time result plus whether reading completed. finish

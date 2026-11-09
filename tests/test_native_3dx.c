@@ -20,6 +20,26 @@ static int load_finish(void *context,const MessiahScnInitial *state) {
 static int load_restore(void *context,MessiahScnInitial *state) {
     (void)context;assert(state->loaded && !state->entry.enabled);state->entry.enabled=42;return 0;
 }
+static void scn_lookup(void) {
+    MessiahScnInitial entries[3]={0};
+    strcpy(entries[0].entry.filename,"ROOM.3dx");entries[0].next=SIZE_MAX;
+    strcpy(entries[1].entry.filename,"ROOM.other");entries[1].next=0;
+    strcpy(entries[2].entry.filename,"room.3dx");entries[2].next=1;
+    MessiahScnRegistry registry={entries,3,2,3};uint32_t token=99;
+    assert(!messiah_scn_lookup(&registry,(const uint8_t *)"ROOM",4,&token) && token==2);
+    assert(!messiah_scn_lookup(&registry,(const uint8_t *)"room.any",8,&token) && token==3);
+    assert(!messiah_scn_lookup(&registry,(const uint8_t *)"Room",4,&token) && token==0);
+    assert(!messiah_scn_lookup(&registry,NULL,0,&token) && token==0);
+    token=99;registry.budget=1;
+    assert(messiah_scn_lookup(&registry,(const uint8_t *)"ROOM",4,&token)==-2 && token==99);
+    registry.budget=3;entries[2].next=5;
+    assert(messiah_scn_lookup(&registry,(const uint8_t *)"ROOM",4,&token)==-1 && token==99);
+    entries[2].next=2;
+    assert(messiah_scn_lookup(&registry,(const uint8_t *)"ROOM",4,&token)==-2 && token==99);
+    entries[2].next=1;memset(entries[2].entry.filename,'x',16);
+    assert(messiah_scn_lookup(&registry,(const uint8_t *)"ROOM",4,&token)==-1 && token==99);
+    assert(messiah_scn_lookup(&registry,(const uint8_t *)"A\0B",3,&token)==-1 && token==99);
+}
 static void scn_boundaries(void) {
     uint8_t data[44]={0};put16(data,1);put16(data+2,127);
     put16(data+8,99);put16(data+10,0x8001);memcpy(data+12,"room.3dx",9);
@@ -469,6 +489,7 @@ static void test_spawn_point(void) {
     assert(messiah_3dx_spawn_point(header,sizeof header,out)==-1 && out[0]==9);
 }
 int main(int argc,char **argv) {
+    scn_lookup();
     scn_boundaries();
     trigger_boundaries();
     binding_boundaries();

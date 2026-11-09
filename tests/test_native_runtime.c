@@ -4,6 +4,7 @@
 #include "messiah_collision.h"
 #include "messiah_actor.h"
 #include "messiah_actor_pending.h"
+#include "messiah_scn.h"
 #include "messiah_ai.h"
 #include "messiah_camera.h"
 #include "messiah_game.h"
@@ -74,6 +75,12 @@ static void test_init_actor(void) {
     named[36]=0;context.pending->count=0;
     assert(messiah_script_init_actor_operation(&context,named,sizeof named,&scope)==-1);
     assert(!queue.count && !memcmp(before,variables,40)); /* Missing scene service. */
+    MessiahScnInitial scene={0};strcpy(scene.entry.filename,"S1r4.3dx");scene.next=SIZE_MAX;
+    MessiahScnRegistry registry={&scene,1,0,1};context.context=&registry;context.scene_lookup=messiah_scn_lookup;
+    assert(!messiah_script_init_actor_operation(&context,named,sizeof named,&scope));
+    assert(queue.count==1 && entry.scene==1); /* Unloaded scene is still a valid pending owner. */
+    assert(!scene.loaded && !scene.entry.enabled);
+    memcpy(&angle,variables+32,4);assert(angle==-3996);
 }
 static void test_script_light(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=30;
