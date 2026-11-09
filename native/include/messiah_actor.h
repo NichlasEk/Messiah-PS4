@@ -41,6 +41,9 @@ typedef struct {
     uint32_t state, actor_flags;
     uint16_t initial_action;
     uint8_t field18e, rank;
+    uint32_t ai_class;
+    uint16_t current_action;
+    uint8_t has_ai;
 } MessiahActorInstance;
 /* Initialize definition/core/own locals and descriptor-derived script state.
  * Caller supplies variables.data/capacity. On -2 only required variable counts
@@ -51,4 +54,9 @@ int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
 /* Integer queries backed by initialized fields only. IDs1,2,4,7,22,31,45,46,
  * 50,67. Unknown/world/action-dependent queries fail without changing output. */
 int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mask,int32_t *value);
+/* VActionList for an actor with initialized AI class and current-action ID.
+ * Uses a validated immutable CMP action index. Missing AI/list data fails;
+ * a zero query returns zero without reading AI. Does not advance animation. */
+int messiah_actor_action_query(const MessiahActorInstance *actor,const uint8_t *data,
+    size_t size,const MessiahCmpAction *actions,size_t count,int32_t query_id,int32_t *value);
 #endif

@@ -796,3 +796,39 @@ its animation resources;4456e1 reads its ID at+0 (not+6 or a child record), then
 for Bob. Query59 is not connected to the actor service yet: AI class initialization
 and subsequent constructor effects still need checking. Bob's existing probe
 continues to stop explicitly at query59 rather than assume an AI class.
+
+### Actor action-query wiring
+
+Actor instances now carry mutable `current_action`, `ai_class` and `has_ai`.
+The AI allocation branch442b51 checks type&0x18;442be4..442bea copies the header's
+u32+104 to AI+160. No AI class is inferred from header flag/class bits. The native
+fields describe this constructor snapshot, not a fully allocated AI subsystem.
+Initial current_action copies initial_action:440a70 returns the selected action
+record and4456e1 copies its u16 ID. Animation resources/playback are still absent.
+The host probe verifies that a nonzero initial action exists in the indexed CMP.
+
+`messiah_actor_action_query` uses the actor's current action/class with the action
+index, and is the probe's explicit query59 service. It rejects missing AI state,
+negative/out-of-u16 query IDs and malformed/missing lists. Query0 returns0 without
+AI access. Non-AI direct action queries are not supported by this service yet,
+even though the lower-level membership API supports them. The mutable current
+ID is independent of the original initial ID; no animation advancement is faked.
+
+`tools/check_actor_action_state.py` executes442b51..442c5b, including4b82f0, with
+only the allocator replaced. It compares class/presence on165 real headers plus
+512 synthetic headers covering every type byte. All677 cases pass (469 with AI).
+It also checks4456d8..4456eb's isolated ID copy, including high/signed boundaries.
+This does not emulate440a70's resource loading or the complete actor constructor.
+Evidence: `artifacts/actor-action-state-oracle.json`. The prior10,240 integer
+query comparisons still pass after the instance ABI extension.
+
+Bob1439 initializes current534, AI present, class0x00102010 and now passes the
+VActionList conditions. The probe stops at command13/operation15, type50flags0,
+serialized offset4851123, with2 operations completed. Evidence:
+`artifacts/bob-after-action-list.log` (exit1 expected). This type is ActorFlag:
+dispatch45cbc0 resolves signedint+4 through scalar resolver44d990, then switches
+on u16+2; this operation uses38/_clr and mask0x08000000. No actor mutation is
+implemented by this step. Next implement the exact mutation/operand semantics
+and connect it as an explicit service. Six sanitizer tests, program266 over100
+invocations, viewer build and PS4 static archive build pass. No PS4 executable,
+package or physical gameplay verification yet.

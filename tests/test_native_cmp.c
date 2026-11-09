@@ -51,6 +51,25 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
 }
 int main(int argc,char **argv) {
     {
+        uint8_t bytes[]={7,0,255,255,9,0,255,255};
+        MessiahCmpAction actions[]={{0,0,2,0,10,255},{0,4,2,16,7,5}};
+        MessiahActorInstance actor={0};actor.current_action=9;actor.initial_action=123;
+        actor.has_ai=1;actor.ai_class=16;int32_t value=-9;
+        assert(!messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,10,&value) && value==10);
+        actor.current_action=8;
+        assert(!messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,10,&value) && value==0);
+        actor.current_action=9;actor.ai_class=32;
+        assert(!messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,10,&value) && value==0);
+        actor.has_ai=0;value=-9;
+        assert(messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,10,&value)==-1 && value==-9);
+        assert(!messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,0,&value) && value==0);
+        actor.has_ai=1;value=-9;
+        assert(messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,65536,&value)==-1 && value==-9);
+        assert(messiah_actor_action_query(&actor,bytes,sizeof bytes,actions,2,-1,&value)==-1 && value==-9);
+        actor.ai_class=16;
+        assert(messiah_actor_action_query(&actor,bytes,7,actions,2,10,&value)==-1 && value==-9);
+    }
+    {
         /* One action, optional record, child payload, terminated member list. */
         uint8_t fixture[198]={0};fixture[16]=1;fixture[44]=7;fixture[46]=5;
         fixture[52]=16;fixture[76]=1;fixture[84]=3;fixture[88]=1;
@@ -176,6 +195,7 @@ int main(int argc,char **argv) {
             instance.core.flags=99;instance.state=99;
             assert(!messiah_actor_instance_init(fixture,sizeof fixture,-1,&instance));
             assert(instance.definition.actor_id==-1 && instance.state==7 && instance.initial_action==9);
+            assert(instance.current_action==9 && !instance.has_ai && instance.ai_class==0);
             assert(instance.core.flags==0x100 && (instance.core.header_flags&4));
             assert(instance.model.ambient[0]==1 && instance.model.ambient[1]==1 && instance.model.ambient[2]==1);
             int32_t answer=123;

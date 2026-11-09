@@ -558,3 +558,18 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   empty/missing/unterminated lists and unchanged outputs.
 - Six ASan/UBSan tests pass; viewer and OpenOrbis static archive builds pass.
   No PS4 executable/PKG or physical-console verification from this step.
+
+- Instance now has ai_class/current_action/has_ai; type&0x18AI branch,header+104
+  classcopy. Query59 connected inprobe via explicitactor_action_query + cached
+  actionindex, checksnonzero initialIDexists. No animation playback/resources.
+  Service requiresAIfornonzeroquery; non-AIdirectactions stillunsupported there.
+- Original442b51..442c5b including4b82f0 allocator-only oracle677cases165real+512
+  syntheticPASS,469AI. Isolated4456d8IDcopy alsoverified. Evidence
+  actor-action-state-oracle.json; actor-query-oracle10240regressionPASS.
+- Bob current534,hasAI1,class0x00102010; query59 nowpasses. Newstopcommand13/op15,
+  type50flags0,offset4851123,2opscompleted. bob-after-action-list.log exit1expected.
+  NextActorFlag handler45cbc0: signedint+4->float->44d990 selector1, then u16+2
+  mode8/36=>460ca0,38=>460c80. Currentmode38(_clr),mask08000000. Implementexact
+  mutationservice andwire runtime; don't skip unsupportedoperations.
+- Sixsanitizertests,scalar266100invocations,viewer/PS4archive builds pass.
+  ctypesInstance updatedincheck_actor_queries.py. No PKG/physicalPS4test.

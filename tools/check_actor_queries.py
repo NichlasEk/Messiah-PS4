@@ -12,7 +12,7 @@ from check_actor_variables import Variables
 
 class Instance(c.Structure):
     _fields_=[('definition',Actor),('core',Core),('variables',Variables),('model',c.c_float*3),
-              ('state',c.c_uint32),('actor_flags',c.c_uint32),('initial_action',c.c_uint16),('field18e',c.c_uint8),('rank',c.c_uint8)]
+              ('state',c.c_uint32),('actor_flags',c.c_uint32),('initial_action',c.c_uint16),('field18e',c.c_uint8),('rank',c.c_uint8),('ai_class',c.c_uint32),('current_action',c.c_uint16),('has_ai',c.c_uint8)]
 
 def check(executable,library):
     import pefile

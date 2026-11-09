@@ -9,7 +9,7 @@
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; const MessiahActorInstance *actor; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; const MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -42,6 +42,8 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     ProgramCache *cache=context;
+    if (cache->actor && id==59 && !messiah_actor_action_query(cache->actor,cache->data,
+        cache->size,cache->actions,cache->action_count,mask,value)) return 0;
     if (cache->actor && !messiah_actor_query(cache->actor,id,mask,value)) return 0;
     fprintf(stderr,"Engine query unavailable: id=%d mask=%d (service not initialized or implemented)\n",(int)id,(int)mask);
     return -1;
@@ -91,7 +93,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={data,size,NULL,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {
@@ -103,6 +105,16 @@ int main(int argc,char **argv) {
         if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
         ordinal=actor.definition.program_ordinal;
         cache.actor=&actor;
+        int indexed=messiah_cmp_actions(data,size,NULL,0,&cache.action_count);
+        if (indexed!=0 && indexed!=-2) goto done;
+        if (cache.action_count>SIZE_MAX/sizeof(*cache.actions)) goto done;
+        cache.actions=malloc(cache.action_count*sizeof(*cache.actions)+1);
+        if (!cache.actions || messiah_cmp_actions(data,size,cache.actions,cache.action_count,&cache.action_count)) goto done;
+        /* Reject missing initial actions before exposing constructor snapshots. */
+        int found=!actor.current_action;
+        for (size_t i=0;i<cache.action_count;++i) if (cache.actions[i].id==actor.current_action) found=1;
+        if (!found) { fprintf(stderr,"Initial action missing: %u\n",actor.current_action);goto done; }
+        fprintf(stderr,"Action state: current=%u AI=%u class=0x%08x\n",actor.current_action,actor.has_ai,actor.ai_class);
         fprintf(stderr,"Actor id=%d program=%zu state=%u action=%u rank=%u locals=%zu body_radius=%u health=%d\n",
             actor_id,ordinal,actor.state,actor.initial_action,actor.rank,actor.variables.count,actor.core.body_radius,actor.core.health);
     }
@@ -150,5 +162,5 @@ int main(int argc,char **argv) {
         free(cache.head); cache.head=next;
     }
     free(program.records); free(program.links); free(program.commands); free(program.operations);
-    free(locals); free(globals); free(data); return result;
+    free(cache.actions); free(locals); free(globals); free(data); return result;
 }

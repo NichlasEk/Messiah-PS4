@@ -103,6 +103,11 @@ int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     next.actor_flags=UINT32_C(0x2000000); /* Constructor4452f0..44530a after zeroing. */
     next.state=next.definition.field8; /* Original442b37..442b42. */
     next.initial_action=next.definition.field10;
+    /* 440a70 returns the selected action record;4456e1..4456e4 copy its ID.
+     * This records constructor state only; no animation resources are loaded. */
+    next.current_action=next.initial_action;
+    next.has_ai=(next.core.type&0x18)!=0; /* Allocation branch442b51..442b59. */
+    if (next.has_ai) next.ai_class=dword(data+next.definition.header_offset+0x104);
     next.field18e=descriptor[13];next.rank=descriptor[12];
     /* Model allocation442588..44259e sets RGB to1 before script calls. */
     for (unsigned i=0;i<3;++i) next.model.ambient[i]=1;
@@ -127,4 +132,13 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     }
     *value=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
     return 0;
+}
+
+int messiah_actor_action_query(const MessiahActorInstance *actor,const uint8_t *data,
+    size_t size,const MessiahCmpAction *actions,size_t count,int32_t query_id,int32_t *value) {
+    if (!actor || !value || query_id<0 || query_id>UINT16_MAX) return -1;
+    if (!query_id) { *value=0;return 0; }
+    if (!actor->has_ai) return -1;
+    return messiah_cmp_action_match(data,size,actions,count,(uint16_t)query_id,
+        actor->current_action,actor->ai_class,value);
 }
