@@ -169,3 +169,68 @@ int messiah_light_evaluate(MessiahLight *lights,size_t count,uint32_t owner,
     for (unsigned j=0;j<3;++j) out[j]=result[j];
     return 0;
 }
+
+static float light_float(const uint8_t *p) {
+    uint32_t bits=(uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+    float result;__builtin_memcpy(&result,&bits,4);return result;
+}
+static int32_t light_random(uint32_t state[3]) {
+    uint32_t a=state[1],b=state[2],c=(a^b)+state[0];a-=b^c;
+    state[0]=c;state[1]=a;state[2]=b+a+c;
+    uint32_t high=a>>16;return high<32768?(int32_t)high:(int32_t)high-65536;
+}
+int messiah_light_update(MessiahLightRuntime *runtime,const uint8_t *record,
+    size_t size,int eligible,uint32_t random[3],int *expired) {
+    if (!runtime || !random || !expired || (eligible!=0 && eligible!=1) ||
+        (eligible && (!record || size<103))) return -1;
+    MessiahLightRuntime next=*runtime;uint32_t rng[3]={random[0],random[1],random[2]};
+    if (eligible) {
+        float t[21];
+        for (unsigned i=0;i<21;++i) {t[i]=light_float(record+8+i*4);if (!isfinite(t[i])) return -1;}
+        float extent=light_float(record+98);
+        if (!isfinite(extent) || !isfinite(next.factor) || !isfinite(next.phase) ||
+            !isfinite(next.base_radius)) return -1;
+        long double radius=next.base_radius;
+        if (next.factor!=1) {
+            int64_t remaining=next.remaining<0x80000000u?next.remaining:(int64_t)next.remaining-4294967296LL;
+            int64_t total=next.total<0x80000000u?next.total:(int64_t)next.total-4294967296LL;
+            if (!total) return -1;
+            radius=(1.0L-next.factor)*next.base_radius*((long double)remaining/total)+
+                (long double)next.factor*next.base_radius;
+        }
+        next.light.prepared.radius=(float)radius;
+        long double r[3];for (unsigned i=0;i<3;++i) r[i]=light_random(rng)*(1.0L/32768);
+        for (unsigned i=0;i<3;++i) {
+            next.light.position[i]=(float)(t[1+i]*r[i]+next.base_position[i]);
+            next.light.prepared.color[i]=(float)(t[4+i]*r[(i+1)%3]+next.base_color[i]);
+        }
+        next.light.prepared.radius=(float)((long double)next.light.prepared.radius+t[7]*r[0]);
+        next.light.prepared.extent=(float)(t[8]*r[2]+extent);
+        long double sine;
+#if defined(__i386__) || defined(__x86_64__)
+        /* Preserve original FSIN range reduction and out-of-range behavior. */
+        __asm__("fsin" : "=t"(sine) : "0"((long double)next.phase));
+#else
+        sine=sinl((long double)next.phase);
+#endif
+        for (unsigned i=0;i<3;++i) {
+            next.light.position[i]=(float)((long double)next.light.position[i]+t[10+i]*sine);
+            next.light.prepared.color[i]=(float)((long double)next.light.prepared.color[i]+t[13+i]*sine);
+        }
+        next.light.prepared.radius=(float)((long double)next.light.prepared.radius+t[16]*sine);
+        next.light.prepared.extent=(float)((long double)next.light.prepared.extent+t[17]*sine);
+        next.phase=(float)((long double)next.phase+t[9]);
+        if ((t[18]!=0 || t[19]!=0 || t[20]!=0) &&
+            messiah_collision_transform(next.light.direction,next.rotation,0,next.light.direction)) return -1;
+        long double square=(long double)next.light.prepared.radius*next.light.prepared.radius;
+        if (!square) return -1;
+        next.light.prepared.radius_squared=(float)square;
+        next.light.prepared.inverse_squared=(float)(1.0L/square);
+        for (unsigned i=0;i<3;++i)
+            if (!isfinite(next.light.position[i]) || !isfinite(next.light.prepared.color[i])) return -1;
+        if (!isfinite(next.phase) || !isfinite(next.light.prepared.extent) ||
+            !isfinite(next.light.prepared.radius_squared) || !isfinite(next.light.prepared.inverse_squared)) return -1;
+    }
+    int removed=0;if (next.remaining) removed=--next.remaining==0;
+    *runtime=next;for (unsigned i=0;i<3;++i) random[i]=rng[i];*expired=removed;return 0;
+}

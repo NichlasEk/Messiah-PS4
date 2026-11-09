@@ -1526,3 +1526,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   deletion decode, especially4ceba0 alternatebranch. Constructor4cdd70 and
   liveupdate still notimplemented; actualrecords/actorservices integration
   remains. Current lighting math verified, gameplay/world201/PS4PKG notdone.
+
+- Added MessiahLightRuntime/messiah_light_update: one4ce870 light step with
+  explicit ownereligibility,103Btemplate and shared4408d0 RNGstate. Runtime
+  has baseposition/basecolor4/base_radius/factor/phase/rotation/remaining/total
+  plus existinglight. Eligible updates fadingradius,3signedrandom jitter,
+  sinusoidal terms, optionaldirectionrotation, radius²/inverse. Ineligible
+  still decrements timer; zero persistent, decrementtozero returns expired.
+  No list mutation/counters yet. Failure atomic runtime/RNG/expired.
+- RNG4408d0 is NOTanimation_random_next: a=word1,b=word2,c=(a^b)+word0,
+  a-=b^c;state=(c,a,b+a+c); returns signedhigh16(a). JitterXYZ=rX/rY/rZ,
+  colorRGB=rY/rZ/rX, radius=rX, extent=rZ, eachscaled1/32768. Originalphase
+  FSIN retained viax87 onx86(host+PS4); nonx86sinl fallback unverified. Template
+  randomfields+0c..28,sinfields+30..4c,phaseincrement+2c,rotationgates+50/54/58.
+  Radiusfadeuses signedremaining/total, factor1 bypassesdivision. Radius² inverse
+  uses extendedsquare beforefloatround. Native rejectszeroradius/divzero.
+- check_light_update.py4096PASS across32realCMPtemplates,586ineligible,
+  1025expired. Complete4ce870 singlelight withREAL4408d0+467020; ONLYdeletion
+  service4cdf00 hooked. Comparesposition/color/phase/direction/radius/extent/
+  squared/inverse/timer/sharedRNG. Halfcases mutate rotationgates to exercise
+  transform. Snapshotstep, notmulti-lightregistry proof. Local report
+  artifacts/light-update-oracle.json. Nativefade/inactiveexpiry/persistent0/
+  latearithmeticfailureRNGrollback/truncatedrecord PASS;7ASan/UBSan+PS4archive.
+- Next constructor4cdd70 fromrealtemplates, including rotation420c40 (check
+  existing camera/math implementations first), then registrytick with actual
+  ownerenabled/loaded gating, stabletraversal/removal and sharedRNGorder.
+  Nativeevaluate currently takescontiguous MessiahLight array; runtimearray
+  haslargerstride, so integrateviaexplicitview/workspace, notunsafe casts.
+  Actualscene/script-created lights, world201/gameplay/PS4PKG stillpending.

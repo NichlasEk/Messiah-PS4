@@ -78,4 +78,16 @@ typedef struct {
  * needs to roll those back. */
 int messiah_light_refresh(void *context,const float position[3],float radius,
     float contribution[3]);
+typedef struct {
+    MessiahLight light;
+    float base_position[3],base_color[4],base_radius,factor,phase,rotation[12];
+    uint32_t remaining,total;
+} MessiahLightRuntime;
+/* One4ce870 update, with explicit owner eligibility and shared4408d0 RNG.
+ * Template is the original103-byte record; rotation is prepared by constructor.
+ * Ineligible lights still decrement remaining; zero means persistent. expired
+ * signals removal when decrement reaches0. No registry mutation/counters here.
+ * 0 success,-1 invalid/unsafe; runtime,RNG,expired unchanged on failure. */
+int messiah_light_update(MessiahLightRuntime *runtime,const uint8_t *record,
+    size_t size,int eligible,uint32_t random[3],int *expired);
 #endif

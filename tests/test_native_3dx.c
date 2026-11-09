@@ -111,6 +111,24 @@ static void group_boundaries(void) {
 }
 static void light_selection(void) {
     {
+        uint8_t record[103]={0};MessiahLightRuntime runtime={0};
+        runtime.base_radius=10;runtime.remaining=50;runtime.total=100;
+        runtime.base_position[0]=3;runtime.base_color[0]=7;
+        uint32_t random[3]={1,2,3};int expired=99;
+        assert(!messiah_light_update(&runtime,record,sizeof record,1,random,&expired));
+        assert(!expired && runtime.remaining==49 && runtime.light.prepared.radius==5);
+        assert(runtime.light.position[0]==3 && runtime.light.prepared.color[0]==7);
+        runtime.remaining=1;uint32_t old_random[3];memcpy(old_random,random,sizeof random);
+        assert(!messiah_light_update(&runtime,NULL,0,0,random,&expired));
+        assert(expired && !runtime.remaining && !memcmp(random,old_random,sizeof random));
+        assert(!messiah_light_update(&runtime,NULL,0,0,random,&expired) && !expired);
+        runtime.factor=1;runtime.base_radius=0;MessiahLightRuntime saved=runtime;
+        expired=99;
+        assert(messiah_light_update(&runtime,record,sizeof record,1,random,&expired)==-1);
+        assert(!memcmp(&runtime,&saved,sizeof runtime) && !memcmp(random,old_random,sizeof random) && expired==99);
+        assert(messiah_light_update(&runtime,record,102,1,random,&expired)==-1);
+    }
+    {
         MessiahLight light={0};light.owner=1;light.position[2]=1;
         light.prepared.flags=8;light.prepared.radius=10;light.prepared.radius_squared=100;
         light.prepared.inverse_squared=.01f;light.prepared.color[0]=100;
