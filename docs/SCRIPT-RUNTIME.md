@@ -93,8 +93,9 @@ cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
 ```
 
 The C component passes ASan/UBSan tests and cross-compiles in the OpenOrbis
-archive. It takes already separated 32-byte records; native CMP file loading
-and VM execution are not implemented. The scan follows original behavior and
+archive. It takes already separated 32-byte records; native CMP scanning is
+now available below, but automatic program construction/execution is pending.
+The link scan follows original behavior and
 can be quadratic in program length; apply input limits when integrating it.
 
 ### Scalar conditions and dispatch entry points
@@ -195,8 +196,39 @@ verification, not real engine-service execution or a playable script runtime.
 Sanitized native tests cover a true OR chain, failed conditions falling through
 to a sibling block, skipped children, callback trace/result propagation, bad
 links, unsupported kinds and exhausted budget. The component also cross-builds
-in the OpenOrbis archive. A complete native CMP loader and condition evaluator
-(including engine queries in the no-variable-left path) remain necessary.
+in the OpenOrbis archive. Program construction from CMP events and a complete
+condition evaluator (including engine queries in the no-variable-left path)
+remain necessary.
+
+### Native CMP input
+
+`native/src/cmp.c` now scans the entire original serialization without Python,
+allocation or execution. `messiah_cmp_scan` validates all sections and exact EOF,
+then reports counts and postorder events for operations, commands and programs.
+Each event carries its file offset, complete serialized length and child count.
+Callers can retain borrowed spans or construct their own runtime descriptors;
+no serialized pointer becomes a host pointer. Variable-sized payloads remain
+inside their containing event span. Events are provisional until scan success;
+callers must discard collected state if a later section fails validation.
+
+Native/Python comparison agrees for all 164,740 events in the 6,572,584-byte
+local CMP: 642 programs, 84,276 commands, 79,822 operations. The full original
+file also passes the native ASan/UBSan scanner. Synthetic native tests cover
+every truncation of a command/operation fixture, trailing bytes, callback
+failure and 1,088 single-bit mutations. Four native tests and 41 Python tests
+pass; the scanner also builds in the OpenOrbis archive.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/cmp.c -o build/native-host/libcmp-compare.so
+python3 tools/check_native_cmp.py build/native-host/libcmp-compare.so \
+  media/extracted/app/Messiah.cmp
+build/native-host/test_native_cmp media/extracted/app/Messiah.cmp
+```
+
+Local evidence: `artifacts/native-cmp-comparison.json`. This proves structural
+native input support, not argument relocation, actual operation services or
+successful execution of supplied original programs.
 
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a

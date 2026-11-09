@@ -39,7 +39,7 @@ def reconstruct_links(nodes):
     return result
 
 
-def read_cmp(data, program_visitor=None):
+def read_cmp(data, program_visitor=None, event_visitor=None):
     cursor=0; sections=[]; commands=Counter(); arguments=Counter(); node_count=0; argument_count=0
     def take(size):
         nonlocal cursor
@@ -57,19 +57,24 @@ def read_cmp(data, program_visitor=None):
         start=cursor;nodes=[]
         if count>(len(data)-cursor)//32:raise ValueError('CMP command count outside remaining data')
         for _ in range(count):
+            command_start=cursor
             node=take(32);node_count+=1;commands[u16(node,8)]+=1
             if program_visitor is not None:nodes.append(node)
             if node[10]&0x88==0x88:take(u32(node,12))
             nargs=u32(node,16)
             if nargs>(len(data)-cursor)//32:raise ValueError('CMP argument count outside remaining data')
             for _ in range(nargs):
+                operation_start=cursor
                 arg=take(32);argument_count+=1;arguments[arg[0]]+=1
                 if arg[1]==255:
                     take(u32(arg,12));take(u32(arg,4))
                 elif arg[1]&0x88==0x88:take(u32(arg,12))
                 if arg[0]==32:take(u32(arg,16)*6)
                 elif (arg[0]==18 and u16(arg,10)==8) or (arg[0] in (27,78) and arg[1]==0):take(24)
+                if event_visitor:event_visitor(3,operation_start,cursor-operation_start,0)
+            if event_visitor:event_visitor(2,command_start,cursor-command_start,nargs)
         if program_visitor is not None:program_visitor(start,nodes)
+        if event_visitor:event_visitor(1,start,cursor-start,count)
     header=struct.unpack('<11I',take(44))
     for index,stride in [(0,264),(1,516),(2,103)]:
         start=cursor;take(header[index]*stride);mark(f'header_{index}_records',start,header[index])

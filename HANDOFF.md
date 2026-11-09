@@ -96,3 +96,11 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Native sanitizer tests and OpenOrbis archive build pass for traversal. Next
   implement real operation dispatch and original command operand evaluation;
   native CMP program loading still required for running supplied scripts.
+- Full native CMP scanner added with borrowed program/command/operation spans.
+  All 164,740 events match Python exactly: 642 programs / 84,276 commands /
+  79,822 operations (`artifacts/native-cmp-comparison.json`). Full local CMP
+  passes native ASan/UBSan; four native and 41 Python tests pass. PS4 archive
+  cross-build passes. No original program executed yet.
+- Next assemble runtime command arrays and operation descriptors from native
+  scan events; implement required condition queries/operation services before
+  claiming an executable original script. Original files remain local.

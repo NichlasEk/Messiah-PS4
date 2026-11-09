@@ -1,0 +1,104 @@
+#include "messiah_cmp.h"
+#include <string.h>
+
+typedef struct {
+    const uint8_t *data; size_t size, at;
+    MessiahCmpStats *stats; MessiahCmpVisitor visit; void *context;
+} Reader;
+static uint32_t u32(const uint8_t *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
+}
+static unsigned u16(const uint8_t *p) { return p[0] | (unsigned)p[1]<<8; }
+static const uint8_t *take(Reader *r, size_t n) {
+    if (n > r->size-r->at) return NULL;
+    const uint8_t *p = r->data+r->at; r->at += n; return p;
+}
+static int skip(Reader *r, uint32_t count, size_t stride) {
+    if (count > (r->size-r->at)/stride) return -1;
+    r->at += (size_t)count*stride; return 0;
+}
+static int event(Reader *r, unsigned kind, size_t start, uint32_t count) {
+    return r->visit && r->visit(r->context,kind,start,r->at-start,count) ? -1 : 0;
+}
+static int variables(Reader *r, uint32_t count) {
+    size_t start = r->at;
+    if (skip(r,count,8)) return -1;
+    for (uint32_t i=0;i<count;++i) {
+        unsigned type=r->data[start+(size_t)i*8+2];
+        if ((type==2 || type==5) && !take(r,12)) return -1;
+    }
+    return 0;
+}
+static int program(Reader *r, uint32_t count) {
+    size_t start=r->at;
+    if (count > (r->size-r->at)/32) return -1;
+    for (uint32_t i=0;i<count;++i) {
+        size_t command_start=r->at;
+        const uint8_t *node=take(r,32);
+        if (!node) return -1;
+        ++r->stats->commands;
+        if ((node[10]&0x88)==0x88 && !take(r,u32(node+12))) return -1;
+        uint32_t nargs=u32(node+16);
+        if (nargs > (r->size-r->at)/32) return -1;
+        for (uint32_t j=0;j<nargs;++j) {
+            size_t operation_start=r->at;
+            const uint8_t *arg=take(r,32);
+            if (!arg) return -1;
+            ++r->stats->operations;
+            if (arg[1]==255) {
+                if (!take(r,u32(arg+12)) || !take(r,u32(arg+4))) return -1;
+            } else if ((arg[1]&0x88)==0x88 && !take(r,u32(arg+12))) return -1;
+            if (arg[0]==32) { if (skip(r,u32(arg+16),6)) return -1; }
+            else if ((arg[0]==18 && u16(arg+10)==8) ||
+                     ((arg[0]==27 || arg[0]==78) && !arg[1])) {
+                if (!take(r,24)) return -1;
+            }
+            if (event(r,MESSIAH_CMP_OPERATION,operation_start,0)) return -1;
+        }
+        if (event(r,MESSIAH_CMP_COMMAND,command_start,nargs)) return -1;
+    }
+    ++r->stats->programs;
+    return event(r,MESSIAH_CMP_PROGRAM,start,count);
+}
+int messiah_cmp_scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
+                     MessiahCmpVisitor visitor, void *context) {
+    if (!data || !stats || size<44) return -1;
+    memset(stats,0,sizeof(*stats));
+    Reader r={data,size,0,stats,visitor,context};
+    const uint8_t *header=take(&r,44);
+    for (unsigned i=0;i<11;++i) stats->header[i]=u32(header+i*4);
+    const uint32_t *h=stats->header;
+    if (skip(&r,h[0],264) || skip(&r,h[1],516) || skip(&r,h[2],103)) return -1;
+    for (uint32_t i=0;i<h[3];++i) {
+        const uint8_t *p=take(&r,542);
+        if (!p || !take(&r,u32(p))) return -1;
+    }
+    for (uint32_t i=0;i<h[4];++i) {
+        const uint8_t *p=take(&r,52);
+        if (!p || (u32(p+44) && !take(&r,36))) return -1;
+        uint32_t children=u32(p+32);
+        if (children>(r.size-r.at)/28) return -1;
+        for (uint32_t j=0;j<children;++j) {
+            const uint8_t *child=take(&r,28);
+            if (!child || !take(&r,u32(child))) return -1;
+        }
+        if (skip(&r,u32(p+40),2)) return -1;
+    }
+    for (uint32_t i=0;i<h[5];++i) {
+        const uint8_t *p=take(&r,28);
+        if (!p || variables(&r,u16(p+14)) || program(&r,u32(p+20))) return -1;
+    }
+    for (uint32_t i=0;i<h[6];++i) {
+        const uint8_t *p=take(&r,28);
+        if (!p || (u32(p) && program(&r,u32(p+12)))) return -1;
+    }
+    const uint8_t *global=take(&r,28);
+    if (!global || variables(&r,u32(global+4)) || program(&r,u32(global+12))) return -1;
+    if (skip(&r,h[7],256) || !take(&r,h[8])) return -1;
+    for (uint32_t i=0;i<h[9];++i) {
+        const uint8_t *p=take(&r,8);
+        if (!p || !take(&r,u32(p))) return -1;
+    }
+    if (!take(&r,h[10]) || r.at!=size) return -1;
+    return 0;
+}
