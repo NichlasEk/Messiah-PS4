@@ -15,6 +15,22 @@ int messiah_particle_entry_gate(const uint8_t *record,size_t size,uint8_t mode,
  * mode!=0;3 requires actual visibility service before allocation. No inferred
  * visibility result or fallback scene lookup is performed here. */
 int messiah_particle_scene_gate(uint8_t present,uint8_t enabled,uint8_t loaded,uint8_t mode);
+/* Explicit opaque32-bit bindings for original record slots. These are tokens,
+ * never native pointers and never dereferenced by numeric/identity stages.
+ * scene is already selected from owner scene or fallback lookup. */
+typedef struct {
+    uint32_t scene,owner,transform,previous,script_variables;
+    int32_t override_value;
+    uint16_t group;
+    uint8_t mode;
+} MessiahParticleIdentity;
+/* Original43b136..43b242 field writes AFTER copying resource/script-bound
+ * template. Caller owns list publication and script-variable allocation.
+ * Disabled override clears180/184; enabled keeps template184 program token
+ * and substitutes per-instance variables token180. No allocation/RNG.
+ * Inputs disjoint;0 success,-1 invalid, output unchanged on failure. */
+int messiah_particle_init_identity(uint8_t *record,size_t size,
+    const MessiahParticleIdentity *identity);
 /* Original43b9e8..43baa3 final numeric initialization stage on a516-byte
  * particle record. Legacy pointer slots are opaque and never dereferenced.
  * Caller passes resolved image frame count; required only for random frame

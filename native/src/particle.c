@@ -413,3 +413,14 @@ int messiah_particle_scene_gate(uint8_t present,uint8_t enabled,uint8_t loaded,u
     if (!present || !enabled || !loaded) return 2;
     return mode?0:3;
 }
+
+int messiah_particle_init_identity(uint8_t *record,size_t size,
+    const MessiahParticleIdentity *identity) {
+    if (!record || size!=516 || !identity) return -1;
+    put32(record+0x200,identity->previous);record[0x101]=identity->mode;
+    if (identity->override_value==-1) { put32(record+0x180,0);put32(record+0x184,0); }
+    else put32(record+0x180,identity->script_variables);
+    put32(record+0x14,identity->transform);put32(record+0x10,identity->owner);
+    putword(record+0x102,identity->group);record[0x100]=0;
+    put32(record,identity->scene);return 0;
+}

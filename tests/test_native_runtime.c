@@ -959,6 +959,20 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_identity(void) {
+    uint8_t record[516];memset(record,0xa5,516);
+    MessiahParticleIdentity identity={11,22,33,44,55,-1,66,77};
+    assert(!messiah_particle_init_identity(record,516,&identity));
+    assert(record[0]==11 && record[0x10]==22 && record[0x14]==33 && record[0x200]==44);
+    assert(!record[0x100] && record[0x101]==77 && record[0x102]==66 && !record[0x103]);
+    assert(!memcmp(record+0x180,(uint8_t[8]){0},8));
+    record[0x184]=99;identity.override_value=7;
+    assert(!messiah_particle_init_identity(record,516,&identity));
+    assert(record[0x180]==55 && record[0x184]==99);
+    uint8_t saved[516];memcpy(saved,record,516);
+    assert(messiah_particle_init_identity(record,515,&identity)==-1);
+    assert(!memcmp(saved,record,516));
+}
 static void test_particle_entry_gate(void) {
     assert(messiah_particle_scene_gate(0,1,1,1)==2);
     assert(messiah_particle_scene_gate(1,0,1,1)==2);
@@ -1105,6 +1119,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_identity();
     test_particle_entry_gate();
     test_particle_vectors();
     test_particle_ownership();

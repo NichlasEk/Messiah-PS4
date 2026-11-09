@@ -3392,3 +3392,39 @@ scene lookup/visibility services, owner fields and owned instances. Do not move
 scene checks before resource binding, or treat visibility-required as allowed.
 Full type29/world integration, particle update/render and executable/PKG/physical
 PS4 gameplay remain incomplete.
+
+
+### Particle identity field initialization and combined constructor tail
+
+Added messiah_particle_init_identity for original43b136..43b242 writes on a
+copied resource/script-bound template. Explicit32-bit opaque bindings populate
+scene0,owner10,transform14,previous200,mode101,group102; byte100 clears. Disabled
+override clears180/184; enabled override replaces180 with per-instance variable
+token and preserves template184 program token. Tokens are never native pointers
+or dereferenced by these stages. Caller owns actual scene selection, resource
+lifetime, variable allocation, profiling and native list publication. Template
+script metadata must already be resolved before this stage, as in original.
+
+New tools/check_particle_identity.py executes original copy/list/identity stage
+with allocator substitution and profiling disabled.4096 randomized records,
+owner/null-owner scene paths, modes/groups, enabled/disabled overrides and0..8
+variable descriptors compare whole516-byte results exactly; original list head
+and copied variable data also checked. Local report:
+artifacts/particle-identity-oracle.json. Native regression checks bindings,
+disabled/program-preserving branches and invalid-size atomicity.
+
+Full constructor trace now captures the resource/script-bound template at
+43b136 and applies native identity, vectors and owned-list numeric init in one
+sequence; original only supplies the bound template plus explicit resolved
+bindings. Whole returned record and RNG match in16 creation cases, with16
+visibility rejects and6 selected-scene rejects also passing. Actual Twink6 image
+ownership remains exercised. Report artifacts/particle-identity-vectors-owned.json.
+This is broader than prior captures at43b242/439db0 but still NOT full native
+resource/gate/scene orchestration. No original profiling counters implemented.
+All8 host ASan/UBSan tests and PS4 static archive pass.
+
+Next compose entry gate, mutable template resource/script binding, selected-scene
+and actual visibility services, and this complete post-copy pipeline in native
+constructor/world/type29. Mutable template caches matter when alternating script
+overrides: preserve source metadata changes rather than copying pristine CMP
+for every spawn. PS4 executable/PKG and physical gameplay remain incomplete.

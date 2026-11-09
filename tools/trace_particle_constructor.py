@@ -7,7 +7,7 @@ from pathlib import Path
 def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existing=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UcError
-    from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX,UC_X86_REG_EBP
+    from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX,UC_X86_REG_EBP,UC_X86_REG_ESI
     raw=exe.read_bytes();assert hashlib.sha256(raw).hexdigest()=='4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1'
     pe=pefile.PE(data=raw);image=pe.get_memory_mapped_image();u=Uc(UC_ARCH_X86,UC_MODE_32)
     u.mem_map(pe.OPTIONAL_HEADER.ImageBase,(len(image)+4095)&~4095);u.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
@@ -39,10 +39,12 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
     u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
     u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
     u.mem_write(0x4fda64,struct.pack('<I',allocator))
-    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[];spread=[];spread_after=[];vector_inputs=[]
+    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[];spread=[];spread_after=[];vector_inputs=[];identity_inputs=[]
     def hook(uc,address,size,unused):
         nonlocal heap,steps
         steps+=1;visited.add(address)
+        if address==0x43b136:
+            identity_inputs.append(bytes(uc.mem_read(uc.reg_read(UC_X86_REG_ESI),516)))
         if address==0x43b242:
             vector_inputs.append(bytes(uc.mem_read(uc.reg_read(UC_X86_REG_EBP),516)))
         if address==0x439db0:
@@ -113,7 +115,14 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
             report['native_numeric_match']=True
             assert len(vector_inputs)==1
-            vector_record=c.create_string_buffer(vector_inputs[0])
+            assert len(identity_inputs)==1
+            class Identity(c.Structure):_fields_=[('scene',c.c_uint32),('owner',c.c_uint32),('transform',c.c_uint32),('previous',c.c_uint32),('script_variables',c.c_uint32),('override_value',c.c_int32),('group',c.c_uint16),('mode',c.c_uint8)]
+            identity=Identity(scene,actor,matrix,previous,0,-1,0,0)
+            vector_record=c.create_string_buffer(identity_inputs[0])
+            lib.messiah_particle_init_identity.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Identity)]
+            assert not lib.messiah_particle_init_identity(vector_record,516,c.byref(identity))
+            assert vector_record.raw[:516]==vector_inputs[0]
+            report['native_identity_match']=True
             native_vectors=(c.c_float*6)(1,2,3,0,1,0)
             native_matrix=(c.c_float*12)(1,0,0,0,1,0,0,0,1,0,0,0)
             lib.messiah_particle_init_vectors.argtypes=[c.c_void_p,c.c_size_t,c.c_void_p,c.c_void_p,c.c_void_p]
@@ -170,7 +179,7 @@ def audit(root,exe,library=None):
             assert not r['allocations'] and not r['visibility_calls']
             assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
     return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
-        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
         scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional complete native numeric stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))
