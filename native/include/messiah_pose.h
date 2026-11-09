@@ -68,4 +68,10 @@ typedef struct { float delta[3],position[3]; } MessiahRootMotion;
 int messiah_pose_root_motion(uint16_t animation_flags,uint16_t header_flags,
     const int16_t motion[3],const float velocity[3],const float orientation[12],
     MessiahRootMotion *state);
+/* Original461aa2..461aea selects orientation directly when action+6 is zero,
+ * otherwise composes the STORED actor+d8 action rotation with orientation.
+ * The action word is only a gate; do not recompute an angle on every update.
+ * Finite inputs/results required, output atomic and may alias either input. */
+int messiah_pose_action_transform(uint16_t action_rotation,
+    const float orientation[12],const float stored_rotation[12],float out[12]);
 #endif

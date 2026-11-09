@@ -124,6 +124,8 @@ The persistent pose stage also computes a requested position using original
 post-pose root-motion rules: animation delta filtering, signed action offsets,
 additional velocity and orientation. This target is retained separately from
 actual actor position until collision/movement integration is implemented.
-The arithmetic matches8192 original-code cases. Action-relative transforms
-(action+6) and linked constraint releases currently report missing service;
-they are not silently approximated.
+The arithmetic matches8192 original-code cases. Action-relative transforms now follow the original selector: action+6 zero uses
+orientation directly; nonzero composes the stored action rotation with it. Pose
+and motion target use the same resulting matrix. Linked constraint releases
+still report missing service. Initial action-rotation state remains an explicit
+snapshot until full startup/script transitions are integrated.

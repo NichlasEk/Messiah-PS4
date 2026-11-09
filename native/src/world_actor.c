@@ -115,15 +115,14 @@ done:
 int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !a->animation_ready || !a->playback.group || !a->playback.action) return -1;
-    /* Original461abf selects an action-relative matrix when action+6 is nonzero.
-     * That transform is not yet represented by this standalone update path. */
-    if (a->playback.action[6] || a->playback.action[7]) return -4;
     MessiahWorldActor next=*a;
     MessiahAnimationClock clock={next.playback.phase,next.actor.state,next.actor.core.flags,next.animation_events};
     MessiahAnimationClockEffect effect;
     if (messiah_animation_clock_step(&clock,next.playback.group,next.playback.action,&effect)) return -1;
     if (effect.release_constraint) return -4;
     if (messiah_pose_end_rotation(effect.rotation_degrees,next.orientation,next.action_rotation)) return -1;
+    uint16_t action_rotation=(uint16_t)(next.playback.action[6]|(uint16_t)next.playback.action[7]<<8);
+    if (messiah_pose_action_transform(action_rotation,next.orientation,next.action_rotation,next.effective_orientation)) return -1;
     next.playback.phase=clock.phase;
     if (messiah_animation_pose_bind(&next.playback,&next.pose_binding)) return -1;
     const MessiahModelInstanceView *instance=messiah_model_instance_get(next.model_instance);
@@ -138,7 +137,7 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
         (second && messiah_pose_animation_scale(height,&second->sequence,&second_scale))) return -1;
     next.pose.packed_frame=next.pose_binding.packed_frame;
     next.pose.second_frame=next.pose_binding.second_frame;next.pose.blend=next.pose_binding.blend;
-    memcpy(next.pose.world,next.orientation,sizeof next.pose.world);
+    memcpy(next.pose.world,next.effective_orientation,sizeof next.pose.world);
     memcpy(next.pose.world+9,next.position.positions[0],3*sizeof(float));
     float *poses=malloc(bytes);if (!poses) return -3;
     if (messiah_pose_evaluate(model->geometry+model->node_offset,model->geometry_size-model->node_offset,
@@ -154,7 +153,7 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
         motion[j]=(int16_t)(v<32768?(int32_t)v:(int32_t)v-65536);
     }
     if (messiah_pose_root_motion(first->flags,next.actor.core.header_flags,motion,
-        next.animation_velocity,next.orientation,&movement)) {free(poses);return -1;}
+        next.animation_velocity,next.effective_orientation,&movement)) {free(poses);return -1;}
     memcpy(next.pose.delta,movement.delta,sizeof movement.delta);
     memcpy(next.requested_position,movement.position,sizeof movement.position);
     next.actor.state=clock.state;next.actor.core.flags=clock.core_flags;

@@ -217,3 +217,15 @@ int messiah_pose_root_motion(uint16_t flags,uint16_t header_flags,
     }
     *state=next;return 0;
 }
+
+int messiah_pose_action_transform(uint16_t action_rotation,
+    const float orientation[12],const float stored_rotation[12],float out[12]) {
+    if (!orientation || !out) return -1;
+    if (action_rotation) return messiah_pose_compose(stored_rotation,orientation,out);
+    float next[12];
+    for (unsigned j=0;j<12;++j) {
+        if (!isfinite(orientation[j])) return -1;
+        next[j]=orientation[j];
+    }
+    memcpy(out,next,sizeof next);return 0;
+}

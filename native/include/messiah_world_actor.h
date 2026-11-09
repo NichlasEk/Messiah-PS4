@@ -12,7 +12,7 @@ typedef struct {
     MessiahAIState ai;
     MessiahModelInstance *model_instance;
     uint32_t scene,serial;
-    float orientation[12],action_rotation[12];
+    float orientation[12],action_rotation[12],effective_orientation[12];
     MessiahActionAnimations animations; /* Owned arrays; archive bytes borrowed. */
     uint8_t action_record[52],animation_ordinal,animation_ready;
     size_t selected_group;
@@ -63,8 +63,7 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
 /* Persistent unlinked clock->binding->pose stage for a prepared actor.
  * Commits phase, local state/core flags/events, orientation/rotation, pose and
  * matrices together. Constraint release needs world-link services and returns
- * -4 before commit. Action-relative rotation(+6) also requires its transform
- * service and returns-4. Position, scripts, collision and actor counters untouched.
+ * -4 before commit. Action-relative transform uses the stored action rotation. Position, scripts, collision and actor counters untouched.
  * Host chooses eligibility/cadence; this is NOT a complete game tick.
  * memory_limit bounds additional output + evaluator scratch, excluding previous
  * retained poses/assets. 0 success,-1 invalid,-2 budget,-3 allocation,-4 missing

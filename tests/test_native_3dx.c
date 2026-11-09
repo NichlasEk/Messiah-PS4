@@ -422,6 +422,14 @@ static void skin_boundaries(void) {
 }
 static void pose_math_boundaries(void) {
     const float basis[12]={1,0,0,0,1,0,0,0,1,100,200,300};
+    float effective[12],turn[12]={0,0,-1,0,1,0,1,0,0,0,0,0};
+    assert(!messiah_pose_action_transform(0,basis,NULL,effective));
+    assert(!memcmp(effective,basis,sizeof effective));
+    assert(!messiah_pose_action_transform(1,basis,turn,turn));
+    assert(turn[2]==-1 && turn[6]==1 && turn[9]==100 && turn[10]==200 && turn[11]==300);
+    turn[0]=NAN;
+    assert(messiah_pose_action_transform(1,basis,turn,effective)==-1);
+    assert(!memcmp(effective,basis,sizeof effective));
     const int16_t motion[3]={10,20,-30};const float velocity[3]={1,2,3};
     MessiahRootMotion movement={{4,5,6},{10,20,30}};
     assert(!messiah_pose_root_motion(0,0,motion,velocity,basis,&movement));

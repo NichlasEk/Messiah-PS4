@@ -2600,3 +2600,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   All7ASan/UBSantests and PS4static build PASS. Next effective action transform,
   collision response/gravity using target and original update ordering. No PS4
   executable/PKG or hardware gameplay verification yet.
+
+
+- Effective model transform461aa2..461aea implemented via new
+  messiah_pose_action_transform. Missing action/zero action+6 selects actor+78
+  orientation; nonzero calls full4670e0(actor+d8,actor+78,actor+108) and selects
+  scratch108. The action word is ONLY a gate, not an angle recomputed each tick.
+  Inputs preserved, output atomic/alias-safe; invalid finite composition fails.
+- Removed prior blanket-4 on action+6 from persistent update. Stores effective
+  orientation and uses it for both pose.world and root-motion rotation. The
+  originalorientation stays separate; end rotation still updates it and the
+  stored actionrotation. This integrates transform selection, not full initial
+  action-rotation setup or SpawnAction lifecycle. Future world SpawnAction must
+  synchronize transition.rotation with actor.action_rotation (original d8).
+- check_pose_action_transform.py complete461aa2..461aea+4670e0 nohooks8192cases
+  PASS,3511direct selections; tests missingaction/zero/nonzero gates, random
+  stored matrices, output bytes and unchanged inputs. Local
+  artifacts/pose-action-transform-oracle.json. No PS4libm runtime claim.
+- Native actor test now verifies stored90degree transform turns+5localX into
+  -5worldZ requested displacement while baseorientation/actualposition remain
+  unchanged. Helper tests direct null storedrotation, output/input alias and
+  nonfinite rollback. All7ASan/UBSantests and PS4static build PASS.
+- City1Bob repeat unchangedhash63e0536750ded5b2 and unchangedfinalrequested
+  position (artifacts/world-transform-city1.log). No movement proof claimed.
+  Next collision/gravity integration and world action/script lifecycle; linked
+  constraint release remains explicit-4. No PS4 executable/PKG/hardware proof.
