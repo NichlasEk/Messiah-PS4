@@ -1073,3 +1073,24 @@ actor/world collision state and implement action resource selection/playback.
 In particular, updating only current_action without original spawn effects is
 not a complete SpawnAction service. Six sanitizer tests, scalar266 regression,
 viewer and PS4 static archive builds pass. No full frame or PS4 gameplay yet.
+
+### Current and previous action reads
+
+Actor query 3 (`VAction`) reads unsigned actor+0x182 at original 44e257,
+ignoring the mask. It now returns `MessiahActorInstance.current_action`, which
+is updated by the real native SpawnAction transition, rather than the initial
+constructor action. Query 61 (`VOAction`) similarly reads unsigned actor+0x184
+at 44ec74. The host probe exposes its existing previous-action cache only when
+animation initialization has established ownership of that history. No ABI
+field was added to the actor or script callback structures.
+
+The dispatcher oracle passes 14336 comparisons across 14 native queries and
+1024 independent original previous-action reads. The runtime test checks query
+3 after a real SpawnAction callback with masks zero and 510. Seven sanitizer
+tests and the PS4 archive build pass. Local report: action-queries-oracle.json.
+
+The Bob constructor-ground probe now reaches command 45, operation 58, type 4,
+call 208 (`AIupdateAIvars`, confirmed by original script Defines.h). It still
+completes 23 operations; the progress is through additional conditions, not
+extra executed actions. Log: artifacts/bob-action-history.log. AI updates remain
+unsupported, and no whole-engine/PS4 execution is implied.

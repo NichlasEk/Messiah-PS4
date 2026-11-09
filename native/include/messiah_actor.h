@@ -59,7 +59,7 @@ typedef struct {
  * load model/animation resources. Reinitialization resets locals and state. */
 int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     MessiahActorInstance *instance);
-/* Integer queries backed by initialized fields only. IDs1,2,4,7,16,22,31,45,46,
+/* Integer queries backed by initialized fields only. IDs1,2,3,4,7,16,22,31,45,46,
  * 50,52,66,67. Unknown/world/action-dependent queries fail without changing output. */
 int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mask,int32_t *value);
 /* VActionList for an actor with initialized AI class and current-action ID.

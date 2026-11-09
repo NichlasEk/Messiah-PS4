@@ -956,3 +956,16 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   hostprobeandPS4archivebuildPASS. check_actor_core freshsharedlibground-probe.so
   2213cases165realheadersPASS, artifacts/actor-core-ground-oracle.json.
   Next identifyquery3/input service or build actual tick+renderer; noPKG.
+
+- Query3 is VAction (notinput): table80a3b0+3*4 =>44e257, unsigned actor+182,
+  ignoresmask. Addedactor_query case3 current_action. Query61 VOAction44ec74
+  unsigned+184 ignoresmask. Probe returnscache.previous_action onlywhen
+  playback.action initialized; SpawnAction alreadymaintains it. NoABIchange.
+- check_actor_queries.py now14queries14336nativecomparisons +1024original
+  previous-actionreads PASS inclhighu16anddifferentinitialaction/masks.
+  artifacts/action-queries-oracle.json. RuntimeSpawnActiontest query3 seesnewID
+  undermasks0/510. SevenASan/UBSantests+PS4archivePASS.
+- Bob explicitgroundcommand nowstopscommand45 operation58 type4 call208,
+  serializedoffset4853571,23operations. SourceDefines.h confirms208AIupdateAIvars
+  andBobGen.hxx invokesit beforeAIcheckfortarget. artifacts/bob-action-history.log.
+  Next implementAIstate/init+update208 (notemptycallback), oractualtick/rendering.

@@ -130,6 +130,7 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     switch (id) {
     case 1: bits=actor->core.header_flags&8;break;
     case 2: bits=actor->core.header_flags&2;break;
+    case 3: bits=actor->current_action;break;
     case 4: bits=actor->core.flags&(uint32_t)mask;break;
     case 7: bits=actor->state&(uint32_t)mask;break;
     case 16: bits=actor->active_time;break;

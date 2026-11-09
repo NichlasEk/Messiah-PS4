@@ -69,6 +69,11 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     ProgramCache *cache=context;
+    /* Original VOAction reads unsigned actor+0x184 and ignores the mask.
+     * This cache owns history only when the real SpawnAction service is active. */
+    if (id==61 && cache->playback.action && value) {
+        *value=cache->previous_action;return 0;
+    }
     if (!messiah_collision_query(&cache->collision,id,mask,value)) return 0;
     if (cache->game && !messiah_game_query(cache->game,id,mask,value)) return 0;
     if (cache->actor && id==59 && !messiah_actor_action_query(cache->actor,cache->data,

@@ -101,6 +101,9 @@ static void test_spawn_action(void) {
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(context.actor.current_action==2 && context.previous==1 && context.actor.actor_flags==0x10000);
+    int32_t current;
+    assert(!messiah_actor_query(&context.actor,3,0,&current) && current==2);
+    assert(!messiah_actor_query(&context.actor,3,510,&current) && current==2);
     assert(context.playback.group==&group && context.playback.action==context.next && context.playback.model_flags==1);
     assert(context.actor.core.body_radius==100 && context.actor.core.body_offset==-10 && report.operations==1);
     budget=100;
