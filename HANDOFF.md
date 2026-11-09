@@ -12,7 +12,7 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   original installer SHA-256: `artifacts/installer.sha256`. All remain local.
 - IDX/DTA and SCN readers now validate all supplied files; see `docs/FORMATS.md`.
 - Local evidence: `artifacts/formats.json`, `artifacts/pe-imports.txt`.
-- Forty synthetic Python tests pass. All 122 TGA images decode with local Pillow.
+- Forty-one synthetic Python tests pass. All 122 TGA images decode with local Pillow.
 - 3DX local-space geometry reader and PC preview/OBJ exporter implemented.
   All 319 files pass structural checks; see `docs/3DX.md`.
 - Preview: `artifacts/duct03x.png`; mesh: `artifacts/duct03x.obj`.
@@ -68,3 +68,9 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Additional isolated Wine probes did not verify gameplay. Startup dialogs vary;
   inspect captures before input. Black frames/EGL errors remain unresolved.
   All temporary probe processes were stopped.
+- Command structural links now implemented in native C99 and Python. Original
+  x86 routine isolated in Unicorn agrees for all 252,828 links / 84,276 nodes /
+  642 programs (`artifacts/cmp-link-oracle.json`). Three native ASan/UBSan tests
+  and OpenOrbis archive build pass. This is not script execution.
+- Next: identify command dispatch/opcode meanings and argument relocation;
+  integrate native CMP loading only once a minimal program can execute faithfully.

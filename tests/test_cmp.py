@@ -1,6 +1,6 @@
 import struct
 import unittest
-from tools.cmp import read_cmp
+from tools.cmp import read_cmp, reconstruct_links
 
 
 def fixture(args=(), node_blob=b''):
@@ -19,6 +19,20 @@ def argument(kind=4, flags=0, extra12=b'', extra4=b'', special=b''):
 
 
 class CmpTests(unittest.TestCase):
+    def test_program_visitor_and_structural_links(self):
+        visited=[]
+        read_cmp(fixture([argument()],b'payload'),lambda offset,nodes:visited.append((offset,nodes)))
+        self.assertEqual(visited[0][0],72)
+        self.assertEqual(len(visited[0][1]),1)
+        self.assertEqual(reconstruct_links(visited[0][1]),[(None,None,None)])
+        nodes=[bytearray(32) for _ in range(4)]
+        nodes[0][0]=1;nodes[0][3]=255
+        nodes[1][0]=2;nodes[2][0]=1;nodes[2][1]=2;nodes[3][0]=255
+        self.assertEqual(reconstruct_links(nodes)[0],(1,2,3))
+        with self.assertRaises(ValueError):reconstruct_links([bytes(31)])
+        nodes[0][20]=1
+        with self.assertRaises(ValueError):reconstruct_links(nodes)
+
     def test_empty_layout(self):
         r=read_cmp(bytes(72));self.assertEqual(r['end'],72);self.assertEqual(r['command_nodes'],0)
 

@@ -1,8 +1,9 @@
 # Script runtime investigation
 
 The supplied compiled `Messiah.cmp` is now structurally readable to exact EOF.
-This is a research parser, not a script interpreter: no pointer relocation,
-branch reconstruction, command dispatch or game behavior is implemented.
+This is a research parser, not a script interpreter. Structural command links
+are reconstructed; argument relocation, command dispatch and game behavior
+remain unimplemented.
 
 ## Reproduce locally
 
@@ -66,7 +67,37 @@ conditional compilation, so it cannot yet prove compiled coverage.
 
 ## Next implementation gate
 
-Trace command dispatch and variable/branch relocation in the original loader;
+The loader's structural-link routine at `0x4b3b49..0x4b3c18` is now reproduced
+in Python and C99 (`native/src/program.c`). It sets sequential +4 links and
+derives +20/+24 links from signed byte +0, marker byte +3 and kind byte +1.
+The native interface uses indices and `SIZE_MAX` for absent targets, avoiding
+32-bit original pointer assumptions. Serialized +20/+24 are zero throughout
+the corpus; unexpected nonzero values are rejected rather than reinterpreted.
+This is not yet a semantic claim about conditions, loops or branch execution.
+
+An optional Unicorn oracle runs only that original instruction range, with
+mapped local data and bounded instruction/time limits. All 642 programs,
+84,276 nodes and 252,828 links agree between original x86, Python and native C.
+Evidence: local `artifacts/cmp-link-oracle.json`. No Windows APIs or game
+application are launched by this check. It requires the verified executable
+hash and keeps original code/data local.
+
+```sh
+python3 -m venv .tools/vm-oracle
+.tools/vm-oracle/bin/pip install unicorn==2.1.4 pefile==2024.8.26
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/program.c -o build/native-host/libprogram-compare.so
+.tools/vm-oracle/bin/python tools/check_cmp_links.py \
+  media/extracted/app/MessiahD3D.exe media/extracted/app/Messiah.cmp \
+  --native-library build/native-host/libprogram-compare.so
+```
+
+The C component passes ASan/UBSan tests and cross-compiles in the OpenOrbis
+archive. It takes already separated 32-byte records; native CMP file loading
+and VM execution are not implemented. The scan follows original behavior and
+can be quadratic in program length; apply input limits when integrating it.
+
+Next trace command dispatch and variable/argument relocation in the original;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor
 deformation, collision, audio and possession remain separate runtime work.
