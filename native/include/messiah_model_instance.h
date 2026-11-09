@@ -1,0 +1,26 @@
+#ifndef MESSIAH_MODEL_INSTANCE_H
+#define MESSIAH_MODEL_INSTANCE_H
+#include "messiah_dcr_model.h"
+typedef struct MessiahModelInstance MessiahModelInstance;
+typedef struct {
+    uint32_t flags;
+    uint16_t channel_mask;
+    float opacity,factors[4];
+    uint8_t auxiliary[16];
+    uint32_t buffer_flags[2];
+    size_t record_capacity,vector_capacity,index_capacity;
+    uint16_t record_limit,vector_limit,index_limit;
+    void *records,*vectors,*indices,*pairs;
+    const MessiahModel *model; /* Borrowed: must outlive this instance. */
+} MessiahModelInstanceView;
+/* Per-instance portion of442510, borrowing the resource. Actor flag0x20 with
+ * zero model nodes skips work buffers. Header capacity is the quality-selected
+ * u16 at actorheader+0x3c;0 uses original defaults. memory_limit bounds total
+ * private allocation. -1 invalid, -2 memory limit, -3 allocation; *out unchanged
+ * on failure. Shared renderer workspace/global fallback mesh are not created.
+ * No pose, actor registration or draw submission is implied by success. */
+int messiah_model_instance_create(const MessiahModel *model,uint8_t actor_flags,
+    uint16_t header_capacity,size_t memory_limit,MessiahModelInstance **out);
+MessiahModelInstanceView *messiah_model_instance_get(MessiahModelInstance *instance);
+void messiah_model_instance_destroy(MessiahModelInstance *instance);
+#endif

@@ -1962,3 +1962,33 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   rendering; uncachedmaterial atlaspacking/resizing467eb0 remainsneeded for
   completeactor coverage. This isresourceassembly only, notpendingactivation,
   startup/restore, animation/renderloop orGPUupload. HostVMstill201. NoPKG.
+
+- Added messiah_model_instance.h/model_instance.c: owned per-instance portion
+  of442510, borrowing MessiahModel resource (mustoutlive instance). Defaults
+  flags0x25,channelmask0xffff,opacity255,fourfactors1,16Bauxzero. Privatebuffers
+  skipped only actorflags0x20 ANDmodelnodecount0. Otherwise headercapacity
+  isquality-selectedu16atheader+0x3c;0 defaults vectors19000,records15200,
+  indices11400. Nonzero: vectors=trunc(double(header*double1.2)), records=
+  trunc(double(vectors*double0.8)), indices=trunc(double(vectors*double0.6)).
+  Buffers sizes records*84,vectors*12,indices*16,vectors*6. Bufferflags both
+  0x400000; u16limits wrap separatelyfromactualallocationcapacities. Private
+  memorylimit, stagedfailurecleanup, no calleroutput change onfailure.
+- check_model_instance.py full442510, ONLYallocator/log hooks. Originalshared
+  renderer workspace pre-reserved (capacity100000), globalfallbackmesh already
+  exists; intentionally tests privatepath, NOTshared/globalallocationpaths.
+  512casesPASS (128skips),extreme/randomu16 capacities andnode/actorflags.
+  Comparesall160Bnonpointerstate, originalsymbolicactor/modelbindings,16Baux,
+  privateallocation sizes,bufferflags,u16limits. Nativeonlystoresmodelbinding;
+  actor/transformbindings remainforactualworldintegration. Reportlocal
+  artifacts/model-instance-oracle.json. SevenASan/UBSan+PS4staticarchivePASS.
+- Unitlifetime tests: instances share resource buthaveindependentprivatebuffers,
+  failedconstructionpreservesexistingpointer,state/bufferssurviveotherinstance
+  deletion, skipbranch,default/customlimits, NULLcleanup. model_probe nowcreates
+  oneprivateinstance(defaultcapacity explicitlylabelled) perownedmodel;all12
+  localcache combinationsPASS. Noanimation/pose/draw implied.
+- Remaining442510 sharedworkspace:5d31e8 grow-only records*84 withcapacity
+  5d31ec; globalfallbackmesh5ce2fc createdonce with qualitybase18400/13500/5100
+  (quality0/1/other),records=trunc(base*.8),indices=trunc(base*.6), fourbuffers.
+  Needactualrenderer context owningthese ortraceconsumer toreplace safely.
+  Next modelconsumer/pose path, actor-transformbindings andcachedBobrendering;
+  uncachedatlaspacking remains. HostVM201/noPS4executable/PKG/gameplay proof.

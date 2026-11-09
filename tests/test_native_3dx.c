@@ -2,6 +2,7 @@
 #include "messiah_scn.h"
 #include "messiah_dcr.h"
 #include "messiah_dcr_model.h"
+#include "messiah_model_instance.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -246,6 +247,33 @@ static void dcr_model_lifecycle(void) {
     memset(data,0,sizeof data);memset(cache,0,sizeof cache);
     assert(v->geometry[102]==67 && v->cache[808]==123 && v->vertices[0].position[0]==20);
     messiah_model_destroy(model);messiah_model_destroy(NULL);assert(!messiah_model_get(NULL));
+}
+static void model_instance_lifecycle(void) {
+    uint8_t data[200]={0},cache[2]={0};put32(data+32,44);put32(data+36,184);
+    MessiahModel *model=NULL;
+    assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,1,8,0,0,100,&model));
+    MessiahModelInstance *first=NULL,*second=NULL;
+    assert(!messiah_model_instance_create(model,0,0,4*1024*1024,&first));
+    MessiahModelInstanceView *v=messiah_model_instance_get(first);
+    assert(v->model==model && v->flags==0x25 && v->channel_mask==65535 && v->opacity==255);
+    assert(v->record_capacity==15200 && v->vector_capacity==19000 && v->index_capacity==11400);
+    assert(v->records && v->vectors && v->indices && v->pairs && v->factors[3]==1);
+    memset(v->vectors,0x5a,v->vector_capacity*12);
+    MessiahModelInstance *before=first;
+    assert(messiah_model_instance_create(model,0,0,0,&first)==-2 && first==before);
+    assert(messiah_model_instance_create(NULL,0,0,SIZE_MAX,&first)==-1 && first==before);
+    assert(!messiah_model_instance_create(model,0x20,65535,4096,&second));
+    MessiahModelInstanceView *s=messiah_model_instance_get(second);
+    assert(!s->records && !s->vectors && !s->indices && !s->pairs && !s->vector_capacity);
+    messiah_model_instance_destroy(second);
+    assert(!messiah_model_instance_create(model,0,100,100000,&second));
+    s=messiah_model_instance_get(second);
+    assert(s->vector_capacity==120 && s->record_capacity==96 && s->index_capacity==72);
+    assert(s->records!=v->records && s->vectors!=v->vectors);
+    messiah_model_instance_destroy(second);
+    assert(((uint8_t *)v->vectors)[v->vector_capacity*12-1]==0x5a);
+    messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
+    messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
 }
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
@@ -733,6 +761,7 @@ int main(int argc,char **argv) {
     dcr_image_boundaries();
     dcr_uv_boundaries();
     dcr_model_lifecycle();
+    model_instance_lifecycle();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

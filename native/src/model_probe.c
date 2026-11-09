@@ -1,5 +1,6 @@
 /* Host resource integration check; no actor instance, pose or rendering. */
 #include "messiah_dcr_model.h"
+#include "messiah_model_instance.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,5 +28,11 @@ int main(int argc,char **argv) {
     for (size_t i=0;i<v->cache_size;++i) checksum=(checksum^v->cache[i])*UINT64_C(1099511628211);
     printf("owned model: parts=%zu nodes=%zu groups=%zu records=%zu vertices=%zu textures=%zu checksum=%016llx\n",
         v->part_count,v->node_count,v->spans.group_count,v->spans.record_count,v->spans.vertex_count,v->texture_count,(unsigned long long)checksum);
-    messiah_model_destroy(model);return 0;
+    MessiahModelInstance *instance=NULL;
+    status=messiah_model_instance_create(model,0,0,4*1024*1024,&instance);
+    if (status) {fprintf(stderr,"instance resource failed: %d\n",status);messiah_model_destroy(model);return 1;}
+    MessiahModelInstanceView *state=messiah_model_instance_get(instance);
+    printf("private instance: records=%zu vectors=%zu indices=%zu (default capacities; no pose or draw)\n",
+        state->record_capacity,state->vector_capacity,state->index_capacity);
+    messiah_model_instance_destroy(instance);messiah_model_destroy(model);return 0;
 }
