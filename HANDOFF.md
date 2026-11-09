@@ -3464,3 +3464,35 @@ Native tests additionally ensure late-message/interaction failure rollback and
 facing-failed hit semantics. Seven sanitizer tests and PS4 static archive pass.
 artifacts/trigger-contact-oracle.json. Bob still stops CheckTriggers; no complete
 PS4 executable, package or console gameplay proof added.
+
+### Camera trigger entry and saved values
+
+Added messiah_trigger_camera_enter for43fd81 after successful sphere geometry
+and camera flag40 selection. Explicit7fdd80 override,7fdd84 transition, actor180
+bit1 and7fdda4 lock gates reproduce early returns. Nonzero scene1a requires
+43f120 camera-path evaluation and returns-3 unchanged; this takes precedence
+over zero requested values. With no camera path, zero distance/height requests
+leave those fields untouched. Signedword2c/2e become camera1b0/1a8 floats.
+
+If shared5d2574 is absent, select current trigger and save existing camera values
+only for nonzero requested components. Uses original double/SHLD/masked-shift
+conversion including nonfinite/out-of-range floats, retaining low16 bits. Saved
+distance30 is signed; saved height32 unsigned. If another trigger is already
+selected, retain its index and saved fields while applying current requests.
+The function uses the same mutable node/pass structs as outer restoration.
+
+check_trigger_camera.py compares4,096 complete original43f720 runs through real
+sphere geometry and camera branch, replacing only diagnostic4248f0 print. All
+camera values, selected pointer/index and both nodes' saved words match across
+independent gates, signed requests, existing selection and nonfinite camera
+values. Native enter->second trigger->outer pass test verifies restoration,
+including original negative saved height wrapping to unsigned65080. Tests also
+cover locked gates, missing camera-path service and invalid index preservation.
+Seven sanitizer tests and PS4 static archive pass. Evidence:
+artifacts/trigger-camera-oracle.json.
+
+This is the camera entry stage; contact dispatcher still returns unsupported for
+reached camera service until composed by the world adapter. Camera-path evaluation,
+interaction branches1/4, message payload service and mutable scene trigger ownership
+remain. Bob is still stopped at CheckTriggers. No PS4 executable/package/hardware
+proof added, and the full playable-port objective remains active.

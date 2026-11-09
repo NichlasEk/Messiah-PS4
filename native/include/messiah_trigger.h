@@ -57,4 +57,16 @@ typedef struct {
  * Does not clear trigger state before entry (outer pass owns that step). */
 int messiah_trigger_contact(MessiahTriggerActor *actor,MessiahTriggerContact *trigger,
     uint8_t check_distance,uint8_t *hit);
+typedef struct {
+    uint32_t override_active; /*7fdd80*/
+    uint8_t transition_active,locked; /*7fdd84/7fdda4*/
+    uint16_t scene_camera_count; /*scene1a*/
+} MessiahTriggerCameraControls;
+/* Camera branch43fd81 after spherical geometry passes and flags1/4/8/10 are
+ * absent. Saves/restores use the same nodes and pass as messiah_trigger_pass.
+ * Returns-3 for reached scene camera-path evaluation, -1 invalid storage.
+ * Failure preserves state. Does not perform geometry or message dispatch. */
+int messiah_trigger_camera_enter(MessiahTriggerNode *nodes,size_t count,size_t index,
+    MessiahTriggerPass *state,const MessiahTriggerCameraControls *controls,
+    int16_t distance,int16_t height);
 #endif

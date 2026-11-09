@@ -508,6 +508,24 @@ static void test_vectors(void) {
     table[4]=16;uint8_t parameter[6]={0};scope.parameters=parameter;scope.parameter_count=1;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static void test_trigger_camera(void) {
+    MessiahTriggerNode nodes[2]={{SIZE_MAX,0,0x40,0,0},{SIZE_MAX,0,0x40,0,0}};
+    MessiahTriggerPass state={0,1,SIZE_MAX,123.5,-456.5};
+    MessiahTriggerCameraControls controls={0};
+    assert(!messiah_trigger_camera_enter(nodes,2,0,&state,&controls,-5,-6));
+    assert(state.camera_trigger==0 && nodes[0].saved_distance==123 && nodes[0].saved_height==65080);
+    assert(state.camera_distance==-5 && state.camera_height==-6);
+    assert(!messiah_trigger_camera_enter(nodes,2,1,&state,&controls,7,8));
+    assert(state.camera_trigger==0 && !nodes[1].saved_distance && !nodes[1].saved_height);
+    assert(!messiah_trigger_pass(1,nodes,2,SIZE_MAX,&state,NULL,NULL,0));
+    assert(state.camera_trigger==SIZE_MAX && state.camera_distance==123 && state.camera_height==65080);
+    MessiahTriggerPass before=state;controls.scene_camera_count=1;
+    assert(messiah_trigger_camera_enter(nodes,2,0,&state,&controls,0,0)==-3 && !memcmp(&state,&before,sizeof state));
+    controls.locked=1;
+    assert(!messiah_trigger_camera_enter(nodes,2,0,&state,&controls,9,9) && !memcmp(&state,&before,sizeof state));
+    controls.locked=0;controls.scene_camera_count=0;
+    assert(messiah_trigger_camera_enter(nodes,2,2,&state,&controls,9,9)==-1 && !memcmp(&state,&before,sizeof state));
+}
 static void test_trigger_contact(void) {
     MessiahTriggerActor a={0};MessiahTriggerContact t={0};uint8_t hit=77;
     a.body_radius=1;t.radius=1;t.flags=0x5818;t.linked_animation_active=1;
@@ -557,6 +575,7 @@ int main(void) {
     test_trigger_sphere();
     test_trigger_pass();
     test_trigger_contact();
+    test_trigger_camera();
     {
         float p[3]={0,0,0},previous[3]={1,0,0};
         float planes[5][4]={{1,0,0,0},{0,1,0,-1},{0,-1,0,-1},{0,0,1,-1},{0,0,-1,-1}};

@@ -1,5 +1,6 @@
 #include "messiah_trigger.h"
 #include <math.h>
+#include <string.h>
 int messiah_trigger_sphere_test(const float position[3],const float offset[3],
     uint16_t radius,const float center[3],float trigger_radius,uint8_t check,uint8_t *inside) {
     if (!position || !offset || !center || !inside) return -1;
@@ -103,4 +104,35 @@ int messiah_trigger_contact(MessiahTriggerActor *actor,MessiahTriggerContact *tr
         t.flags&=(uint16_t)~0x200;
     }
     *actor=a;*trigger=t;*hit=result;return 0;
+}
+
+/* Original camera save converts a double with SHLD and masked x86 shifts. */
+static uint32_t trigger_integer(float input) {
+    double value=input;uint64_t bits;memcpy(&bits,&value,sizeof bits);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent<=0x3fe) return 0;
+    uint32_t result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+    return high&UINT32_C(0x80000000)?0-result:result;
+}
+int messiah_trigger_camera_enter(MessiahTriggerNode *nodes,size_t count,size_t index,
+    MessiahTriggerPass *state,const MessiahTriggerCameraControls *controls,
+    int16_t distance,int16_t height) {
+    if (!state || !controls) return -1;
+    if (controls->override_active || controls->transition_active ||
+        !(state->header_flags&1) || controls->locked) return 0;
+    if (controls->scene_camera_count) return -3;
+    if (!distance && !height) return 0;
+    if (!nodes || index>=count || (state->camera_trigger!=SIZE_MAX && state->camera_trigger>=count)) return -1;
+    if (state->camera_trigger==SIZE_MAX) {
+        state->camera_trigger=index;
+        if (distance) {
+            uint16_t bits=(uint16_t)trigger_integer(state->camera_distance);
+            nodes[index].saved_distance=bits<32768?(int16_t)bits:(int16_t)((int32_t)bits-65536);
+        }
+        if (height) nodes[index].saved_height=(uint16_t)trigger_integer(state->camera_height);
+    }
+    if (distance) state->camera_distance=distance;
+    if (height) state->camera_height=height;
+    return 0;
 }
