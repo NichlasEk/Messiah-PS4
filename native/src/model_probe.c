@@ -233,35 +233,43 @@ static int check_child_script(MessiahWorldActors *world,uint64_t handle,const ui
 done:
     free(globals.data);free(program.records);free(program.links);free(program.commands);free(program.operations);return rc;
 }
-static int check_particle_image(const char *cmp_path,const char *root,size_t template_index) {
-    size_t size=0,image_size=0,palette_size=0;
-    uint8_t *cmp=read_blob(cmp_path,&size),*bytes=NULL,*palette=NULL;
-    char *relative=NULL,*path=NULL,*palette_path=NULL;MessiahPikImage *image=NULL;
-    MessiahParticleImageSpec spec;int result=1;
-    if (!cmp || messiah_particle_image_spec(cmp,size,template_index,&spec)) goto done;
-    unsigned id=spec.header_id;
-    const uint8_t *name=cmp+spec.image_path.offset;
-    size_t length=spec.image_path.length;relative=malloc(length+1);if (!relative) goto done;
+typedef struct { const char *root;unsigned calls; } ParticleFileLoader;
+static int load_particle_image(void *context,const uint8_t *cmp,size_t size,
+    const MessiahParticleImageSpec *spec,MessiahPikImage **out) {
+    ParticleFileLoader *loader=context;++loader->calls;(void)size;
+    size_t image_size=0,palette_size=0;uint8_t *bytes=NULL,*palette=NULL;
+    char *relative=NULL,*path=NULL,*palette_path=NULL;int result=-1;
+    const uint8_t *name=cmp+spec->image_path.offset;
+    size_t length=spec->image_path.length;relative=malloc(length+1);if (!relative) goto done;
     for (size_t i=0;i<length;++i) relative[i]=name[i]=='\\'?'/':(char)name[i];
-    relative[length]=0;path=resource_file(root,relative);
-    palette_path=resource_file(root,"pc/fx/palette/Explo.PAL");
+    relative[length]=0;path=resource_file(loader->root,relative);
+    palette_path=resource_file(loader->root,"pc/fx/palette/Explo.PAL");
     if (!path || !palette_path) goto done;
     bytes=read_blob(path,&image_size);palette=read_blob(palette_path,&palette_size);
-    if (messiah_pik_image_create(bytes,image_size,palette,palette_size,16*1024*1024,&image)) goto done;
+    if (messiah_pik_image_create(bytes,image_size,palette,palette_size,16*1024*1024,out)) goto done;
     free(bytes);bytes=NULL;free(palette);palette=NULL; /* Prove resource owns its data. */
+    result=0;
+done:
+    free(bytes);free(palette);free(relative);free(path);free(palette_path);return result;
+}
+static int check_particle_image(const char *cmp_path,const char *root,size_t template_index) {
+    size_t size=0;uint8_t *cmp=read_blob(cmp_path,&size);int result=1;
+    ParticleFileLoader loader={root,0};MessiahParticleImageCache *cache=NULL;
+    MessiahParticleImageSpec spec;MessiahPikImage *image=NULL,*again=NULL;
+    if (!cmp || messiah_particle_image_cache_create(cmp,size,1,load_particle_image,&loader,&cache) ||
+        messiah_particle_image_cache_get(cache,template_index,&spec,&image) ||
+        messiah_particle_image_cache_get(cache,template_index,&spec,&again) || image!=again || loader.calls!=1) goto done;
     MessiahPikFrameView view;
     if (messiah_pik_image_frame(image,0,&view)) goto done;
-    uint32_t frames=view.info.frames,width=view.info.width,height=view.info.height;
-    size_t total=0;
+    uint32_t frames=view.info.frames,width=view.info.width,height=view.info.height;size_t total=0;
     for (uint32_t i=0;i<frames;++i) {
         if (messiah_pik_image_frame(image,i,&view)) goto done;
         total+=view.bytes;
     }
-    printf("particle image template=%zu header=%u file=%s frames=%u size=%ux%u RGB_bytes=%zu (owned CPU resource, no instance/GPU)\n",
-        template_index,id,path,frames,width,height,total);result=0;
+    printf("particle image template=%zu header=%u frames=%u size=%ux%u RGB_bytes=%zu loads=%u cache_hit=yes (CPU resource, no instance/GPU)\n",
+        template_index,spec.header_id,frames,width,height,total,loader.calls);result=0;
 done:
-    messiah_pik_image_release(image);free(cmp);free(bytes);free(palette);
-    free(relative);free(path);free(palette_path);return result;
+    messiah_particle_image_cache_destroy(cache);free(cmp);return result;
 }
 int main(int argc,char **argv) {
     if (argc==5 && !strcmp(argv[1],"--particle")) {

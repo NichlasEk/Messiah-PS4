@@ -253,3 +253,47 @@ int messiah_particle_image_spec(const uint8_t *cmp,size_t size,size_t index,
     next.radius=(uint16_t)word(header+0x20);
     *out=next;return 0;
 }
+
+typedef struct { size_t header_offset;MessiahPikImage *image; } ParticleImageEntry;
+struct MessiahParticleImageCache {
+    const uint8_t *cmp;
+    size_t size,count,capacity;
+    MessiahParticleImageLoader loader;
+    void *context;
+    ParticleImageEntry entries[];
+};
+int messiah_particle_image_cache_create(const uint8_t *cmp,size_t size,
+    size_t capacity,MessiahParticleImageLoader loader,void *context,
+    MessiahParticleImageCache **out) {
+    MessiahCmpSpan table;size_t count;
+    if (!out || !loader || !capacity ||
+        capacity>(SIZE_MAX-sizeof(MessiahParticleImageCache))/sizeof(ParticleImageEntry) ||
+        messiah_cmp_particles(cmp,size,&table,&count)) return -1;
+    MessiahParticleImageCache *cache=calloc(1,sizeof *cache+capacity*sizeof(ParticleImageEntry));
+    if (!cache) return -3;
+    cache->cmp=cmp;cache->size=size;cache->capacity=capacity;
+    cache->loader=loader;cache->context=context;*out=cache;return 0;
+}
+void messiah_particle_image_cache_destroy(MessiahParticleImageCache *cache) {
+    if (!cache) return;
+    for (size_t i=0;i<cache->count;++i) messiah_pik_image_release(cache->entries[i].image);
+    free(cache);
+}
+int messiah_particle_image_cache_get(MessiahParticleImageCache *cache,size_t index,
+    MessiahParticleImageSpec *spec,MessiahPikImage **image) {
+    if (!cache || !spec || !image) return -1;
+    MessiahParticleImageSpec resolved;
+    int result=messiah_particle_image_spec(cache->cmp,cache->size,index,&resolved);
+    if (result) return result;
+    for (size_t i=0;i<cache->count;++i) {
+        if (cache->entries[i].header_offset==resolved.header.offset) {
+            *spec=resolved;*image=cache->entries[i].image;return 0;
+        }
+    }
+    if (cache->count==cache->capacity) return -3;
+    MessiahPikImage *loaded=NULL;
+    result=cache->loader(cache->context,cache->cmp,cache->size,&resolved,&loaded);
+    if (result || !loaded) { messiah_pik_image_release(loaded);return -4; }
+    cache->entries[cache->count++]=(ParticleImageEntry){resolved.header.offset,loaded};
+    *spec=resolved;*image=loaded;return 0;
+}

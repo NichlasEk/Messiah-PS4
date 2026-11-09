@@ -5496,3 +5496,36 @@ pre-vector constructor fields/auxiliary arrays and VM/world integration. The
 nine other-resource cases need their own original path. HALO type29 remains
 unimplemented as a complete operation; no native executable/PKG or physical PS4
 gameplay proof yet.
+
+
+### Shared owned particle image cache
+
+Added MessiahParticleImageCache bound to one immutable borrowed CMP lifetime.
+Entries key by resolved header offset, preserving header identity across particle
+templates; different headers do not merge merely because filenames match. A
+caller-supplied loader owns file access/palette/per-image budgeting and transfers
+one image reference to the cache. get returns a borrowed image and current
+per-template spec; cache hits do not call the loader. Particles retain their own
+references through list insertion and therefore survive cache destruction.
+
+Cache metadata capacity is bounded and overflow checked, with no implicit
+replacement. Failed loads are not cached, returned partial images are released,
+and retry is supported. Resolver errors retain their codes; capacity/allocation
+returns-3 and loader failure-4, preserving both outputs. The cache is explicitly
+single-threaded/non-reentrant; CMP/context must outlive it. This is CPU image
+ownership, not original42b1b0 atlas/GPU behavior or a mutable particle-template
+cache. Metadata resolution currently revalidates CMP on each request; optimize
+through a validated persistent index when integrating scene/world ownership.
+
+ASan/UBSan tests cover shared header across two templates, exact one successful
+load, failed loader returning a partial image then successful retry, full-cache
+and invalid-index preflight without I/O, unchanged outputs and surviving particle
+pixels after cache/CMP destruction. All8 host tests pass; PS4 static archive
+builds. Model probe --particle now uses the cache and separated file-loader:
+actual template41/header26 yields8frames16x16,6144RGB bytes,loads=1,cache_hit=yes.
+Loader source image/palette buffers are freed immediately after decoding.
+
+Next: integrate pre-vector constructor fields and auxiliary override arrays,
+resource-before-eligibility sequence, then cache/list ownership into the world
+and script type29. Nine other-resource template branches remain unsupported.
+No full native constructor or playable PS4 executable/PKG/physical test yet.

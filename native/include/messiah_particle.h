@@ -47,6 +47,25 @@ typedef struct {
  * No resource loading, caching, template mutation or eligibility decisions. */
 int messiah_particle_image_spec(const uint8_t *cmp,size_t size,size_t index,
     MessiahParticleImageSpec *out);
+/* One cache per immutable CMP lifetime. Entries key by resolved header, so
+ * templates sharing that header share one decoded image. Single-threaded;
+ * loader must not reenter/destroy this cache. CMP and context outlive cache. */
+typedef struct MessiahParticleImageCache MessiahParticleImageCache;
+/* Load a new owning image reference from the supplied spec. Cache takes that
+ * reference; any nonnull returned image is released even on loader error.
+ * Loader owns file access, palette policy and per-image allocation budget. */
+typedef int (*MessiahParticleImageLoader)(void *context,const uint8_t *cmp,
+    size_t size,const MessiahParticleImageSpec *spec,MessiahPikImage **out);
+int messiah_particle_image_cache_create(const uint8_t *cmp,size_t size,
+    size_t capacity,MessiahParticleImageLoader loader,void *context,
+    MessiahParticleImageCache **out);
+void messiah_particle_image_cache_destroy(MessiahParticleImageCache *cache);
+/* Borrow image until cache destruction; retain it for longer lifetimes.
+ * Metadata resolution return codes preserved; -3 capacity/allocation,
+ * -4 loader failure. No callback on cache hit or preflight failure.
+ * Failed loads are not cached; both outputs preserved on all errors. */
+int messiah_particle_image_cache_get(MessiahParticleImageCache *cache,size_t index,
+    MessiahParticleImageSpec *spec,MessiahPikImage **image);
 /* Host/PS4 ownership container. Prepared records are at439db0 entry, after
  * eligibility/transforms/resource resolution. This is not the full43af10 entry.
  * Legacy pointer slots remain opaque; native pointers are stored separately.

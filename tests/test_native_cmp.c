@@ -1170,7 +1170,49 @@ static void ground_response(void) {
     assert(messiah_actor_ground_response(0,-2,-10,2,1,&hit,&ray,&state)==-1);
     assert(!memcmp(&state,&saved,sizeof state));
 }
+typedef struct { unsigned calls;int fail; } ParticleLoaderTest;
+static int particle_image_test_load(void *context,const uint8_t *cmp,size_t size,
+    const MessiahParticleImageSpec *spec,MessiahPikImage **out) {
+    ParticleLoaderTest *state=context;++state->calls;
+    assert(spec->image_path.offset+spec->image_path.length<size);
+    assert(cmp[spec->image_path.offset]=='a');
+    uint8_t data[20]={1,0,0,0,1,0,0,0,1,0,0,0,18,0,0,0,0,0,1,1};
+    uint8_t palette[512]={0};palette[2]=31;
+    assert(!messiah_pik_image_create(data,sizeof data,palette,512,4096,out));
+    return state->fail;
+}
+static void particle_cache_lifetime(void) {
+    uint8_t cmp[72+3*516+2*548]={0};cmp[4]=3;cmp[12]=2;
+    for (unsigned i=0;i<3;++i) cmp[44+i*516+0xd0]=(uint8_t)(i==2?27:26);
+    for (unsigned i=0;i<2;++i) {
+        size_t h=44+3*516+i*548;cmp[h]=6;cmp[h+4]=(uint8_t)(26+i);
+        memcpy(cmp+h+542,"a.pik",6);
+    }
+    ParticleLoaderTest loader={0,1};MessiahParticleImageCache *cache=NULL;
+    assert(!messiah_particle_image_cache_create(cmp,sizeof cmp,1,particle_image_test_load,&loader,&cache));
+    MessiahParticleImageSpec spec={0},before=spec;MessiahPikImage *image=NULL,*shared=NULL;
+    assert(messiah_particle_image_cache_get(cache,0,&spec,&image)==-4);
+    assert(!image && !memcmp(&spec,&before,sizeof spec) && loader.calls==1);
+    loader.fail=0;
+    assert(!messiah_particle_image_cache_get(cache,0,&spec,&image) && loader.calls==2);
+    assert(!messiah_particle_image_cache_get(cache,1,&spec,&shared));
+    assert(image==shared && loader.calls==2 && spec.template_record.offset==44+516);
+    before=spec;
+    assert(messiah_particle_image_cache_get(cache,2,&spec,&shared)==-3);
+    assert(image==shared && !memcmp(&spec,&before,sizeof spec) && loader.calls==2);
+    assert(messiah_particle_image_cache_get(cache,3,&spec,&shared)==-1 && loader.calls==2);
+    MessiahParticleList *list=NULL;const MessiahParticle *particle=NULL;
+    uint8_t prepared[516]={0};MessiahAnimationRandom random={{1,2,3}};
+    assert(!messiah_particle_list_create(1,&list));
+    assert(!messiah_particle_list_insert(list,prepared,516,image,&random,&particle));
+    messiah_particle_image_cache_destroy(cache); /* Particle keeps image alive. */
+    memset(cmp,0,sizeof cmp);
+    MessiahPikFrameView view;
+    assert(!messiah_particle_frame(particle,0,&view) && view.rgb[2]==248);
+    messiah_particle_list_destroy(list);
+}
 int main(int argc,char **argv) {
+    particle_cache_lifetime();
     model_dependency_chain();
     ground_response();
     nearby_actor();
