@@ -1344,3 +1344,29 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   +d8,+18c/+190. Next decode selection/accumulation and real light registry;
   callback-based verification is not dynamic-light backend or live gameplay.
   Runtime/world/script201 still pending; no PS4 executable/PKG/hardware proof.
+
+- Added native/light.c + messiah_light.h: messiah_light_select extracts pure
+  owner/range/order predicate from4ce2d0. Ordered LightBounds array replaces
+  original linked pointers; owner0 on either side wildcard. Strict extended
+  (light.radius+query.radius)^2 > (dz^2+dy^2)+dx^2; radius sign retained.
+  Returns ordered array indices, no raw pointers, rejects capacity/budget and
+  invalid finite inputs without modifying outputs. Budget bounds input count;
+  two passes preserve output atomicity. Does not yet mutate prepared lights.
+- check_light_select.py PASS4096 cases3702 selected; completeoriginal4ce2d0
+  with421060 projection,4cdf90 spotlight preparation and4248f0 log hooked.
+  Selected pointer order mapped back to native indices; original preparation
+  call arguments/dispatch checked too. Boundary equality excluded, owner0,
+  negative radii and empty arrays included. Original list7febbc, next+1a8,
+  owner+0,flags+4,position+0c,radius+18c; output7feb7c has16slots before head.
+  Native capacity prevents original-style overwrite. Unit lateNaN/capacity/
+  budget atomic tests PASS;7ASan/UBSan tests+PS4archivePASS. Local report
+  artifacts/light-select-oracle.json. No live registry or actual dynamic light.
+- Next integrate projection421060: calls467080 point transform (already
+  messiah_collision_transform), camera matrix+ b0 and projection scalar+a8.
+  Output point+0/4/8; if transformedz!=0 then extended scale=scalar/z,
+  screenx=-x*extendedscale stored+28, scale float stored+34, screeny=y*stored
+  scale stored+2c. If z==0 these three fields retain old values. Need verify
+  constant807378 zero and no-hook oracle. Light destination+ a4 gives screen
+  x/y at+cc/d0 and scale+d8. Flags0x10 calls4cdf90 spotlight preparation;
+  otherwise0x8 accepted, otherwise log but still selects. After preparation,
+  4ce500 actually accumulates. Full dynamic backend/world201 remain pending.

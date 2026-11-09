@@ -1,5 +1,6 @@
 #include "messiah_3dx.h"
 #include "messiah_scn.h"
+#include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
 #include <assert.h>
@@ -107,6 +108,24 @@ static void group_boundaries(void) {
     assert(messiah_3dx_groups(&view,groups,2,nodes,3,12)==-1);
     assert(!memcmp(groups,old_groups,sizeof groups) && !memcmp(nodes,old_nodes,sizeof nodes));
     assert(messiah_3dx_groups(&view,groups,1,nodes,3,12)==-2);
+}
+static void light_selection(void) {
+    MessiahLightBounds lights[4]={{1,{0,0,0},10},{2,{0,0,0},10},
+        {0,{10,0,0},10},{0,{9,0,0},10}};
+    float point[3]={0};size_t indices[4]={99,99,99,99},n=99;
+    assert(!messiah_light_select(lights,4,1,point,0,4,indices,4,&n));
+    assert(n==2 && indices[0]==0 && indices[1]==3);
+    assert(!messiah_light_select(lights,4,0,point,0,4,indices,4,&n));
+    assert(n==3 && indices[0]==0 && indices[1]==1 && indices[2]==3);
+    size_t old[4];memcpy(old,indices,sizeof old);size_t saved=n;
+    assert(messiah_light_select(lights,4,0,point,0,3,indices,4,&n)==-2);
+    assert(!memcmp(old,indices,sizeof old) && n==saved);
+    assert(messiah_light_select(lights,4,0,point,0,4,indices,2,&n)==-2);
+    assert(!memcmp(old,indices,sizeof old) && n==saved);
+    lights[3].radius=NAN;
+    assert(messiah_light_select(lights,4,0,point,0,4,indices,4,&n)==-1);
+    assert(!memcmp(old,indices,sizeof old) && n==saved);
+    assert(!messiah_light_select(NULL,0,0,point,0,0,NULL,0,&n) && n==0);
 }
 static int light_refresh(void *context,const float point[3],float radius,float out[3]) {
     assert(point[0]==0 && radius==17);
@@ -265,6 +284,7 @@ int main(int argc,char **argv) {
     trigger_boundaries();
     binding_boundaries();
     group_boundaries();
+    light_selection();
     grid_boundaries();
     test_spawn_point();
     local_sphere_test();
