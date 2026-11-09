@@ -674,7 +674,24 @@ static void trigger_scene_ownership(void) {
     scene->nodes[0].flags=0x40;
     assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
     assert(controls.locked && target[0]==1 && target[1]==0 && target[2]==0);
-    scene->nodes[0].flags=1;
+    scene->nodes[0].flags=0x801;scene->nodes[0].saved_distance=-7;
+    scene->animations[0].state=0;
+    scene->links[1].has_mesh=0;
+    assert(messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report)==-1);
+    assert(scene->animations[0].state==0 && scene->animations[0].frame==55);
+    scene->links[1].has_mesh=1;
+    assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
+    assert(actor.actor_flags==2 && (scene->nodes[0].state&0x8000));
+    assert(scene->animations[0].state==1 && scene->animations[0].mode==1 && scene->animations[0].frame==65529);
+    /* No chain: mismatching direct ID leaves animation untouched. */
+    scene->nodes[1].flags=0;scene->animations[0].state=0;scene->animations[0].frame=23;
+    scene->resources[0].animation_id=123;
+    assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
+    assert(scene->animations[0].state==0 && scene->animations[0].frame==23);
+    scene->resources[0].animation_id=0;
+    assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
+    assert(scene->animations[0].state==1 && scene->animations[0].frame==65529);
+    scene->nodes[0].flags=4;
     assert(messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report)==-3);
     assert(report.visited==1 && report.stopped_index==0 && !(scene->nodes[0].state&0x8000));
     assert(!messiah_trigger_scene_create(&view,100,scene->allocated_bytes,&second));

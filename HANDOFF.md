@@ -3678,3 +3678,29 @@ failure. Seven sanitizer tests and PS4 static archive build pass.
 Next implement interaction effects and attach owned scene state/real actor geometry
 to world Call35. Bob's original script still stops at CheckTriggers. No PS4
 executable/package or physical-console gameplay proof added.
+
+
+### Contact-driven object animation activation
+
+Owned scene evaluation now implements the non-spawning flag1 branch of43f720:
+sphere hit marks contact, applies actor188 priority bits only when the linked
+animation allows it, activates the directly linked animation if unsigned ID1e
+matches signed trigger2e, and runs43f1c0 on following consecutive flag2 nodes.
+Frame comes from live node word30 (including any camera save), not immutable
+asset bytes. Direct activation preserves mode; chained activation writes mode1.
+Shared animations retain the original final result and are read live by later
+nodes. Plane priority and competing lower-priority flag bits are preserved.
+
+Chain validation precedes animation writes. Native failure retains outer clear
+and previous nodes, but does not claim original partial writes on malformed
+chains or unsupported message dispatch. Flag1+2000 spawning and flag4 use-action
+remain unsupported, as do actual message payloads and object playback.
+
+Expanded complete4400b0/43f720/43f120 oracle to4,096 cases, also executing real
+43f1c0. Only debug printing is hooked. Added direct ID match/mismatch (including
+unsigned65535 versus signed-1), absent mesh/animation, shared activation chains,
+coexisting priority bits, empty message tail, and comparisons of state/mode/frame.
+Native tests cover chain validation failure, direct mismatch/match and wrapped
+frame65529. All seven sanitizer tests and PS4 static archive pass. Report:
+artifacts/trigger-scene-pass-oracle.json. World Call35 wiring, remaining interaction
+services and physical PS4 gameplay remain outstanding.

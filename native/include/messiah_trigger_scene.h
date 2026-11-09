@@ -31,7 +31,9 @@ typedef struct { size_t visited,hits,stopped_index; } MessiahTriggerSceneReport;
 /* Compose4400b0 with owned contact/camera state. Camera selection in pass must
  * belong to this scene (cross-scene selection ownership is caller work).
  * Caller supplies real actor geometry/header flags and known camera controls.
- * Reads animation state live. budget bounds each traversal independently.
+ * Reads animation state live; supports non-spawning flag1 direct/chained
+ * activation. Flag4 and flag1+2000 remain unsupported.
+ * budget bounds each traversal independently.
  * Unsupported reached effects return-3. Earlier visited effects remain committed;
  * failing trigger retains the outer pass's state-bit clear. Report is diagnostic.
  * Does not run object playback or advance time. */

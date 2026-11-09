@@ -80,9 +80,30 @@ static int scene_visit(void *context,size_t index,uint8_t *hit) {
     if (animation!=SIZE_MAX && (animation>=s->mesh_count || !s->animation_present[animation])) return -1;
     trigger.linked_animation_active=animation!=SIZE_MAX && s->animations[animation].state!=0;
     MessiahTriggerActor actor=*c->actor;actor.actor_flags=c->pass->actor_flags;
+    uint16_t original_flags=trigger.flags;
+    uint8_t activation=(trigger.flags&1) && !(trigger.flags&0x2020);
+    /* Non-spawning flag1 has the same contact/188 effects as flag8, before
+     * direct and chained animation activation. Keep original priority even
+     * when lower-priority interaction/directional/camera bits coexist. */
+    if (activation) trigger.flags=(uint16_t)((trigger.flags&~0x55u)|8);
     uint8_t camera=(trigger.flags&0x40) && !(trigger.flags&0x3d);
     if (camera) trigger.flags&=(uint16_t)~0x40;
     int status=messiah_trigger_contact(&actor,&trigger,1,hit);if (status) return status;
+    if (activation) {
+        trigger.flags=(uint16_t)((original_flags&~0x200u)|(trigger.flags&0x200));
+        if (*hit) {
+            uint16_t frame=(uint16_t)s->nodes[index].saved_distance;
+            /* Chain preflights before writes. Direct and chain writes share
+             * state/frame; only the chain changes mode, so this ordering has
+             * the original final result even when the animation is shared. */
+            status=messiah_trigger_scene_activate(s,s->nodes[index].next,frame,1,1,c->budget);
+            if (status) return status;
+            const uint8_t *p=s->source.data+s->records[index].record_offset;
+            if (animation!=SIZE_MAX && s->resources[animation].animation_id==s16(p+46)) {
+                s->animations[animation].state=1;s->animations[animation].frame=frame;
+            }
+        }
+    }
     if (camera) {
         trigger.flags|=0x40;
         if (*hit) {
