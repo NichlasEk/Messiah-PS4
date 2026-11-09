@@ -41,7 +41,7 @@ typedef struct {
     uint32_t previous_core_flags; /* Original+0c. */
     MessiahWorldActionResource *action_resources; /* Owned resource cache. */
     size_t action_resource_bytes;
-    uint16_t previous_action,header_radius;int16_t header_offset;
+    uint16_t previous_action,header_radius;int16_t header_offset,header_health;
     MessiahActionAnimations animations; /* Current cache view; archive bytes borrowed. */
     uint8_t action_record[52],animation_ordinal,animation_ready;
     size_t selected_group;
@@ -89,6 +89,19 @@ int messiah_world_actor_spawn(MessiahWorldActors *world,const uint8_t *cmp,
  * replaced/freed. Keep animation resource metadata and archive bytes immutable. */
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *world,uint64_t handle);
 int messiah_world_actor_remove(MessiahWorldActors *world,uint64_t handle);
+/* Explicit original traversal order and links; indices refer to this array,
+ * SIZE_MAX means absent. Handles must be distinct live actors. This snapshot
+ * must contain initialized AI actors, matching the original AI list.
+ * Caller supplies actual list membership/links, not inferred registry order. */
+typedef struct { uint64_t handle;size_t attached_next,group_next; } MessiahWorldAILink;
+/* Updates live AI and any target counter reset together, using live positions,
+ * flags and health plus constructor header health. budget bounds descriptor
+ * validation and each original traversal; memory_limit bounds scratch arrays.
+ * 0 success,-1 invalid,-2 budget/capacity,-3 allocation. Errors leave actors
+ * unchanged. No target acquisition or implicit actor/script scheduling. */
+int messiah_world_actor_update_ai(MessiahWorldActors *world,uint64_t handle,
+    const MessiahWorldAILink *links,size_t count,size_t target,size_t group_target,
+    size_t budget,size_t memory_limit);
 /* Positive SpawnAction with owned cached resources retained for blend references.
  * Uses the same immutable CMP/archive as preparation; limit bounds total cached
  * resource storage when allocating a new entry. Errors preserve actor/RNG. No-op requests need no resources.

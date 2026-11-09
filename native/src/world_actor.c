@@ -216,6 +216,8 @@ int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     if (a.actor.has_ai) {rc=messiah_ai_init(header,542,serial,&a.ai);if (rc) goto fail;}
     rc=messiah_model_instance_create_for_actor(model,&spec,&a.actor,quality,limit-locals,&a.model_instance);
     if (rc) goto fail;
+    unsigned health=header[28]|(unsigned)header[29]<<8;
+    a.header_health=(int16_t)(health<32768?(int)health:(int)health-65536);
     a.header_radius=(uint16_t)(header[32]|(uint16_t)header[33]<<8);
     unsigned offset=header[34]|(unsigned)header[35]<<8;
     a.header_offset=(int16_t)(offset<32768?(int)offset:(int)offset-65536);
@@ -278,6 +280,48 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *w,uint64_t handle,
     a->animation_ready=1;*random=next;return 0;
 done:
     free(resources.parts);free(resources.groups);return rc;
+}
+
+int messiah_world_actor_update_ai(MessiahWorldActors *w,uint64_t handle,
+    const MessiahWorldAILink *links,size_t count,size_t target,size_t group_target,
+    size_t budget,size_t limit) {
+    if (!w || !handle || !links || !count || (target!=SIZE_MAX && target>=count) ||
+        (group_target!=SIZE_MAX && group_target>=count)) return -1;
+    const size_t stride=2*sizeof(MessiahAIWorldActor)+sizeof(MessiahWorldActor *)+3*sizeof(float);
+    if (count>limit/stride || count>budget) return -2;
+    MessiahAIWorldActor *view=calloc(count,sizeof *view),*scratch=calloc(count,sizeof *scratch);
+    MessiahWorldActor **actors=calloc(count,sizeof *actors);
+    float (*positions)[3]=calloc(count,sizeof *positions);
+    int rc=-3;size_t leader=SIZE_MAX,remaining=budget;
+    if (!view || !scratch || !actors || !positions) goto done;
+    rc=-1;
+    for (size_t i=0;i<count;++i) {
+        if (!remaining--) {rc=-2;goto done;}
+        if (!links[i].handle || (links[i].attached_next!=SIZE_MAX && links[i].attached_next>=count) ||
+            (links[i].group_next!=SIZE_MAX && links[i].group_next>=count)) goto done;
+        for (size_t j=0;j<i;++j) {
+            if (!remaining--) {rc=-2;goto done;}
+            if (links[j].handle==links[i].handle) goto done;
+        }
+        MessiahWorldActor *a=messiah_world_actor_get(w,links[i].handle);
+        if (!a || !a->ai.valid) goto done;
+        actors[i]=a;memcpy(positions[i],a->position.positions[0],sizeof positions[i]);
+        view[i]=(MessiahAIWorldActor){a->ai.valid?&a->ai:NULL,a->actor.core.flags,
+            a->actor.core.type,links[i].attached_next,links[i].group_next};
+        if (links[i].handle==handle) leader=i;
+    }
+    if (leader==SIZE_MAX || !actors[leader]->ai.valid) goto done;
+    MessiahAIUpdate next;
+    rc=messiah_ai_update(view,count,leader,actors[leader]->actor.core.health,
+        actors[leader]->header_health,target,group_target,(const float (*)[3])positions,
+        scratch,count,budget,&next);
+    if (rc) goto done;
+    /* Self reset is already part of the computed state before increment. */
+    if (next.reset_target!=SIZE_MAX && next.reset_target!=leader)
+        memset(actors[next.reset_target]->ai.record+0x14,0,4);
+    actors[leader]->ai=next.state;
+done:
+    free(view);free(scratch);free(actors);free(positions);return rc;
 }
 
 int messiah_world_actor_spawn_action(MessiahWorldActors *w,uint64_t handle,

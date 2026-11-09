@@ -189,7 +189,7 @@ World query28 now reads an owned shared game state. Its counter starts unknown;
 `messiah_world_counter_advance` advances it once with32-bit wrap. Running actor
 scripts does not advance it. The optional diagnostic counter argument initializes
 this state once for the world; omitted means unknown and query28 still fails.
-With counter0, Bob now executes SpawnAction586 and reaches AI call208. No complete scheduler or automatic tick rate is implied.
+With counter0, Bob now executes SpawnAction586 and AI call208, reaching call201. No complete scheduler or automatic tick rate is implied.
 
 World SpawnAction now owns a bounded cache of action animation resources, keeps
 prior groups alive across blends and repeated transitions, and updates action
@@ -197,5 +197,13 @@ history, body properties, rotation and pose flags together. First root displacem
 is suppressed after the transition as in the original pose state. Query61 reads
 the owned previous-action field. Negative action types, constraints and sound
 dispatch remain unsupported. The city1 diagnostic transitions534->586, evaluates
-all25pose nodes with blend3->2, then reports the missing AIupdateAIvars service.
+all25pose nodes with blend3->2. The AI update uses an explicit single-actor
+diagnostic list; target search call201 remains unavailable.
 The extra pose evaluation is a diagnostic stage, not a complete game tick.
+
+`messiah_world_actor_update_ai` accepts an ordered list of live actor handles and
+explicit attachment/group indices, plus target indices. It reads current AI,
+health, flags and positions and commits the updated AI and target counter reset
+together. Invalid/stale/duplicate references, traversal exhaustion or arithmetic
+failures leave actor states unchanged. The host still supplies actual list order
+and membership; this API does not acquire targets or advance a scheduler.

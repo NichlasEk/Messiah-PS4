@@ -3010,3 +3010,25 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   scheduling. Still no full scheduler, PS4executable/PKG/hardwaregameplay proof.
 - Eight-level motion regression also PASS960steps/24synthetic query operations;
   artifacts/world-motion-action-cache.json. Original script result remains separate.
+
+- Added world_actor_update_ai(world,handle,links,count,target,group_target,budget,
+  memory_limit). Caller gives ordered MessiahWorldAILink entries with live handles
+  and attachment/group indices(SIZE_MAX absent). All entries must have initialized
+  AI; duplicates/stale handles/out-of-range links rejected. Explicit list membership
+  and order remain host responsibility, no inferred original registration order.
+  Scratch views use actual owned AI/core flags/type/health/position and retained
+  original signed header health28. Calls verified messiah_ai_update; commits actor
+  AI plus target+14 reset atomically; self-reset already included beforeincrement.
+  No acquisition/queue/scheduler implied. Bounded allocation and validation visits.
+- Tests two actors: health75/100, target reset99->0, actualdistance3, self-target
+  reset then increment1. Missing budget, stale/duplicate/out-of-range links, cyclic
+  group chain, NaN target position after staged target reset and zero header health
+  all fail without AI mutation. All7host sanitizer tests and PS4static build PASS.
+- Original world script probe supplies single actual prepared actor with explicit
+  absent links/targets; refuses that diagnostic assumption if registrycount!=1.
+  Bob534->586 action, AIupdateAIvars208 now succeed;24ops/30conditions then call201
+  at command45/op59 offset4853603. Exit1 denotes missing target search service.
+  Extra post-stop pose still succeeds25nodes/blend2. Local log
+  artifacts/world-original-script-ai.log. Next201 decode/dispatch and world target
+  scheduling/search integration using existing timers/queue/perception helpers.
+  No PS4executable/PKG/hardwaregameplay proof or complete scene population yet.
