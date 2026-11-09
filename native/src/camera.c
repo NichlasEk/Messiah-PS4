@@ -99,3 +99,30 @@ int messiah_camera_planes(float angle_x,float angle_y,const float view[12],
     }
     memcpy(planes,result,sizeof result);return 0;
 }
+
+int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
+    MessiahCameraProjection *out) {
+    if (!out || !isfinite(angle_y) || width<=0 || height<=0) return -1;
+    long double radians=(90.0L-angle_y)*2.0L*0x1.1df46a2529e84p-7;
+    if (fabsl(radians)>=0x1p63L) return -1; /* x87 fptan range; no pushed1 outside it. */
+    long double tangent,angle;
+#if defined(__i386__) || defined(__x86_64__)
+    __asm__("fptan; fstp %%st(0)" : "=t"(tangent) : "0"(radians) : "st(1)");
+#else
+    tangent=tanl(radians);
+#endif
+    MessiahCameraProjection next;
+    next.angle_y=angle_y;
+    next.scale=(float)(tangent*0.5L*height);
+    if (!isfinite(next.scale) || next.scale==0) return -1;
+    long double ratio=(2.0L*next.scale)/(long double)width;
+#if defined(__i386__) || defined(__x86_64__)
+    __asm__("fpatan" : "=t"(angle) : "0"(1.0L),"u"(ratio) : "st(1)");
+#else
+    angle=atanl(ratio);
+#endif
+    next.angle_x=(float)(90.0L-angle*180.0L*0x1.45f306dc9c709p-2);
+    next.inverse_scale=(float)(1.0L/next.scale);
+    if (!isfinite(next.angle_x) || !isfinite(next.inverse_scale)) return -1;
+    *out=next;return 0;
+}

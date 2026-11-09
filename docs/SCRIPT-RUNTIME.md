@@ -3715,3 +3715,33 @@ a freshly recomputed same-frame view. Next establish camera state ownership and
 that ordering, then connect world services and particle type29. Actual camera
 follow, world activation, particle render/update, executable/PKG and physical
 PS4 gameplay remain unverified/incomplete.
+
+
+### Camera projection producer420ed0
+
+Added MessiahCameraProjection and messiah_camera_projection: input angular field
+(global4f74e0 at47ab72) and signed camera10/14 dimensions producea0/a4/a8/ac.
+Original scale is float(tan((90-angle)*2*0x1.1df46a2529e84p-7)*0.5*height).
+Horizontal angular field is float(90-atan(2*stored_scale/width)*180*
+0x1.45f306dc9c709p-2); inverse is float(1/stored_scale). x87 fptan/fpatan retained
+on x86, libm fallback elsewhere. Initial inverted ratio was rejected by oracle
+and corrected before delivery. API requires positive dimensions, finite input
+and outputs, nonzero scale, and angle within x87 tangent instruction range;
+otherwise preserves output. Native policy rejects invalid projection rather
+than publishing division-by-zero state; no claimed oracle coverage there.
+
+Extended camera oracle executes full420ed0 for4096 positive dimension cases
+(1..8192), angles1..89: all16 projection bytes exact. Generated projection feeds
+secondary-scene planes and half of camera-plane cases. Complete view/plane
+comparisons remain exact; consumer visibility1674reject/2422visible all agree.
+Native invalid cases include zero/negative dimensions, NaN, zero scale at90
+and huge out-of-instruction-range angle. Report camera-projection-oracle.json.
+All8 host ASan/UBSan tests and PS4 static archive build pass.
+
+Ordering evidence:420ed0 does not touch viewb0;465620 only publishes renderer
+surface/dimension globals, also not the view. Thus render-path481250 consumes
+the supplied existing view before later420820 recomputes it. Caller44406b is
+another420820 producer to trace next, along with actual camera ownership/follow.
+Do not silently reorder these stages in a future frame host. VM type29/world
+particle services, actual camera loop, rendering/update, executable/PKG and
+physical gameplay remain incomplete.

@@ -41,4 +41,11 @@ int messiah_camera_view(const float origin[3],const float target[3],
  * choose camera angles; host supplies actual current camera state. */
 int messiah_camera_planes(float angle_x,float angle_y,const float view[12],
     const float origin[3],float planes[5][4]);
+typedef struct { float angle_x,angle_y,scale,inverse_scale; } MessiahCameraProjection;
+/* Original420ed0 output camera a0..ac from input angular field and signed
+ * camera10/14 dimensions. Positive dimensions and finite input/results required;
+ * zero/nonfinite scale and angles outside x87 tangent range rejected. 0/-1, output preserved on error. Does not
+ * update a view matrix or select the original global4f74e0 input angle. */
+int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
+    MessiahCameraProjection *out);
 #endif
