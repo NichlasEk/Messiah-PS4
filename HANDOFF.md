@@ -2625,3 +2625,32 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   position (artifacts/world-transform-city1.log). No movement proof claimed.
   Next collision/gravity integration and world action/script lifecycle; linked
   constraint release remains explicit-4. No PS4 executable/PKG/hardware proof.
+
+- Collision coordinate stages for ordinary positive-radius actor branch now
+  available as messiah_pose_collision_prepare/finish. Original462904..4629a5
+  rotates actor+1ac offset separately by current78 and previousa8 matrices,
+  then adds to current18 and previous30 positions. Original462a74..462acc
+  subtracts these offsets from collision response/current and saved start.
+  Preserve float add/sub roundtrip of previous position: it is not an identity.
+  Helpers accept full explicit vectors/matrices, ignore matrix translation,
+  reject nonfinite used inputs/results atomically, support input/output alias.
+  No guessed previous orientation, branch selection or automatic actor commit.
+- tools/check_pose_collision_frame.py runs both original coordinate blocks,
+  including full467020 without hooks, with arbitrary collision responses.
+  8192 byte-exact cases PASS; 2107 previous positions changed by roundtrip.
+  Includes native nonfinite rollback and alias/ignored-translation checks.
+  Build oracle with cc -shared -fPIC -O2 -ffp-contract=off -I native/include
+  native/src/pose.c native/src/animation.c -lm -o
+  build/native-host/libpose-frame-compare.so, then pass original EXE and library
+  to .tools/vm-oracle/bin/python tools/check_pose_collision_frame.py.
+  All7hosttests and OpenOrbis static library build PASS.
+- Next map ordinary branch4629c3..462a46 arguments to existing scene_move:
+  kind0, start/end from helper, radius actor+19e, lower0, iterations5,
+  optional direction NULL, mode1, actor+8 flag pointer, auxiliaryNULL;
+  two final original boolean arguments still need tracing before integration.
+  Original global5b1940 input is actor+194 OR0x100 when actor+18d bits0x30.
+  Distinguish these from actor+8 response flags. Need preserve previousa8
+  orientation at the original tick stage. Radius0 branch462ad1 and special
+  shape branch462679 remain separate. Scene activation, gravity and final
+  association publication461e5c are not implemented by the new helpers.
+  No PS4 executable/PKG or hardware gameplay proof.

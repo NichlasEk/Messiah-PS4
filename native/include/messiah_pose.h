@@ -8,6 +8,21 @@
  * These primitives do not implement animation blending or complete poses. */
 int messiah_pose_quaternion(const float xyzw[4],float matrix[12]);
 int messiah_pose_compose(const float local[12],const float parent[12],float out[12]);
+typedef struct {
+    float start[3],end[3],previous_offset[3],current_offset[3];
+} MessiahPoseCollisionFrame;
+/* Coordinate stages462904..4629a5 and462a74..462acc for the ordinary
+ * positive-radius actor branch. Caller supplies actual previous/current
+ * orientation and runtime offset vector; translation is ignored. Prepare
+ * yields collision-space endpoints. Finish takes the collision response and
+ * yields actor-space endpoints, preserving original float roundtrip of start.
+ * No branch selection, collision query, flags, gravity or actor commit here.
+ * Finite used inputs/results required. Atomic output, input alias supported. */
+int messiah_pose_collision_prepare(const float previous[3],const float current[3],
+    const float offset[3],const float previous_orientation[12],
+    const float current_orientation[12],MessiahPoseCollisionFrame *out);
+int messiah_pose_collision_finish(const MessiahPoseCollisionFrame *frame,
+    const float response[3],MessiahPoseCollisionFrame *out);
 /* Original467220 shortest-path quaternion interpolation. Dot products near1
  * use linear weights; no input/output normalization or fraction clamping.
  * Finite extrapolation is supported, zero inputs follow original arithmetic.

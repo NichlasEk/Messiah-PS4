@@ -38,6 +38,41 @@ int messiah_pose_compose(const float local[12],const float parent[12],float out[
     memcpy(out,next,sizeof next);return 0;
 }
 
+int messiah_pose_collision_prepare(const float previous[3],const float current[3],
+    const float offset[3],const float previous_orientation[12],
+    const float current_orientation[12],MessiahPoseCollisionFrame *out) {
+    if (!previous || !current || !offset || !previous_orientation || !current_orientation || !out) return -1;
+    for (unsigned i=0;i<3;++i)
+        if (!isfinite(previous[i]) || !isfinite(current[i]) || !isfinite(offset[i])) return -1;
+    for (unsigned i=0;i<9;++i)
+        if (!isfinite(previous_orientation[i]) || !isfinite(current_orientation[i])) return -1;
+    MessiahPoseCollisionFrame next;
+    for (unsigned i=0;i<3;++i) {
+        next.previous_offset[i]=(float)(((long double)offset[2]*previous_orientation[6+i]+
+            (long double)offset[1]*previous_orientation[3+i])+(long double)offset[0]*previous_orientation[i]);
+        next.current_offset[i]=(float)(((long double)offset[2]*current_orientation[6+i]+
+            (long double)offset[1]*current_orientation[3+i])+(long double)offset[0]*current_orientation[i]);
+        next.start[i]=(float)((long double)previous[i]+next.previous_offset[i]);
+        next.end[i]=(float)((long double)current[i]+next.current_offset[i]);
+        if (!isfinite(next.previous_offset[i]) || !isfinite(next.current_offset[i]) ||
+            !isfinite(next.start[i]) || !isfinite(next.end[i])) return -1;
+    }
+    *out=next;return 0;
+}
+int messiah_pose_collision_finish(const MessiahPoseCollisionFrame *frame,
+    const float response[3],MessiahPoseCollisionFrame *out) {
+    if (!frame || !response || !out) return -1;
+    MessiahPoseCollisionFrame next=*frame;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(frame->start[i]) || !isfinite(response[i]) ||
+            !isfinite(frame->previous_offset[i]) || !isfinite(frame->current_offset[i])) return -1;
+        next.start[i]=(float)((long double)frame->start[i]-frame->previous_offset[i]);
+        next.end[i]=(float)((long double)response[i]-frame->current_offset[i]);
+        if (!isfinite(next.start[i]) || !isfinite(next.end[i])) return -1;
+    }
+    *out=next;return 0;
+}
+
 static long double pose_sin(long double value) {
 #if defined(__i386__) || defined(__x86_64__)
     long double out;__asm__("fsin" : "=t"(out) : "0"(value));return out;
