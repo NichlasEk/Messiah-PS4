@@ -62,6 +62,16 @@ int main(void) {
         saved=movement;
         assert(messiah_collision_move(&movement,3,fail_second_move_query,&count)==-2 && count==2);
         assert(!memcmp(&movement,&saved,sizeof saved));
+        {
+            MessiahCollisionMotion motion={{1,2,3},2,{7,8,9}},original=motion;
+            count=0;
+            assert(messiah_collision_move_motion(&movement,3,fail_second_move_query,&count,&motion)==-2 && count==2);
+            assert(!memcmp(&movement,&saved,sizeof saved));
+            assert(!memcmp(&motion,&original,sizeof motion));
+            movement.sweep.end[0]=0;count=0;
+            assert(!messiah_collision_move_motion(&movement,3,fail_second_move_query,&count,&motion));
+            assert(count==0 && !memcmp(&motion,&original,sizeof motion));
+        }
         movement.sweep.end[0]=0;count=0;
         assert(!messiah_collision_move(&movement,3,fail_second_move_query,&count));
         assert(count==0 && movement.queries==0 && movement.position[0]==0);
@@ -83,6 +93,22 @@ int main(void) {
         sweep.upper=.05f;sweep.normal[0]=0;sweep.normal[1]=1;
         assert(messiah_collision_response_step(&sweep,1,&flags)==1);
         assert(sweep.start[0]==0 && sweep.end[0]==0 && flags==(7|0x80000));
+    }
+    {
+        MessiahCollisionSweep sweep={{0,0,0},{10,0,0},{1,0,0},.5f,10,0,.5f,9,{-1,0,0}},saved=sweep;
+        MessiahCollisionMotion motion={{7,8,9},0,{0,0,0}},original=motion;
+        uint32_t flags=7;
+        assert(messiah_collision_response_motion(&sweep,2,&flags,&motion)==1);
+        assert(motion.direction[0]==1 && motion.direction[1]==0 && motion.scale==10);
+        assert(motion.projected[0]==0 && fabsf(sweep.end[0]-2.99f)<1e-6f);
+        sweep=saved;motion=original;motion.scale=2;flags=7;
+        assert(messiah_collision_response_motion(&sweep,2,&flags,&motion)==1);
+        assert(motion.direction[0]==-1 && motion.projected[0]==-1 && motion.scale==10);
+        sweep=saved;motion=original;motion.scale=FLT_MAX;motion.projected[0]=DBL_MAX;
+        original=motion;flags=7;
+        sweep.normal[0]=-2;saved=sweep;
+        assert(messiah_collision_response_motion(&sweep,2,&flags,&motion)==-1);
+        assert(!memcmp(&sweep,&saved,sizeof sweep) && !memcmp(&motion,&original,sizeof motion) && flags==7);
     }
     {
         float v[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}},n[3]={0,0,-1};

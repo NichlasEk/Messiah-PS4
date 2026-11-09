@@ -392,8 +392,9 @@ int messiah_collision_boundary(MessiahCollisionSweep *sweep,MessiahCollisionFace
     return hit;
 }
 
-int messiah_collision_response_step(MessiahCollisionSweep *sweep,
-    unsigned iterations_left,uint32_t *flags) {
+int messiah_collision_response_motion(MessiahCollisionSweep *sweep,
+    unsigned iterations_left,uint32_t *flags,MessiahCollisionMotion *motion) {
+    MessiahCollisionMotion updated_motion;
     MessiahCollisionSweep next;
     long double traveled,remaining,dot,squared,length;
     double projected[3],negative_dot;
@@ -403,6 +404,12 @@ int messiah_collision_response_step(MessiahCollisionSweep *sweep,
     for (unsigned i=0;i<3;++i)
         if (!isfinite(sweep->start[i]) || !isfinite(sweep->end[i]) ||
             !isfinite(sweep->direction[i]) || !isfinite(sweep->normal[i])) return -1;
+    if (motion) {
+        updated_motion=*motion;
+        if (!isfinite(motion->scale)) return -1;
+        for (unsigned i=0;i<3;++i)
+            if (!isfinite(motion->direction[i]) || !isfinite(motion->projected[i])) return -1;
+    }
     if (sweep->upper==1) return 0;
     next=*sweep;
     updated_flags=*flags | (fabsl((long double)sweep->normal[1])>(long double)0.7?UINT32_C(0x80000):UINT32_C(0x100000));
@@ -421,8 +428,21 @@ int messiah_collision_response_step(MessiahCollisionSweep *sweep,
         dot=(long double)sweep->normal[1]*sweep->direction[1]+(long double)sweep->normal[2]*sweep->direction[2];
         dot+=(long double)sweep->normal[0]*sweep->direction[0];
         negative_dot=(double)-dot;
-        for (unsigned i=0;i<3;++i)
-            projected[i]=(double)((long double)negative_dot*sweep->normal[i]+sweep->direction[i]);
+        for (unsigned i=0;i<3;++i) {
+            if (!motion) {
+                projected[i]=(double)((long double)negative_dot*sweep->normal[i]+sweep->direction[i]);
+            } else if (motion->scale>0) {
+                long double value=(long double)motion->scale*negative_dot;
+                value=value*sweep->normal[i]+sweep->direction[i];
+                if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+                updated_motion.direction[i]=(float)value;
+                projected[i]=updated_motion.projected[i]=(double)value;
+            } else {
+                updated_motion.direction[i]=sweep->direction[i];
+                projected[i]=motion->projected[i];
+            }
+        }
+        if (motion) updated_motion.scale=sweep->scale;
         remaining=(long double)sweep->scale-traveled;
         for (unsigned i=0;i<3;++i) {
             long double value=(long double)projected[i]*remaining+next.start[i];
@@ -445,5 +465,11 @@ int messiah_collision_response_step(MessiahCollisionSweep *sweep,
         }
     }
     *sweep=next;*flags=updated_flags;
+    if (motion) *motion=updated_motion;
     return 1;
+}
+
+int messiah_collision_response_step(MessiahCollisionSweep *sweep,
+    unsigned iterations_left,uint32_t *flags) {
+    return messiah_collision_response_motion(sweep,iterations_left,flags,0);
 }

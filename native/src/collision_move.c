@@ -2,13 +2,22 @@
 #include <float.h>
 #include <math.h>
 
-int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
-    MessiahCollisionMoveQuery query,void *context) {
+int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context,MessiahCollisionMotion *motion) {
+    MessiahCollisionMotion next_motion;
     MessiahCollisionMove result;
     long double squared,length;
     if (!state || !query || !iterations || iterations>INT32_MAX ||
         !isfinite(state->sweep.radius) || state->sweep.radius<=0 ||
         !isfinite(state->sweep.lower)) return -1;
+    if (motion) {
+        next_motion=*motion;
+        if (!isfinite(motion->scale)) return -1;
+        for (unsigned i=0;i<3;++i) {
+            if (!isfinite(motion->direction[i])) return -1;
+            next_motion.projected[i]=0;
+        }
+    }
     result=*state;
     result.queries=result.contacts=result.material_flags=0;
     result.face.special_object=0;
@@ -44,7 +53,7 @@ int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
         ++result.queries;
         if (hit) result.material_flags|=material_flags;
         if (result.sweep.upper!=1) {
-            status=messiah_collision_response_step(&result.sweep,left,&result.flags);
+            status=messiah_collision_response_motion(&result.sweep,left,&result.flags,motion?&next_motion:0);
             if (status<0) return status;
             ++result.contacts;
         }
@@ -58,5 +67,11 @@ int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
     }
     for (unsigned i=0;i<3;++i) result.position[i]=result.sweep.end[i];
     *state=result;
+    if (motion) *motion=next_motion;
     return 0;
+}
+
+int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context) {
+    return messiah_collision_move_motion(state,iterations,query,context,0);
 }

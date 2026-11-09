@@ -7,6 +7,7 @@ from pathlib import Path
 import random
 import struct
 from check_collision_face import Sweep,Face
+from check_collision_response import Motion
 from check_collision_polygon_contact import Association
 
 class Move(c.Structure):
@@ -15,7 +16,7 @@ class Move(c.Structure):
 Callback=c.CFUNCTYPE(c.c_int,c.c_void_p,c.POINTER(c.c_float),c.c_float,c.POINTER(Sweep),c.POINTER(Face),c.POINTER(Association),c.POINTER(c.c_uint32))
 
 
-def compare(executable,library):
+def compare(executable,library,auxiliary=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP
@@ -50,8 +51,8 @@ def compare(executable,library):
         association.contents.material=material;association.contents.object=obj;association.contents.owner=owner
         mask[0]=0x30000|props|(0x400 if special else 0)
         return 1
-    fn=c.CDLL(str(library.resolve())).messiah_collision_move
-    fn.argtypes=[c.POINTER(Move),c.c_uint,Callback,c.c_void_p]
+    fn=getattr(c.CDLL(str(library.resolve())), "messiah_collision_move_motion" if auxiliary else "messiah_collision_move")
+    fn.argtypes=[c.POINTER(Move),c.c_uint,Callback,c.c_void_p]+([c.POINTER(Motion)] if auxiliary else [])
     rng=random.Random(0x42a270);vector=c.c_float*3;total_queries=0;zero=0
     for case in range(1000):
         start=vector(*(rng.uniform(-100,100) for _ in range(3)))
@@ -66,11 +67,15 @@ def compare(executable,library):
         uc.mem_write(0x5b684c,bytes(4));uc.mem_write(0x5b19c0,bytes(4))
         uc.mem_write(owner,bytes(64));uc.mem_write(owner+2,struct.pack('<H',3));uc.mem_write(owner+0x16,b'\1\1')
         uc.mem_write(owner+0x1c,struct.pack('<I',base+16384));uc.mem_write(base+512,bytes(start));uc.mem_write(base+528,bytes(end));uc.mem_write(base+768,struct.pack('<I',5))
+        motion=Motion(vector(3,4,5),0 if case%3==0 else -1 if case%3==1 else rng.uniform(.001,4),(c.c_double*3)(7,8,9))
+        uc.mem_write(base+800,bytes(motion)[:16])
         radius_bits=struct.unpack('<I',struct.pack('<f',.5))[0]
-        uc.mem_write(stack,struct.pack('<14I',stop,base+256,owner,base+512,base+528,radius_bits,0,limit,0,1,base+768,0,0,0))
+        uc.mem_write(stack,struct.pack('<14I',stop,base+256,owner,base+512,base+528,radius_bits,0,limit,base+800 if auxiliary else 0,1,base+768,0,0,0))
         uc.reg_write(UC_X86_REG_ESP,stack);uc.emu_start(0x42a270,stop,timeout=1_000_000,count=50000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop:raise ValueError('Original exceeded bound')
-        status=fn(c.byref(state),limit,callback,None)
+        status=fn(c.byref(state),limit,callback,None,*([c.byref(motion)] if auxiliary else []))
+        if auxiliary and bytes(motion)[:16]!=bytes(uc.mem_read(base+800,16)):
+            raise ValueError(f'Auxiliary mismatch {case}: {list(motion.direction)}, {motion.scale}; {struct.unpack("<4f",uc.mem_read(base+800,16))}')
         if status:raise ValueError(f'Native failed {case}/{status}')
         if original_queries!=native_queries:raise ValueError(f'Query sequence mismatch {case}: {len(original_queries)}/{len(native_queries)}')
         if bytes(state.position)!=bytes(uc.mem_read(base+256,12)):raise ValueError(f'Position mismatch {case}: {list(state.position)}/{struct.unpack("<3f",uc.mem_read(base+256,12))}')
@@ -78,9 +83,10 @@ def compare(executable,library):
         if state.queries!=len(original_queries) or state.contacts!=struct.unpack('<I',uc.mem_read(0x5b19a0,4))[0]:raise ValueError('Counter mismatch')
         total_queries+=state.queries;zero+=state.queries==0
     return dict(result='PASS',cases=1000,queries=total_queries,zero_motion_cases=zero,
-        scope='Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache, dynamic preprocessing or auxiliary record. Not end-to-end original scene collision.')
+        auxiliary=auxiliary,scope='Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache or dynamic preprocessing; optional auxiliary record compared. Not end-to-end original scene collision.')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)
-    a=p.parse_args();print(json.dumps(compare(a.executable,a.library),indent=2))
+    p.add_argument('--auxiliary',action='store_true')
+    a=p.parse_args();print(json.dumps(compare(a.executable,a.library,a.auxiliary),indent=2))

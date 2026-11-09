@@ -159,6 +159,15 @@ int messiah_collision_polygon_contact(MessiahCollisionSweep *sweep,
     const MessiahCollisionAssociation *candidate,int special,uint8_t mode,
     const uint8_t metadata[68],const float vertices[4][3],unsigned corners,
     const float normal[3],const float center[3],float sphere_radius,float response_scale);
+/* Optional actor motion record plus response-loop scratch. Initialize projected
+   to zero once per movement call; retain it between response iterations. */
+typedef struct {
+    float direction[3],scale;
+    double projected[3];
+} MessiahCollisionMotion;
+int messiah_collision_response_motion(MessiahCollisionSweep *sweep,
+    unsigned iterations_left,uint32_t *flags,MessiahCollisionMotion *motion);
+
 /* One original response iteration without optional auxiliary motion record.
  * Positive scale and remaining iteration count required, fraction in [0,1].
  * Updates start/end/direction/scale and ORs original slope flags. Last iteration
@@ -183,6 +192,11 @@ typedef int (*MessiahCollisionMoveQuery)(void *context,const float center[3],flo
  * object preprocessing. Input sweep start/end/radius/lower and flags; initializes
  * direction/scale and output counters. Positive radius and iteration limit.
  * 0 success, negative callback/input error; errors preserve entire state. */
+/* Actor auxiliary variant. Scratch is reset once per nonzero movement; the
+ * supplied direction/scale record is retained and updated as in the original.
+ * Errors preserve both movement and auxiliary state. */
+int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context,MessiahCollisionMotion *motion);
 int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
     MessiahCollisionMoveQuery query,void *context);
 #endif

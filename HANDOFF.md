@@ -441,3 +441,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next inspect actor callers/auxiliary-state requirements and connect actual
   actor initialization/script queries/animation; diagnostic sphere is not player
   gameplay and no playable PS4 executable/PKG/physical test exists.
+
+- Actor callers confirmed both radius-zero/mode-zero wrapper42b0d0 and direct
+  radius-at-actor+19c/mode-one calls, with auxiliary4float record,2iterations.
+- Added MessiahCollisionMotion and response_motion/move_motion variants; exact
+  auxiliary scaled projection and persistent double scratch, atomic rollback;
+  no-aux APIs remain wrappers. Scene adapter still uses no-aux variant.
+- Aux oracles:6000single responses and1000movement calls/1950queries pass exact
+  bytes; no-aux regressions pass. artifacts/collision-{response,move}-aux-oracle.json.
+  Six sanitizer tests, viewer build, PS4 static archive pass. No executable/PKG.
+- Next radius-zero query path and initial-direction record, then actor setup/
+  scene auxiliary integration. Auxiliary is not yet connected to actual actors.

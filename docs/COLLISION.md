@@ -969,3 +969,39 @@ failure after an earlier hit, and zero-motion no-query behavior.
 Next connect observable movement in the host harness and inspect actor callers
 for required auxiliary state, then actor initialization/queries/animation. This
 is collision-constrained movement, not a complete player controller or gameplay.
+
+
+### Actor auxiliary motion response
+
+Actor calls at 461caa/46226d use wrapper 42b0d0 with radius zero and
+boundary mode zero; direct calls at 46234d/4623e7/462478 instead pass the
+actor's unsigned radius at +19c and boundary mode one. Both supply the
+four-float auxiliary record at caller stack +94, two iterations, and actor
+flags at +8. The resulting auxiliary vector/scale feeds actor +13c..+144;
+collision material and object associations are consumed separately. These
+call sites establish a required state branch, not a complete actor controller.
+
+`messiah_collision_response_motion` implements original EBP-nonzero response.
+`MessiahCollisionMotion` contains the four-float record and three doubles for
+loop scratch. If auxiliary scale is positive, projection uses
+`direction + normal * (auxiliary_scale * negative_dot)` with original store
+precision. Otherwise it copies the input direction to the auxiliary record
+and reuses the existing double scratch (initially zero). A nonfinal response
+then records the current sweep scale. Last-iteration and miss paths preserve
+the auxiliary record. `messiah_collision_move_motion` resets scratch once
+per nonzero movement and preserves all outputs on error. Existing no-aux APIs
+wrap these variants without changing their ABI or behavior.
+
+Both oracle tools accept `--auxiliary`: 6,000 response cases (5,142 responses,
+1,285 last-iteration) match exact movement, flags, auxiliary and scratch bytes;
+1,000 whole movement calls (1,950 queries, 50 zero motions) match query sequence,
+position, flags, counters and auxiliary record. The response oracle includes
+nonzero preexisting scratch; the loop oracle tests its original initialization.
+Evidence: `artifacts/collision-response-aux-oracle.json` and
+`artifacts/collision-move-aux-oracle.json`. Original scene queries are replaced
+by scripted contacts in the loop oracle. The six sanitizer tests, viewer build
+and PS4 static archive pass; no-aux oracle regressions also pass.
+
+Next: radius-zero actor query path, initial direction record, actor setup and
+scene integration of auxiliary motion. Dynamic preprocessing/cache, full actor
+execution, gameplay and physical PS4 validation remain unimplemented/unverified.
