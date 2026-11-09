@@ -263,6 +263,41 @@ fail:
     release(&a);return rc;
 }
 
+int messiah_world_actor_spawn_parented(MessiahWorldActors *w,const uint8_t *cmp,
+    size_t size,int32_t id,const MessiahModel *model,unsigned quality,
+    uint32_t scene,uint32_t serial,const float spawn[3],uint64_t parent,
+    const float matrix[12],const float angles[3],size_t limit,uint64_t *handle) {
+    if (!w || !handle) return -1;
+    MessiahActorModelSpec spec;
+    if (messiah_actor_model_spec(cmp,size,id,&spec)) return -1;
+    const uint8_t *header=cmp+spec.definition.header_offset;
+    MessiahWorldActor *p=parent?messiah_world_actor_get(w,parent):NULL;
+    if (parent && !p) return -1;
+    MessiahWorldActor *source=p && p->animation_source?
+        messiah_world_actor_get(w,p->animation_source):NULL;
+    /* Never turn a dangling owned handle into an absent original pointer. */
+    if (p && p->animation_source && !source) return -1;
+    int reset=(header[0x104]&0x10) && source && (source->actor.core.type&0x20);
+    float orientation[12]={1,0,0,0,1,0,0,0,1,0,0,0},delta[3]={0};
+    if (!reset) {
+        const float *input=matrix?matrix:(p?p->orientation:NULL);
+        if (input) memcpy(orientation,input,sizeof orientation);
+    }
+    if (angles) memcpy(delta,angles,sizeof delta);
+    for (unsigned i=0;i<12;++i) if (!isfinite(orientation[i])) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(delta[i])) return -1;
+    uint64_t link=reset?0:((header[8]&8) && p?p->animation_source:parent);
+    uint64_t created;
+    int rc=messiah_world_actor_spawn(w,cmp,size,id,model,quality,scene,serial,spawn,limit,&created);
+    if (rc) return rc;
+    MessiahWorldActor *a=messiah_world_actor_get(w,created);
+    memcpy(a->orientation,orientation,sizeof orientation);
+    memcpy(a->rotation_alternate,orientation,sizeof orientation);
+    memcpy(a->rotation_delta,delta,sizeof delta);
+    a->animation_source=link;
+    *handle=created;return 0;
+}
+
 int messiah_world_actor_prepare_animation(MessiahWorldActors *w,uint64_t handle,
     const uint8_t *cmp,size_t size,const MessiahCmpAction *action,
     const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,

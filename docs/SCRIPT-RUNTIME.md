@@ -2651,3 +2651,14 @@ actor snapshots verified unchanged against the full original function, plus
 explicit S1R4 start position, frozen counter0 and no linked actor passes two
 invocations (8operations total). This is not a live type1 spawn or lifecycle
 proof; world rigid actor/model update remains unimplemented.
+
+Parented spawn preparation now has an owned world API. It initializes both
+orientation matrices, pending rotation and the original268 animation-source
+relationship using resolved constructor arguments. A type8 child inherits its
+parent's source; ordinary children use the direct parent. The header104bit10 /
+parent-source type20 special case resets both matrices to identity and removes
+the source link while preserving pending angles. Missing matrices inherit
+parent orientation or use identity without a parent. 1024 original segment
+comparisons (44531c..445556, no hooks) match native output exactly. This API
+still requires caller-side preallocation collision/player override and does
+not implement model lookup, action binding, attachments or full activation.

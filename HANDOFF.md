@@ -4761,3 +4761,32 @@ Do not simply skip update_pose to claim integration. 461a8f calls binding4492d0,
 461aed calls model processing46fc40 (begins46d5f0 eligibility; model flags8
 skip), then448a20 motion. World update_pose still rejects NULL group/zero nodes.
 Bob script-motion iteration2 still stops at type1 creation service.
+
+### Parented constructor pose/source stages
+
+Added messiah_world_actor_spawn_parented: accepts resolved constructor parent,
+matrix and pending angles, runs the existing owned spawn stages and installs
+orientation78, alternate108, pending60/64/68 and animation_source268 before
+returning its handle. Preflight validates parent/source handles, transforms and
+CMP; spawn failures leave registry/output unchanged. No resource activation or
+VM type1 integration is implied. Caller must still implement player/view
+argument overrides and preallocation collision; no attachments or scheduler
+lists are created by this helper.
+
+Original44531c..445556 rules: ordinary supplied matrix copies all12floats to
+both matrices; absent matrix inherits parent's orientation, otherwise identity.
+Type8 child inherits parent's268; other types use direct parent. Header104bit10
+with a parent whose source268 has type20 sets identity matrices and clears the
+source link. Pending angles survive that reset. No previous orientation is
+invented. Oracle tools/check_parented_spawn.py executes that original segment
+without hooks and compares native output bits/handle mapping through a compiled
+world-API shim. 1024cases PASS including309 special resets. Report:
+artifacts/parented-spawn-oracle.json. Native tests additionally cover invalid
+parent/source, nonfinite angles, budget failures and count/output atomicity.
+Seven host ASan/UBSan tests PASS; OpenOrbis static archive builds.
+
+Next remains live type1 constructor service: automatic HALO shared model/action
+resource resolution, parent collision prerequisites, activation/list semantics,
+and rigid actor update/deletion/light behavior. The new API is a constructor
+stage, not full4450e0. Bob script-motion still stops at creation iteration2.
+No executable/PKG or physical PS4 gameplay verified.

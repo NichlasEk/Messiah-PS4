@@ -80,7 +80,7 @@ typedef struct {
     uint32_t pose_updates;
     uint16_t animation_events;
     uint16_t runtime_flags186; /* Mutable actor+186, distinct from core.header_flags(+180). */
-    float rotation_alternate[12]; /* Original108, lazily initialized by type20 rotation stage. */
+    float rotation_alternate[12]; /* Original108; parented spawn or type20 rotation stage initializes it. */
     float rotation_delta[3]; /* Original60/64/68, accumulated then applied by orientation stage. */
     float animation_velocity[3]; /* Original actor+150, initialized zero. */
     float physical_velocity[3]; /* Original actor+13c; survives finish_motion. */
@@ -122,6 +122,19 @@ void messiah_world_actors_destroy(MessiahWorldActors *world);
 int messiah_world_actor_spawn(MessiahWorldActors *world,const uint8_t *cmp,
     size_t size,int32_t actor_id,const MessiahModel *model,unsigned quality,
     uint32_t scene,uint32_t serial,const float spawn[3],size_t actor_limit,uint64_t *handle);
+/* Known constructor pose/parent stages for a script-created actor. Parent0
+ * means absent. NULL matrix inherits parent orientation, or identity without
+ * parent; NULL angles mean zero pending rotation. Type8 inherits parent268.
+ * Header class104 bit10 with a type20 parent source resets both matrices and
+ * clears the source link. Inputs are the already resolved constructor args:
+ * caller must perform player/view override and preallocation collision first.
+ * As with standalone spawn, no action/activation/attachment-list lifecycle is
+ * implied. Invalid/stale parent/source or nonfinite transforms fail atomically.
+ * Output handle and registry unchanged on failure. Models remain borrowed. */
+int messiah_world_actor_spawn_parented(MessiahWorldActors *world,const uint8_t *cmp,
+    size_t size,int32_t actor_id,const MessiahModel *model,unsigned quality,
+    uint32_t scene,uint32_t serial,const float spawn[3],uint64_t parent,
+    const float matrix[12],const float angles[3],size_t actor_limit,uint64_t *handle);
 /* Borrowed state valid until this actor is removed or registry destroyed.
  * Owning members (variables.data/model_instance/animations/poses) must not be
  * replaced/freed. Keep animation resource metadata and archive bytes immutable. */

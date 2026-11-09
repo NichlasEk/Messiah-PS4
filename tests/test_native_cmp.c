@@ -223,6 +223,50 @@ static void actor_model_spec_boundaries(void) {
     assert(a->actor.definition.actor_id==7 && messiah_model_instance_get(a->model_instance)->vector_capacity==120);
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,1,2,24,point,100000,&second));
     assert(first!=second && messiah_world_actor_get(world,first)==a);
+    {
+        MessiahWorldActors *family=NULL;uint64_t parent,source,child=999;
+        assert(!messiah_world_actors_create(3,100000,&family));
+        assert(!messiah_world_actor_spawn(family,data,sizeof data,7,model,0,1,1,point,100000,&parent));
+        assert(!messiah_world_actor_spawn(family,data,sizeof data,7,model,0,1,2,point,100000,&source));
+        MessiahWorldActor *p=messiah_world_actor_get(family,parent);
+        MessiahWorldActor *root=messiah_world_actor_get(family,source);
+        p->animation_source=source;
+        float matrix[12],angles[3]={12,-3,7};
+        for (unsigned i=0;i<12;++i) {matrix[i]=(float)i+0.25f;p->orientation[i]=-(float)i;}
+        for (unsigned mode=0;mode<6;++mode) {
+            data[h+8]=(mode==1 || mode==4)?8:0;
+            root->actor.core.type=mode>=4?0x20:0;
+            uint64_t owner=mode==3?0:parent;
+            const float *input=(mode==2 || mode==3)?NULL:matrix;
+            assert(!messiah_world_actor_spawn_parented(family,data,sizeof data,7,model,0,1,3,
+                point,owner,input,angles,100000,&child));
+            MessiahWorldActor *c=messiah_world_actor_get(family,child);
+            assert(c->animation_source==(mode>=3?0:(mode==1?source:parent)));
+            for (unsigned i=0;i<12;++i) {
+                float expected=mode>=3?((i==0 || i==4 || i==8)?1:0):
+                    (mode==2?p->orientation[i]:matrix[i]);
+                assert(c->orientation[i]==expected && c->rotation_alternate[i]==expected);
+                assert(c->previous_orientation[i]==0);
+            }
+            assert(!memcmp(c->rotation_delta,angles,sizeof angles));
+            assert(!messiah_world_actor_remove(family,child));
+        }
+        data[h+8]=0;child=999;
+        size_t count=messiah_world_actor_count(family);
+        assert(messiah_world_actor_spawn_parented(family,data,sizeof data,7,model,0,1,3,
+            point,UINT64_MAX,matrix,angles,100000,&child)==-1);
+        p->animation_source=UINT64_MAX;
+        assert(messiah_world_actor_spawn_parented(family,data,sizeof data,7,model,0,1,3,
+            point,parent,matrix,angles,100000,&child)==-1);
+        p->animation_source=source;root->actor.core.type=0;
+        float invalid[3]={0};uint32_t nan=0x7fc00000;memcpy(invalid,&nan,4);
+        assert(messiah_world_actor_spawn_parented(family,data,sizeof data,7,model,0,1,3,
+            point,parent,matrix,invalid,100000,&child)==-1);
+        assert(messiah_world_actor_spawn_parented(family,data,sizeof data,7,model,0,1,3,
+            point,parent,matrix,angles,0,&child)==-2);
+        assert(child==999 && messiah_world_actor_count(family)==count);
+        messiah_world_actors_destroy(family);
+    }
     uint8_t anim[44]={0};anim[0]=2;anim[2]=2;anim[6]=128;anim[7]=63;anim[8]=1;
     anim[20]=anim[32]=36;anim[43]=64;
     uint8_t idx[128]={0},action_bytes[82]={0};idx[0]='A';idx[124]=44;
