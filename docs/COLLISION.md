@@ -584,3 +584,49 @@ contacts. It must not be used as evidence of complete actor movement: edge/
 vertex path 0x428260, response 0x42a270, runtime poses and actor initialization
 remain outstanding. Next verify original scene dispatch and integrate the
 edge/vertex contact path before connecting real actor collision response.
+
+### Executed edge/vertex contract (native implementation pending)
+
+`tools/probe_collision_edges.py` now executes complete original `0x428260`
+with a synthetic quad and explicit query/global state. Code hooks only record
+which successful branch ran; they do not replace instructions or calls. Eleven
+fixtures cover vertex/edge hits, face interior, complete miss, tangency, upper
+and lower bounds, special-object presence and mismatched global/query scale.
+All assertions pass; local evidence is `artifacts/collision-edges-probe.json`.
+This is research evidence, not a native differential comparison or gameplay.
+
+For a quad spanning (0,0,0)..(2,2,0), a radius-0.5 sphere moving from z=-2 to
+z=2 at x=y=-0.2 produces a vertex hit at fraction 0.39692235, while x=1,
+y=-0.2 produces an edge hit at 0.38543561. These agree with analytic contact
+times within 1e-7. The face-interior trajectory x=y=1 produces no hit in this
+routine (face testing is separate). Edge tangency at y=-0.5 is rejected.
+Both hits set query +0x0c to 1, update +4 fraction and +0x64 normal. The
+fixtures show no writes to other query fields or face object/metadata/edges.
+
+Important differences from the face path, verified by execution:
+
+- Setting query lower bound +8 to 0.9 does not reject either observed hit at
+  approximately 0.4. Do not reuse the face candidate lower-bound predicate.
+- Vertex success updates global special-object pointer 0x5b6848 when object
+  +0xe4 is nonzero. The edge success fixture leaves it untouched even when
+  +0xe4 is nonzero. Neither branch sets the main face object/metadata here.
+- Vertex normal reconstruction uses GLOBAL scale 0x5b1968 (instruction
+  0x428605); edge reconstruction uses query +0x38 (0x428aa9). Changing global
+  scale from 4 to 1 while keeping query scale 4 leaves vertex fraction intact
+  but changes its normal z from -0.82462114 to -3.2061553. The edge result
+  remains byte-identical. Thus a native translation needs explicit access to
+  this response-loop scale, or proof that a higher-level invariant equates
+  them. Silently substituting query scale would lose original behavior.
+
+Disassembly structure: args are query, object, metadata, four prepared vertex
+pointers, normal. It iterates vertex indices and their following edge; 0xffff
+fourth metadata index wraps triangle edge 2->0. Vertex broad phase compares
+vertex distance from query sphere +0x4c against radius +0x58. Vertex roots
+start at 0x4283b0; successful vertex state writes start 0x4285de. Edge work
+starts 0x4286c3, normalizes edge with 0x420040 and builds a projection using
+provided normal; successful edge writes include 0x428aa9. The full routine
+and helpers execute successfully in the probe with a 20,000-instruction cap.
+
+Next translate both root/projection branches preserving intermediate stores,
+strict root limits, per-branch state writes and scale dependency. Extend the
+probe into a native comparison before replacing the scene face-only path.

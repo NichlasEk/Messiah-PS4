@@ -322,3 +322,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Six sanitizer tests and PS4 archive pass. Next original dispatch comparison
   and edge/vertex contact 0x428260, then actual response/actor integration.
   Scene query only tests faces in initial poses; no playable PKG yet.
+- New original edge/vertex probe tools/probe_collision_edges.py executes full
+  0x428260 (unmodified helpers), 11 synthetic fixtures; analytic hit times and
+  state contract pass. artifacts/collision-edges-probe.json remains local.
+- Critical evidence: both branches ignore query lower bound in fixtures; vertex
+  normal uses GLOBAL 0x5b1968 scale, edge normal uses query+0x38. Mismatched
+  scales change vertex normal only. Vertex special-object write is conditional;
+  edge fixture leaves it unchanged. Face metadata/object remain untouched.
+- Native edge/vertex code not implemented yet. Next translate 0x4283b0 vertex
+  roots and 0x4286c3 edge projection/roots with explicit response-loop scale;
+  extend probe into differential comparison. Do not reuse face lower-bound
+  predicate or assume both branches have identical contact/global writes.
