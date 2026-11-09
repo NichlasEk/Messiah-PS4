@@ -3242,3 +3242,42 @@ Next: integrate pre-vector constructor fields and auxiliary override arrays,
 resource-before-eligibility sequence, then cache/list ownership into the world
 and script type29. Nine other-resource template branches remain unsupported.
 No full native constructor or playable PS4 executable/PKG/physical test yet.
+
+
+### Particle script override identity and shallow variable copying
+
+Resolved the constructor override path43bbe0:440650 searches signed actor IDs
+in descriptor list5d25a8, then copies descriptor14 program pointer into template
+184, descriptor10 variable-table pointer into180, and signed count0e into17c.
+Original43b1bd allocates count*8 and copies ONLY variable descriptors into each
+particle. Unlike actor constructor445780, it does not allocate/copy vector
+payloads: type2/5 pointers still refer to the shared source template vectors.
+Do not reuse deep-copy actor variable initialization for particles: it changes
+observable aliasing. Disabled override(-1) clears instance180/184. Program
+execution and reference lifetime are still pending native implementation.
+
+New tools/check_particle_override.py executes43b0c5..43b210 with real440650,
+actual CMP actor/variable records and substituted allocator.267 actor overrides,
+2855 descriptors and171 shared vector pointers pass;162 actors have zero local
+variables (original allocator called with size0; fixture returns a valid opaque
+address). The program pointer is explicit opaque identity and is not executed.
+Source variable storage is checked unchanged; all copied descriptors and
+instance count/override/program fields match. Local report:
+artifacts/particle-override-oracle.json.
+
+Added messiah_particle_script_spec resolving initial descriptor/vector spans and
+program ordinal, preserving sharing semantics without allocating runtime state.
+The audit compares native metadata for all267 definitions. Added CMP function
+messiah_cmp_find_actor_program using descriptor lookup without requiring a model
+header. Initial reuse of messiah_cmp_find_actor failed on real script-only actor
+definitions because that API also resolves model headers; separate lookup fixes
+this without weakening existing actor model requirements. Disabled-1 returns1;
+missing/out-of-range IDs and signed count overflow fail safely, output unchanged.
+
+Native regression covers headerless scripts, exact spans/count, disabled override,
+missing ID and no signed-word truncation. All8 host ASan/UBSan tests and PS4 static
+archive pass. Next: owned script-template cache with shared mutable vector
+payloads and per-particle descriptor tables, then bind program state into the
+particle constructor/world/type29. Existing single-buffer actor variable layout
+cannot preserve this sharing by merely cloning it. No complete native particle
+script operation, executable/PKG or physical PS4 gameplay proof yet.

@@ -47,6 +47,19 @@ typedef struct {
  * No resource loading, caching, template mutation or eligibility decisions. */
 int messiah_particle_image_spec(const uint8_t *cmp,size_t size,size_t index,
     MessiahParticleImageSpec *out);
+typedef struct {
+    size_t program_ordinal;
+    MessiahCmpSpan descriptors,vectors;
+    uint16_t variable_count,vector_count;
+    int16_t actor_id;
+} MessiahParticleScriptSpec;
+/* Original override43bbe0 uses signed actor ID lookup440650. Resolve program
+ * and initial variable spans, not live instance variables. Particles copy only
+ * descriptors; vector payloads must remain shared through owned template state.
+ * 0 resolved,1 disabled(override -1),-1 missing/invalid/out-of-range. Output
+ * preserved unless0. No vector deep copy, program execution or allocation. */
+int messiah_particle_script_spec(const uint8_t *cmp,size_t size,int32_t actor_id,
+    MessiahParticleScriptSpec *out);
 /* One cache per immutable CMP lifetime. Entries key by resolved header, so
  * templates sharing that header share one decoded image. Single-threaded;
  * loader must not reenter/destroy this cache. CMP and context outlive cache. */

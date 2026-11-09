@@ -226,6 +226,12 @@ int messiah_cmp_find_header(const uint8_t *data,size_t size,uint16_t id,MessiahC
     }
     return -1;
 }
+int messiah_cmp_find_actor_program(const uint8_t *data,size_t size,int32_t id,size_t *ordinal) {
+    MessiahCmpStats stats;MessiahCmpActor found={.descriptor_offset=SIZE_MAX};
+    if (!ordinal || scan(data,size,&stats,NULL,NULL,0,NULL,0,NULL,id,&found) ||
+        found.descriptor_offset==SIZE_MAX) return -1;
+    *ordinal=found.program_ordinal;return 0;
+}
 int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmpActor *actor) {
     MessiahCmpStats stats;
     MessiahCmpActor found={.descriptor_offset=SIZE_MAX};

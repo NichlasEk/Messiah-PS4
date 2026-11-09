@@ -297,3 +297,25 @@ int messiah_particle_image_cache_get(MessiahParticleImageCache *cache,size_t ind
     cache->entries[cache->count++]=(ParticleImageEntry){resolved.header.offset,loaded};
     *spec=resolved;*image=loaded;return 0;
 }
+
+int messiah_particle_script_spec(const uint8_t *cmp,size_t size,int32_t actor_id,
+    MessiahParticleScriptSpec *out) {
+    if (!out) return -1;
+    if (actor_id==-1) return 1;
+    if (actor_id<INT16_MIN || actor_id>INT16_MAX) return -1;
+    size_t ordinal;MessiahCmpProgramInfo info;
+    if (messiah_cmp_find_actor_program(cmp,size,actor_id,&ordinal) ||
+        messiah_cmp_program_info(cmp,size,ordinal,&info) ||
+        info.owner_kind!=5 || info.variable_count>INT16_MAX) return -1;
+    MessiahParticleScriptSpec next={0};
+    next.actor_id=(int16_t)actor_id;next.program_ordinal=ordinal;
+    next.variable_count=(uint16_t)info.variable_count;
+    next.descriptors=(MessiahCmpSpan){info.variable_offset,(size_t)info.variable_count*8};
+    next.vectors.offset=next.descriptors.offset+next.descriptors.length;
+    for (size_t i=0;i<info.variable_count;++i) {
+        unsigned type=cmp[info.variable_offset+i*8+2];
+        if (type==2 || type==5) ++next.vector_count;
+    }
+    next.vectors.length=(size_t)next.vector_count*12;
+    *out=next;return 0;
+}

@@ -1553,6 +1553,18 @@ int main(int argc,char **argv) {
         uint8_t fixture[650]={0},storage[8];
         fixture[12]=1;fixture[20]=1;fixture[48]=1;
         fixture[590]=1;fixture[592]=7;fixture[600]=1;fixture[616]=1;
+        MessiahParticleScriptSpec script={0};
+        assert(!messiah_particle_script_spec(fixture,sizeof fixture,7,&script));
+        assert(script.actor_id==7 && script.variable_count==1 && script.vector_count==0);
+        assert(script.program_ordinal==0 && script.descriptors.offset==614 && script.descriptors.length==8);
+        fixture[590]=255; /* Script override needs no model header. */
+        assert(!messiah_particle_script_spec(fixture,sizeof fixture,7,&script));
+        fixture[590]=1;
+        MessiahParticleScriptSpec old=script;
+        assert(messiah_particle_script_spec(fixture,sizeof fixture,-1,&script)==1);
+        assert(messiah_particle_script_spec(fixture,sizeof fixture,65543,&script)==-1);
+        assert(messiah_particle_script_spec(fixture,sizeof fixture,8,&script)==-1);
+        assert(!memcmp(&script,&old,sizeof old));
         memset(storage,0xa5,sizeof storage);
         MessiahActorInstance instance={0};instance.state=99;
         instance.variables.data=storage;instance.variables.capacity=7;

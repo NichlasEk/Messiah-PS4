@@ -82,6 +82,9 @@ typedef struct {
  * retain raw u16 values pending complete state/action initialization.
  * Whole CMP must validate; -1 missing/invalid, output unchanged on failure. */
 int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmpActor *actor);
+/* Original440650 descriptor lookup without requiring a model/header resource.
+ * Script-only actor definitions are valid. Full scan; preserves output on error. */
+int messiah_cmp_find_actor_program(const uint8_t *data,size_t size,int32_t id,size_t *ordinal);
 typedef struct {
     size_t record_offset, members_offset;
     uint32_t member_count, class_mask;
