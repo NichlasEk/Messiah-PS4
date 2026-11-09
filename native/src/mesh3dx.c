@@ -159,3 +159,60 @@ int messiah_3dx_polygon(const Messiah3dx *v,uint32_t mesh,int quad,uint32_t poly
     *material=s16(p+(quad?52:39));
     return 0;
 }
+
+int messiah_3dx_collision_polygon(const Messiah3dx *v,uint32_t mesh,uint16_t leaf,
+                                 Messiah3dxCollisionPolygon *out) {
+    Messiah3dxCollisionPolygon polygon={0};
+    const MessiahMesh *m;
+    const uint8_t *p;
+    size_t offset,stride,normal;
+    uint32_t index=leaf;
+    if (!v || !v->data || !v->meshes || mesh>=v->mesh_count || !out) return -1;
+    m=&v->meshes[mesh];
+    if (index<m->triangles) {
+        offset=m->triangle_offset; stride=55; normal=43; polygon.corners=3;
+    } else {
+        index-=m->triangles;
+        if (index>=m->quads) return -1;
+        offset=m->quad_offset; stride=68; normal=56; polygon.corners=4;
+    }
+    if (offset>v->size || index>=(v->size-offset)/stride) return -1;
+    p=v->data+offset+(size_t)index*stride;
+    for (unsigned i=0;i<polygon.corners;++i) {
+        size_t vertex=u16(p+i*2);
+        if (vertex>=m->vertices || m->vertex_offset>v->size ||
+            vertex>=(v->size-m->vertex_offset)/12) return -1;
+        polygon.indices[i]=(uint16_t)vertex;
+        for (unsigned j=0;j<3;++j) {
+            polygon.vertices[i][j]=f32(v->data+m->vertex_offset+vertex*12+j*4);
+            if (!isfinite(polygon.vertices[i][j])) return -1;
+        }
+    }
+    for (unsigned j=0;j<3;++j) {
+        polygon.normal[j]=f32(p+normal+j*4);
+        if (!isfinite(polygon.normal[j])) return -1;
+    }
+    polygon.material=s16(p+(polygon.corners==4?52:39));
+    *out=polygon;
+    return 0;
+}
+
+int messiah_3dx_collision_tree(const Messiah3dx *v,uint32_t ordinal,
+                              const uint8_t **data,size_t *size) {
+    size_t cursor,remaining,skip;
+    if (!v || !v->data || v->size<128 || ordinal>v->mesh_count || !data || !size ||
+        v->geometry_end>v->size) return -1;
+    skip=u32(v->data+40);
+    if (skip>v->size-v->geometry_end) return -1;
+    cursor=v->geometry_end+skip; remaining=u32(v->data+44);
+    if (remaining>v->size-cursor) return -1;
+    for (uint32_t i=0;;++i) {
+        size_t count,bytes;
+        if (remaining<4) return -1;
+        count=u32(v->data+cursor);
+        if (count>(remaining-4)/24) return -1;
+        bytes=4+count*24;
+        if (i==ordinal) { *data=v->data+cursor; *size=bytes; return 0; }
+        cursor+=bytes; remaining-=bytes;
+    }
+}

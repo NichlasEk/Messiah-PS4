@@ -1,4 +1,5 @@
 #include "messiah_3dx.h"
+#include "messiah_collision.h"
 #include <assert.h>
 #include <math.h>
 #include <string.h>
@@ -17,15 +18,46 @@ static void corpus_file(const char *path) {
     MessiahTexture *textures=calloc(nt?nt:1,sizeof(*textures));Messiah3dx view;
     assert(meshes && textures);
     assert(messiah_3dx_open(&view,data,(size_t)n,meshes,nm,textures,nt)==0);
+    for(unsigned i=0;i<=nm;++i) {
+        const uint8_t *tree; size_t bytes,count,consumed;
+        assert(!messiah_3dx_collision_tree(&view,i,&tree,&bytes));
+        int result=messiah_collision_tree_load(tree,bytes,NULL,0,&count,&consumed);
+        assert((result==0 || result==-2) && consumed==bytes);
+    }
     for(unsigned i=0;i<nm;++i) {
         float local[3],uv[8];double world[3];uint16_t ids[4];int32_t material;
         for(unsigned j=0;j<meshes[i].vertices;++j)assert(messiah_3dx_vertex(&view,i,j,local,world)==0);
-        for(int q=0;q<2;++q)for(unsigned j=0;j<(q?meshes[i].quads:meshes[i].triangles);++j)
+        for(int q=0;q<2;++q)for(unsigned j=0;j<(q?meshes[i].quads:meshes[i].triangles);++j) {
             assert(messiah_3dx_polygon(&view,i,q,j,ids,uv,&material)==0);
+            Messiah3dxCollisionPolygon polygon;
+            unsigned leaf=j+(q?meshes[i].triangles:0);
+            assert(leaf<=UINT16_MAX);
+            assert(!messiah_3dx_collision_polygon(&view,i,(uint16_t)leaf,&polygon));
+            assert(polygon.corners==(q?4u:3u) && polygon.material==material);
+            assert(!memcmp(polygon.indices,ids,polygon.corners*sizeof(*ids)));
+        }
     }
     free(textures);free(meshes);free(data);
 }
 int main(int argc,char **argv) {
+    {
+        uint8_t tree_data[160]={0};
+        Messiah3dx tree_view={0};
+        const uint8_t *span=NULL; size_t bytes=0;
+        tree_view.data=tree_data; tree_view.size=sizeof tree_data;
+        tree_view.geometry_end=128; tree_view.mesh_count=1;
+        put32(tree_data+44,32); put32(tree_data+128,1);
+        assert(!messiah_3dx_collision_tree(&tree_view,0,&span,&bytes));
+        assert(span==tree_data+128 && bytes==28);
+        assert(!messiah_3dx_collision_tree(&tree_view,1,&span,&bytes));
+        assert(span==tree_data+156 && bytes==4);
+        assert(messiah_3dx_collision_tree(&tree_view,2,&span,&bytes)==-1);
+        put32(tree_data+156,UINT32_MAX);
+        assert(messiah_3dx_collision_tree(&tree_view,1,&span,&bytes)==-1);
+        assert(span==tree_data+156 && bytes==4);
+        put32(tree_data+40,UINT32_MAX);
+        assert(messiah_3dx_collision_tree(&tree_view,0,&span,&bytes)==-1);
+    }
     uint8_t data[1343]={0}, saved[1343];
     Messiah3dx v; MessiahMesh m[1]; MessiahTexture t[1];
     float local[3],uv[8]; double world[3]; uint16_t indices[4]; int32_t material;
@@ -47,6 +79,20 @@ int main(int argc,char **argv) {
     assert(messiah_3dx_polygon(&v,0,0,0,indices,uv,&material)==0);
     assert(indices[0]==0 && indices[1]==1 && indices[2]==2 && material==0);
     assert(messiah_3dx_polygon(&v,0,1,0,indices,uv,&material)==-1);
+    {
+        Messiah3dxCollisionPolygon polygon,unchanged;
+        putf(data+452+43,1);
+        assert(!messiah_3dx_collision_polygon(&v,0,0,&polygon));
+        assert(polygon.corners==3 && polygon.normal[0]==1 && polygon.indices[2]==2);
+        assert(polygon.vertices[1][0]==1 && polygon.vertices[2][1]==1);
+        unchanged=polygon;
+        assert(messiah_3dx_collision_polygon(&v,0,1,&polygon)==-1);
+        assert(!memcmp(&polygon,&unchanged,sizeof polygon));
+        putf(data+452+43,NAN);
+        assert(messiah_3dx_collision_polygon(&v,0,0,&polygon)==-1);
+        assert(!memcmp(&polygon,&unchanged,sizeof polygon));
+        memcpy(data,saved,sizeof data);
+    }
     for(size_t n=0;n<sizeof(data);++n)
         assert(messiah_3dx_open(&v,data,n,m,1,t,1)==-1);
     assert(messiah_3dx_open(&v,data,sizeof(data),m,0,t,1)==-1);

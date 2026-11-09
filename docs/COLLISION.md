@@ -80,3 +80,53 @@ records and implement the actual contact tests, normal and time-of-impact
 updates. Do not treat broad-phase candidates as contacts or populate script
 queries from guessed no-contact state. Actor/world setup and movement remain
 required before enabling these services in the script probe.
+
+## Resolved candidate geometry
+
+Original `0x429010` reads a candidate u16, compares it to geometry descriptor
++4 (triangle count), and uses triangle stride 55 when below that count. At
+`0x429290` it subtracts triangle count and uses quad stride 68 otherwise.
+Triangle indices are u16 at +0/+2/+4; quad adds +6. The triangle's stored normal
+is copied from +43/+47/+51 (`0x429072`) and its signed material reference is
++39 (`0x429284`). Quads use normal +56/+60/+64 and material +52; the full
+68-byte record is copied at `0x4292a8`. Triangle preparation sets the fourth
+index to 0xffff internally; the new API instead exposes an explicit corner
+count and zeroes its unused output corner.
+
+`messiah_3dx_collision_polygon` resolves these leaf IDs into bounded local-space
+vertices, stored normal and material reference. It preserves original normal
+values without renormalizing or reconstructing from vertices. Nonfinite normal
+or vertex data and invalid IDs fail without modifying the output. This is not
+a world-space contact: original preparation either adds translation directly
+(object flag 0x200000) or calls position/vector transform routines 0x467080 /
+0x467020. Those collision transforms still need original/native verification.
+
+`messiah_3dx_collision_tree` exposes the original tree span from a validated
+3DX view (ordinal zero for scene, mesh+1 for object), for the existing bounded
+tree loader. No public structure layout changed. It checks section and tree
+lengths; node validation remains the tree loader's job.
+
+Full real-data verification passes all 319 scenes: 13,559 scene leaves resolve
+to object indices, and 259,468 object leaves resolve to 190,341 triangles plus
+69,127 quads. Native local vertices, indices, material references and stored
+normals match an independent Python extraction for every leaf. Native ASan/
+UBSan accessor traversal also passes all 319 files. Six synthetic native tests
+pass, including truncated tree spans, invalid IDs and unchanged output on
+nonfinite-normal errors; PS4 static archive compilation passes.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/mesh3dx.c -o build/native-host/libcollision-polygons-compare.so
+python tools/check_collision_polygons.py media/extracted/app/pc/3dxprj \
+  build/native-host/libcollision-polygons-compare.so
+build/native-host/test_native_3dx media/extracted/app/pc/3dxprj/*.3dx
+```
+
+Contact test entry `0x428140` takes query state, object, polygon metadata,
+prepared vertices and normal. It computes plane-relative distances using query
++0x14/+0x18/+0x1c and +0x20/+0x24/+0x28, compares against query +0x48, then
+passes float-rounded distances to `0x427b90`. The other mode at `0x4279f0`
+uses vertex state from query +0x7c/+0x80/+0x84/+0x8c. These are next tracing
+targets, not yet implemented contact semantics. Current tests do not establish
+collision response, actor movement, script execution on a real scene or PS4
+playability.

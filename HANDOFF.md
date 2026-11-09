@@ -197,3 +197,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   yet. Next resolve leaf-to-polygon selection inside 0x428d40 and contact
   paths 0x4279f0/0x428140/0x428260. Material accumulator producer traced to
   0x42a270; details and original offsets in docs/COLLISION.md.
+- Connected 3DX view to collision trees and local polygon inputs with
+  messiah_3dx_collision_tree / messiah_3dx_collision_polygon (no struct ABI change).
+  Original leaf map: triangle IDs first, quad IDs after triangle count;
+  normals triangle+43 / quad+56, material refs triangle+39 / quad+52.
+- All real leaves validated: 13,559 scene object IDs and 259,468 polygons
+  (190,341 triangles + 69,127 quads), vertices/normals/materials match Python.
+  artifacts/collision-polygon-corpus.json; tool check_collision_polygons.py.
+  Six sanitizer tests, all 319-file native accessor runs and PS4 archive pass.
+- Next: collision-specific transforms 0x467080/0x467020 and actual contact
+  test 0x428140 -> 0x427b90, plus alternate 0x4279f0/0x428260 paths.
+  Candidate geometry is now available; intersection/response is not implemented.

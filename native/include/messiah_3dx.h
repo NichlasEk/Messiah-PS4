@@ -33,4 +33,20 @@ int messiah_3dx_vertex(const Messiah3dx *view, uint32_t mesh, uint32_t vertex,
                        float local[3], double world[3]);
 int messiah_3dx_polygon(const Messiah3dx *view, uint32_t mesh, int quad,
                         uint32_t polygon, uint16_t indices[4], float uv[8], int32_t *material);
+typedef struct {
+    uint32_t corners;
+    uint16_t indices[4];
+    float vertices[4][3],normal[3];
+    int32_t material;
+} Messiah3dxCollisionPolygon;
+/* Resolve an object-tree leaf: triangles first, then quads. Returns original
+ * local-space vertices and stored normal, not a reconstructed render normal.
+ * Transform/contact testing is caller work. Failure leaves output unchanged. */
+int messiah_3dx_collision_polygon(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
+                                 Messiah3dxCollisionPolygon *out);
+/* Serialized sphere-tree span. Ordinal 0=scene, mesh+1=object tree. Requires
+ * successfully opened immutable view. No original pointers are followed.
+ * Does not validate node contents; pass span to messiah_collision_tree_load. */
+int messiah_3dx_collision_tree(const Messiah3dx *view,uint32_t ordinal,
+                              const uint8_t **data,size_t *size);
 #endif
