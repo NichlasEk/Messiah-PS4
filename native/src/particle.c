@@ -462,3 +462,19 @@ int messiah_particle_script_cache_get(MessiahParticleScriptCache *cache,int32_t 
     cache->entries[cache->count++]=(ParticleScriptEntry){(int16_t)actor_id,resource};
     *out=resource;return 0;
 }
+
+int messiah_particle_template_script(uint8_t *record,size_t size,int32_t override_value,
+    const MessiahParticleScriptBinding *source) {
+    if (!record || size!=516 || override_value<INT16_MIN || override_value>INT16_MAX) return -1;
+    if (override_value==-1) {
+        put32(record+0x184,0);putword(record+0x152,65535);return 0;
+    }
+    unsigned raw=word(record+0x152);
+    int old=raw<32768?(int)raw:(int)raw-65536;
+    if (old==override_value && u32(record+0x184)) return 0;
+    if (!source) return -2;
+    if (source->count>INT16_MAX) return -1;
+    putword(record+0x152,(uint32_t)override_value);
+    put32(record+0x184,source->program);put32(record+0x180,source->variables);
+    putword(record+0x17c,source->count);return 0;
+}

@@ -5749,3 +5749,42 @@ image/script caches and the existing post-copy pipeline. Resource identity is
 now available across separate spawn requests; full type29/world activation,
 actual visibility integration, update/render and PS4 executable/PKG/physical
 verification remain incomplete.
+
+
+### Mutable particle template script-cache transitions
+
+Added messiah_particle_template_script, original43b0c5..43b136. Matching signed
+ID152 and nonzero cached program184 preserves all fields. Otherwise resolved
+source installs program184, variables180 and count17c; changed override updates
+152. Disabled-1 clears only program184 and sets152=ffff, preserving source180
+and count17c. Instance init_identity later clears its own180/184. A zero program
+causes repeated source resolution even for the same ID, as original. This
+mutable template must persist between spawn calls rather than being reloaded
+from pristine CMP on every spawn.
+
+API consumes explicit opaque source-resource tokens, never native pointers.
+Missing required binding returns-2 with no mutation so caller can resolve the
+actual script resource. Invalid/out-of-range ID or count>32767 fails atomically;
+original valid-reference path is reproduced, not its null-dereference failure.
+Cached and disabled paths ignore supplied source because original does not read
+it. No variable allocation or RNG consumption is performed by this stage.
+
+New check_particle_script_binding.py executes original stage and440650 without
+substitutions:4096 full-record comparisons including sequential requests,
+411 warm-cache hits,3008 resolutions and677 disables. Native tests verify source
+metadata persists on disable, matching cached ID ignores a changed source,
+zero-program re-resolution and invalid-input atomicity. Report:
+artifacts/particle-script-binding-oracle.json.
+
+Full constructor comparison now starts native work at template state43b0c5:
+script binding -> identity -> vector preparation -> owned numeric instance.
+Original supplied image/scene decisions remain upstream.16created cases match
+entire returned record/RNG,16visibility rejects and6scene rejects also pass.
+Report artifacts/particle-template-script-owned.json. All8 host ASan/UBSan tests
+and PS4 static archive pass.
+
+Next implement mutable image-template cache binding, then compose entry gate,
+resource/scene/visibility sequence and this verified post-allocation chain into
+native constructor/type29. Nine non-image resource branches and real scene
+visibility remain separate unimplemented work. No executable/PKG or physical
+PS4 gameplay proof yet.

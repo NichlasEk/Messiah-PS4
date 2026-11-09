@@ -959,6 +959,30 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_template_script(void) {
+    uint8_t record[516]={0},before[516];
+    MessiahParticleScriptBinding source={123,456,3};
+    memcpy(before,record,516);
+    assert(messiah_particle_template_script(record,516,7,NULL)==-2);
+    assert(!memcmp(record,before,516));
+    assert(!messiah_particle_template_script(record,516,7,&source));
+    memcpy(before,record,516);source.variables=99;source.count=4;
+    assert(!messiah_particle_template_script(record,516,7,&source));
+    assert(!memcmp(record,before,516)); /* Live program cache ignores new source. */
+    assert(!messiah_particle_template_script(record,516,-1,NULL));
+    assert(record[0x152]==255 && record[0x153]==255);
+    assert(!memcmp(record+0x184,(uint8_t[4]){0},4));
+    assert(record[0x180]==123 && record[0x17c]==3); /* Source metadata persists. */
+    assert(!messiah_particle_template_script(record,516,7,&source));
+    assert(record[0x180]==99 && record[0x17c]==4);
+    source.program=0;
+    assert(!messiah_particle_template_script(record,516,8,&source));
+    assert(messiah_particle_template_script(record,516,8,NULL)==-2);
+    memcpy(before,record,516);source.count=32768;
+    assert(messiah_particle_template_script(record,516,8,&source)==-1);
+    assert(messiah_particle_template_script(record,516,65543,&source)==-1);
+    assert(!memcmp(record,before,516));
+}
 static void test_particle_identity(void) {
     uint8_t record[516];memset(record,0xa5,516);
     MessiahParticleIdentity identity={11,22,33,44,55,-1,66,77};
@@ -1119,6 +1143,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_template_script();
     test_particle_identity();
     test_particle_entry_gate();
     test_particle_vectors();

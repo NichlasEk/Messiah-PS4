@@ -31,6 +31,17 @@ typedef struct {
  * Inputs disjoint;0 success,-1 invalid, output unchanged on failure. */
 int messiah_particle_init_identity(uint8_t *record,size_t size,
     const MessiahParticleIdentity *identity);
+typedef struct {
+    uint32_t variables,program; /* Opaque source-resource tokens. */
+    uint16_t count;
+} MessiahParticleScriptBinding;
+/* Original43b0c5..43b136 mutable TEMPLATE script binding. Matching ID with
+ * nonzero program preserves cached fields; otherwise installs resolved source.
+ * override -1 clears only152/184, preserving180/17c as original. Supply source
+ * only after actual descriptor resolution. 0 success,-2 source required,
+ * -1 invalid. Failure leaves template unchanged. No dereferences/allocation. */
+int messiah_particle_template_script(uint8_t *record,size_t size,int32_t override_value,
+    const MessiahParticleScriptBinding *source);
 /* Original43b9e8..43baa3 final numeric initialization stage on a516-byte
  * particle record. Legacy pointer slots are opaque and never dereferenced.
  * Caller passes resolved image frame count; required only for random frame
