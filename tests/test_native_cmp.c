@@ -15,6 +15,39 @@ static int events(void *context,unsigned kind,size_t offset,size_t length,uint32
 static int abort_event(void *context,unsigned kind,size_t offset,size_t length,uint32_t count) {
     (void)context;(void)kind;(void)offset;(void)length;(void)count; return 1;
 }
+static int action(void *context,size_t node,int *value) {
+    size_t *calls=context; assert(node==0); ++*calls; *value=71; return 0;
+}
+static void load(const uint8_t *data,size_t size,size_t ordinal) {
+    MessiahCmpProgram p={0};
+    int query=messiah_cmp_load_program(data,size,ordinal,&p);
+    assert(query==0 || query==-2);
+    p.command_capacity=p.command_count; p.operation_capacity=p.operation_count;
+    p.records=malloc(p.command_count*32+1);
+    p.links=malloc(p.command_count*sizeof(*p.links)+1);
+    p.commands=malloc(p.command_count*sizeof(*p.commands)+1);
+    p.operations=malloc(p.operation_count*sizeof(*p.operations)+1);
+    assert(p.records && p.links && p.commands && p.operations);
+    assert(messiah_cmp_load_program(data,size,ordinal,&p)==0);
+    for (size_t i=0;i<p.command_count;++i) {
+        assert(memcmp(p.records+i*32,data+p.commands[i].serialized.offset,32)==0);
+        assert(p.commands[i].first_operation+p.commands[i].operation_count<=p.operation_count);
+        assert(p.links[i].next==SIZE_MAX || p.links[i].next<p.command_count);
+        assert(p.links[i].field20==SIZE_MAX || p.links[i].field20<p.command_count);
+        assert(p.links[i].field24==SIZE_MAX || p.links[i].field24<p.command_count);
+    }
+    if (size==136) {
+        size_t calls=0,budget=10,returned; int value=-1;
+        assert(p.command_count==1 && p.operation_count==1);
+        assert(p.commands[0].first_operation==0 && p.operations[0].offset==104);
+        assert(messiah_program_run(p.records,32,p.links,0,0,&budget,&calls,
+                                   NULL,action,&value,&returned)==0);
+        assert(calls==1 && value==71 && returned==SIZE_MAX);
+        p.operation_capacity=0;
+        assert(messiah_cmp_load_program(data,size,ordinal,&p)==-2);
+    }
+    free(p.records); free(p.links); free(p.commands); free(p.operations);
+}
 int main(int argc,char **argv) {
     uint8_t data[137]={0}; MessiahCmpStats stats;
     assert(messiah_cmp_scan(data,72,&stats,NULL,NULL)==0);
@@ -23,6 +56,10 @@ int main(int argc,char **argv) {
     size_t seen=0;
     assert(messiah_cmp_scan(data,136,&stats,events,&seen)==0 && seen==3);
     assert(stats.commands==1 && stats.operations==1);
+    load(data,136,0);
+    MessiahCmpProgram empty={0};
+    assert(messiah_cmp_load_program(data,136,1,&empty)==-1);
+    assert(messiah_cmp_load_program(data,135,0,&empty)==-1);
     assert(messiah_cmp_scan(data,136,&stats,abort_event,NULL)==-1);
     for (size_t n=0;n<136;++n) assert(messiah_cmp_scan(data,n,&stats,NULL,NULL)==-1);
     assert(messiah_cmp_scan(data,137,&stats,NULL,NULL)==-1);
@@ -41,6 +78,7 @@ int main(int argc,char **argv) {
         assert(fread(bytes,1,(size_t)n,f)==(size_t)n); fclose(f);
         assert(messiah_cmp_scan(bytes,(size_t)n,&stats,NULL,NULL)==0);
         printf("programs=%zu commands=%zu operations=%zu\n",stats.programs,stats.commands,stats.operations);
+        for (size_t i=0;i<stats.programs;++i) load(bytes,(size_t)n,i);
         free(bytes);
     }
     return 0;

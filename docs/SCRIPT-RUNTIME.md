@@ -93,8 +93,8 @@ cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
 ```
 
 The C component passes ASan/UBSan tests and cross-compiles in the OpenOrbis
-archive. It takes already separated 32-byte records; native CMP scanning is
-now available below, but automatic program construction/execution is pending.
+archive. It takes already separated 32-byte records; native CMP scanning and
+program construction are now available below. Engine execution is pending.
 The link scan follows original behavior and
 can be quadratic in program length; apply input limits when integrating it.
 
@@ -196,9 +196,9 @@ verification, not real engine-service execution or a playable script runtime.
 Sanitized native tests cover a true OR chain, failed conditions falling through
 to a sibling block, skipped children, callback trace/result propagation, bad
 links, unsupported kinds and exhausted budget. The component also cross-builds
-in the OpenOrbis archive. Program construction from CMP events and a complete
-condition evaluator (including engine queries in the no-variable-left path)
-remain necessary.
+in the OpenOrbis archive. A complete condition evaluator (including engine
+queries in the no-variable-left path) and engine operation services remain
+necessary to execute supplied game programs faithfully.
 
 ### Native CMP input
 
@@ -220,7 +220,7 @@ pass; the scanner also builds in the OpenOrbis archive.
 
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
-  native/src/cmp.c -o build/native-host/libcmp-compare.so
+  native/src/cmp.c native/src/program.c -o build/native-host/libcmp-compare.so
 python3 tools/check_native_cmp.py build/native-host/libcmp-compare.so \
   media/extracted/app/Messiah.cmp
 build/native-host/test_native_cmp media/extracted/app/Messiah.cmp
@@ -229,6 +229,30 @@ build/native-host/test_native_cmp media/extracted/app/Messiah.cmp
 Local evidence: `artifacts/native-cmp-comparison.json`. This proves structural
 native input support, not argument relocation, actual operation services or
 successful execution of supplied original programs.
+
+### Native program construction
+
+`messiah_cmp_load_program` selects a zero-based program ordinal and constructs
+caller-owned command records, verified index links, command descriptors and
+operation spans. A zero-initialized output queries required capacities; -2
+means more storage is needed. Descriptors preserve source spans and each
+command's exact range in its operation list. Payloads remain borrowed from
+the immutable CMP; original pointers are never installed into host objects.
+Failures require discarding provisional outputs. The complete file is checked
+on every call, including capacity queries, so this first implementation favors
+validation over load speed; cache/build all descriptors in a later integration
+if profiling shows this is needed.
+
+All 642 original programs load under ASan/UBSan. The expanded native/Python
+check verifies every command byte, all operation associations, source spans
+and reconstructed links. Four native tests pass, including loading a synthetic
+CMP and running its command through `messiah_program_run` with a trace action.
+Missing ordinals, truncated input and insufficient capacities fail as expected.
+OpenOrbis archive compilation passes. The synthetic execution is an integration
+test; no original gameplay operation is implemented by its trace callback.
+
+Next implement operation services against these descriptors and resolve the
+remaining command operands, starting with deterministic scalar operations.
 
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a

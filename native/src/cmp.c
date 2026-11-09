@@ -102,3 +102,52 @@ int messiah_cmp_scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
     if (!take(&r,h[10]) || r.at!=size) return -1;
     return 0;
 }
+
+typedef struct {
+    const uint8_t *data;
+    size_t ordinal, current, pending_operations;
+    MessiahCmpProgram *output;
+    int found;
+} ProgramLoader;
+static int load_event(void *context, unsigned kind, size_t offset, size_t length, uint32_t count) {
+    ProgramLoader *loader=context;
+    MessiahCmpProgram *p=loader->output;
+    if (loader->current==loader->ordinal) {
+        if (kind==MESSIAH_CMP_OPERATION) {
+            size_t i=p->operation_count++;
+            if (i<p->operation_capacity) p->operations[i]=(MessiahCmpSpan){offset,length};
+            ++loader->pending_operations;
+        } else if (kind==MESSIAH_CMP_COMMAND) {
+            if (loader->pending_operations!=count) return -1;
+            size_t i=p->command_count++;
+            if (i<p->command_capacity) {
+                memcpy(p->records+i*32,loader->data+offset,32);
+                p->commands[i]=(MessiahCmpCommand){{offset,length},p->operation_count-count,count};
+            }
+            loader->pending_operations=0;
+        } else if (kind==MESSIAH_CMP_PROGRAM) {
+            if (p->command_count!=count || loader->pending_operations) return -1;
+            p->serialized=(MessiahCmpSpan){offset,length}; loader->found=1;
+        }
+    }
+    if (kind==MESSIAH_CMP_PROGRAM) ++loader->current;
+    return 0;
+}
+int messiah_cmp_load_program(const uint8_t *data, size_t size, size_t ordinal,
+                             MessiahCmpProgram *program) {
+    if (!program || program->command_capacity>SIZE_MAX/32 ||
+        program->command_capacity>SIZE_MAX/sizeof(MessiahCmpCommand) ||
+        program->command_capacity>SIZE_MAX/sizeof(MessiahCommandLinks) ||
+        program->operation_capacity>SIZE_MAX/sizeof(MessiahCmpSpan) ||
+        (program->command_capacity && (!program->records || !program->links || !program->commands)) ||
+        (program->operation_capacity && !program->operations)) return -1;
+    program->command_count=program->operation_count=0;
+    program->serialized=(MessiahCmpSpan){0,0};
+    ProgramLoader loader={data,ordinal,0,0,program,0};
+    MessiahCmpStats stats;
+    if (messiah_cmp_scan(data,size,&stats,load_event,&loader) || !loader.found) return -1;
+    if (program->command_count>program->command_capacity || program->operation_count>program->operation_capacity)
+        return -2;
+    return messiah_program_links(program->records,program->command_count*32,
+                                  program->links,program->command_capacity);
+}

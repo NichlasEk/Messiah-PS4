@@ -104,3 +104,11 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next assemble runtime command arrays and operation descriptors from native
   scan events; implement required condition queries/operation services before
   claiming an executable original script. Original files remain local.
+- Native program construction implemented: all 642 original programs load into
+  caller-owned records, links and operation descriptors under ASan/UBSan.
+  Expanded `artifacts/native-cmp-comparison.json` verifies every command byte,
+  operation mapping and link against Python. Four native tests and PS4 archive
+  build pass. A synthetic serialized program executes through a trace action.
+- Next: implement actual scalar operation services and remaining operand
+  evaluation using the loaded descriptors. Original gameplay scripts have not
+  been executed. CMP payloads remain borrowed and unchanged.
