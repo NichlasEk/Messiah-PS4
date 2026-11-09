@@ -111,6 +111,21 @@ static void group_boundaries(void) {
 }
 static void light_selection(void) {
     {
+        uint8_t record[103]={0};record[0]=8;putf(record+8,1);
+        MessiahLightEntry entry;MessiahLightRegistry registry={&entry,0,1,{1,2,3}};
+        float actor[3]={1,2,3},vector[3]={4,5,6},bones[24]={0},color[4]={10,20,30,1};
+        bones[21]=7;bones[22]=8;bones[23]=9;
+        assert(messiah_light_spawn(&registry,record,103,0,1,7,1,0,actor,vector,NULL,0,color,NULL,10,10)==1);
+        assert(!registry.count);
+        assert(messiah_light_spawn(&registry,record,103,0,1,7,2,0,actor,vector,bones,2,color,NULL,10,10)==-1);
+        assert(!registry.count);
+        record[102]=1;
+        assert(messiah_light_spawn(&registry,record,103,0,1,7,0,1,actor,vector,bones,2,color,NULL,10,10)==1);
+        assert(!registry.count);
+        assert(!messiah_light_spawn(&registry,record,103,0,1,7,1,0,actor,vector,bones,2,color,NULL,10,10));
+        assert(registry.count==1 && entry.runtime.light.position[0]==7 && entry.runtime.light.position[2]==9);
+    }
+    {
         uint8_t record[103]={0};record[0]=8;record[94]=2;putf(record+8,1);
         MessiahLightEntry entries[3],scratch[3];
         MessiahLightRegistry registry={entries,0,3,{1,2,3}};

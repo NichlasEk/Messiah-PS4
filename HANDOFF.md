@@ -1627,3 +1627,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   callsupdateexistinglightpos/basepos/color/basecolor/radius ratherthancreate.
   Need identify actualscriptopcode/operandsemantics andruntimeengine service
   binding; world201/gameplay/PS4PKG/hardware remain pending.
+
+- Identified scriptLight opcode30: dispatch4512b4 indexes80aedc byrawsigned
+  opbyte; entry80af54 ->45ba40. Resolves descriptorop+8 selector1(position),
+  op+10 selector2(color), op+2 selector4(direction), scalarfloatop+16 selector8
+  radius(double). Positionanddirectionmusttype2/5. Templateindex rawu32op+4,
+  selectorfloatop+12 controlsposition. NOT alloperandsarerawscalarvalues.
+- Implemented messiah_light_spawn resolved-policy helper4605df..46080f:
+  selector<0 explicitvector;==0 actor+18;>0 translation+24 of48Bbone index
+  fromactor+10->+5c array, customintegerconversion. Missingbonearray skip,
+  unsafeindexnativeerror. Allbranches gate original5bce18 !=0 ANDtemplatebyte66
+  ->skip (constants80b06c/70floats0 and80b078/80/88doubles0 verified). Sceneowner
+  passedfromactor+234 upstream; actualinsert callsverifiednativeconstructor.
+  0created,1skipped,-1invalid,-2capacity. Registryunchangedonskip/failure.
+- check_light_spawn.py4096PASS2567created1529skipped. Original4605df..45ea56
+  real4cdd50template lookup, ONLY4cdd70argumentcapturehook; compare native
+  registeredowner/template/position/color4/direction/radius. Syntheticresolved
+  operands coverallthreeplacementpaths, subunitpositiveboneindex andmissing
+  bones/globalgate. Unitbounds/skip/bonetranslation PASS;7ASan/UBSan+PS4archive.
+  Localartifacts/light-spawn-oracle.json. Opcode30notyetwiredintoruntime.
+- Next operandresolver/runtimebinding. Existingvector.c private resolve handles
+  local/global/CallSub mapping with originalselector-dependentglobalmask;
+  actor_variable_vector provides12Bpayload,type2/5. Criticalremainingquestion:
+  original4cdd70 copies16Bfromcolorptr (fourthstored+108/+118), butnativeCMP
+  variableloader owns12Bvectors. Investigate original variable allocation/
+  initialization before inventing alpha or overreadinghostbuffer; first3color
+  channelsusedbycurrentupdate/evaluation, fourthsemanticsstillunknown.
+  Fullworld201/gameplay/PS4executable/package/hardware remainunfinished.

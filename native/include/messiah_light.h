@@ -142,4 +142,15 @@ typedef struct {
  * commits remain external service effects under the grid-light API contract. */
 int messiah_light_registry_refresh(void *context,const float position[3],
     float radius,float contribution[3]);
+/* Type30 post-resolution placement/gating (4605df..46080f). selector<0 uses
+ * vector_position, ==0 actor_position, >0 bone matrix translation (12 floats
+ * per bone). Missing bone array skips creation; invalid bone index errors.
+ * Templatebyte102 suppresses creation when gate (original5bce18) is nonzero.
+ * 0 created,1 skipped,-1 invalid,-2 registry capacity/budget. Skips/errors
+ * preserve registry. Operand resolution and actor scene lookup are upstream. */
+int messiah_light_spawn(MessiahLightRegistry *registry,const uint8_t *templates,
+    size_t bytes,size_t index,uint32_t id,uint32_t owner,float selector,float gate,
+    const float actor_position[3],const float vector_position[3],
+    const float *bones,size_t bone_count,const float color[4],const float direction[3],
+    float radius,size_t budget);
 #endif

@@ -365,3 +365,23 @@ int messiah_light_registry_refresh(void *context,const float position[3],
     return messiah_light_registry_evaluate(c->registry,0,position,radius,c->matrix,
         c->projection,c->budget,c->scratch,c->capacity,c->workspace,contribution);
 }
+
+int messiah_light_spawn(MessiahLightRegistry *registry,const uint8_t *templates,
+    size_t bytes,size_t index,uint32_t id,uint32_t owner,float selector,float gate,
+    const float actor_position[3],const float vector_position[3],
+    const float *bones,size_t bone_count,const float color[4],const float direction[3],
+    float radius,size_t budget) {
+    if (!templates || bytes%103 || index>=bytes/103 || !isfinite(selector) || !isfinite(gate)) return -1;
+    const float *position=selector<0?vector_position:actor_position;
+    if (selector>0) {
+        if (!bones) return 1;
+        /* Same custom x86 conversion used by the original bone selector. */
+        double value=selector;uint64_t bits;__builtin_memcpy(&bits,&value,8);
+        unsigned exponent=(unsigned)((bits>>52)&2047);uint32_t cell=0;
+        if (exponent>1022) cell=((uint32_t)(bits>>21)|UINT32_C(0x80000000))>>((1054-exponent)&31);
+        if (cell>INT32_MAX || cell>=bone_count || bone_count>SIZE_MAX/(12*sizeof(float))) return -1;
+        position=bones+(size_t)cell*12+9;
+    }
+    if (gate!=0 && templates[index*103+102]) return 1;
+    return messiah_light_insert(registry,templates,bytes,index,id,owner,position,color,direction,radius,budget);
+}
