@@ -111,6 +111,10 @@ typedef struct {
  * time/previous=min(starts), end=max(ends), active1. Atomic finite inputs. */
 int messiah_camera_timeline_begin(const float position_bounds[2],const float target_bounds[2],
     const MessiahCameraMotion *main_camera,MessiahCameraTimeline *timeline);
+/* Original450bd0: selector1 changes flags using mode8/24/26/23;
+ * selector2 sets step from signed mode * original float .001. Other cases no-op. */
+int messiah_camera_timeline_control(MessiahCameraTimeline *timeline,
+    int32_t selector,int32_t mode,uint32_t value);
 typedef struct {
     const MessiahCameraKey *position_keys,*target_keys;size_t position_count,target_count;
     MessiahCameraMotion fixed;
@@ -170,4 +174,6 @@ int messiah_camera_obstacle_clearance(const float desired[3],const float referen
     const float offset[3],const float current_target[3],float clearance,uint8_t skip_zero,
     MessiahCameraObstacleSweep sweep,MessiahCameraRay ray,void *context,
     float corrected[3],float adjusted_target[3],uint32_t *flags);
+
+
 #endif

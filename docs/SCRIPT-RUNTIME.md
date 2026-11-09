@@ -4389,3 +4389,32 @@ transition. Inspection of45d850..45d97a shows a failed name search still reaches
 activation if model exists, retaining op+4; do not invent an early return without
 checking the command producer. Negative7fddb8 source, frame lifecycle,
 particle29 and rendering remain unfinished. Original assets remain local.
+
+
+### Camera timeline flags and signed playback step
+
+Implemented complete450bd0 as messiah_camera_timeline_control, plus world-owned
+wrapper requiring a known timeline. Selector1: mode8 assigns flags,24 ORs,26
+clears selected bits,23 ANDs; unknown modes no-op. Selector2 uses signed mode
+(not value) times exact original float constant0x1.0624dep-10, stored as float
+step. Negative/zero step is allowed. Other selectors no-op. No unrelated timeline
+fields changed and no active-state gate. World wrapper needs known state rather
+than inventing initial globals; primitive itself has no such gate.
+
+check_camera_control.py executes the COMPLETE original450bd0 with no hooks:
+4096 cases match all48 timeline bytes, including arbitrary prior bytes, all flag
+operations, signed speed extremes and unknown selectors/modes. Host world test
+now changes flags and sets2000 -> step2, then runs boundary and expiry/restore
+with time10 ->12 ->14. All8 ASan/UBSan tests pass; PS4 static archive builds.
+
+VM caller45499a: selector is signed op+8, mode comes from44d990 scalar(selector2,
+signed op+10, flags byte1) then original double-to-integer conversion; value is
+signed op+2. VM dispatch not connected yet. Activation mode transition449c70
+calls493a90: importantly, positive current mode decrements once; it does NOT
+unconditionally set mode=-1. Mode0 also resets camera fields94/98/9c and copies
+717c6c->1b0,717c68->1c4 before decrement. Player/hold/special/audio gates still
+need faithful integration. Do not replace this with a guessed mode assignment.
+
+Next remains scene-owned sequences/name selection, activation and VM dispatch,
+then remaining camera source/frame/particle/render work. No playable PS4
+executable/PKG or physical-console proof. Original files remain local.

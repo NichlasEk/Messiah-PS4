@@ -181,6 +181,11 @@ int messiah_world_camera_timeline_begin(MessiahWorldActors *w,
     if (messiah_camera_timeline_begin(position_bounds,target_bounds,main_camera,&timeline)) return -1;
     w->camera.timeline=timeline;w->camera.timeline_known=1;return 0;
 }
+int messiah_world_camera_timeline_control(MessiahWorldActors *w,
+    int32_t selector,int32_t mode,uint32_t value) {
+    if (!w || !w->camera_valid || !w->camera.timeline_known) return -1;
+    return messiah_camera_timeline_control(&w->camera.timeline,selector,mode,value);
+}
 int messiah_world_camera_pair(MessiahWorldActors *w,uint8_t type,float distance,float angle) {
     if (!w || !w->camera_valid) return -1;
     return messiah_camera_pair(&w->camera.update.properties,&w->camera.script_controls,type,distance,angle);

@@ -452,3 +452,17 @@ int messiah_camera_timeline_begin(const float position_bounds[2],const float tar
     MessiahCameraTimeline next={.time=start,.previous_time=start,.end=end,.step=1,.flags=0,.active=1,.saved=*main_camera};
     *timeline=next;return 0;
 }
+
+int messiah_camera_timeline_control(MessiahCameraTimeline *timeline,
+    int32_t selector,int32_t mode,uint32_t value) {
+    if (!timeline) return -1;
+    if (selector==1) switch (mode) {
+        case 8: timeline->flags=value;break;
+        case 0x24: timeline->flags|=value;break;
+        case 0x26: timeline->flags&=~value;break;
+        case 0x23: timeline->flags&=value;break;
+        default: break;
+    }
+    else if (selector==2) timeline->step=(float)((long double)mode*0x1.0624dep-10L);
+    return 0;
+}

@@ -102,6 +102,9 @@ int messiah_world_camera_restore(MessiahWorldActors *world,const MessiahWorldCam
  * Track registry/name lookup and449c70 mode transition remain caller work. */
 int messiah_world_camera_timeline_begin(MessiahWorldActors *world,
     const float position_bounds[2],const float target_bounds[2],const MessiahCameraMotion *main_camera);
+/* Requires known timeline; preserves all state except selected flags/step. */
+int messiah_world_camera_timeline_control(MessiahWorldActors *world,
+    int32_t selector,int32_t mode,uint32_t value);
 int messiah_world_camera_pair(MessiahWorldActors *world,uint8_t type,float distance,float angle);
 int messiah_world_camera_clearance_set(MessiahWorldActors *world,float value);
 int messiah_world_camera_source(MessiahWorldActors *world,uint64_t actor,
