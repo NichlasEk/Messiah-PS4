@@ -278,6 +278,21 @@ static void model_instance_lifecycle(void) {
     messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
     messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
 }
+static void topology_row_boundaries(void) {
+    uint8_t flags[6]={2,2,3,2,2,2};uint32_t out=99;
+    assert(!messiah_topology_next_row(0,0x48000,0x60000,0,flags,6,&out));
+    assert(out==0x20000 && flags[1]==0 && flags[2]==3 && flags[3]==2);
+    assert(!messiah_topology_next_row(0,0x48000,0x60000,0x100,NULL,0,&out));
+    assert(out==0x48000);
+    flags[1]=2;uint8_t saved[6];memcpy(saved,flags,6);out=99;
+    assert(messiah_topology_next_row(0,0x48000,0x60000,0,flags,3,&out)==-1);
+    assert(out==99 && !memcmp(saved,flags,6));
+    assert(messiah_topology_next_row(INT32_MAX,1,0,0,flags,6,&out)==-1);
+    assert(messiah_topology_next_row(0,0,0,0,flags,6,&out)==-1);
+    assert(out==99 && !memcmp(saved,flags,6));
+    assert(!messiah_topology_next_row(0,0x48000,0x18000,0,flags,6,&out));
+    assert(out==0x48000 && !memcmp(saved,flags,6));
+}
 static void topology_boundaries(void) {
     MessiahTriangle triangles[6],saved[6];
     assert(!messiah_topology_rows(3,triangles,6));
@@ -927,6 +942,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    topology_row_boundaries();
     topology_boundaries();
     skin_boundaries();
     pose_math_boundaries();

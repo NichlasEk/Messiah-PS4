@@ -2161,3 +2161,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Global5d319c skin calls46ffb1/470764/470841/47092f withinthisproducer.
   Next reconstruct unequal-row selection/resampling, thenrenderBob. NoPS4
   executable/PKG/gameplay proof; goalremainsactive.
+
+- Corrected next-step hypothesis: packed mesh producer46bf50 compares byteU
+  (+6) in two10Brecord streams at46c19a; testsrecordflag+8 bits0x60 and0x100,
+  advances streams andemits12Btrianglerecords. Unequalrows areNOTnecessarily
+  resampled/interpolated toequalcounts. Needtracecomplete46bf50 beforeassuming
+  topology. Previous46a940 equal-row callbackpath alone cannotrenderallBob.
+- Added messiah_topology_next_row, complete46bed0 positive16.16 cursor path.
+  next=current+instance.step(+58). Unlessinstanceflags0x100, scanrows strictly
+  between current integerrow andnext integerrow, stoppingbefore end integerrow.
+  Firstgroupflagbit0 forcesnext=row<<16; skippedgroups clearbit1. End limits
+  scanning, NOT returnedcursor. Rejectoverflow/zero step/missingflagspan before
+  writes, outputsdisjoint. Originalallows pathologicalsignedvalues; APIrejects.
+- tools/check_topology_rows.py COMPLETE46bed0 nohooks:4096casesPASS returncursor
+  andall64groupflags. Randomfractionalcurrent/step/end,instancebits andgroup
+  flags. Localartifacts/topology-row-oracle.json. Nativeboundarytests pinnedrow,
+  bypass,NULLunusedflags,shortarrayatomicity,overflow,zerostep,end-not-clamp PASS.
+  SevenASan/UBSantests+PS4staticarchivePASS.
+- 46fe71 producerloop selects group=(cursor>>16), sets groupflagbit1, reads
+  16.16recordcount. Row stepping calls46bed0 at470dc2; handles finalrow
+  explicitly46fe83..46fec8. Per-record cursor step isinstance+54 exceptexplicit
+  trianglepartsforce65536; ifcount/step<3 usecount/3+1. Dynamicselection marks
+  recordbit0x100 for emittedpoints. 470c6f invokes46bf50(material,currentrecords,
+  previousrecords,current_count16.16,previous_count,previous_emittedcount).
+  Next decode46bf50 streammerge andrecordmarking, realBob rendering stillpending.
+  NoPS4executable/PKG/gameplayproof; goalremainsactive.

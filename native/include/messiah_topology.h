@@ -14,4 +14,11 @@ int messiah_topology_rows(size_t count,MessiahTriangle *out,size_t capacity);
  * No material, culling, LOD selection, row resampling or shared seams here. */
 int messiah_topology_indexed(const void *bytes,size_t byte_size,size_t triangles,
     size_t vertex_count,MessiahTriangle *out,size_t capacity);
+/* Original46bed0: advance signed-positive16.16 group cursor, stopping at an
+ * intermediate row marked bit0 unless instanceflags0x100 bypasses scanning.
+ * Skipped row flags lose bit1. End bounds scanning, not returned cursor.
+ * Reject arithmetic overflow/zero step/short flag array before mutation.
+ * out must not overlap row_flags. Return0/-1, failure leaves both unchanged. */
+int messiah_topology_next_row(uint32_t current,uint32_t step,uint32_t end,
+    uint32_t instance_flags,uint8_t *row_flags,size_t count,uint32_t *out);
 #endif

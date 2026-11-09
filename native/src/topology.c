@@ -21,3 +21,20 @@ int messiah_topology_indexed(const void *bytes,size_t size,size_t count,
         out[i].index[j]=index16(p+i*6+j*2);
     return 0;
 }
+
+int messiah_topology_next_row(uint32_t current,uint32_t step,uint32_t end,
+    uint32_t instance_flags,uint8_t *row_flags,size_t count,uint32_t *out) {
+    if (!out || !step || current>INT32_MAX || end>INT32_MAX || step>INT32_MAX-current ||
+        (count && !row_flags)) return -1;
+    uint32_t next=current+step;
+    if (!(instance_flags&0x100)) {
+        uint32_t first=(current>>16)+1,last=next>>16,limit=end>>16;
+        uint32_t stop=last<limit?last:limit;
+        if (first<stop && stop>count) return -1;
+        for (uint32_t row=first;row<stop;++row) {
+            if (row_flags[row]&1) {next=row<<16;break;}
+            row_flags[row]&=(uint8_t)~2u;
+        }
+    }
+    *out=next;return 0;
+}
