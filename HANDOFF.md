@@ -174,3 +174,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Angle units, collision solver and actor/world initialization remain unverified.
 - Five sanitizer tests, CallSub/original-program regressions and PS4 archive
   build pass. New standalone getter bridge: `native/src/collision.c`.
+- Contact-vector normalization and signed supplemental-angle math implemented
+  in `collision_math.c`; explicit-vector wrapper sets only angle validity bits.
+  Original helper comparisons: 2,010 normalization + 4,120 angles + 2,010
+  composed updates pass. Normalized float bytes and integer angles match;
+  maximum double angle difference 4.55e-13. No full collision-solver proof.
+- Units are approximately 4096/turn, parallel +2048, opposite 0; see
+  `docs/SCRIPT-RUNTIME.md` for original actor/global vector sources and zero
+  vector behavior. Six sanitizer tests and PS4 static archive build pass.
+  Math now needs libm; PS4 executable linkage remains unverified.
+- Next trace actual contact generation/material producer and actor/world
+  initialization. Host probe intentionally still has no collision service;
+  do not attach synthetic vectors or invented no-contact zeros as gameplay.

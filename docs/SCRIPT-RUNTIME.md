@@ -511,3 +511,45 @@ startup dialogs and black frames; Wine logged EGL/DRI errors. A software-render
 capture showed the resolution dialog. Future tests must inspect each dialog
 before injecting input. These results do not establish a game-runtime crash.
 Temporary Wine/Xvfb processes were stopped; no console test was attempted.
+
+### Contact-angle math
+
+The finite-input math in `collision_math.c` follows original normalization
+`0x420090` and angle helper `0x44df80`. Normalization uses extended intermediates,
+then stores two floats. Zero vectors retain their original signed zeros. The
+angle clamps the dot product to [-1,1], computes `acos(-dot)`, negates it when
+`cross(a,b)>0`, and applies the original double/float scale constants. This is
+approximately 4096 units per turn, with a supplemental-angle convention:
+parallel vectors give +2048, opposite vectors 0, and a positive quarter-turn
+cross product gives -1024. Zero vectors give approximately +1024; the original
+helper does not special-case them. Nonfinite input is explicitly rejected.
+
+`messiah_collision_angles` accepts caller-supplied X/Z contact normal, facing
+and displacement vectors, normalizes them and atomically updates the two angle
+fields and their validity bits. Material state is preserved. In the original
+producer, normal is global collision normal X/Z; facing is actor +0x80 and
+negated +0x98; displacement is (+0x1e8 minus +0x30, +0x1f0 minus +0x38), rounded
+to float before normalization. The original stores each computed angle as a
+double before truncating to a signed integer. The new API implements the math
+on these explicit inputs; it does not find contacts, build actor transforms,
+or replace the surrounding collision-state lifecycle.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision.c native/src/collision_math.c -lm \
+  -o build/native-host/libcollision-math-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_math.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-math-compare.so
+```
+
+The bounded x86 oracle passes 2,010 normalization, 4,120 angle and 2,010 composed
+angle cases. Inputs include cardinal/zero/subnormal/large vectors and random
+finite float bit patterns. Normalized float bytes and all truncated angle
+integers match exactly; returned double lengths also match in this corpus.
+Maximum pre-truncation angle difference is 4.55e-13 (libm versus x87 FPATAN),
+so full floating-point bit equivalence is not claimed. The composed cases call
+the original helpers; they do not execute the full original collision solver.
+Six native ASan/UBSan tests and the PS4 static archive build pass. This adds a
+libm link dependency; PS4 executable linkage and console execution remain
+unverified. Next trace contact generation and material writes, then construct
+real actor/world inputs before enabling queries in the host script probe.
