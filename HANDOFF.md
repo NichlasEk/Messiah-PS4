@@ -5175,3 +5175,25 @@ All8 host ASan/UBSan tests pass; PS4 static archive builds. Original42b6d6 loads
 pc\fx\palette\Explo.pal (present as Explo.PAL), so byte samples are palette
 indices. Palette conversion/blending still needs verification, then particle
 image resources/43af10 lifecycle integration. No PS4 executable/PKG proof.
+
+### PIK RGB palette conversion
+
+Added messiah_pik_palette_rgb: exactly256 little-endian16-bit palette entries,
+indexed byte input to RGB24. Original425f60 ->426680 ->426723 uses RGB555:
+R=(word&7c00)>>7,G=(word&3e0)>>2,B=(word&1f)<<3. Bit15 ignored; maximum248,
+not replicated255. This is original RGB24 conversion, not inferred RGBA alpha,
+color-key or blending. Disjoint buffers, capacity/overflow checks before writes.
+
+New tools/check_pik_palette.py executes full425f60 without hooks, all65536
+possible words and all256 actual Explo.PAL entries:65792 exact colors. Report
+artifacts/pik-palette-oracle.json. All8 ASan/UBSan tests and PS4 static archive
+pass; full PIK frame corpus comparison rerun passes with existing hurly rejection.
+Native tests include upper bit, black/white/magenta and atomic bad-capacity cases.
+
+Actual Twink6 decode + this native palette converter produced local RGB contact
+sheet artifacts/twink6-native-rgb.png,128x16,8frames, SHA256
+b3e0a576450779fcfc70c8a41e5bdc633d0a648e0bfeffdebcdfd6234c4b5aa3.
+Visual inspection shows the eight orange starburst frames. Pixel buffers were
+explicitly zero-initialized. This is PC RGB decoding, not alpha/additive blend,
+GPU upload or particles in-world. Original atlas layout42b1b0 and cache resource
+representation, then43af10 constructor/update remain next. No PS4 executable/PKG.

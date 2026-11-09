@@ -92,5 +92,6 @@ The earlier undecoded-format note is historical. `messiah_pik_frame` now
 decodes selected PIK frames with original repeat/literal/zero behavior.
 218 real frames across41 files match the original row decoder; `hurly.pik`
 is rejected because original decoding reads beyond its20101-byte file.
-Byte output uses the shared `pc/fx/palette/Explo.PAL`; palette conversion and
-GPU upload are not yet implemented. See `docs/SCRIPT-RUNTIME.md` for evidence.
+Byte output uses the shared `pc/fx/palette/Explo.PAL`. Native RGB555-to-RGB24
+conversion now matches original425f60 for all65536 words and the actual palette.
+Alpha/blend state and GPU upload remain unimplemented. See `docs/SCRIPT-RUNTIME.md` for evidence.

@@ -45,3 +45,17 @@ int messiah_pik_frame(const uint8_t *data,size_t size,size_t frame,
     unpack(data,size,(size_t)start,next.width,next.height,pixels);
     *info=next;return 0;
 }
+int messiah_pik_palette_rgb(const uint8_t *palette,size_t palette_size,
+    const uint8_t *indices,size_t count,uint8_t *rgb,size_t capacity) {
+    if (!palette || palette_size!=512 || !indices || !rgb ||
+        count>SIZE_MAX/3 || count*3>capacity) return -1;
+    for (size_t i=0;i<count;++i) {
+        const uint8_t *p=palette+(size_t)indices[i]*2;
+        unsigned color=p[0]|(unsigned)p[1]<<8;
+        /* Original426746: five-bit channels shifted, not bit-replicated. */
+        rgb[i*3]=(uint8_t)((color&0x7c00)>>7);
+        rgb[i*3+1]=(uint8_t)((color&0x3e0)>>2);
+        rgb[i*3+2]=(uint8_t)((color&0x1f)<<3);
+    }
+    return 0;
+}

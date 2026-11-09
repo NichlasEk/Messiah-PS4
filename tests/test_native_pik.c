@@ -35,5 +35,15 @@ int main(void) {
     assert(messiah_pik_frame(data,21,0,pixels,8,&info)==-1);
     put32(data+4,4);data[16]=255;data[17]=255;
     assert(messiah_pik_frame(data,21,0,pixels,8,&info)==-1);
+    uint8_t palette[512]={0},indices[4]={0,1,2,255},rgb[12];
+    palette[2]=255;palette[3]=127;palette[4]=0;palette[5]=128;
+    palette[510]=31;palette[511]=124;
+    assert(!messiah_pik_palette_rgb(palette,512,indices,4,rgb,12));
+    assert(!memcmp(rgb,(uint8_t[]){0,0,0,248,248,248,0,0,0,248,0,248},12));
+    uint8_t saved[12];memcpy(saved,rgb,12);
+    assert(messiah_pik_palette_rgb(palette,511,indices,4,rgb,12)==-1);
+    assert(messiah_pik_palette_rgb(palette,512,indices,4,rgb,11)==-1);
+    assert(messiah_pik_palette_rgb(palette,512,indices,SIZE_MAX,rgb,12)==-1);
+    assert(!memcmp(rgb,saved,12));
     return 0;
 }

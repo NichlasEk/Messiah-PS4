@@ -11,4 +11,9 @@ typedef struct { uint32_t frames,width,height; } MessiahPikInfo;
  * Returns0 on success,-1 on invalid input. Other frames are not decoded. */
 int messiah_pik_frame(const uint8_t *data,size_t size,size_t frame,
     uint8_t *pixels,size_t capacity,MessiahPikInfo *info);
+/* Original425f60 indexed8/palette16 -> RGB24 path. Exactly256 little-endian
+ * RGB555 entries; bit15 ignored, channels0..248. No inferred alpha/color-key
+ * or blend state. Disjoint buffers, failure atomic, no allocation. */
+int messiah_pik_palette_rgb(const uint8_t *palette,size_t palette_size,
+    const uint8_t *indices,size_t count,uint8_t *rgb,size_t capacity);
 #endif
