@@ -87,3 +87,34 @@ int messiah_collision_plane_gate(const float start[3],const float end[3],
     distances[0]=a; distances[1]=b;
     return 1;
 }
+
+int messiah_collision_candidate(const float distances[2],float radius,
+    float lower,float upper,float scale,const float start[3],
+    const float direction[3],const float normal[3],MessiahCollisionCandidate *out) {
+    long double first,last,denominator,fraction,scaled;
+    MessiahCollisionCandidate candidate={0};
+    if (!distances || !start || !direction || !normal || !out ||
+        !isfinite(radius) || !isfinite(lower) || !isfinite(upper) || !isfinite(scale) ||
+        !isfinite(distances[0]) || !isfinite(distances[1])) return -1;
+    for (unsigned i=0;i<3;++i)
+        if (!isfinite(start[i]) || !isfinite(direction[i]) || !isfinite(normal[i])) return -1;
+    first=(long double)distances[0]-radius;
+    last=(long double)distances[1]-radius;
+    denominator=first-last;
+    if (denominator==0) return 0;
+    fraction=first/denominator;
+    candidate.fraction=(double)fraction;
+    if (!(upper>fraction) || candidate.fraction<lower) return 0;
+    scaled=(long double)scale*fraction;
+    for (unsigned i=0;i<3;++i) {
+        long double position=(long double)direction[i]*scaled+start[i];
+        float rounded;
+        if (fabsl(position)>FLT_MAX) return -1;
+        rounded=(float)position;
+        position=(long double)rounded-(long double)radius*normal[i];
+        if (fabsl(position)>FLT_MAX) return -1;
+        candidate.point[i]=(float)position;
+    }
+    *out=candidate;
+    return 1;
+}

@@ -52,4 +52,17 @@ int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
  * Passing this gate alone does not establish contact with a finite polygon. */
 int messiah_collision_plane_gate(const float start[3],const float end[3],
     const float vertex[3],const float normal[3],float radius,float distances[2]);
+typedef struct {
+    double fraction;
+    float point[3];
+} MessiahCollisionCandidate;
+/* Original 0x427b90 prefix, before polygon containment. Distances come from
+ * plane_gate. Bounds are lower-inclusive, upper-exclusive with original
+ * extended/double comparison staging. Scale corresponds to query +0x38;
+ * direction to +0x2c, start to +0x14. No implicit normalization/clamping.
+ * Returns 1 with candidate, 0 for rejected fraction (including parallel),
+ * -1 for invalid input/output overflow. Output unchanged unless 1. */
+int messiah_collision_candidate(const float distances[2],float radius,
+    float lower,float upper,float scale,const float start[3],
+    const float direction[3],const float normal[3],MessiahCollisionCandidate *out);
 #endif

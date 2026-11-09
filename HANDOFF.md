@@ -217,3 +217,10 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next 0x427b90 computes bounded fraction, scaled candidate point (stack+0x10
   at 0x427c72), then polygon basis/containment via 0x420040/0x420150/0x4279b0.
   Details in docs/COLLISION.md. Actor integration and PS4 executable still absent.
+- Implemented original 0x427b90 prefix to 0x427c72 as
+  messiah_collision_candidate: bounded fraction and twice-rounded contact point.
+  10,030 original/native cases pass; 4,890 candidates have exact double fraction
+  and float point bytes. Oracle stops before containment, not a full hit claim.
+  artifacts/collision-candidate-oracle.json; tools/check_collision_candidate.py.
+- Six native sanitizer tests and PS4 archive compilation pass. Next original
+  polygon basis/containment after 0x427c72; no actor/world integration yet.

@@ -176,3 +176,36 @@ stored, then radius times normal is subtracted and float stored again. At
 polygon containment path builds a basis using `0x420040` and `0x420150`, and
 uses `0x4279b0`. Success updates query +4, +0x0c and normal +0x64, plus contact
 globals. These steps and alternate edge/contact modes remain unimplemented.
+
+## Candidate fraction and contact point
+
+`messiah_collision_candidate` now implements the prefix of `0x427b90` through
+`0x427c72`. It accepts the float distances from the plane gate, radius, explicit
+lower/upper fraction limits, scale, start, direction and normal. It does not
+invent query defaults or assume a normalized direction. Radius is subtracted
+from each distance before forming the denominator, preserving original order.
+The upper limit compares against the extended fraction; the inclusive lower
+limit compares against the double-stored fraction. Position uses the extended
+fraction times scale, then each coordinate is float-stored before subtracting
+radius times normal and storing again. Returned fraction is double.
+
+Return 1 supplies a candidate, 0 rejects it (including zero denominator), and
+-1 rejects nonfinite input or unrepresentable output. Output remains unchanged
+unless accepted. A candidate remains an infinite-plane result until polygon
+containment and contact-state updates succeed.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision_math.c -lm -o build/native-host/libcollision-candidate-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_candidate.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-candidate-compare.so
+```
+
+10,030 bounded original/native comparisons pass. All 4,890 accepted candidates
+have byte-identical double fractions and float contact points. The oracle stops
+original execution at `0x427c72`, before reading polygon vertices, and checks
+ordinary returns for rejected candidates. It does not stub a successful
+containment result. Synthetic sanitizer cases additionally cover inclusive/
+exclusive limits, parallel distances, output overflow and unchanged output.
+Six native tests and PS4 static archive compilation pass. Next implement the
+basis and polygon containment following this verified prefix.
