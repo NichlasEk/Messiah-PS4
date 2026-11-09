@@ -2235,3 +2235,21 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Next actualtexturedhostmodelrenderer andanimationpreviewusingthisAPI; examine
   seamoverrides andorientation visually plusoriginalconsumertrace. Single-row
   resource unsupported; noPS4executable/PKG/gameplayproof. Goalremainsactive.
+
+- Added host-only messiah_model_viewer SDL2/OpenGL2.1 target underexisting
+  MESSIAH_BUILD_HOST_VIEWER. See docs/MODEL_VIEWER.md for exactlocalcommand.
+  Loadsownedcachemodel, exactnamedanimation, pose+mesh everytick, RGBpalette
+  textureupload, perparttexturedtriangles. Orthographicfirstposebounds, yaw180,
+  arrowsrotate,spacepause,escapequit; boundeddefault300frames; optionalBMP.
+  Diagnostic0.5row/tick withminimum16ms interval, runtimeflags0/scale1; notgame
+  timing/rootmovement. No culling/lighting/transparency/seamoverride yet.
+- Built build/viewer-host/messiah_model_viewer (normalhostbuild, NOTASan).
+  xvfb-run bounded1frame and300frames BBRNIDLE.SKE both exit0/OpenGLerrorfree.
+  300ticks loop41rowanimation, snapshots visiblydiffer; diffbbox274,60,799,660.
+  Localartifacts/bob-front-0.bmp/.png, bob-front-300.bmp/.png, bob-viewer.log.
+  Inspected front/backPNG images: recognizabletexturedBob/hair/diaper/wings,
+  changedlimbpose. Visiblebodyseams/gaps anddarkwingedges remain; DO NOTclaim
+  visualparity. Next shared-partseamoverrides andoriginaltransparencyrules,
+  thenworld/actorintegration. No lingeringmodelviewerprocess afterrun.
+- Onlyhostviewer/CMake/docs changed; priorcoreASan/PS4staticlibrary gatesremain
+  distinct fromthisPCGLrun. NoPS4executable/PKG/gameplayproof;goalremainsactive.
