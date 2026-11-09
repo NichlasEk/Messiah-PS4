@@ -32,4 +32,19 @@ typedef struct { int32_t health,strength,balance; } MessiahAIGroupStats;
  * Outputs and the supplied world remain unchanged on failure. No AI tick. */
 int messiah_ai_group_statistics(const MessiahAIWorldActor *world,size_t count,
     size_t leader,size_t budget,MessiahAIGroupStats *out);
+typedef struct {
+    MessiahAIState state;
+    size_t reset_target; /* SIZE_MAX or target whose AI+0x14 must be reset. */
+} MessiahAIUpdate;
+/* Original AIupdateAIvars over an explicit AI world snapshot. Targets are
+ * indices (SIZE_MAX absent): actor target corresponds to AI+0x1c and group
+ * target to group+8. positions supplies actor world positions. Scratch holds
+ * count world descriptors and must not alias inputs/outputs. Budget bounds
+ * each traversal stage. Returns 0, -1 invalid, -2 capacity/budget, atomically.
+ * Caller commits state and target reset together; self-target reset is already
+ * included in state before its counter increment. No target acquisition. */
+int messiah_ai_update(const MessiahAIWorldActor *world,size_t count,size_t leader,
+    int16_t health,int16_t header_health,size_t target,size_t group_target,
+    const float (*positions)[3],MessiahAIWorldActor *scratch,size_t capacity,
+    size_t budget,MessiahAIUpdate *out);
 #endif

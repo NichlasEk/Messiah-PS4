@@ -85,6 +85,22 @@ static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *valu
     return -1;
 }
 
+static int ai_update(void *context) {
+    ProgramCache *cache=context;
+    if (!cache->actor || !cache->ai.valid) return -1;
+    const uint8_t *header=cache->data+cache->actor->definition.header_offset;
+    unsigned raw=header[28]|(unsigned)header[29]<<8;
+    int16_t initial_health=(int16_t)(raw<32768?(int)raw:(int)raw-65536);
+    MessiahAIWorldActor world={&cache->ai,cache->actor->core.flags,cache->actor->core.type,SIZE_MAX,SIZE_MAX},scratch;
+    MessiahAIUpdate next;
+    int status=messiah_ai_update(&world,1,0,cache->actor->core.health,initial_health,
+        SIZE_MAX,SIZE_MAX,NULL,&scratch,1,1000,&next);
+    if (status) return status;
+    cache->ai=next.state;
+    fprintf(stderr,"AIupdateAIvars completed: explicit isolated actor world, no targets or linked actors\n");
+    return 0;
+}
+
 static int actor_flag(void *context,uint16_t mode,uint32_t mask) {
     ProgramCache *cache=context;
     return messiah_actor_flag(cache->actor,mode,mask);
@@ -279,7 +295,7 @@ int main(int argc,char **argv) {
     }
     MessiahCameraState camera={0};
     MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair,NULL,vector_operation};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair,NULL,vector_operation,ai_update};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {

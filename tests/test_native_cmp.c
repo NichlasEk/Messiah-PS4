@@ -89,6 +89,27 @@ static void test_global_variables(void) {
 }
 int main(int argc,char **argv) {
     {
+        uint8_t h[542]={0};h[8]=8;h[0x104]=1;
+        MessiahAIState ai;assert(!messiah_ai_init(h,sizeof h,0,&ai));
+        MessiahAIWorldActor world={&ai,0x100,8,SIZE_MAX,SIZE_MAX},scratch;
+        MessiahAIUpdate out,before;
+        assert(!messiah_ai_update(&world,1,0,50,100,SIZE_MAX,SIZE_MAX,NULL,&scratch,1,100,&out));
+        assert(out.state.record[0xa8]==50 && out.state.record[0xc]==1 && out.state.record[0x14]==1);
+        assert(out.state.group[0x34]==50 && out.reset_target==SIZE_MAX);
+        assert(ai.record[0xa8]==0 && scratch.ai==&ai);
+        float positions[1][3]={{1,2,3}};
+        assert(!messiah_ai_update(&world,1,0,50,100,0,0,positions,&scratch,1,100,&out));
+        assert(out.reset_target==0 && out.state.record[0x14]==1);
+        before=out;
+        assert(messiah_ai_update(&world,1,0,50,0,0,0,positions,&scratch,1,100,&out)==-1);
+        assert(!memcmp(&out,&before,sizeof out));
+        assert(messiah_ai_update(&world,1,0,50,100,2,0,positions,&scratch,1,100,&out)==-1);
+        assert(!memcmp(&out,&before,sizeof out) && scratch.ai==&ai);
+        assert(messiah_ai_update(&world,1,0,50,100,0,0,positions,&scratch,0,100,&out)==-2);
+        assert(!memcmp(&out,&before,sizeof out));
+    }
+
+    {
         MessiahAIState ai[2]={0};ai[0].valid=ai[1].valid=1;
         ai[0].record[0xa8]=100;ai[1].record[0xa8]=60;
         ai[0].record[0x98]=10;ai[1].record[0x98]=20;

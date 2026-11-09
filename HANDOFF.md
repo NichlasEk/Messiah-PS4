@@ -1005,3 +1005,23 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next compose208healthpercent,groupstats,targetposition/distance/targetAIreset,
   scalar0.95decay/counters/class-dependentreset. Nativeworldindices nowavailable;
   needactualworldregistry/links and sharedgroupownership for fullruntime.
+
+- Implemented messiah_ai_update(world,count,leader,health,headerhealth,target,
+  grouptarget,positions,scratch,capacity,budget,out{state,reset_target}). Full
+  4b9850 arithmetic+groupstats+targetstrength/reset+targetposition/direction/
+  distance+0.95decay+counters/mode/classreset. ExplicitAIworldandindices only;
+  sharedgroups/worldregistry notyet. Callercommits targetreset and state; self
+  targetresetalreadyincludedbefore+14increment. Headerhealth0rejectatomic.
+- Extendedprecisionhealth thenoriginalcustomdoubleintbits; distance roundsdelta
+  tofloat, squared=(z*z+y*y)+x*x, sqrtl andnormalizedfloatdir. Verifiedfulloriginal
+  including4200d0 nohooks. scratchrootpointerrestoredonsuccess/failure.
+- tools/check_ai_update.py2048cases1251targetresets wholeoriginal4b9850 PASS
+  normalizedrecord/groupbytes. artifacts/ai-update-oracle.json. Nativecmp tests
+  state/inputatomic/selftarget/capacity/invalidtarget/headerzero; runtimetestcall
+  208actualAIcallback+missingservicefailure. SevenASan/UBSantestsPASS.
+- ScriptCalls APPENDED ai_update(ctx). UpdatedCpositionalinitializers andctypes
+  check_callsub.py;31CallSubregressionPASS. PS4archivebuildPASS.
+- Probeai_update callbackusesexplicitisolatedoneactorworld headerhealthfromCMP,
+  no targets/links. Bob1439counter3pcseeds1/2/3S1R4.3dx0 now24operations,
+  next201AIcheckfortarget(command45op59offset4853603); artifacts/bob-ai-update.log.
+  Next targetacquisition201+worldregistry or actualtick/visibleactorpose. NoPKG.

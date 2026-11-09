@@ -72,6 +72,7 @@ typedef struct {
     int (*spawn_action)(void *context,uint32_t id);
     int (*vector_operation)(void *context,const uint8_t *op,size_t size,
                             const MessiahMutableScalarScope *active_scope);
+    int (*ai_update)(void *context);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

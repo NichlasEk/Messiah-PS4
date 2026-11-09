@@ -171,6 +171,10 @@ static int query_assignment(Runtime *r,const uint8_t *op) {
     return messiah_scalar_operation(assignment,32,r->scope);
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==208) {
+        if (!r->calls || !r->calls->ai_update) return -1;
+        return r->calls->ai_update(r->calls->context);
+    }
     if (!r->model || op[0]!=4 || op[4]!=30 || op[5] || op[6] || op[7]) return -1;
     const unsigned offsets[3]={8,10,2}; int32_t arguments[3];
     MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,

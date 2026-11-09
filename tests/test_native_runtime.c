@@ -3,6 +3,7 @@
 #include "messiah_runtime.h"
 #include "messiah_collision.h"
 #include "messiah_actor.h"
+#include "messiah_ai.h"
 #include "messiah_camera.h"
 #include "messiah_game.h"
 #include <assert.h>
@@ -17,6 +18,29 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
 }
 static const MessiahCmpProgram *lookup(void *context,uint16_t id) {
     return id==8?context:NULL;
+}
+static int update_ai(void *context) {
+    MessiahAIState *ai=context;
+    MessiahAIWorldActor world={ai,0x100,8,SIZE_MAX,SIZE_MAX},scratch;
+    MessiahAIUpdate next;
+    int status=messiah_ai_update(&world,1,0,75,100,SIZE_MAX,SIZE_MAX,NULL,&scratch,1,100,&next);
+    if (!status) *ai=next.state;
+    return status;
+}
+static void test_ai_update(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=208;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    uint8_t header[542]={0};header[8]=8;
+    MessiahAIState ai;assert(!messiah_ai_init(header,sizeof header,0,&ai));
+    MessiahScriptCalls calls={.context=&ai,.max_call_depth=1,.ai_update=update_ai};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(report.operations==1 && ai.record[0xa8]==75 && ai.record[0xc]==1);
+    calls.ai_update=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(ai.record[0xc]==1);
 }
 static void test_callsub(void) {
     uint8_t data[262]={0}; data[24]=2;
@@ -35,7 +59,7 @@ static void test_callsub(void) {
     assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
     uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
     MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
-    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
     float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
     assert(scope.parameters==prior && scope.parameter_count==1);
@@ -58,7 +82,7 @@ static void test_print(void) {
     assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
     unsigned count=0;
-    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL};
+    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL};
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(count==1 && report.operations==1);
     calls.print=NULL;budget=100;
@@ -318,6 +342,7 @@ static void test_vectors(void) {
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
 int main(void) {
+    test_ai_update();
     test_vectors();
     test_spawn_action();
     test_camera_pairs();
@@ -371,7 +396,7 @@ int main(void) {
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.failure==2 && report.fault_operation==0);
     MessiahCollisionState collision={45,-90,UINT32_C(0x80000001),7};
-    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL};
+    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL};
     int32_t answer=123;
     assert(messiah_collision_query(&collision,44,-1,&answer)==0 && answer==-90);
     assert(messiah_collision_query(&collision,26,-1,&answer)==0 && answer==INT32_MIN+1);

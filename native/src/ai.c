@@ -1,5 +1,7 @@
 #include "messiah_ai.h"
 #include <string.h>
+#include <math.h>
+#include <float.h>
 static void put32(uint8_t *p,uint32_t n) {
     for (unsigned i=0;i<4;++i) p[i]=(uint8_t)(n>>(8*i));
 }
@@ -96,4 +98,89 @@ int messiah_ai_group_statistics(const MessiahAIWorldActor *world,size_t count,
     next.balance=10000;
     if (enemies && divide(allies*100,enemies,&next.balance)) return -1;
     *out=next;return 0;
+}
+
+static float get_float(const uint8_t *p) {
+    uint32_t bits=get32(p);float v;memcpy(&v,&bits,4);return v;
+}
+static void put_float(uint8_t *p,float v) {
+    uint32_t bits;memcpy(&bits,&v,4);put32(p,bits);
+}
+/* Original x87 result is stored as double before its custom integer conversion. */
+static uint32_t integer_bits(double value) {
+    uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t hi=(uint32_t)(bits>>32),lo=(uint32_t)bits,result=0;
+    unsigned exponent=(hi>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((hi<<11)|(lo>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (hi&UINT32_C(0x80000000)) result=0-result;
+    }
+    return result;
+}
+static int ai_update_impl(const MessiahAIWorldActor *world,size_t count,size_t leader,
+    int16_t health,int16_t header_health,size_t target,size_t group_target,
+    const float (*positions)[3],MessiahAIWorldActor *scratch,size_t capacity,
+    size_t budget,MessiahAIUpdate *out) {
+    if (!world || !out || leader>=count || !world[leader].ai ||
+        !world[leader].ai->valid || !header_health || !scratch || count>SIZE_MAX/sizeof(*world)) return -1;
+    if (capacity<count || !budget) return -2;
+    MessiahAIUpdate next={.state=*world[leader].ai,.reset_target=SIZE_MAX};
+    uint8_t *r=next.state.record,*g=next.state.group;
+    put32(r+0xa8,integer_bits((double)((100.0L/header_health)*health)));
+    memcpy(scratch,world,count*sizeof(*world));scratch[leader].ai=&next.state;
+    if (r[0x178]) {
+        MessiahAIGroupStats stats;
+        int status=messiah_ai_group_statistics(scratch,count,leader,budget,&stats);
+        if (status) return status;
+        put32(g+0x34,(uint32_t)stats.health);put32(g+0x2c,(uint32_t)stats.strength);
+        put32(g+0x30,(uint32_t)stats.balance);
+        if (target!=SIZE_MAX) {
+            int32_t power;float distance=get_float(r+0x34);size_t remaining=budget;
+            if (!isfinite(distance) || target>=count) return -1;
+            if (world[target].ai) {
+                status=strength(scratch,count,target,distance,&remaining,&power);
+                if (status) return status;
+                put32(g+0x28,(uint32_t)power);next.reset_target=target;
+                if (target==leader) put32(r+0x14,0);
+            }
+        }
+        if (group_target!=SIZE_MAX) {
+            float delta[3];long double squared,length;
+            if (group_target>=count || !positions) return -1;
+            for (unsigned k=0;k<3;++k) {
+                if (!isfinite(positions[leader][k]) || !isfinite(positions[group_target][k])) return -1;
+                long double d=(long double)positions[group_target][k]-positions[leader][k];
+                if (fabsl(d)>FLT_MAX) return -1;
+                delta[k]=(float)d;
+            }
+            squared=(long double)delta[2]*delta[2]+(long double)delta[1]*delta[1];
+            squared+=(long double)delta[0]*delta[0];
+            length=sqrtl(squared);if (length>FLT_MAX) return -1;
+            put_float(g+0x18,(float)length);
+            for (unsigned k=0;k<3;++k) {
+                put_float(g+0x1c+4*k,length?(float)((long double)delta[k]*(1.0L/length)):delta[k]);
+                put_float(g+0x0c+4*k,positions[group_target][k]);
+            }
+        }
+    }
+    float decay=get_float(r+0x6c);
+    if (!isfinite(decay)) return -1;
+    put_float(r+0x6c,(float)((long double)decay*0.949999988079071044921875L));
+    put32(r+0x0c,get32(r+0x0c)+1);put32(r+0x14,get32(r+0x14)+1);
+    put32(r+8,get32(r+4));
+    if (!(get32(r+0x160)&UINT32_C(0x80000000))) put32(r+0x164,0);
+    /* Scratch is transient; do not leave a pointer to this stack snapshot. */
+    scratch[leader]=world[leader];
+    *out=next;return 0;
+}
+
+int messiah_ai_update(const MessiahAIWorldActor *world,size_t count,size_t leader,
+    int16_t health,int16_t header_health,size_t target,size_t group_target,
+    const float (*positions)[3],MessiahAIWorldActor *scratch,size_t capacity,
+    size_t budget,MessiahAIUpdate *out) {
+    int status=ai_update_impl(world,count,leader,health,header_health,target,group_target,
+        positions,scratch,capacity,budget,out);
+    if (world && scratch && leader<count && capacity>=count && count<=SIZE_MAX/sizeof(*world))
+        scratch[leader]=world[leader];
+    return status;
 }

@@ -607,3 +607,33 @@ zero-divisor checks preserve output; native fixtures also run under sanitizers.
 Local report: artifacts/ai-group-oracle.json. This verifies these calculations,
 not the full AIupdateAIvars call or target lifecycle. The Bob probe still stops
 at call 208 pending the remaining update and runtime wiring.
+
+### AIupdateAIvars with explicit world/target inputs
+
+`messiah_ai_update` implements the original 4b9850 update over the owned AI world
+snapshot. It calculates health percentage with the original extended-precision
+arithmetic/double-to-integer conversion, computes group statistics using the new
+health, evaluates target strength, updates group target position/direction/distance,
+decays field 0x6c, increments counters, copies current mode to previous mode, and
+applies the class-dependent reset. It returns a proposed state plus the index of
+a target whose time counter must be reset; callers commit those effects together.
+Self-target reset happens before the caller's own increment, matching the original.
+
+Targets use explicit indices; scratch descriptors temporarily expose the new
+health during group traversal. The scratch leader pointer is restored on both
+success and failure. Invalid references/capacities, exhausted traversal budget,
+nonfinite geometry and zero header health fail without changing the output. The
+world array currently represents the AI world list; a full registry and shared
+group ownership still need integration. The update does not acquire targets.
+
+`tools/check_ai_update.py` executes the complete original function and its group,
+attachment and distance helpers without hooks. All 2048 randomized snapshots
+match normalized record/group bytes, including 1251 target resets. Inputs remain
+unchanged, and failure preserves output. Local result: artifacts/ai-update-oracle.json.
+Seven ASan/UBSan tests, 31 CallSub ABI regression cases and the PS4 archive pass.
+
+Script call 208 invokes the new `MessiahScriptCalls.ai_update` callback. The host
+probe supplies its explicitly isolated one-actor world and commits the returned
+AI state. Bob now completes 24 operations and stops at call 201, AIcheckfortarget,
+command 45 / operation 59. Log: artifacts/bob-ai-update.log. This is not a full
+scene population, scheduler or physical-console run.
