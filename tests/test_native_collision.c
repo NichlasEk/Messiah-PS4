@@ -77,6 +77,23 @@ int main(void) {
         assert(count==0 && movement.queries==0 && movement.position[0]==0);
     }
     {
+        MessiahCollisionMove movement={0},saved;
+        MessiahCollisionMotion motion={{7,8,9},2,{7,8,9}},original=motion;
+        MessiahCollisionDirection initial={{0,2,0},0};
+        unsigned count=0;
+        movement.sweep.end[0]=10;movement.sweep.radius=.5f;
+        saved=movement;
+        assert(!messiah_collision_move_prepared(&movement,3,fail_second_move_query,&count,&motion,&initial));
+        assert(count==0 && movement.position[0]==0 && movement.sweep.direction[1]==2);
+        assert(!memcmp(&motion,&original,sizeof motion));
+        movement=saved;initial.scale=10;
+        assert(messiah_collision_move_prepared(&movement,3,fail_second_move_query,&count,&motion,&initial)==-2);
+        assert(!memcmp(&movement,&saved,sizeof saved) && !memcmp(&motion,&original,sizeof motion));
+        count=0;initial.scale=-1;
+        assert(messiah_collision_move_prepared(&movement,3,fail_second_move_query,&count,&motion,&initial)==-1);
+        assert(count==0 && !memcmp(&movement,&saved,sizeof saved));
+    }
+    {
         MessiahCollisionSweep sweep={{0,0,0},{10,0,0},{1,0,0},.5f,10,0,.5f,9,{-1,0,0}},before=sweep;
         uint32_t flags=7;
         assert(messiah_collision_response_step(&sweep,2,&flags)==1);

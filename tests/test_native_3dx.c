@@ -241,6 +241,16 @@ int main(int argc,char **argv) {
                 assert(messiah_scene_move_motion(&scene,&config,&a,&b,&movement,&motion)==-1);
                 assert(!memcmp(&movement,&point,sizeof point) && !memcmp(&motion,&original,sizeof motion));
                 config.mode=0;config.iterations=3;
+                {
+                    MessiahCollisionDirection initial={{0,0,1},0};
+                    assert(!messiah_scene_move_prepared(&scene,&config,&a,&b,&movement,&motion,&initial));
+                    assert(movement.queries==0 && movement.position[2]==point.sweep.start[2]);
+                    assert(!memcmp(&motion,&original,sizeof motion));
+                    movement=point;initial.scale=4;
+                    assert(!messiah_scene_move_prepared(&scene,&config,&a,&b,&movement,&motion,&initial));
+                    assert(movement.contacts==1 && fabsf(movement.position[2]-.99f)<1e-6f);
+                    movement=point;motion=original;
+                }
                 assert(!messiah_scene_move_motion(&scene,&config,&a,&b,&movement,&motion));
                 assert(movement.contacts==1 && movement.queries==2);
                 assert(fabsf(movement.position[2]-.99f)<1e-6f);

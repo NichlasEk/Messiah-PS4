@@ -1035,3 +1035,31 @@ invalid mode rejection and joint rollback on budget failure. Six sanitizer tests
 viewer build and PS4 static archive pass. No actor initialization, playable
 executable/PKG or console test yet. Next optional initial direction/scale record
 and actor initialization/runtime connection.
+
+
+### Prepared direction input
+
+Core42a270 argument6 optionally supplies four floats. Original42a413..42a42e
+copies direction XYZ and scale directly; it does not normalize or reconcile
+these with the endpoint. A zero scale returns the start even when end differs.
+Native `MessiahCollisionDirection`, `messiah_collision_move_prepared` and
+`messiah_scene_move_prepared` implement that input, retaining existing wrappers
+for calls without it. Finite nonnegative scale and finite direction are required;
+errors preserve all movement/auxiliary outputs. Initial record is read-only.
+
+Two full-loop oracle runs each pass 1,000 cases/1,884 queries/59 zero-scale
+returns: prepared sphere without auxiliary, prepared point with auxiliary.
+Random directions/scales deliberately differ from endpoints. Original query
+calls are still replaced with scripted contacts, so this validates control and
+response rather than original scene traversal. Evidence:
+`artifacts/collision-move-prepared-oracle.json` and
+`artifacts/collision-move-prepared-point-oracle.json`. Existing automatic-direction
+auxiliary loop regression passes. Unit tests check zero-scale skip, failure
+rollback, negative-scale rejection and a real synthetic scene contact.
+Six sanitizer tests, viewer build and PS4 static archive pass.
+
+Next actor initialization: source root is app/char.spt (not inside
+MessiahScripts), including CharMain.hxx. Bob1 is declared in bob5.hxx and refers
+to bobHeader/BobIdle and BobGen.hxx. CMP actor28-byte descriptors and
+header542-byte records need semantic decoding and runtime construction; source
+names alone are not a verified mapping to compiled ordinals.

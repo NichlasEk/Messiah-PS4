@@ -81,6 +81,10 @@ typedef struct {
 /* Optional actor auxiliary state (the plain variant passes none).
  * Radius zero requires boundary mode zero.
  * All output states are preserved on error, including traversal failures. */
+int messiah_scene_move_prepared(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *state,MessiahCollisionMotion *motion,
+    const MessiahCollisionDirection *initial);
 int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     MessiahCollisionMove *state,MessiahCollisionMotion *motion);

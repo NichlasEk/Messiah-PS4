@@ -191,6 +191,15 @@ typedef int (*MessiahCollisionMoveQuery)(void *context,const float center[3],flo
 /* Original bounded static-world loop, no cache/dynamic object preprocessing. Input sweep start/end/radius/lower and flags; initializes
  * direction/scale and output counters. Nonnegative radius, positive iteration limit.
  * 0 success, negative callback/input error; errors preserve entire state. */
+/* Original optional four-float input, copied verbatim without normalization.
+ * Null uses end-start. Scale zero returns start without querying even when
+ * end differs. Caller may supply a direction independent of the endpoint. */
+typedef struct {
+    float direction[3],scale;
+} MessiahCollisionDirection;
+int messiah_collision_move_prepared(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context,MessiahCollisionMotion *motion,
+    const MessiahCollisionDirection *initial);
 /* Actor auxiliary variant. Scratch is reset once per nonzero movement; the
  * supplied direction/scale record is retained and updated as in the original.
  * Errors preserve both movement and auxiliary state. */

@@ -464,3 +464,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Six sanitizer tests, viewer and PS4 static archive pass. Actual actor system
   not yet wired. Next optional initial direction/scale record at core42a270arg6
   (copied directly at42a413..42a42e), then actor initialization/motion/queries.
+
+- Added MessiahCollisionDirection and move_prepared/scene_move_prepared APIs:
+  optional original4float direction/scale copied verbatim, scale0returnsstart,
+  no recomputation fromend. Existing wrappers retain prior behavior.
+- Prepared full-loop oracle:1000cases1884queries59zero-scale returns each for
+  sphere/noaux andpoint/aux. artifacts/collision-move-prepared{-point}-oracle.json.
+  Automatic-direction aux regression and6sanitizer tests pass; viewer/PS4archive
+  builds pass. Still no PS4 executable/PKG/console gameplay.
+- Next actor initialization/CMP descriptor semantics. Source app/char.spt includes
+  MessiahScripts/CharMain.hxx; Bob1 in bob5.hxx uses bobHeader,BobIdle,BobGen.hxx.
+  CMP section5 actor28-byte records, section3 header542-byte records. Need actual
+  runtime constructor and compiled mapping, not guessed source ordinal.

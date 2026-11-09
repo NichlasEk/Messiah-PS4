@@ -2,8 +2,9 @@
 #include <float.h>
 #include <math.h>
 
-int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iterations,
-    MessiahCollisionMoveQuery query,void *context,MessiahCollisionMotion *motion) {
+int messiah_collision_move_prepared(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context,MessiahCollisionMotion *motion,
+    const MessiahCollisionDirection *initial) {
     MessiahCollisionMotion next_motion;
     MessiahCollisionMove result;
     long double squared,length;
@@ -22,23 +23,35 @@ int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iteration
     result.queries=result.contacts=result.material_flags=0;
     result.face.special_object=0;
     result.association.material=result.association.object=result.association.owner=0;
-    for (unsigned i=0;i<3;++i) {
-        long double delta=(long double)result.sweep.end[i]-result.sweep.start[i];
-        if (!isfinite(delta) || fabsl(delta)>FLT_MAX) return -1;
-        result.sweep.direction[i]=(float)delta;
+    for (unsigned i=0;i<3;++i)
+        if (!isfinite(result.sweep.start[i]) || !isfinite(result.sweep.end[i])) return -1;
+    if (initial) {
+        if (!isfinite(initial->scale) || initial->scale<0) return -1;
+        result.sweep.scale=initial->scale;
+        for (unsigned i=0;i<3;++i) {
+            if (!isfinite(initial->direction[i])) return -1;
+            result.sweep.direction[i]=initial->direction[i];
+        }
+    } else {
+        for (unsigned i=0;i<3;++i) {
+            long double delta=(long double)result.sweep.end[i]-result.sweep.start[i];
+            if (!isfinite(delta) || fabsl(delta)>FLT_MAX) return -1;
+            result.sweep.direction[i]=(float)delta;
+        }
+        squared=(long double)result.sweep.direction[2]*result.sweep.direction[2]+
+            (long double)result.sweep.direction[1]*result.sweep.direction[1];
+        squared+=(long double)result.sweep.direction[0]*result.sweep.direction[0];
+        length=sqrtl(squared);
+        if (length>FLT_MAX) return -1;
+        result.sweep.scale=(float)length;
+        if (squared!=0)
+            for (unsigned i=0;i<3;++i)
+                result.sweep.direction[i]=(float)((long double)result.sweep.direction[i]*(1.0L/length));
     }
-    squared=(long double)result.sweep.direction[2]*result.sweep.direction[2]+
-        (long double)result.sweep.direction[1]*result.sweep.direction[1];
-    squared+=(long double)result.sweep.direction[0]*result.sweep.direction[0];
-    length=sqrtl(squared);
-    if (length>FLT_MAX) return -1;
-    result.sweep.scale=(float)length;
-    if (squared==0) {
+    if (result.sweep.scale==0) {
         for (unsigned i=0;i<3;++i) result.position[i]=result.sweep.start[i];
         *state=result;return 0;
     }
-    for (unsigned i=0;i<3;++i)
-        result.sweep.direction[i]=(float)((long double)result.sweep.direction[i]*(1.0L/length));
     for (unsigned left=iterations;left;--left) {
         float center[3],radius;
         uint32_t material_flags=0;
@@ -74,4 +87,9 @@ int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iteration
 int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
     MessiahCollisionMoveQuery query,void *context) {
     return messiah_collision_move_motion(state,iterations,query,context,0);
+}
+
+int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context,MessiahCollisionMotion *motion) {
+    return messiah_collision_move_prepared(state,iterations,query,context,motion,0);
 }

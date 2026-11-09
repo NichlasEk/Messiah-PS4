@@ -200,17 +200,24 @@ static int scene_move_query(void *opaque,const float center[3],float radius,
     return result;
 }
 
-int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+int messiah_scene_move_prepared(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
-    MessiahCollisionMove *state,MessiahCollisionMotion *motion) {
+    MessiahCollisionMove *state,MessiahCollisionMotion *motion,
+    const MessiahCollisionDirection *initial) {
     SceneMoveContext context={view,config,scene_workspace,object_workspace};
     if (!view || !config || !scene_workspace || !object_workspace || !state ||
         (state->sweep.radius==0 && config->mode)) return -1;
-    return messiah_collision_move_motion(state,config->iterations,scene_move_query,&context,motion);
+    return messiah_collision_move_prepared(state,config->iterations,scene_move_query,&context,motion,initial);
 }
 
 int messiah_scene_move(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     MessiahCollisionMove *state) {
     return messiah_scene_move_motion(view,config,scene_workspace,object_workspace,state,0);
+}
+
+int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *state,MessiahCollisionMotion *motion) {
+    return messiah_scene_move_prepared(view,config,scene_workspace,object_workspace,state,motion,0);
 }
