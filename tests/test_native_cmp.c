@@ -330,6 +330,36 @@ static void actor_model_spec_boundaries(void) {
         assert(messiah_world_actor_apply_type20_motion(world,first)==-1);
         assert(!memcmp(a,&before_pose,sizeof *a));
     }
+    {
+        a->actor.core.type=0;a->actor.core.gravity=-2;a->actor.core.terminal_velocity=-20;
+        a->physical_velocity[0]=10;a->physical_velocity[1]=-3;a->physical_velocity[2]=20;
+        float origin[3]={1,50,3},offset[3]={0,10,0};
+        memcpy(a->requested_position,origin,sizeof origin);
+        memcpy(a->position.positions[2],origin,sizeof origin);
+        a->actor.core.flags|=0x180000;
+        MessiahSceneMoveConfig config={0,0,0,1,1,1,1,1};
+        MessiahCollisionWorkspace sw={0},ow={0};
+        before_pose=*a;memcpy(previous_pose,a->poses,sizeof previous_pose);
+        MessiahCollisionScene invalid={NULL,77,0,1,1};
+        assert(messiah_world_actor_apply_ground_motion(world,first,offset,&invalid,1,
+            0,2,&config,&sw,&ow)==-1);
+        assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
+        a->action_record[3]=0x10;before_pose=*a;
+        assert(messiah_world_actor_apply_ground_motion(world,first,offset,NULL,0,
+            SIZE_MAX,0,&config,&sw,&ow)==-4);
+        assert(!memcmp(a,&before_pose,sizeof *a));a->action_record[3]=0;
+        before_pose=*a;
+        assert(!messiah_world_actor_apply_ground_motion(world,first,offset,NULL,0,
+            SIZE_MAX,0,&config,&sw,&ow));
+        assert(a->physical_velocity[0]==7 && a->physical_velocity[1]==-5 && a->physical_velocity[2]==14);
+        assert(a->requested_position[0]==8 && a->requested_position[1]==45 && a->requested_position[2]==17);
+        assert(!(a->actor.core.flags&0x180000));
+        assert(a->ground_ray_used && a->ground_movement.queries==1 && a->ground_ray.queries==1);
+        assert(a->ground_movement.sweep.start[1]==60 && a->ground_ray.position[1]==-940);
+        assert(a->ground_distance==990 && a->ground_plane[3]==938);
+        assert(!memcmp(a->position.positions[0],before_pose.position.positions[0],3*sizeof(float)));
+        assert(!memcmp(a->poses,previous_pose,sizeof previous_pose));
+    }
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000)==-1);

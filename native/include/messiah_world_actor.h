@@ -32,6 +32,10 @@ typedef struct {
     float physical_velocity[3]; /* Original actor+13c; survives finish_motion. */
     float requested_position[3]; /* Post-pose target; collision not yet applied. */
     MessiahCollisionMove movement; /* Last successful sphere collision stage. */
+    MessiahCollisionMove ground_movement,ground_ray;
+    int16_t ground_distance; /* Original+176. */
+    float ground_plane[4]; /* Original model-instance+7c plane. */
+    uint8_t ground_ray_used;
 } MessiahWorldActor;
 /* Fixed capacity; registry_limit bounds its allocation. Each spawn separately
  * bounds locals + private model allocation with actor_limit. No total-world
@@ -83,6 +87,20 @@ int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
  * require ground-response services and return-4. Requires prepared animation.
  * No collision/actual-position commit, global cache effects or eligibility. */
 int messiah_world_actor_apply_type20_motion(MessiahWorldActors *world,uint64_t handle);
+/* Static-world non-type20 physical stage: damp X/Z, query ground sphere,
+ * run fallback1000-unit point ray if required, then apply ground response.
+ * Caller resolves original actor+234 scene to selected index or SIZE_MAX.
+ * Requires kind0/mode1/iterations1 and positive feet radius. scene_budget
+ * applies separately to each of the at most two world queries. Actionbit10
+ * needs original shared collision snapshot and returns-4; type20 also returns-4.
+ * Commits physical velocity/target/core flags/state/distance/plane and query
+ * snapshots together. No actual-position commit, dynamic-platform correction,
+ * script association publication, scene activation or complete tick implied.
+ * Scratch may change on failure; actor/poses remain unchanged. */
+int messiah_world_actor_apply_ground_motion(MessiahWorldActors *world,uint64_t handle,
+    const float offset[3],const MessiahCollisionScene *scenes,size_t count,
+    size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace);
 /* Ordinary positive-feet-radius branch462904..462acc only. Caller selects
  * eligibility and supplies the real offset(+1ac),
  * active scene registry and requested_position (pose/motion target).

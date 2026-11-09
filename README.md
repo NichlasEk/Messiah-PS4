@@ -142,5 +142,10 @@ snapshot until full startup/script transitions are integrated.
 Ground-contact response is now available as a separate verified stage, covering
 falling/grounded velocity, fallback-ray height, ground flags and model plane.
 It matches8192 original-code cases with explicit collision results; the fallback
-query alone is stubbed in that comparison. Real world-query wiring and moving
-platform response remain outstanding.
+query alone is stubbed in that comparison. The world actor ground stage now runs
+the real sphere query and optional1000-unit point ray, damps physical X/Z velocity
+and commits the resulting target and ground snapshot atomically. Moving-platform
+response and actionbit10 shared-snapshot handling remain outstanding.
+Append `--ground-probe` to the full animation-enabled world-probe command for
+a one-step diagnostic against the selected spawn scene. This uses an explicitly
+enabled diagnostic registry; it does not perform original game scene activation.

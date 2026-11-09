@@ -103,8 +103,32 @@ done:
     free(previous);return result;
 }
 
+/* Explicit diagnostic registry, NOT original scene activation. */
+static int ground_snapshot(MessiahWorldActors *actors,uint64_t handle,Scene *scene,uint16_t owner_flags) {
+    MessiahWorldActor *a=messiah_world_actor_get(actors,handle);
+    size_t n=scene->tree_nodes?scene->tree_nodes:1;
+    MessiahCollisionWorkspace scratch[2]={{0}};int result=-1;
+    for (unsigned i=0;i<2;++i) {
+        scratch[i].nodes=calloc(n,sizeof *scratch[i].nodes);
+        scratch[i].stack=calloc(n,sizeof *scratch[i].stack);
+        scratch[i].candidates=calloc(n,sizeof *scratch[i].candidates);
+        scratch[i].node_capacity=scratch[i].stack_capacity=scratch[i].candidate_capacity=n;
+        if (!scratch[i].nodes || !scratch[i].stack || !scratch[i].candidates) goto done;
+    }
+    MessiahCollisionScene entry={&scene->model,a->scene,owner_flags,1,1};
+    MessiahSceneMoveConfig config={0,0,0,1,1,n,n,n};
+    float offset[3]={0,a->actor.core.feet_offset,0};
+    result=messiah_world_actor_apply_ground_motion(actors,handle,offset,&entry,1,0,2,
+        &config,&scratch[0],&scratch[1]);
+    printf("diagnostic_ground actor=%" PRIu64 " status=%d type=%u action_flags=%u sphere_contacts=%u ray_used=%u ray_contacts=%u distance=%d target_y=%.9g velocity_y=%.9g; selected scene enabled only in diagnostic registry, no game activation\n",
+        handle,result,a->actor.core.type,a->action_record[3],a->ground_movement.contacts,
+        a->ground_ray_used,a->ground_ray.contacts,a->ground_distance,a->requested_position[1],a->physical_velocity[1]);
+done:
+    for (unsigned i=0;i<2;++i) {free(scratch[i].nodes);free(scratch[i].stack);free(scratch[i].candidates);}
+    return result;
+}
 int main(int argc,char **argv) {
-    if (argc!=3 && argc!=7 && argc!=12) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2]]\n",argv[0]);return 2;}
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13) || (argc==13 && strcmp(argv[12],"--ground-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe]]]\n",argv[0]);return 2;}
     int32_t actor_id=0;
     if (argc>=7) {
         char *end;long id=strtol(argv[4],&end,10);
@@ -116,7 +140,7 @@ int main(int argc,char **argv) {
     uint8_t *animation_index=NULL,*animation_data=NULL;size_t index_size=0,animation_size=0,action_count=0;
     MessiahAnimationArchive archive={0};MessiahAnimationRandom random={{0,0,0}};
     MessiahCmpAction *actions=NULL;
-    if (argc==12) for (unsigned i=0;i<3;++i) {
+    if (argc>=12) for (unsigned i=0;i<3;++i) {
         char *end;unsigned long n=strtoul(argv[9+i],&end,10);
         if (!*argv[9+i] || *end || n>UINT32_MAX) return 2;
         random.words[i]=(uint32_t)n;
@@ -145,7 +169,7 @@ int main(int argc,char **argv) {
         if (messiah_model_create_cached(dcr,dcr_size,cache,cache_size,spec.resource_scale,8,0x40,spec.material_flags,1000000,&actor_model) ||
             messiah_world_actors_create(view.count?view.count:1,16*1024*1024,&actors)) goto done;
     }
-    if (argc==12) {
+    if (argc>=12) {
         animation_index=read_blob(argv[7],&index_size);animation_data=read_blob(argv[8],&animation_size);
         if (!animation_index || !animation_data || messiah_animation_archive_open(&archive,
             animation_index,index_size,animation_data,animation_size)) goto done;
@@ -181,7 +205,7 @@ int main(int argc,char **argv) {
                     if (messiah_world_actor_spawn(actors,cmp,cmp_size,actor_id,actor_model,0,
                         (uint32_t)i+1,(uint32_t)spawns-1,point,4*1024*1024,&handle)) goto done;
                     MessiahWorldActor *a=messiah_world_actor_get(actors,handle);
-                    if (argc==12) {
+                    if (argc>=12) {
                         const MessiahCmpAction *action=NULL;
                         for (size_t k=0;k<action_count;++k) if (actions[k].id==a->actor.current_action) {action=actions+k;break;}
                         if (!action || messiah_world_actor_prepare_animation(actors,handle,cmp,cmp_size,action,
@@ -191,6 +215,7 @@ int main(int argc,char **argv) {
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
                         if (pose_snapshot(actors,handle)) goto done;
+                        if (argc==13 && ground_snapshot(actors,handle,s,state->entry.owner_flags)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

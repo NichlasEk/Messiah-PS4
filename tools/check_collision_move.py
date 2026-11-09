@@ -16,7 +16,10 @@ class Move(c.Structure):
 Callback=c.CFUNCTYPE(c.c_int,c.c_void_p,c.POINTER(c.c_float),c.c_float,c.POINTER(Sweep),c.POINTER(Face),c.POINTER(Association),c.POINTER(c.c_uint32))
 
 
-def compare(executable,library,auxiliary=False,point=False,prepared=False):
+def compare(executable,library,auxiliary=False,point=False,prepared=False,ray_wrapper=False):
+    if ray_wrapper:
+        if auxiliary or prepared:raise ValueError("Ray wrapper test requires plain motion")
+        point=True
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP
@@ -73,7 +76,9 @@ def compare(executable,library,auxiliary=False,point=False,prepared=False):
         uc.mem_write(base+832,bytes(initial))
         radius_bits=struct.unpack('<I',struct.pack('<f',state.sweep.radius))[0]
         uc.mem_write(stack,struct.pack('<14I',stop,base+256,owner,base+512,base+528,radius_bits,base+832 if prepared else 0,limit,base+800 if auxiliary else 0,0 if point else 1,base+768,0,0,0))
-        uc.reg_write(UC_X86_REG_ESP,stack);uc.emu_start(0x42a270,stop,timeout=1_000_000,count=50000)
+        if ray_wrapper:
+            uc.mem_write(stack,struct.pack('<12I',stop,base+256,owner,base+512,base+528,0,limit,0,base+768,0,0,0))
+        uc.reg_write(UC_X86_REG_ESP,stack);uc.emu_start(0x42b0d0 if ray_wrapper else 0x42a270,stop,timeout=1_000_000,count=50000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop:raise ValueError('Original exceeded bound')
         status=fn(c.byref(state),limit,callback,None,*([c.byref(motion) if auxiliary else None] if auxiliary or prepared else []),*([c.cast(initial,c.c_void_p)] if prepared else []))
         if auxiliary and bytes(motion)[:16]!=bytes(uc.mem_read(base+800,16)):
@@ -85,10 +90,11 @@ def compare(executable,library,auxiliary=False,point=False,prepared=False):
         if state.queries!=len(original_queries) or state.contacts!=struct.unpack('<I',uc.mem_read(0x5b19a0,4))[0]:raise ValueError('Counter mismatch')
         total_queries+=state.queries;zero+=state.queries==0
     return dict(result='PASS',cases=1000,queries=total_queries,zero_motion_cases=zero,
-        auxiliary=auxiliary,point=point,prepared=prepared,scope='Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache or dynamic preprocessing; optional auxiliary record compared. Not end-to-end original scene collision.')
+        auxiliary=auxiliary,point=point,prepared=prepared,ray_wrapper=ray_wrapper,scope=('Original42b0d0 wrapper plus ' if ray_wrapper else '')+'Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache or dynamic preprocessing; optional auxiliary record compared. Not end-to-end original scene collision.')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)
     p.add_argument('--auxiliary',action='store_true');p.add_argument('--point',action='store_true');p.add_argument('--prepared',action='store_true')
-    a=p.parse_args();print(json.dumps(compare(a.executable,a.library,a.auxiliary,a.point,a.prepared),indent=2))
+    p.add_argument('--ray-wrapper',action='store_true')
+    a=p.parse_args();print(json.dumps(compare(a.executable,a.library,a.auxiliary,a.point,a.prepared,a.ray_wrapper),indent=2))

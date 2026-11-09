@@ -2802,3 +2802,35 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   sphere ground query and fallback ray through scene/world services, preserving
   initial X/Z damping and global/association snapshots. Dynamic platform path
  448e36..448f90 still pending. No PS4 executable/PKG or gameplay proof.
+
+- Added messiah_world_actor_apply_ground_motion: non-type20 physical stage now
+  calls real world_move for the ground sphere and, only when response needs it,
+  a point ray from identical start to startY-1000. Uses explicit runtime offset,
+  previousposition[2], positive feet radius, selected scene index orSIZE_MAX.
+  kind0/mode1/iterations1 required; ray uses mode0. scene_budget is per query.
+  X/Z physical velocity damped with original float0.7; initial core180000 cleared.
+  Atomically commits requested_position, physical_velocity, flags/state,
+  ground_distance176, ground_plane and primary/fallback query snapshots.
+  Actual position/poses stay unchanged until subsequent collision/update stages.
+  Primary material/association snapshot retained separately from fallback ray.
+- Type20 and actionbyte3 bit10 return-4; bit10 needs original shared collision
+  globals (normal/material/association can be retained from prior query), so do
+  not invent an actor-local replacement. Dynamic-platform correction and script
+  association publication are not performed. This remains serialized geometry.
+- Traced42b0d0 fully: wrapper clears global5b6834, calls42a270 radius0/mode0 with
+  forwarded arguments and returns position. Existing point loop is suitable for
+  static fallback. check_collision_move.py --ray-wrapper now executes full
+  original wrapper + loop, stubbing scene contact queries identically as before:
+  1000cases/1950queries/50zero-motion PASS. No full original scene traversal claim.
+- Native integration regression covers empty-world sphere+fallback, X/Z damping,
+  Ygravity, distance/plane, actual-position and pose preservation, invalid scene
+  rollback and actionbit10 missing-service rollback. All7host sanitizer tests
+  PASS; OpenOrbis static library build PASS.
+- world_probe accepts optional --ground-probe AFTER the three animation seeds.
+  Builds separate diagnostic registry with selected spawn scene enabled/loaded;
+  does NOT mutate SCN/game activation. Current120pose check remains unchanged.
+  City1Bob1439 action534: type8/actionflags66, ground sphere misses, fallback
+  ray hits, distance224, velocityY-2, targetY225.08728->223.08728. Real assets,
+  one native ground stage only, no movement commit/scheduler or visible gameplay.
+  Next dynamic-platform response, association publication, shared-global bit10
+  semantics and full actor tick ordering. No PS4 executable/PKG/hardware proof.

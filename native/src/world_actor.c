@@ -48,6 +48,56 @@ int messiah_world_actor_apply_type20_motion(MessiahWorldActors *w,uint64_t handl
     memcpy(a->requested_position,next.position,sizeof next.position);
     a->actor.core.flags=next.flags;return 0;
 }
+int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handle,
+    const float offset[3],const MessiahCollisionScene *scenes,size_t count,
+    size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->animation_ready || !a->actor.core.feet_radius || !config ||
+        config->kind!=0 || config->mode!=1 || config->iterations!=1) return -1;
+    if ((a->actor.core.type&0x20) || (a->action_record[3]&0x10)) return -4;
+    MessiahCollisionGroundSweep sweep;
+    if (messiah_collision_ground_sweep(a->position.positions[2],offset,
+        a->actor.core.feet_radius,&sweep)) return -1;
+    MessiahCollisionMove ground={0},ray={0};
+    memcpy(ground.sweep.start,sweep.start,sizeof sweep.start);
+    memcpy(ground.sweep.end,sweep.end,sizeof sweep.end);
+    ground.sweep.radius=sweep.radius;
+    int status=messiah_world_move(scenes,count,selected,scene_budget,config,
+        scene_workspace,object_workspace,&ground);
+    if (status) return status;
+    MessiahActorGroundContact contact={ground.sweep.upper,ground.sweep.normal[1],
+        {ground.position[0],ground.position[1],ground.position[2]},ground.flags};
+    MessiahActorGroundMotion next={0};
+    next.flags=a->actor.core.flags&~UINT32_C(0x180000);next.state=a->actor.state;
+    memcpy(next.velocity,a->physical_velocity,sizeof next.velocity);
+    memcpy(next.position,a->requested_position,sizeof next.position);
+    next.velocity[0]=(float)((long double)next.velocity[0]*0.699999988079071044921875L);
+    next.velocity[2]=(float)((long double)next.velocity[2]*0.699999988079071044921875L);
+    status=messiah_actor_ground_response(a->action_record[3],a->actor.core.gravity,
+        a->actor.core.terminal_velocity,a->actor.core.feet_radius,offset[1],&contact,NULL,&next);
+    uint8_t ray_used=0;
+    if (status==-4) {
+        MessiahSceneMoveConfig ray_config=*config;ray_config.mode=0;
+        memcpy(ray.sweep.start,sweep.start,sizeof sweep.start);
+        memcpy(ray.sweep.end,sweep.start,sizeof sweep.start);
+        ray.sweep.end[1]=(float)((long double)sweep.start[1]-1000.0L);
+        status=messiah_world_move(scenes,count,selected,scene_budget,&ray_config,
+            scene_workspace,object_workspace,&ray);
+        if (status) return status;
+        MessiahActorGroundRay result={{ray.position[0],ray.position[1],ray.position[2]},ray.flags};
+        status=messiah_actor_ground_response(a->action_record[3],a->actor.core.gravity,
+            a->actor.core.terminal_velocity,a->actor.core.feet_radius,offset[1],&contact,&result,&next);
+        ray_used=1;
+    }
+    if (status) return status;
+    memcpy(a->physical_velocity,next.velocity,sizeof next.velocity);
+    memcpy(a->requested_position,next.position,sizeof next.position);
+    memcpy(a->ground_plane,next.plane,sizeof next.plane);
+    a->actor.core.flags=next.flags;a->actor.state=next.state;
+    a->ground_distance=next.distance;a->ground_movement=ground;
+    a->ground_ray=ray;a->ground_ray_used=ray_used;return 0;
+}
 int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
     const float offset[3],
     const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
