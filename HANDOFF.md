@@ -1913,3 +1913,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Needtraceactualoptions/resources; doNOTsilentlysubstituteplaceholdertextures.
   Next atlaspacking/resizing467eb0 +4688d0 fallback options/UVmapping,
   then468320/468870 and442510 modelinstances. HostVMstill201, noPKG/gameplay.
+
+- Implemented messiah_dcr_uv_prepare for FULL468320 +4676d0: transactional
+  bytecopy of geometry_prepare output, materialpart rectangles, flags,budget.
+  Keepsrelativeoffsets, immutableinput. Flags0x400 overrides width/height256.
+  Partflags!=0: U=byteU*width/256+x; V=byteV/( (source_height-1)/height+0.001 )+y.
+  Partflags==0: U same; V from(groupu16+2+1)/16384*(height-1)+0.5+y,
+  exceptlastgroup usesheight-1+y. Customoriginaldouble->int->byte truncation.
+  Groupu16+2 becomeswidth+x. Sharedtablebyte1=width+x-1; sharedrecordUV
+  BOTH scale bywidth/256 withx/y offsets (notheight forV). Order preserved.
+  Zeroextents/badspans/alias/work/capacity rejected; no partialdestination.
+- Extended geometryoracle runs FULL468320/4676d0 NOhooks afteroriginal4679b0,
+  compareswholefile afterpointer normalization.90DCRfiles*2syntheticrect/flag
+  cases plus12realcache rectangles =192PASS. Existing90geometry/330vertex
+  expansion comparisons remainPASS. artifacts/dcr-geometry-oracle.json.
+  Unit explicit-V/group-row/shared-UV/0x400/latefailure/budget/zeroextent/alias
+  PASS. SevenASan/UBSan tests andPS4staticarchivePASS.
+- 468870 ismaterialfinalization: ifoptionsflags0x80 return; otherwise loop
+  optionsu16+8 materials fromfirstpart+32 contiguous24B, copyoptionsu16+10
+  intomaterialu16+6, calloptional5d31b0 uploadcallback. Notposeevaluation.
+  Need actualGPUbackend callback, notstubsuccess. Next missinguncachedmaterial
+  pipeline atlaspacking/resizing467eb0/4688d0, then442510 instanceallocation
+  andmodelpose/renderconsumer. Cache-backed modelresources nowhaveverified
+  geometry,vertexexpansion,materialdescriptors/images,UVstage butnotassembled
+  intoownedruntime model yet. HostVMstill201, noPS4executable/PKG/gameplay.

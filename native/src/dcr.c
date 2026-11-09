@@ -334,3 +334,83 @@ int messiah_dcr_image_decode(const MessiahDcrImage *view,uint8_t *pixels,
     }
     return 0;
 }
+
+static uint32_t uv_integer(long double input) {
+    double value=(double)input;uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    return result;
+}
+static int uv_transform(MessiahDcr *v,const MessiahDcrMaterialPart *parts,
+    unsigned flags,size_t budget) {
+    uint8_t *p=(uint8_t *)v->data;
+    size_t part_count=p[0];
+    for (size_t i=0;i<part_count;++i) {
+        if (!budget--) return -2;
+        size_t at=u32(p+40+i*4);
+        if (!span(v,at,1,36) || !span(v,at+36,p[at],4)) return -1;
+        unsigned width=(flags&0x400)?256:parts[i].width;
+        unsigned height=(flags&0x400)?256:parts[i].height;
+        unsigned x=parts[i].x,y=parts[i].y;
+        if (!width || !height) return -1;
+        for (size_t j=0;j<p[at];++j) {
+            if (!budget--) return -2;
+            if (!span(v,at+36+j*4,1,4)) return -1;
+            size_t sub=u32(p+at+36+j*4);
+            if (!span(v,sub,1,8)) return -1;
+            size_t count=(size_t)p[at+1]*256+p[sub],records=u32(p+sub+4);
+            if (!span(v,records,count,10)) return -1;
+            int explicit_v=u16(p+at+2)!=0;
+            long double vscale=0;
+            uint32_t row=0;
+            if (explicit_v) {
+                vscale=1.0L/(((long double)parts[i].source_height-1)/height+(long double)0.001);
+                if (!isfinite(vscale)) return -1;
+            } else {
+                long double r=((long double)u16(p+sub+2)+1)*0x1p-14L*(height-1)+0.5L;
+                if (j+1==p[at]) r=height-1;
+                row=uv_integer(r+y);
+            }
+            for (size_t k=0;k<count;++k) {
+                if (!budget--) return -2;
+                uint8_t *r=p+records+k*10;
+                r[6]=(uint8_t)uv_integer((long double)r[6]*0x1p-8L*width+x);
+                r[7]=(uint8_t)(explicit_v?uv_integer((long double)r[7]*vscale+y):row);
+            }
+            put16(p+sub+2,(uint16_t)(width+x));
+        }
+        size_t shared=u32(p+at+28);
+        if (shared) {
+            if (!span(v,shared,1,8)) return -1;
+            size_t count=u16(p+shared+2),records=u32(p+shared+4);
+            if (!span(v,records,count,8)) return -1;
+            p[shared+1]=(uint8_t)(width+x-1);
+            for (size_t k=0;k<count;++k) {
+                if (!budget--) return -2;
+                uint8_t *r=p+records+k*8;
+                r[6]=(uint8_t)uv_integer((long double)r[6]*(width*0x1p-8L)+x);
+                r[7]=(uint8_t)uv_integer((long double)r[7]*(width*0x1p-8L)+y);
+            }
+        }
+    }
+    return 0;
+}
+int messiah_dcr_uv_prepare(const void *prepared,size_t size,
+    const MessiahDcrMaterialPart *parts,size_t part_count,unsigned flags,size_t budget,
+    void *destination,size_t capacity) {
+    MessiahDcr view;
+    if (!destination || messiah_dcr_open(prepared,size,&view) ||
+        part_count!=view.data[0] || (part_count && !parts) ||
+        overlap(destination,size,prepared,size) ||
+        overlap(destination,size,parts,part_count*sizeof(*parts))) return -1;
+    if (capacity<size) return -2;
+    uint8_t *staged=malloc(size);if (!staged) return -3;
+    memcpy(staged,prepared,size);view.data=staged;
+    int result=uv_transform(&view,parts,flags,budget);
+    if (!result) memcpy(destination,staged,size);
+    free(staged);return result;
+}

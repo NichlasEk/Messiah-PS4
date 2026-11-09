@@ -186,6 +186,34 @@ static void dcr_image_boundaries(void) {
     data[16]=32;assert(messiah_dcr_image_open(data,sizeof data,&view)==-1);
     data[16]=24;put16(data+12,0);assert(messiah_dcr_image_open(data,sizeof data,&view)==-1);
 }
+static void dcr_uv_boundaries(void) {
+    uint8_t data[160]={1},out[160],saved[160];
+    put32(data+40,44);data[44]=1;put16(data+46,1);put32(data+80,84);
+    data[84]=2;put32(data+88,96);data[102]=128;data[103]=100;
+    data[112]=255;data[113]=0;
+    put32(data+72,120);put16(data+122,1);put32(data+124,128);
+    data[134]=128;data[135]=100;
+    MessiahDcrMaterialPart part={3,5,128,100,0,256,201};
+    assert(!messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,out,sizeof out));
+    assert(out[102]==67 && out[103]==54 && out[112]==130 && out[113]==5);
+    assert(out[86]==131 && out[87]==0 && out[121]==130);
+    assert(out[134]==67 && out[135]==55);
+    memcpy(saved,out,sizeof out);
+    assert(messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,4,out,sizeof out)==-2);
+    assert(!memcmp(saved,out,sizeof out));
+    put32(data+124,159);
+    assert(messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,out,sizeof out)==-1);
+    assert(!memcmp(saved,out,sizeof out));put32(data+124,128);
+    assert(messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,data,sizeof data)==-1);
+    part.height=0;
+    assert(messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,out,sizeof out)==-1);
+    assert(!memcmp(saved,out,sizeof out));part.height=100;
+    assert(!messiah_dcr_uv_prepare(data,sizeof data,&part,1,0x400,5,out,sizeof out));
+    assert(out[102]==131 && out[103]==132 && out[134]==131 && out[135]==105);
+    put16(data+46,0);
+    assert(!messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,out,sizeof out));
+    assert(out[103]==104 && out[113]==104);
+}
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
 }
@@ -670,6 +698,7 @@ int main(int argc,char **argv) {
     dcr_vertex_boundaries();
     dcr_material_boundaries();
     dcr_image_boundaries();
+    dcr_uv_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

@@ -2,6 +2,7 @@
 import argparse, ctypes as c, hashlib, json, struct
 from pathlib import Path
 from check_dcr_prepare import View
+from check_dcr_material import Part
 class Group(c.Structure):
     _fields_=[(n,c.c_size_t) for n in ('part','group','part_offset','group_offset','records_offset','record_count')]+[('part_flags',c.c_uint16),('swapped_count',c.c_uint8)]
 class Vertex(c.Structure):
@@ -39,7 +40,8 @@ def check(root,exe,library):
     lib.messiah_dcr_group.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.c_size_t,c.POINTER(Group)]
     lib.messiah_dcr_geometry_prepare.argtypes=[c.POINTER(View),c.c_size_t,c.c_void_p,c.c_size_t]
     lib.messiah_dcr_vertices.argtypes=[c.c_void_p,c.c_size_t,c.c_size_t,c.c_size_t,c.c_float,c.POINTER(Vertex),c.c_size_t]
-    groups=records=vertices=expansions=0
+    lib.messiah_dcr_uv_prepare.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Part),c.c_size_t,c.c_uint,c.c_size_t,c.c_void_p,c.c_size_t]
+    groups=records=vertices=expansions=uv_cases=0
     for path in files:
         data=path.read_bytes();buf=c.create_string_buffer(data);view=View();geometry=Geometry()
         assert not lib.messiah_dcr_open(buf,len(data),c.byref(view)),path
@@ -63,8 +65,9 @@ def check(root,exe,library):
         assert word(base+36)==base+geometry.vertex_offset,path
         prepared=c.create_string_buffer(len(data))
         assert not lib.messiah_dcr_geometry_prepare(c.byref(view),1000000,prepared,len(data)),path
-        original=bytearray(u.mem_read(base,len(data)))
+        relocated=bytes(u.mem_read(base,len(data)));original=bytearray(relocated);relocations=[]
         def unbase(at):
+            relocations.append(at)
             value=struct.unpack_from('<I',original,at)[0]
             assert value>=base,(path,at,value)
             struct.pack_into('<I',original,at,value-base)
@@ -80,6 +83,27 @@ def check(root,exe,library):
                 sub=struct.unpack_from('<I',data,part+36+j*4)[0]
                 unbase(part+36+j*4);unbase(sub+4)
         assert prepared.raw==original,(path,'transformed bytes',next((i for i,(a,b) in enumerate(zip(prepared.raw,original)) if a!=b),None))
+        variants=[]
+        for flags in (0,0x400):
+            parts=(Part*data[0])()
+            for i in range(data[0]):parts[i]=Part(1+i*3,2+i*5,83+i*7,126+i*9,0,512,212+i*13)
+            variants.append((flags,parts))
+        for cache in path.parent.iterdir():
+            if cache.stem.lower()==path.stem.lower() and cache.suffix.lower() in ('.000max','.000min'):
+                payload=cache.read_bytes();variants.append((0,(Part*data[0]).from_buffer_copy(payload[2:2+14*data[0]])))
+        for flags,parts in variants:
+            options=stop+256;u.mem_write(base,relocated)
+            u.mem_write(options,struct.pack('<H',flags)+b'\0'*12+bytes(parts))
+            u.mem_write(stack,struct.pack('<3I',stop,base,options));u.reg_write(UC_X86_REG_ESP,stack)
+            u.emu_start(0x468320,stop,count=20000000);assert u.reg_read(UC_X86_REG_EIP)==stop,(path,'UV return')
+            original_uv=bytearray(u.mem_read(base,len(data)))
+            for at in relocations:
+                struct.pack_into('<I',original_uv,at,struct.unpack_from('<I',original_uv,at)[0]-base)
+            output=c.create_string_buffer(len(data))
+            assert not lib.messiah_dcr_uv_prepare(prepared,len(data),parts,len(parts),flags,1000000,output,len(data)),(path,'nativeUV')
+            assert output.raw==original_uv,(path,'UV bytes',flags,next((i for i,(a,b) in enumerate(zip(output.raw,original_uv)) if a!=b),None))
+            uv_cases+=1
+        u.mem_write(base,relocated)
         if view.node_count:
             options=stop+256
             for scale in (0,0.01,0.5,1,2,-1):
@@ -95,7 +119,7 @@ def check(root,exe,library):
                 expansions+=1
         assert buf.raw[:len(data)]==data
         groups+=geometry.group_count;records+=geometry.record_count;vertices+=geometry.vertex_count
-    return dict(result='PASS',files=len(files),groups=groups,records=records,vertices=vertices,allocation_calls=allocations,vertex_expansions=expansions,scope='Full original4679b0; only logging/allocation/free services replaced. Stream offsets/counts captured before vertex processing; maximum index and vertex relocation compared. Native input immutable. Owned prepared bytes match entire original file after normalizing relocated pointers to offsets, including shared-table rotations, flags and vertex mutations. Optional467da0 expanded32B vertices compared at six scales.')
+    return dict(result='PASS',files=len(files),groups=groups,records=records,vertices=vertices,allocation_calls=allocations,vertex_expansions=expansions,uv_cases=uv_cases,scope='Full original4679b0; only logging/allocation/free services replaced. Stream offsets/counts captured before vertex processing; maximum index and vertex relocation compared. Native input immutable. Owned prepared bytes match entire original file after normalizing relocated pointers to offsets, including shared-table rotations, flags and vertex mutations. Optional467da0 expanded32B vertices compared at six scales. Full468320 UV stage compared without hooks using synthetic rectangles/flags and real cached rectangles.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('root','exe','library'):p.add_argument(name,type=Path)

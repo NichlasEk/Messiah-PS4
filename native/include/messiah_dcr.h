@@ -86,4 +86,12 @@ int messiah_dcr_image_open(const void *data,size_t size,MessiahDcrImage *out);
  * overlapping buffers, -2 capacity. Both outputs unchanged on failure. */
 int messiah_dcr_image_decode(const MessiahDcrImage *view,uint8_t *pixels,
     size_t capacity,uint16_t *palette,size_t palette_capacity);
+/* Original468320 UV remapping on geometry_prepare output, retaining offsets.
+ * Material rectangles come from cache or completed packing. Flags0x400 forces
+ * 256x256 extents. Rewrites group/shared records in original traversal order.
+ * This stage is not idempotent. Output unchanged on failure: -1 invalid/alias,
+ * -2 capacity/budget, -3 allocation. Caller owns destination copy. */
+int messiah_dcr_uv_prepare(const void *prepared,size_t size,
+    const MessiahDcrMaterialPart *parts,size_t part_count,unsigned flags,size_t budget,
+    void *destination,size_t capacity);
 #endif
