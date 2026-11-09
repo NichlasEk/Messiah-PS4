@@ -7297,3 +7297,28 @@ owned registry in world object interaction4b7100 rather than borrowed candidate
 snapshots. Saved-scene restoration, actor activation, full scheduling and
 render/audio/input integration remain. No playable executable/PKG or physical
 PS4 gameplay proof; original assets stay local.
+
+
+### Explicit user pause
+
+User requested a pause after4132f3a. Worktree was clean; no active build,
+camera probe or registry oracle process remained. Last completed validation:
+8 host ASan/UBSan tests pass, PS4 static archive builds; City1 camera diagnostic
+120frames/120contacts checksumcd20145b. No playable executable/PKG or physical
+PS4 gameplay verification. Original game data remain local.
+
+Read-only investigation since that commit: registry consumer4b7100 is part of
+larger4b64a0 routine, distinct from actor-to-actor44a0d0 interaction. Per-slot
+checks scene pointer/enabled16/loaded17, object pointer, excludes flags10c000;
+flag400 requires actor action/category byte actor25c+2==4; flags11c4 reject
+categories2,7,11. Candidate block4b7560 computes position delta and mode-dependent
+angle/range selection through44e030 (3D) or44df80 (XZ). It updates best angular
+score, not simply nearest object:4b7618 rejects larger angle,4b762f requires
+strict distance threshold,4b7635 records accepted score/object. Later blocks
+mutate actor attachment/status and orientation. No new implementation for this
+consumer has been written. Do not confuse it with existing interaction_probe,
+and do not claim registration alone enables interactions.
+
+On resume, verify checkout and continue this consumer or actual scene
+texture/material/lifecycle integration. The host camera diagnostic still uses
+explicit enabled=loaded snapshots; full scene activation remains unfinished.
