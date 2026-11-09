@@ -686,6 +686,18 @@ static void test_script_flags(void) {
     assert(!messiah_game_query(&game,103,1,&value) && value==1);
     assert(!messiah_game_script_flag(&game,38,33) && game.script_flags==0x80000001u && game.last_script_flag==-31);
 }
+static void test_camera_override(void) {
+    MessiahGameState game={0};int32_t value=99;
+    assert(messiah_game_query(&game,79,-1,&value)==-1 && value==99);
+    assert(!messiah_game_counter_set(&game,123));
+    for (unsigned i=0;i<256;++i) {
+        assert(!messiah_game_camera_override_set(&game,(uint8_t)i));
+        MessiahGameState before=game;
+        assert(!messiah_game_query(&game,79,0,&value));
+        assert(value==(i<128?(int32_t)i:(int32_t)i-256));
+        assert(game.counter==123 && !memcmp(&before,&game,sizeof game));
+    }
+}
 static void test_level_index(void) {
     MessiahGameState level={0};int32_t value=77;
     assert(messiah_game_query(&level,27,20,&value)==-1 && value==77);
@@ -902,6 +914,7 @@ int main(void) {
     test_rotation_scale();
     test_ai_aim();
     test_level_index();
+    test_camera_override();
     test_script_flags();
     test_interaction_selection();
     test_interaction_probe();

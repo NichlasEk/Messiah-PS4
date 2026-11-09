@@ -42,6 +42,9 @@ int messiah_world_keyboard_step(MessiahWorldActors *w,const uint8_t raw[256]) {
 int messiah_world_key_query(const MessiahWorldActors *w,int32_t index,int32_t *value) {
     return w?messiah_keyboard_query(&w->keyboard,index,value):-1;
 }
+int messiah_world_camera_override_set(MessiahWorldActors *w,uint8_t value) {
+    return w?messiah_game_camera_override_set(&w->game,value):-1;
+}
 int messiah_world_counter_set(MessiahWorldActors *w,uint32_t counter) {
     return w?messiah_game_counter_set(&w->game,counter):-1;
 }

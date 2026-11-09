@@ -2719,3 +2719,11 @@ query79 (signed global camera-override byte7fddb8) remains unavailable. Native
 branch tests and original disassembly support this helper; no new full-original
 execution oracle was run for query63. The actual state10000 transition and
 camera state must be integrated before claiming normal HALO lifecycle.
+
+Query79 now reads an explicitly initialized shared camera-override byte7fddb8,
+ignoring mask and sign-extending0..255 to0..127/-128..-1. Unknown snapshot still
+fails. A full-original query oracle passes1024cases; native tests cover unknown
+and state preservation. --spawn-pair accepts an optional CAMERA_OVERRIDE_BYTE
+after VIEW_MODE. With counter1,state10000,view-1,override0 the HALO diagnostic
+reaches Call23 (CMP4680508,mode40,value40), which remains unsupported. Snapshot
+support does not implement original camera/state transitions.

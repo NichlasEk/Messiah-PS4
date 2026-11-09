@@ -186,7 +186,7 @@ static int child_print(void *context,const MessiahScriptPrint *output) {
     if (output->has_value) return fprintf(stderr,"%6.2f\n",output->value)<0?-1:0;
     return fputc('\n',stderr)==EOF?-1:0;
 }
-static int check_child_script(MessiahWorldActors *world,uint64_t handle,const uint8_t *cmp,size_t size,uint32_t counter,uint32_t state,const int32_t *view) {
+static int check_child_script(MessiahWorldActors *world,uint64_t handle,const uint8_t *cmp,size_t size,uint32_t counter,uint32_t state,const int32_t *view,const uint8_t *override) {
     MessiahWorldActor *actor=messiah_world_actor_get(world,handle);
     MessiahCmpProgram program={0};MessiahCmpStats stats;MessiahActorVariables globals={0};int rc=-1;
     if (!actor || messiah_cmp_scan(cmp,size,&stats,NULL,NULL) || !stats.programs) goto done;
@@ -206,6 +206,8 @@ static int check_child_script(MessiahWorldActors *world,uint64_t handle,const ui
         messiah_world_counter_set(world,counter)) goto done;
     actor->actor.state=state;
     printf("explicit HALO snapshot counter=%u state=0x%08x (no inferred transition)\n",counter,state);
+    if (override && messiah_world_camera_override_set(world,*override)) goto done;
+    if (override) printf("explicit camera-override snapshot=%u\n",*override);
     ChildQuery context={world,handle,view};
     if (view) printf("explicit view-mode snapshot=%d\n",*view);
     MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.print=child_print,.query=child_query};
@@ -228,10 +230,16 @@ done:
     free(globals.data);free(program.records);free(program.links);free(program.commands);free(program.operations);return rc;
 }
 int main(int argc,char **argv) {
-    if ((argc==4 || argc==6 || argc==7) && !strcmp(argv[1],"--spawn-pair")) {
+    if ((argc==4 || argc==6 || argc==7 || argc==8) && !strcmp(argv[1],"--spawn-pair")) {
         uint32_t snapshots[2]={0,0};
         int32_t view_mode=0;
-        if (argc==7) {
+        uint8_t camera_override=0;
+        if (argc==8) {
+            char *end;unsigned long value=strtoul(argv[7],&end,0);
+            if (!*argv[7] || *end || value>255) return 2;
+            camera_override=(uint8_t)value;
+        }
+        if (argc>=7) {
             char *end;long long value=strtoll(argv[6],&end,0);
             if (!*argv[6] || *end || value<INT32_MIN || value>INT32_MAX) return 2;
             view_mode=(int32_t)value;
@@ -288,7 +296,7 @@ int main(int argc,char **argv) {
                 messiah_world_actor_frame_query(world,halo,&child_frame) || parent_frame!=child_frame) goto pair_done;
             printf("pose sample=%u Bob_frame=%d HALO_linked_frame=%d\n",i+1,parent_frame,child_frame);
         }
-        if (check_child_script(world,halo,cmp,size,snapshots[0],snapshots[1],argc==7?&view_mode:NULL)) goto pair_done;
+        if (check_child_script(world,halo,cmp,size,snapshots[0],snapshots[1],argc>=7?&view_mode:NULL,argc==8?&camera_override:NULL)) goto pair_done;
         /* Source is an independently owned resource: deleting child must not
          * invalidate Bob's model, nor leave the child's model allocated. */
         if (messiah_world_actor_remove(world,halo)) goto pair_done;
@@ -336,7 +344,7 @@ int main(int argc,char **argv) {
     }
 
     int shared=argc==5 && !strcmp(argv[1],"--shared");
-    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT [COUNTER STATE [VIEW_MODE]]\n",argv[0]);return 2;}
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT [COUNTER STATE [VIEW_MODE [CAMERA_OVERRIDE_BYTE]]]\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;
     void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
     MessiahModel *model=NULL;int status;

@@ -4930,3 +4930,28 @@ snapshot still passes in artifacts/halo-state-baseline.log. All7 host sanitizer
 tests and PS4 static archive pass. Need establish where real HALO state10000
 comes from before treating this diagnostic branch as a scheduled lifecycle.
 No script-created HALO, executable/PKG or physical PS4 gameplay proof yet.
+
+### Shared camera override snapshot / query79
+
+Added known/unknown game-state byte camera_override (original7fddb8) with
+messiah_game_camera_override_set and world setter. Query79 ignores mask and
+sign-extends the full byte; it does not reduce it to a boolean or consume it.
+World script routes79 to shared game state, unknown snapshot fails. This is
+separate from script flags and signed view mode4f89d0. ctypes Game layouts in
+check_game_counter/check_cheat_queries updated (other tools import these).
+
+New tools/check_camera_override.py executes full original44e1f0 query79 without
+hooks for256byte values x4masks;1024cases PASS including preservation and no
+actor access. artifacts/camera-override-oracle.json. Native test covers unknown
+snapshot, all256 patterns and unrelated counter preservation. All7 host
+ASan/UBSan tests PASS; OpenOrbis static archive builds.
+
+--spawn-pair optional arguments now COUNTER STATE [VIEW_MODE [CAMERA_OVERRIDE_BYTE]].
+Explicit diagnostic1/0x10000/-1/0 gets past query79 and reaches Call23:
+CMP4680508,type4,function23,rawmode40,value40. Six operations/four conditions
+complete before command11 operation12 fails. No callback/effect was skipped.
+Evidence artifacts/halo-camera-override-zero.log. Actual state10000 transition
+and camera globals lifecycle remain unimplemented; these are supplied snapshots.
+Next inspect original Call23 and continue parent collision/activation/rigid
+actor lifecycle prerequisites for live type1 creation. No PS4 executable/PKG
+or physical gameplay verification.

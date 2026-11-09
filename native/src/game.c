@@ -1,4 +1,8 @@
 #include "messiah_game.h"
+int messiah_game_camera_override_set(MessiahGameState *game,uint8_t value) {
+    if (!game) return -1;
+    game->camera_override=value;game->valid|=MESSIAH_GAME_CAMERA_OVERRIDE;return 0;
+}
 int messiah_game_counter_set(MessiahGameState *game,uint32_t value) {
     if (!game) return -1;
     game->counter=value;game->valid|=MESSIAH_GAME_COUNTER;return 0;
@@ -13,6 +17,9 @@ int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int3
     if (id==27 && (game->valid&MESSIAH_GAME_LEVEL_INDEX)) bits=game->level_index;
     else if (id==28 && (game->valid&MESSIAH_GAME_COUNTER)) bits=game->counter;
     else if (id==77 && (game->valid&MESSIAH_GAME_CHEAT_KEYS)) bits=game->cheat_keys;
+    else if (id==79 && (game->valid&MESSIAH_GAME_CAMERA_OVERRIDE)) {
+        *value=game->camera_override<128?game->camera_override:(int32_t)game->camera_override-256;return 0;
+    }
     else if (id==103 && (game->valid&MESSIAH_GAME_SCRIPT_FLAGS)) {
         if (mask==-1) bits=game->script_flags;
         else { *value=(game->script_flags&(UINT32_C(1)<<((uint32_t)mask&31)))?mask:0;return 0; }
