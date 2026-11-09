@@ -36,7 +36,7 @@ int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
 }
 size_t messiah_world_actor_count(const MessiahWorldActors *w) {return w?w->count:0;}
 int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
-    const float previous_orientation[12],const float offset[3],
+    const float offset[3],
     const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
     const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
     MessiahCollisionWorkspace *object_workspace) {
@@ -45,7 +45,7 @@ int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
         config->kind!=0 || config->mode!=1 || config->iterations!=5) return -1;
     MessiahPoseCollisionFrame frame;
     if (messiah_pose_collision_prepare(a->position.positions[2],a->requested_position,
-        offset,previous_orientation,a->orientation,&frame)) return -1;
+        offset,a->previous_orientation,a->orientation,&frame)) return -1;
     MessiahCollisionMove next={0};
     memcpy(next.sweep.start,frame.start,sizeof frame.start);
     memcpy(next.sweep.end,frame.end,sizeof frame.end);
@@ -57,6 +57,17 @@ int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
     memcpy(a->position.positions[0],frame.end,sizeof frame.end);
     memcpy(a->position.positions[2],frame.start,sizeof frame.start);
     a->actor.core.flags=next.flags;a->movement=next;return 0;
+}
+int messiah_world_actor_finish_motion(MessiahWorldActors *w,uint64_t handle) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a) return -1;
+    memset(a->animation_velocity,0,sizeof a->animation_velocity);
+    a->actor.core.header_flags&=(uint16_t)~4u;
+    a->previous_core_flags=a->actor.core.flags;
+    memcpy(a->position.positions[3],a->position.positions[2],sizeof a->position.positions[3]);
+    memcpy(a->position.positions[2],a->position.positions[0],sizeof a->position.positions[2]);
+    memcpy(a->previous_orientation,a->orientation,sizeof a->previous_orientation);
+    return 0;
 }
 int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     size_t size,int32_t id,const MessiahModel *model,unsigned quality,

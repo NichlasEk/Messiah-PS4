@@ -125,8 +125,10 @@ post-pose root-motion rules: animation delta filtering, signed action offsets,
 additional velocity and orientation. This target is retained separately from
 actual actor position. An explicit ordinary sphere-collision stage can now resolve
 that target over the active scene registry and commit position/response flags.
-It requires the caller to supply previous orientation, runtime offset and branch
-eligibility; gravity, position-history advancement and scheduler integration remain.
+It uses the actor's stored previous orientation and requires a runtime offset and
+branch eligibility from the caller. The explicit end-of-motion stage advances
+position/orientation history and clears temporary velocity. Gravity and scheduler
+integration remain.
 The movement suppression bit uses separate runtime actor+186 flags, not the
 header-derived actor+180 flags.
 The arithmetic matches8192 original-code cases. Action-relative transforms now follow the original selector: action+6 zero uses

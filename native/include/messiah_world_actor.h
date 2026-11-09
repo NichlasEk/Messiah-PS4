@@ -14,6 +14,8 @@ typedef struct {
     MessiahModelInstance *model_instance;
     uint32_t scene,serial;
     float orientation[12],action_rotation[12],effective_orientation[12];
+    float previous_orientation[12]; /* Original+a8; allocation-stage zero snapshot. */
+    uint32_t previous_core_flags; /* Original+0c. */
     MessiahActionAnimations animations; /* Owned arrays; archive bytes borrowed. */
     uint8_t action_record[52],animation_ordinal,animation_ready;
     size_t selected_group;
@@ -75,7 +77,7 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
 int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
     size_t memory_limit);
 /* Ordinary positive-feet-radius branch462904..462acc only. Caller selects
- * eligibility and supplies the real previous orientation(+a8), offset(+1ac),
+ * eligibility and supplies the real offset(+1ac),
  * active scene registry and requested_position (pose/motion target).
  * Requires config kind0/mode1/iterations5. Searches all registry scenes.
  * Commits resolved position[0], roundtripped position[2], core response flags
@@ -85,9 +87,15 @@ int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
  * Returns0 or underlying negative error; actor/owned poses unchanged on error.
  * Inputs/workspace must not overlap actor storage. */
 int messiah_world_actor_collide_sphere(MessiahWorldActors *world,uint64_t handle,
-    const float previous_orientation[12],const float offset[3],
+    const float offset[3],
     const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
     const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
     MessiahCollisionWorkspace *object_workspace);
+/* End-of-update history46209d..462182: clear temporary velocity, clear
+ * header180 bit4, capture core flags, shift position[2] to[3] and[0] to[2],
+ * copy current orientation to previous_orientation. Caller invokes once after
+ * response/publication services finish. No counters, scripts or eligibility
+ * decisions; failed handle leaves state unchanged. This is not a game tick. */
+int messiah_world_actor_finish_motion(MessiahWorldActors *world,uint64_t handle);
 size_t messiah_world_actor_count(const MessiahWorldActors *world);
 #endif

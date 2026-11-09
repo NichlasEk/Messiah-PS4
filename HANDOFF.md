@@ -2714,3 +2714,26 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   previous position30->3c, current18->30, orientation78->a8 (all12 floats).
   Must integrate after remaining response/publication services, not before pose.
   This stage is not implemented yet. No PS4 executable/PKG/hardware proof.
+
+- Implemented explicit messiah_world_actor_finish_motion from46209d..462182:
+  clears animation_velocity150/154/158, clears header180 bit4, stores core flags
+  into new previous_core_flags(+0c), copies position[2]->[3] then[0]->[2], and
+  all12orientation floats78->new previous_orientation(+a8). No counters, script
+  calls, eligibility or automatic invocation. Call once at actual end of tick,
+  after collision/publication, not before pose. Runtime186 remains untouched.
+- collide_sphere now consumes stored previous_orientation instead of a separate
+  parameter; caller still supplies runtime offset and eligibility. The history
+  field starts zero in the allocation-stage snapshot, not an invented identity.
+  A diagnostic resumed snapshot may explicitly set it; full constructor lifecycle
+  still needs integrating before an initial game tick is claimed faithful.
+- Extended actor integration test: pose+5X -> actualX6 after collision -> finish
+  snapshots X6/oldX1 and clears velocity -> next pose/collision remainsX6 with
+  zero queries. Checks all orientation components (including translation),
+  header180 bit clearing, runtime186 preservation, flags snapshot, unchanged
+  counters and collision snapshot, invalid handle rollback. All7host sanitizer
+  tests and OpenOrbis static library build PASS.
+- Located gravity reads for next investigation:448f9c uses actor148 gravity and
+  actor140 vertical state;4491c9 adds gravity into140, within448a20 called after
+  pose from461af5. Other path4c8436 also adds148 into140. Need trace gates and
+  velocity/position semantics through full448a20, rather than assume generic
+  Euler gravity. No new running viewer/game scheduler or PS4 package proof.
