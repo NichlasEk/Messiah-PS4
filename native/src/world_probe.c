@@ -257,7 +257,7 @@ static int script_query(void *context,int16_t id,int32_t mask,int32_t *value) {
 }
 static int original_script(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpAction *actions,size_t action_count,
-    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,Scene *scene,uint16_t owner_flags,uint32_t repetitions) {
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,Scene *scene,uint16_t owner_flags,uint32_t repetitions,int motion_stages) {
     MessiahWorldActor *a=messiah_world_actor_get(world,handle);
     MessiahCmpStats stats;MessiahCmpProgram p={0};MessiahActorVariables globals={0};
     ScriptServices services={0};MessiahCollisionWorkspace workspace[2]={{0}};
@@ -316,11 +316,37 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
                 work_status,messiah_world_ai(world)->queue.count);
             if (work_status<0) result=work_status;
         }
-        if (!result && (repetitions>1 || a->actor.current_action!=a->actor.initial_action)) {
+        if (!result && motion_stages) {
+            /* Original461879..461891 post-script flags. */
+            a->actor.core.flags|=UINT32_C(0x08000000);
+            a->actor.core.header_flags&=(uint16_t)~8u;
+        }
+        if (!result && (motion_stages || repetitions>1 || a->actor.current_action!=a->actor.initial_action)) {
             int pose_status=messiah_world_actor_update_pose(world,handle,16*1024*1024);
             fprintf(stderr,"post_script_action_pose status=%d action=%u nodes=%zu blend_left=%u; explicit diagnostic update after script stop\n",
                 pose_status,a->actor.current_action,a->pose_count,a->playback.blend_left);
             if (pose_status) result=pose_status;
+        }
+        if (!result && motion_stages) {
+            /* Explicit composition of verified stages in a static scene.
+             * Not scheduler eligibility, full activation or dynamic geometry. */
+            float offset[3]={a->feet_offset_xz[0],a->actor.core.feet_offset,a->feet_offset_xz[1]};
+            MessiahSceneMoveConfig config={0,0,0,1,1,n,n,n};
+            const char *stage="ground";
+            result=messiah_world_actor_apply_ground_motion(world,handle,offset,&collision_scene,1,0,2,
+                &config,&workspace[0],&workspace[1]);
+            if (!result) {
+                stage="movement";config.iterations=5;
+                result=messiah_world_actor_collide_sphere(world,handle,offset,&collision_scene,1,6,
+                    &config,&workspace[0],&workspace[1]);
+            }
+            if (!result) {stage="contact";result=messiah_world_actor_publish_contact(world,handle);}
+            if (!result) {stage="history";result=messiah_world_actor_finish_motion(world,handle);}
+            if (!result) {stage="actor-counter";result=messiah_actor_advance_counters(&a->actor);}
+            if (!result) {stage="world-counter";result=messiah_world_counter_advance(world);}
+            fprintf(stderr,"original_script_motion iteration=%u status=%d stage=%s position=%.9g,%.9g,%.9g active_time=%u world_counter=%u contacts=%u; explicit static-scene composition, no full scheduler\n",
+                iteration+1,result,stage,a->position.positions[0][0],a->position.positions[0][1],
+                a->position.positions[0][2],a->actor.active_time,messiah_world_game(world)->counter,a->movement.contacts);
         }
         fflush(stdout);
         fprintf(stderr,"original_world_script actor=%" PRIu64 " program=%zu status=%d operations=%zu conditions=%zu stage=%d command=%zu operation=%zu camera_valid=%u; constructor globals and explicit camera controls, no scheduler\n",
@@ -481,10 +507,13 @@ done:
     return result;
 }
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15 && argc!=16 && argc!=17 && argc!=18) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe [counter [ai-seed [script-flags [level-index [script-repetitions]]]]]]]]\n",argv[0]);return 2;}
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15 && argc!=16 && argc!=17 && argc!=18) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe") && strcmp(argv[12],"--script-motion-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe|--script-motion-probe [counter [ai-seed [script-flags [level-index [script-repetitions]]]]]]]]\n",argv[0]);return 2;}
+    if (argc>=13 && !strcmp(argv[12],"--script-motion-probe") && argc!=18) {
+        fprintf(stderr,"--script-motion-probe requires counter, ai-seed, script-flags, level-index and repetitions snapshots\n");return 2;
+    }
     uint32_t counter_snapshot=0,ai_seed=0,script_flags=0,level_index=0,repetitions=1;
     if (argc>=14) {
-        if (strcmp(argv[12],"--script-probe")) return 2;
+        if (strcmp(argv[12],"--script-probe") && strcmp(argv[12],"--script-motion-probe")) return 2;
         for (int i=13;i<argc;++i) {
             const char *text=argv[i];if (!*text) return 2;
             for (const char *p=text;*p;++p) if (*p<'0' || *p>'9') return 2;
@@ -607,8 +636,8 @@ int main(int argc,char **argv) {
                             g->sequence.sample_count,a->animation_scale,g->speed);
                         if (pose_snapshot(actors,handle)) goto done;
                         if (argc>=13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,strcmp(argv[12],"--ground-probe")!=0)) goto done;
-                        if (argc>=13 && !strcmp(argv[12],"--script-probe") &&
-                            original_script(actors,handle,cmp,cmp_size,actions,action_count,&archive,&random,s,state->entry.owner_flags,repetitions)) goto done;
+                        if (argc>=13 && (!strcmp(argv[12],"--script-probe") || !strcmp(argv[12],"--script-motion-probe")) &&
+                            original_script(actors,handle,cmp,cmp_size,actions,action_count,&archive,&random,s,state->entry.owner_flags,repetitions,!strcmp(argv[12],"--script-motion-probe"))) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

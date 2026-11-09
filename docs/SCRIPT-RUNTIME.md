@@ -2440,3 +2440,48 @@ integration still needs that lifecycle or a separately justified equivalent
 query path, not an assumed zero cache. Next advance the repeat harness toward
 explicit actor counters and motion stages in original order; retain these
 limits and stop on unsupported branch. No executable/PKG or hardware proof.
+
+### Script + static physics + counter composition diagnostic
+
+Added world_probe --script-motion-probe requiring all five trailing values:
+counter, ai-seed, script-flags, level-index, repetitions(1..10000). Existing
+--script-probe reentry behavior remains unchanged. New mode uses the same
+explicit prepared/post-warmup snapshot (prior120 pose and120 motion stages),
+not authentic new-game activation. Per iteration: original script, existing
+explicit AI work, original461879 postscript flags(core8|08000000,header180&~8),
+pose, ground motion, movement collision, contact publication, history, actor
+counters, and one shared counter advance. Uses owned feetX/Z plus corefeetY.
+Ground/move budgets and workspaces are bounded, selected static scene only.
+Any failed stage prevents subsequent stages/counters and stops the loop;
+earlier completed stage mutations are retained, not transactionally rolled back.
+Actor counter position verified462f60..462f7e after461800. Shared counter stage
+is verified463724 but global-script/input/scheduler integration remains absent.
+
+Important exclusions: full eligibility/population,44b250 pre-pose service,
+nonzero pending rotation between clock/binding andorientation (pose rejects),
+cache/dynamic objects/linked actor interactions, scene activation/object playback.
+This is an integration diagnostic, not a complete game tick or gameplay proof.
+
+Actual Bob0 1 0 0 120: first script80ops192conditions, poseaction586 succeeds;
+physics commits position(-570.592773,56.0098648,6325.05762), actor active_time1
+and worldcounter1. Second script fails after6ops22conditions: rootprogram83,
+command32 operation39, type1 atCMP4852547. No second motion/counter stage.
+Old --script-probe still passes120 repeats. Seven host sanitizer tests PASS;
+new CLI missing explicit snapshots rejects before resources. Logs:
+artifacts/world-original-motion-validated.log, world-original-reentry-validated.log,
+script-motion-validation.json. Only host probe changed; no new PS4 build proof.
+
+Next type1 research (unimplemented): operation dispatch80aedc[type] points to
+4512c0. Calls44d8d0(actor220,raw op24key) then SIGNED deadline>=active_time
+skips and clears core8bit04000000 at451440. Due branch chooses model4cmatrix
+and pending rotation60/64/68; type10 or exacttype0b selects actor138matrix,
+missing matrix branches45ea82. Type20 unless header0d==22 overwrites selected
+matrix3x3 identity and angle vector0.44fcd0 receives actor,op,matrix,angles,
+three zero extra arguments; nonzero result ORs core04000000. Regardless of
+zero/nonzero result it writes timer key op24 to active_time+result via44d910.
+Existing AI timers already implement same list44d8d0/44d910 but do not conflate
+its gate semantics or infer missing effect service success. Actual op has raw
+signedword2=1442,key24=5430,all floats0.44fcd0 first resolvesfloat4/12/16 with
+selectors2/4/8, adds extraXYZ; word10 nonzero skips matrix transformation,
+otherwise player has special branch44fe7b and nonplayer uses467080. Then
+signedword2 resolves selector1. Continue through remaining44fcd0 before wiring.
