@@ -219,6 +219,55 @@ int messiah_3dx_collision_tree(const Messiah3dx *v,uint32_t ordinal,
     }
 }
 
+int messiah_3dx_object_animation(const Messiah3dx *view,size_t mesh,size_t budget,
+    Messiah3dxObjectAnimation *out) {
+    if (!view || !out || !view->data || view->size<128 || !view->meshes || mesh>=view->mesh_count) return -1;
+    const uint8_t *data=view->data;size_t cursor=view->geometry_end,end=cursor;
+    if (take(&end,view->size,u32(data+40),1,NULL)) return -1;
+    for (size_t i=0;i<=mesh;++i) {
+        if (!budget) return -2;
+        --budget;size_t object=view->meshes[i].object_offset;
+        if (object>view->size || view->size-object<248) return -1;
+        if (!u32(data+object+228)) {if (i==mesh) return 1;continue;}
+        Messiah3dxObjectAnimation next={0};next.record_offset=cursor;next.linked_mesh=SIZE_MAX;
+        size_t header;
+        if (take(&cursor,end,1,44,&header)) return -1;
+        const uint8_t *p=data+header;
+        next.keyframe_count=u16(p+36);next.channel_count=u16(p+38);next.animation_id=u16(p+30);
+        next.last_keyframe=(uint16_t)(next.keyframe_count-1);next.last_segment=(uint8_t)next.last_keyframe;
+        next.state=p[0];next.mode=p[2];next.frame=u16(p+16);
+        uint16_t parent=u16(p+24);
+        if (parent!=65535) {
+            for (size_t j=0;j<view->mesh_count;++j) {
+                if (!budget) return -2;
+                --budget;size_t offset=view->meshes[j].object_offset;
+                if (offset>view->size || view->size-offset<248) return -1;
+                if (u16(data+offset+208)==parent) {next.linked_mesh=j;break;}
+            }
+            if (next.linked_mesh==SIZE_MAX) return -1;
+        }
+        if (take(&cursor,end,next.keyframe_count,44,&next.frames_offset)) return -1;
+        for (size_t j=0;j<next.keyframe_count;++j) {
+            if (!budget) return -2;
+            --budget;uint32_t ref=u32(data+next.frames_offset+j*44+20);
+            if (ref!=UINT32_MAX && ref>=view->mesh_count) return -1;
+        }
+        next.channels_offset=cursor;
+        if (next.channel_count) for (size_t j=0;j<next.keyframe_count;++j) {
+            size_t descriptors;
+            if (take(&cursor,end,next.channel_count,8,&descriptors)) return -1;
+            for (size_t k=0;k<next.channel_count;++k) {
+                if (!budget) return -2;
+                --budget;
+                if (take(&cursor,end,u16(data+descriptors+k*8+2),4,NULL)) return -1;
+            }
+        }
+        next.record_size=cursor-next.record_offset;
+        if (i==mesh) {*out=next;return 0;}
+    }
+    return -1;
+}
+
 int messiah_3dx_spawn_point(const void *input,size_t size,float point[3]) {
     const uint8_t *data=input;
     if (!data || size<128 || !point) return -1;

@@ -64,6 +64,18 @@ int messiah_3dx_collision_tree(const Messiah3dx *view,uint32_t ordinal,
  * Returns 0 or -1; failure leaves outputs unchanged. */
 int messiah_3dx_collision_local_sphere(const Messiah3dx *view,uint32_t mesh,
     const float world_center[3],float world_radius,float local_center[3],float *local_radius);
+typedef struct {
+    size_t record_offset,record_size,frames_offset,channels_offset,linked_mesh;
+    uint16_t keyframe_count,channel_count,animation_id,last_keyframe;
+    uint8_t state,mode,first_segment,last_segment;
+    uint16_t frame;
+} Messiah3dxObjectAnimation;
+/* Original41db90 object e4 resource binding and initial field changes. Returns1
+ * for a mesh without animation (output unchanged),0 success,-1 invalid data,
+ * -2 budget exhaustion. Spans borrow immutable view data; no pointer relocation
+ * or animation playback. Mesh/track references are validated before publication. */
+int messiah_3dx_object_animation(const Messiah3dx *view,size_t mesh,size_t budget,
+    Messiah3dxObjectAnimation *out);
 /* Header metadata used by scene startup481091..4810c1. Caller chooses the
  * active scene/set first. 0: finite point, 1: X=-1 sentinel (output unchanged),
  * -1: truncated/nonfinite input. Does not validate full geometry or select a

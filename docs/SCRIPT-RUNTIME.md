@@ -1497,3 +1497,34 @@ mutable mesh animation state from scene resources. Trigger geometry/contact,
 camera stages and activation are now separately verified, but Call35 world
 service remains unwired until its required ownership/effects are real. Bob still
 stops CheckTriggers; no executable/package/physical PS4 proof added.
+
+### Object animation resources and initial bindings
+
+Resolved41db90: objecte4 nonzero marks a resource in header28's variable block
+starting at geometry_end. Each animation is44-byte header + original word24
+keyframe count times44-byte frames, followed by per-frame word26 channel arrays.
+Each channel has8-byte descriptor then word2 times4-byte values. Object linkage
+is distinct from the header18/64-byte metadata investigated earlier.
+
+Added messiah_3dx_object_animation with immutable resource spans and native
+initialized-field snapshot. Parent word18 resolves first matching objectd0 ID
+(65535 absent); frame dword14 is mesh ordinal (ffffffff absent). Validates links,
+all channel/value spans and budget before publishing output. State0/mode2/frame10/
+ID1e preserved; original decrements word24, sets byte14=0 and byte15=low byte of
+decremented count. Native retains original count separately from last_keyframe.
+No serialized pointers are exposed as usable native pointers. Return1 explicitly
+means no animation for this mesh; failure/absence preserves output.
+
+check_object_animations.py executes complete original41db90 with only bounded
+file-read replacement on319 files/13,559objects.2,078animations,36,722keyframes,
+36,559channel descriptors verified: exact object mapping, parent and per-frame
+mesh links, keyframe/channel/value pointers mapped to spans and initialized
+fields. Data remains immutable. artifacts/object-animation-loader-oracle.json
+PASS. Native tests cover budgets, invalid frame ordinal, truncated value data,
+missing animation and byte/word preservation. Seven sanitizer tests and PS4
+static archive pass.
+
+Next mutable scene runtime can initialize object-animation state from these real
+resources, associate trigger mesh links and compose previously verified activation/
+contact/camera stages. Playback and interaction effects still require implementation;
+Bob remains stopped CheckTriggers. No PS4 executable/package/hardware proof added.

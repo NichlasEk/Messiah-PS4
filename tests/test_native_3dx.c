@@ -644,6 +644,26 @@ static void scn_boundaries(void) {
     assert(messiah_scn_open(data,sizeof data,&view)==-1 && !memcmp(&view,&saved,sizeof view));
     assert(messiah_scn_entry(&view,0,&entry)==-1);
 }
+static void object_animation_boundaries(void) {
+    uint8_t data[1024]={0};MessiahMesh mesh={0};mesh.object_offset=512;
+    Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;view.meshes=&mesh;view.mesh_count=1;
+    put32(data+40,100);put32(data+512+228,1);put16(data+128+24,65535);
+    put16(data+128+36,1);put16(data+128+38,1);put16(data+128+30,7);
+    data[128]=128;data[130]=255;put16(data+144,65535);
+    put32(data+172+20,UINT32_MAX);put16(data+216+2,1);
+    Messiah3dxObjectAnimation out;
+    assert(!messiah_3dx_object_animation(&view,0,3,&out));
+    assert(out.record_offset==128 && out.record_size==100 && out.frames_offset==172 && out.channels_offset==216);
+    assert(out.linked_mesh==SIZE_MAX && out.state==128 && out.mode==255 && out.frame==65535 && out.animation_id==7 && !out.last_keyframe);
+    Messiah3dxObjectAnimation before=out;
+    assert(messiah_3dx_object_animation(&view,0,2,&out)==-2 && !memcmp(&before,&out,sizeof out));
+    put32(data+192,1);
+    assert(messiah_3dx_object_animation(&view,0,3,&out)==-1 && !memcmp(&before,&out,sizeof out));
+    put32(data+192,UINT32_MAX);put32(data+40,99);
+    assert(messiah_3dx_object_animation(&view,0,3,&out)==-1 && !memcmp(&before,&out,sizeof out));
+    put32(data+512+228,0);
+    assert(messiah_3dx_object_animation(&view,0,3,&out)==1 && !memcmp(&before,&out,sizeof out));
+}
 static void camera_points_boundaries(void) {
     uint8_t data[512]={0};Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;
     put16(data+24,1);put16(data+26,2);put32(data+192,0x3f800000);put32(data+208+4,0xc0000000);
@@ -1162,6 +1182,7 @@ int main(int argc,char **argv) {
     scn_boundaries();
     trigger_boundaries();
     camera_points_boundaries();
+    object_animation_boundaries();
     binding_boundaries();
     group_boundaries();
     light_selection();
