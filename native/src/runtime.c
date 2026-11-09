@@ -80,6 +80,23 @@ int messiah_script_state_decode(const uint8_t *op,size_t size,
     if (operation==39 && integer_operand(scope,op[1],4,u32(op+12),&second)) return -1;
     *mode=operation;*mask=first;*replacement=second;return 0;
 }
+int messiah_script_camera_clearance_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,float *value) {
+    if (!op || size!=32 || op[0]!=38 || op[1]==255 || !value) return -1;
+    uint32_t raw=u32(op+4);
+    int32_t integer=raw<UINT32_C(0x80000000)?(int32_t)raw:(int32_t)((int64_t)raw-INT64_C(4294967296));
+    double resolved;
+    if (messiah_scalar_resolve(scope,op[1],1,(float)integer,&resolved)) return -1;
+    *value=(float)resolved;return 0;
+}
+static int camera_clearance_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || !r->calls->camera_ground_clearance) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    float value;
+    if (messiah_script_camera_clearance_decode(op,size,&scope,&value)) return -1;
+    return r->calls->camera_ground_clearance(r->calls->context,value);
+}
 static int state_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (!r->calls || !r->calls->state) return -1;
     MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
@@ -187,6 +204,7 @@ static int action(void *context,size_t node,int *value) {
             }
             chain_value=nested.value;
         } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        else if (op[0]==38) { if (camera_clearance_operation(r,op,span.length)) return -1; }
         else if (op[0]==8) { if (state_operation(r,op,span.length)) return -1; }
         else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }
         else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }

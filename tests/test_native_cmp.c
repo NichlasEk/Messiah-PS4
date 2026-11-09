@@ -61,6 +61,9 @@ int main(int argc,char **argv) {
         assert(!messiah_actor_query(&actor,52,-1,&value) && value==65535);
         assert(!messiah_actor_advance_counters(&actor) && !actor.active_time && !actor.field214);
         assert(messiah_actor_advance_counters(NULL)==-1);
+        actor.header_class=0x80000010;actor.ai_class=0x20;
+        assert(!messiah_actor_query(&actor,66,0x30,&value) && value==0x10);
+        assert(!messiah_actor_query(&actor,66,-1,&value) && value==INT32_MIN+16);
     }
     {
         uint8_t bytes[]={7,0,255,255,9,0,255,255};

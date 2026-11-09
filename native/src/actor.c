@@ -108,7 +108,8 @@ int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
      * This records constructor state only; no animation resources are loaded. */
     next.current_action=next.initial_action;
     next.has_ai=(next.core.type&0x18)!=0; /* Allocation branch442b51..442b59. */
-    if (next.has_ai) next.ai_class=dword(data+next.definition.header_offset+0x104);
+    next.header_class=dword(data+next.definition.header_offset+0x104);
+    if (next.has_ai) next.ai_class=next.header_class;
     next.field18e=descriptor[13];next.rank=descriptor[12];
     /* Model allocation442588..44259e sets RGB to1 before script calls. */
     for (unsigned i=0;i<3;++i) next.model.ambient[i]=1;
@@ -130,6 +131,7 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     case 46: bits=actor->core.feet_radius?actor->core.feet_radius:actor->core.body_radius;break;
     case 50: *value=actor->core.health;return 0;
     case 52: bits=actor->field214;break;
+    case 66: bits=actor->header_class&(uint32_t)mask;break;
     case 67: bits=actor->actor_flags&(uint32_t)mask;break;
     default:return -1;
     }

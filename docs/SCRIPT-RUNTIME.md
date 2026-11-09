@@ -962,3 +962,40 @@ Original45c0e0 resolves signedint+4->float->scalar selector1, then stores float 
 before wiring the service; it must not silently be assumed to be the script
 actor. Evidence: `artifacts/bob-after-state.log`, expectedexit1. No full frame,
 PS4 executable/PKG or physical-console gameplay is verified.
+
+### Shared camera ground clearance and header class
+
+The camera property target is not the current script actor. The outer update
+passes its shared context as462df0's second argument (4642b3/4642d3);462f16..462f1a
+stores that argument in5ce300. Type38 writes float[5ce300]+1c4 after resolving
+signedint+4 converted to float with scalar selector1. This target remains shared
+across actor script calls. The fallback464491 also installs the update context.
+
+`MessiahCameraState` now holds ground_clearance and explicit validity. It is a
+separate caller-owned object; zero initialization means the property is unknown,
+not that the original clearance default was zero. The type38 callback writes
+the resolved float and marks it valid. The host actor probe supplies this shared
+object independently from the actor. No view transform, camera collision, or
+renderer control is claimed by this property implementation.
+
+`tools/check_camera_clearance.py` executes original45c0e0, including the scalar
+resolver, with no hooks.3,000 comparisons pass across immediate/local/global
+operands, integer/float descriptors and nonfinite/high-bit values. The test
+alternates two shared targets, compares exact float bytes, and verifies that
+actor memory, the other target and unrelated camera bytes remain unchanged.
+Evidence: `artifacts/camera-clearance-oracle.json`. Invalid operands, missing
+callbacks and target isolation are covered by native runtime tests.
+
+The next condition exposed an important distinction: query66 VAIClass reads
+header+104 through actor+14 (44ed52), not mutable AI+160. Instances now retain
+header_class separately from ai_class and query66 applies the supplied mask.
+All13 integer queries match across13,312 original comparisons, including
+opposite header/AI classes. The677 constructor snapshots also check header_class
+independently even when the type has no AI allocation.
+
+Bob now writes clearance100 and passes VAIClass16, then stops on type15 Camera
+in Sub_SetCameraNormal2546/program503 command1/op1, serialized6382950. Its raw
+arguments are250 and70; handler459430 is next.13 operations completed before
+this failure (`artifacts/bob-after-camera-clearance.log`, expectedexit1). The31
+CallSub cases, scalar266100-invocation regression, six sanitizer tests, viewer
+and PS4 static archive builds pass. No PS4 executable/PKG/physical gameplay yet.

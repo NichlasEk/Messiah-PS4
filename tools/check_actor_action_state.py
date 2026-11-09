@@ -53,6 +53,7 @@ def check(executable,cmp_path,library):
         source=c.create_string_buffer(bytes(fixture));out=Instance()
         if fn(source,len(fixture),1,c.byref(out)):raise ValueError('Native initialization failed')
         if (out.has_ai,out.ai_class,out.current_action)!=(bool(pointer),expected_class,expected_action):raise ValueError(f'Constructor mismatch {i}')
+        if out.header_class!=struct.unpack_from('<I',h,0x104)[0]:raise ValueError('Immutable header class mismatch')
         if allocations!=([0x1bc,64] if pointer else []):raise ValueError('Allocation branch mismatch')
         present+=bool(pointer)
     return dict(result='PASS',cases=len(headers),ai_present=present,real_headers=layout['header'][3],

@@ -1,6 +1,7 @@
 /* Host-only bounded scalar script probe. Does not launch the original engine. */
 #include "messiah_runtime.h"
 #include "messiah_actor.h"
+#include "messiah_camera.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,7 +10,7 @@
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -69,6 +70,10 @@ static int state(void *context,uint16_t mode,uint32_t mask,uint32_t replacement)
     ProgramCache *cache=context;
     return messiah_actor_state(cache->actor,NULL,mode,mask,replacement);
 }
+static int camera_clearance(void *context,float value) {
+    ProgramCache *cache=context;
+    return messiah_camera_ground_clearance(cache->camera,value);
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -113,7 +118,8 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state};
+    MessiahCameraState camera={0};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {
@@ -124,7 +130,7 @@ int main(int argc,char **argv) {
         actor.variables.data=locals;actor.variables.capacity=actor.variables.size;
         if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
         ordinal=actor.definition.program_ordinal;
-        cache.actor=&actor;
+        cache.actor=&actor;cache.camera=&camera;
         int indexed=messiah_cmp_actions(data,size,NULL,0,&cache.action_count);
         if (indexed!=0 && indexed!=-2) goto done;
         if (cache.action_count>SIZE_MAX/sizeof(*cache.actions)) goto done;
@@ -169,6 +175,7 @@ int main(int argc,char **argv) {
                     fprintf(stderr,"Operation type=%u flags=%u subcode=%u serialized_offset=%zu\n",
                         data[span.offset],data[span.offset+1],data[span.offset+10]|(unsigned)data[span.offset+11]<<8,span.offset);
             }
+            if (camera.valid&MESSIAH_CAMERA_GROUND_CLEARANCE) fprintf(stderr,"Camera ground clearance=%g (script property only)\n",camera.ground_clearance);
             fprintf(stderr,"ModelAmbient=%g,%g,%g (probe starts at 1,1,1)\n",model.ambient[0],model.ambient[1],model.ambient[2]); goto done;
         }
         operations+=report.operations; conditions+=report.conditions;

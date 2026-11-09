@@ -633,3 +633,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   NextCameraGroundClearance handler45c0e0: signedint+4->float->44d990selector1,
   fstpfloat[global5ce300]+1c4. Determineactualglobalexecutiontargetbeforewiring,
   notautomaticallyscriptactor. SourceEnemies/shared.hxx464. NoPS4PKG/hardware.
+
+- SeparateMessiahCameraState (newcamera.c/h,CMake) holdsground_clearance+validity;
+  zero=unknownproperty,notoriginaldefault. Type38signedint+4->float->scalar1->
+  float stores viaexplicitcamera_ground_clearance callback. Probehasseparateshared
+  camera object; notactorfield,notviewtransform/collision/rendererintegration.
+- Sharedtargetevidence:4642b3/d3 passesouterupdatecontextas462df0secondarg;
+  462f16/1a=>global5ce300.45c0e0 writesfloat[target+1c4]. check_camera_clearance.py
+  3000originalcomparisonsPASS,nohooks,twoalternatingtargets,actorunchanged.
+- Query66VAIClass actuallyheader+104 (44ed52),NOTmutableAI+160. Addedheader_class
+  toInstanceandinit/query. check_actor_queries13queries13312PASS;677ctorcases
+  alsoverifyheader_classindependently. Instance/ScriptCallsctypesABIupdated.
+- Bob13opscompleted,clearance100,class16branchthenCamera/type15flags0 arguments
+  250/70,offset6382950,program503command1/op1. Nexthandler459430. Evidence
+  bob-after-camera-clearance.logexpectedexit1. Noactualcameratransformyet.
+- Sixsanitizertests,CallSub31,scalar266100invocations,viewer/PS4archivePASS.
+  NoPS4executable/PKG/hardwareverification.
