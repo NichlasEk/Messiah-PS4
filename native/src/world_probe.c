@@ -22,6 +22,7 @@ typedef struct {
     MessiahMesh *meshes;
     MessiahTexture *textures;
     Messiah3dx model;
+    MessiahSceneObjectRegistration *object_states;
     size_t tree_nodes;
 } Scene;
 
@@ -63,6 +64,16 @@ static int prepare(Scene *scene) {
     scene->textures=calloc(textures?textures:1,sizeof(*scene->textures));
     if (!scene->meshes || !scene->textures || messiah_3dx_open(&scene->model,p,size,
         scene->meshes,meshes,scene->textures,textures)) return -1;
+    scene->object_states=calloc(meshes?meshes:1,sizeof *scene->object_states);
+    if (!scene->object_states) return -1;
+    for (unsigned i=0;i<meshes;++i) {
+        size_t offset=scene->meshes[i].object_offset;
+        if (offset>size || size-offset<216) return -1;
+        const uint8_t *record=p+offset;
+        uint32_t flags=(uint32_t)record[204]|(uint32_t)record[205]<<8|
+            (uint32_t)record[206]<<16|(uint32_t)record[207]<<24;
+        scene->object_states[i]=(MessiahSceneObjectRegistration){i+1,flags,record[215]};
+    }
     for (unsigned i=0;i<=meshes;++i) {
         const uint8_t *tree;size_t bytes,count=0,consumed=0;
         if (messiah_3dx_collision_tree(&scene->model,i,&tree,&bytes)) return -1;
@@ -518,6 +529,13 @@ static int camera_frames(MessiahWorldActors *world,uint64_t actor,Scene *scenes,
         registry[i]=(MessiahCollisionScene){scenes[i].bytes?&scenes[i].model:NULL,(uint32_t)i+1,
             states[i].entry.owner_flags,scenes[i].bytes!=NULL,scenes[i].bytes!=NULL};
         if (scenes[i].tree_nodes>n) n=scenes[i].tree_nodes;
+        if (scenes[i].bytes) {
+            size_t added=0;
+            if (messiah_world_scene_objects_register(world,(uint32_t)i+1,scenes[i].object_states,
+                scenes[i].model.mesh_count,(size_t)scenes[i].model.mesh_count*129,&added)) goto done;
+            printf("registered_scene_objects scene=%zu meshes=%u inserted=%zu; serialized initial flags/order\n",
+                i+1,scenes[i].model.mesh_count,added);
+        }
     }
     fprintf(stderr,"Camera diagnostic uses enabled=loaded=1 ONLY for prepared geometry; original scene activation/restore is not executed\n");
     if (n>1000000 || count>10000) goto done;
@@ -729,7 +747,7 @@ done:
     free(actions);free(animation_index);free(animation_data);
     free(cmp);free(dcr);free(cache);
     if (scenes) for (size_t i=0;i<view.count;++i) {
-        free(scenes[i].textures);free(scenes[i].meshes);free(scenes[i].bytes);free(scenes[i].path);
+        free(scenes[i].object_states);free(scenes[i].textures);free(scenes[i].meshes);free(scenes[i].bytes);free(scenes[i].path);
     }
     free(states);free(scenes);free(data);return result;
 }

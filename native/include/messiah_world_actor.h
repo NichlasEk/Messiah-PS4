@@ -6,6 +6,7 @@
 #include "messiah_action_animation.h"
 #include "messiah_pose.h"
 #include "messiah_scene_collision.h"
+#include "messiah_scn.h"
 #include "messiah_trigger_scene.h"
 #include "messiah_interaction.h"
 #include "messiah_runtime.h"
@@ -13,6 +14,10 @@
 #include "messiah_keyboard.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
+const MessiahSceneObjectRegistry *messiah_world_scene_objects(const MessiahWorldActors *world);
+int messiah_world_scene_objects_register(MessiahWorldActors *world,uint32_t scene,
+    MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added);
+int messiah_world_scene_objects_remove(MessiahWorldActors *world,uint32_t scene);
 /* Shared game state begins unknown. Explicit restore/set initializes counter;
  * advance is one original counter stage, never automatic per actor/script.
  * Read-only view lives until world destruction. Query28 uses this state only. */

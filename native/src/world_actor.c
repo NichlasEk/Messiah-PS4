@@ -21,6 +21,7 @@ typedef struct { uint64_t handle;MessiahWorldActor state;MessiahModel *owned_mod
 struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
     MessiahWorldCollisionCarry collision;
+    MessiahSceneObjectRegistry scene_objects;
     MessiahGameState game;
     MessiahWorldPlayer player;
     MessiahWorldCamera camera;uint8_t camera_valid;
@@ -33,6 +34,16 @@ struct MessiahWorldActors {
     MessiahWorldNearby nearby;
     Slot slots[];
 };
+const MessiahSceneObjectRegistry *messiah_world_scene_objects(const MessiahWorldActors *w) {
+    return w?&w->scene_objects:NULL;
+}
+int messiah_world_scene_objects_register(MessiahWorldActors *w,uint32_t scene,
+    MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added) {
+    return w?messiah_scn_objects_register(&w->scene_objects,scene,objects,count,budget,added):-1;
+}
+int messiah_world_scene_objects_remove(MessiahWorldActors *w,uint32_t scene) {
+    return w?messiah_scn_objects_remove(&w->scene_objects,scene):-1;
+}
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
     return w?&w->game:NULL;
 }

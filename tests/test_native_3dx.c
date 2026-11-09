@@ -1417,6 +1417,27 @@ static void dcr_palette_boundaries(void) {
     assert(out[0]==0xfff8f8f8u && out[1]==0xff000000u && out[2]==0xfff80000u);
 }
 int main(int argc,char **argv) {
+    {
+        MessiahSceneObjectRegistry registry={0};
+        MessiahSceneObjectRegistration objects[3]={{1,4,9},{2,0,8},{3,0x1000,7}};
+        size_t added=99;
+        assert(!messiah_scn_objects_register(&registry,17,objects,3,6,&added));
+        assert(added==2 && registry.object[0]==1 && registry.object[1]==3);
+        assert(registry.scene[0]==17 && !objects[0].state && objects[1].state==8 && !objects[2].state);
+        MessiahSceneObjectRegistry before=registry;objects[0].state=9;objects[2].state=7;added=99;
+        assert(messiah_scn_objects_register(&registry,18,objects,3,5,&added)==-2);
+        assert(!memcmp(&before,&registry,sizeof before) && objects[0].state==9 && objects[2].state==7 && added==99);
+        for (unsigned i=0;i<128;++i) {registry.object[i]=i+10;registry.scene[i]=19;}
+        registry.object[63]=0;
+        assert(!messiah_scn_objects_register(&registry,18,objects,3,300,&added));
+        assert(added==1 && registry.object[63]==1 && registry.scene[63]==18);
+        assert(!objects[0].state && objects[2].state==7);
+        assert(!messiah_scn_objects_remove(&registry,18) && !registry.object[63] && !registry.scene[63]);
+        assert(registry.object[62]==72 && registry.scene[62]==19);
+        assert(!messiah_scn_objects_remove(&registry,19));
+        for (unsigned i=0;i<128;++i) assert(!registry.object[i] && !registry.scene[i]);
+    }
+
     camera_sequence_boundaries();
     dcr_boundaries();
     dcr_geometry_boundaries();

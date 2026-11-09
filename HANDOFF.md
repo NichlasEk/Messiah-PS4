@@ -7258,3 +7258,42 @@ promoting the diagnostic enabled/loaded snapshot into gameplay initialization.
 Then actual script/animation/physics/input scheduling and rendering/audio. No
 playable executable/PKG exists and no physical PS4 gameplay is verified.
 Original assets and diagnostic logs remain local.
+
+
+### Scene loader interactive-object registration
+
+Inspection confirms the loader still needs final texture/material binding47ca30,
+optional REN postprocess47d080 and scene restore47e860. Empty saved-scene list
+returns immediately, but that alone does not complete loading. Spawn enabling
+at4810c7 occurs after load and only for the selected valid startup point.
+No diagnostic enabled/loaded flags have been promoted to real activation.
+
+Implemented another real final-loader stage: complete41cef0 registration into
+128-slot500484/500684 and41ce30 scene removal. MessiahSceneObjectRegistry stores
+scene and object tokens, zero object means free. Objects are supplied in actual
+runtime linked order; flags&0x1d44 qualify. First free slot wins; when full,
+original silently skips remaining objects, preserving their d7 state. Inserted
+objects reset d7 to0. Duplicate registrations remain possible as in original.
+Per-object/slot budget is explicit; native errors preserve registry, object
+states and added count. Scene removal clears matching object AND scene slots.
+
+World owns this registry with register/remove/accessor APIs. world_probe keeps
+owned initial object flag/state descriptors beside loaded geometry, and camera
+mode registers prepared scenes before running frames. This diagnostic uses
+serialized object flags/order; it does not claim later runtime mutations or
+original streaming-list construction have been executed. Real City1/S1R4:
+110 meshes,23 registered objects in scene56; camera120frames/120contacts and
+checksumcd20145b unchanged. Evidence artifacts/world-camera-object-registry.log.
+
+check_scene_object_registry.py executes complete registration/free-slot search
+and removal with NO hooks:512 cases,14520 inserted objects. Exact128 object and
+scene slots and all original object bytes match, including full table, holes,
+nonzero states, varied masks and removal of old/new entries. Native tests cover
+budget rollback and skipped-state preservation. All8 ASan/UBSan host tests pass;
+PS4 static archive builds. This is registration, not interaction execution.
+
+Next: actual texture/material postprocess and scene lifecycle, then consume the
+owned registry in world object interaction4b7100 rather than borrowed candidate
+snapshots. Saved-scene restoration, actor activation, full scheduling and
+render/audio/input integration remain. No playable executable/PKG or physical
+PS4 gameplay proof; original assets stay local.

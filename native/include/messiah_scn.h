@@ -57,4 +57,17 @@ typedef struct {
 } MessiahScnLoadServices;
 int messiah_scn_load(MessiahScnInitial *state,int32_t budget,
     const MessiahScnLoadServices *services,int32_t *used);
+/* Original500484/500684, populated by41cef0 and cleared by41ce30.
+ * Object tokens are nonzero and local to their scene; zero means a free slot. */
+typedef struct { uint32_t object[128],scene[128]; } MessiahSceneObjectRegistry;
+typedef struct { uint32_t token,flags;uint8_t state; } MessiahSceneObjectRegistration;
+/* Objects supplied in actual runtime linked-list order. Flags&0x1d44 qualify.
+ * First free slot wins; full table silently skips objects as original does.
+ * Successful insert clears object state(d7); skipped objects remain unchanged.
+ * Repeated registration can insert duplicates, matching original. Budget charges
+ * each object and each searched slot. All public outputs unchanged on failure;
+ * registry/objects/added disjoint. This does not activate or load the scene. */
+int messiah_scn_objects_register(MessiahSceneObjectRegistry *registry,uint32_t scene,
+    MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added);
+int messiah_scn_objects_remove(MessiahSceneObjectRegistry *registry,uint32_t scene);
 #endif

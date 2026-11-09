@@ -74,3 +74,32 @@ int messiah_scn_load(MessiahScnInitial *state,int32_t budget,
     }
     *state=next;*used=work;return 0;
 }
+
+int messiah_scn_objects_register(MessiahSceneObjectRegistry *registry,uint32_t scene,
+    MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added) {
+    if (!registry || !scene || (!objects && count) || !added) return -1;
+    MessiahSceneObjectRegistry next=*registry;size_t inserted=0;
+    for (size_t i=0;i<count;++i) {
+        if (!budget) return -2;
+        --budget;if (!objects[i].token) return -1;
+        if (!(objects[i].flags&0x1d44)) continue;
+        for (size_t j=0;j<128;++j) {
+            if (!budget) return -2;
+            --budget;
+            if (!next.object[j]) {
+                next.object[j]=objects[i].token;next.scene[j]=scene;++inserted;break;
+            }
+        }
+    }
+    size_t remaining=inserted;
+    for (size_t i=0;i<count && remaining;++i) if (objects[i].flags&0x1d44) {
+        objects[i].state=0;--remaining;
+    }
+    *registry=next;*added=inserted;return 0;
+}
+int messiah_scn_objects_remove(MessiahSceneObjectRegistry *registry,uint32_t scene) {
+    if (!registry || !scene) return -1;
+    for (size_t i=0;i<128;++i) if (registry->scene[i]==scene)
+        registry->object[i]=registry->scene[i]=0;
+    return 0;
+}
