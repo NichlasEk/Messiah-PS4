@@ -602,6 +602,8 @@ fail:
 int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !a->animation_ready || !a->playback.group || !a->playback.action) return -1;
+    /* Pending60 rotation needs original orientation/camera stage before pose. */
+    for (unsigned i=0;i<3;++i) if (a->rotation_delta[i]!=0) return -4;
     MessiahWorldActor next=*a;
     MessiahAnimationClock clock={next.playback.phase,next.actor.actor_flags,next.actor.core.flags,next.animation_events};
     MessiahAnimationClockEffect effect;

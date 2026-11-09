@@ -78,6 +78,7 @@ typedef struct {
     uint32_t pose_updates;
     uint16_t animation_events;
     uint16_t runtime_flags186; /* Mutable actor+186, distinct from core.header_flags(+180). */
+    float rotation_delta[3]; /* Original60/64/68, accumulated then applied by orientation stage. */
     float animation_velocity[3]; /* Original actor+150, initialized zero. */
     float physical_velocity[3]; /* Original actor+13c; survives finish_motion. */
     float requested_position[3]; /* Post-pose target; collision not yet applied. */

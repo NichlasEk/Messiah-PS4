@@ -98,6 +98,8 @@ typedef struct {
     int (*light_operation)(void *context,const uint8_t *op,size_t size,
                            const MessiahMutableScalarScope *active_scope);
     int (*aim)(void *context,int32_t mask,float unused);
+    int (*rotation_delta)(void *context,const uint8_t *op,size_t size,
+        const MessiahMutableScalarScope *active_scope);
     int (*animation_velocity)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
     int (*rotation_scale)(void *context,const uint8_t *op,size_t size,
@@ -117,4 +119,9 @@ int messiah_run_script_calls(const uint8_t *data,size_t size,const MessiahCmpPro
  * float output rounding without clamping. Invalid operand leaves state intact. */
 int messiah_script_velocity_add(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,float velocity[3]);
+/* Type12 adds resolved signed int32 op4 and signed words8/10 to actor60/64/68.
+ * Selectors1/2/4. Original commits components sequentially; an operand error
+ * preserves earlier writes. Matrix/camera application belongs to later stage. */
+int messiah_script_rotation_add(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,float angles[3]);
 #endif

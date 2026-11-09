@@ -30,6 +30,13 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return c->external && c->external->query?
         c->external->query(c->external->context,id,mask,value):-1;
 }
+static int rotation_delta(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a || !scope) return -1;
+    MessiahScalarScope view={scope->locals,scope->globals,scope->parameters,
+        scope->local_count,scope->global_count,scope->parameter_count};
+    return messiah_script_rotation_add(op,size,&view,a->rotation_delta);
+}
 static int animation_velocity(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     if (!a || !scope) return -1;
@@ -134,7 +141,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         (globals->size && !globals->data)))) return -1;
     WorldScript context={world,handle,external};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
-        .query=query,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .query=query,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (external) {
         calls.suppress_print=external->suppress_print;
         if (external->lookup) calls.lookup=forward_lookup;

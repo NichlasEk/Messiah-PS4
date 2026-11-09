@@ -4309,3 +4309,43 @@ all literal operands0: second reads local/parameter index0. Need establish owned
 Euler-angle60 state and when it updates orientation before implementing; avoid
 changing animation_velocity150 or physical_velocity13c. Full scheduler/actor
 population, interactions/playback, node overrides, PS4 executable/hardware pending.
+
+
+### Type12 pending rotation producer
+
+Implemented459170..459211: signed int32 op4 ->float ->selector1; signedword8
+->float ->selector2; signedword10 ->float ->selector4. Each resolved double adds
+to actor60/64/68 respectively, with extended addition and float store. Commits
+sequentially: if a later native operand lookup fails, earlier components remain
+updated, matching original write order rather than imposing atomicity.
+
+World owns rotation_delta[3] initialized zero, distinct from orientation78,
+animation_velocity150 and physical_velocity13c. VM callback mutates this live
+pending state. Native test runs actual type12 VM and verifies pending rotation,
+unchanged velocity, and pose refusal(-4) without mutation while rotation pending.
+This guard is required until the orientation stage consumes pending rotations;
+no silent pose success drops a nonzero script rotation. No camera state guessed.
+
+check_rotation_add.py runs full459170..45ea56 including44d990 without hooks:
+8,192cases PASS, signed int32/word literals, local/global/parameter references,
+integer/float tables, selector precedence and exact floats. CallSub31cases PASS
+following Calls ABI update. Seven sanitizer host tests and PS4 static archive
+PASS. Local reports rotation-add-oracle.json and callsub-type12-oracle.json.
+
+Original consumer identified:4618b7 tests60 then462d05 tests64/68 against zero;
+nonzero ->4618cc saves orientation translation9c/a0/a4, builds420c40 Euler matrix,
+then type20/runtime186bit10 selects matrix108 or alternate462183. Ordinary actor
+uses420220(delta,orientation78) at4619c9 and restores saved translation after
+matrix store. Player(global715398) subtracts pending angles from camera globals
+7fdde8/ec/f0 at462ccf.461a70 clears60/64/68; allzero skips directly461a7b. This
+stage occurs after447db0/447870 and before4492d0 pose binding. Full application,
+its type20 alternate, owned player/camera integration and scheduling remain
+unimplemented; PRIORITIZE implementing this consumer over merely accepting more
+script producers, then remove the nonzero guard only with evidence.
+
+Actual City1/Bob1439 --script-probe 0 1 0 0 passes type12 (pending remainszero
+in this scenario), reaches79operations183conditions. Root program83 command207
+operation230 now type4 Call1 atCMP4865255. Expectedexit1; world-original-type12.log.
+Post-script pose succeeds status0/action586/nodes25, but this is a diagnostic
+follow-up after script failure, not full tick/gameplay. Full actor population,
+interactions/playback, overrides and PS4 executable/hardware remain incomplete.

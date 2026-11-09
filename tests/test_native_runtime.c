@@ -754,7 +754,16 @@ static void test_velocity_add(void) {
     assert(messiah_script_velocity_add(op,sizeof op,NULL,velocity)==-1);
     assert(!memcmp(before,velocity,sizeof before));
 }
+static void test_rotation_add(void) {
+    uint8_t op[32]={12};int32_t x=90;int16_t y=-45,z=1;
+    memcpy(op+4,&x,4);memcpy(op+8,&y,2);memcpy(op+10,&z,2);
+    float angles[3]={1,2,3};assert(!messiah_script_rotation_add(op,32,NULL,angles));
+    assert(angles[0]==91 && angles[1]==-43 && angles[2]==4);
+    op[1]=4;assert(messiah_script_rotation_add(op,32,NULL,angles)==-1);
+    assert(angles[0]==181 && angles[1]==-88 && angles[2]==4);
+}
 int main(void) {
+    test_rotation_add();
     test_velocity_add();
     test_frame_query();
     test_rotation_scale();

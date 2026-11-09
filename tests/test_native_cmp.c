@@ -287,6 +287,12 @@ static void actor_model_spec_boundaries(void) {
         size_t budget=100;MessiahScalarRun report;
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report));
         assert(report.operations==1 && a->animation_velocity[0]==5);
+        bytes[104]=12;int32_t angle=90;memcpy(bytes+108,&angle,4);budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report));
+        assert(a->rotation_delta[0]==90 && a->animation_velocity[0]==5);
+        MessiahWorldActor pending=*a;
+        assert(messiah_world_actor_update_pose(world,first,10000)==-4 && !memcmp(&pending,a,sizeof pending));
+        memset(a->rotation_delta,0,sizeof a->rotation_delta);
     }
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->requested_position[0]==6 && a->position.positions[0][0]==1);
