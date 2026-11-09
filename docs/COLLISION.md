@@ -209,3 +209,52 @@ containment result. Synthetic sanitizer cases additionally cover inclusive/
 exclusive limits, parallel distances, output overflow and unchanged output.
 Six native tests and PS4 static archive compilation pass. Next implement the
 basis and polygon containment following this verified prefix.
+
+## Face containment
+
+`messiah_collision_contains` implements polygon containment following the
+candidate-point prefix. It subtracts vertex zero (float stores), normalizes
+edge v1-v0 using original 3D normalization order, takes its cross product with
+the supplied normal, normalizes that axis, and projects the relative vertices
+and point into this basis. Projection sums Z,Y,X and stores floats. It then
+evaluates original oriented edge expression from `0x4279b0`, preserving its
+extended arithmetic order. Each edge must be at least the original float
+constant -0.09f (VA 0x807cbc through 0x807ccc); this is a signed edge-expression
+tolerance, not a universal world-distance margin.
+
+Triangle tests run edges 0->1, 1->2, 2->0; quads additionally use vertex 3.
+Winding and supplied normal are preserved. Degenerate zero edges/zero normals
+retain original behavior and can accept points; callers must not interpret
+this as geometry validation. Input points are expected to come from the plane
+candidate routine: containment alone does not reject off-plane points.
+
+Return 1 supplies ordered double edge values, with unused fourth value zero
+for triangles; 0 rejects the face and -1 rejects invalid/unrepresentable data.
+Rejected output is unchanged. Native containment does not yet perform original
+query/global contact writeback, material lookup or actor response.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision_math.c -lm -o build/native-host/libcollision-contains-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_contains.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-contains-compare.so
+```
+
+All 4,196 comparisons pass, including 408 accepted faces. The oracle executes
+the entire original `0x427b90` without hooks, with radius/scale zero and
+start=target point so the verified candidate prefix yields that exact point.
+Native acceptance matches original return value, and edge values rounded to
+float match the original contact globals. Original fraction writeback is also
+checked. Inputs cover triangles/quads, both windings, boundary tolerance,
+arbitrary orientations and degenerate cases. This is synthetic face testing,
+not original-scene gameplay or complete sphere-edge collision verification.
+Six native sanitizer tests and PS4 static archive compilation pass.
+
+Next compose plane gate, candidate and containment with explicit query/contact
+state, verify the full moving-sphere face path and connect transformed real
+scene geometry. Original success stores fraction to query +4, zero to +0xc,
+normal to +0x64, metadata (68 bytes) to global 0x5b67f0 and object pointer to
+0x5b67ec. Contact mode is 3/4 at 0x5b6834 and edge values start at 0x5b6838.
+The fourth edge global remains unchanged for triangles. These lifecycle details
+must be preserved when implementing state update; edge/vertex-contact path
+0x428260 and response 0x42a270 remain separate required work.

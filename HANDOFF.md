@@ -224,3 +224,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   artifacts/collision-candidate-oracle.json; tools/check_collision_candidate.py.
 - Six native sanitizer tests and PS4 archive compilation pass. Next original
   polygon basis/containment after 0x427c72; no actor/world integration yet.
+- Implemented original face basis/projection/edge containment in
+  messiah_collision_contains. Original tolerance is float -0.09, winding and
+  degenerate behavior preserved. Triangles/quads supported; output unchanged
+  on rejection/invalid input. No actor/global writeback yet.
+- Entire original 0x427b90 runs without hooks for 4,196 synthetic face tests;
+  408 accepted, predicate and stored float edge values match native results.
+  artifacts/collision-contains-oracle.json; tools/check_collision_contains.py.
+  Six sanitizer tests and PS4 archive build pass.
+- Next compose gate/candidate/containment with explicit contact state and
+  verify moving-sphere face hits, then transformed real scenes. Original state
+  write offsets and remaining edge/vertex path 0x428260 in docs/COLLISION.md.

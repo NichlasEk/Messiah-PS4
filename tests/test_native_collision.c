@@ -45,6 +45,28 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        const float vertices[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}};
+        float normal[3]={0,0,-1},point[3]={1,1,0};
+        double edges[4],saved[4];
+        assert(messiah_collision_contains(vertices,4,normal,point,edges)==1);
+        for (unsigned i=0;i<4;++i) assert(edges[i]==2);
+        memcpy(saved,edges,sizeof edges);
+        point[0]=3;
+        assert(messiah_collision_contains(vertices,4,normal,point,edges)==0);
+        assert(!memcmp(saved,edges,sizeof edges));
+        point[0]=-.04f;
+        assert(messiah_collision_contains(vertices,4,normal,point,edges)==1);
+        point[0]=-.05f;
+        assert(messiah_collision_contains(vertices,4,normal,point,edges)==0);
+        point[0]=1; point[1]=.5f;
+        assert(messiah_collision_contains(vertices,3,normal,point,edges)==1 && edges[3]==0);
+        normal[2]=1;
+        assert(messiah_collision_contains(vertices,3,normal,point,edges)==0);
+        normal[2]=NAN;
+        assert(messiah_collision_contains(vertices,3,normal,point,edges)==-1);
+        assert(messiah_collision_contains(vertices,2,normal,point,edges)==-1);
+    }
+    {
         float distances[2]={3,-1},start[3]={0,3,0},direction[3]={0,-1,0},normal[3]={0,1,0};
         MessiahCollisionCandidate candidate={0},saved;
         assert(messiah_collision_candidate(distances,1,0,1,4,start,direction,normal,&candidate)==1);

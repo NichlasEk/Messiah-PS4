@@ -118,3 +118,60 @@ int messiah_collision_candidate(const float distances[2],float radius,
     *out=candidate;
     return 1;
 }
+
+static int store_finite(long double value,float *out) {
+    if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+    *out=(float)value; return 0;
+}
+static void normalize3(float v[3]) {
+    long double sum=(long double)v[2]*v[2]+(long double)v[1]*v[1];
+    sum+=(long double)v[0]*v[0];
+    if (sum!=0) {
+        long double inverse=1.0L/sqrtl(sum);
+        for (unsigned i=0;i<3;++i) v[i]=(float)((long double)v[i]*inverse);
+    }
+}
+static int project2(const float v[3],const float x[3],const float y[3],float out[2]) {
+    for (unsigned i=0;i<2;++i) {
+        const float *axis=i?y:x;
+        long double value=(long double)v[2]*axis[2]+(long double)v[1]*axis[1];
+        value+=(long double)v[0]*axis[0];
+        if (store_finite(value,&out[i])) return -1;
+    }
+    return 0;
+}
+int messiah_collision_contains(const float vertices[4][3],unsigned corners,
+    const float normal[3],const float point[3],double edges[4]) {
+    float relative[4][3]={{0}},delta[3],y[3],x[3],projected[4][2],p[2];
+    double results[4]={0};
+    if (!vertices || !normal || !point || !edges || (corners!=3 && corners!=4)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(normal[i]) || !isfinite(point[i]) || !isfinite(vertices[0][i])) return -1;
+        if (store_finite((long double)point[i]-vertices[0][i],&delta[i])) return -1;
+        for (unsigned j=1;j<corners;++j) {
+            if (!isfinite(vertices[j][i]) ||
+                store_finite((long double)vertices[j][i]-vertices[0][i],&relative[j][i])) return -1;
+        }
+        y[i]=relative[1][i];
+    }
+    normalize3(y);
+    for (unsigned i=0;i<3;++i) {
+        unsigned a=(i+1)%3,b=(i+2)%3;
+        if (store_finite((long double)y[a]*normal[b]-(long double)y[b]*normal[a],&x[i])) return -1;
+    }
+    normalize3(x);
+    for (unsigned i=0;i<corners;++i)
+        if (project2(relative[i],x,y,projected[i])) return -1;
+    if (project2(delta,x,y,p)) return -1;
+    for (unsigned i=0;i<corners;++i) {
+        const float *a=projected[i],*b=projected[(i+1)%corners];
+        long double dx=-((long double)b[0]-a[0]),dy=(long double)b[1]-a[1];
+        long double first=(long double)p[1]*dx+(long double)p[0]*dy;
+        long double second=-(long double)a[0]*dy-dx*a[1];
+        long double value=first+second;
+        if (value<(long double)-0.09f) return 0;
+        results[i]=(double)value;
+    }
+    for (unsigned i=0;i<4;++i) edges[i]=results[i];
+    return 1;
+}

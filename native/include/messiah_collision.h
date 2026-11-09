@@ -65,4 +65,11 @@ typedef struct {
 int messiah_collision_candidate(const float distances[2],float radius,
     float lower,float upper,float scale,const float start[3],
     const float direction[3],const float normal[3],MessiahCollisionCandidate *out);
+/* Original face containment after candidate computation. Preserves winding,
+ * stored normal, projection rounding and -0.09f edge tolerance. Returns 1
+ * inside, 0 outside, -1 invalid/unrepresentable input. On 1 returns ordered
+ * double edge values (unused fourth value zero for triangles). Does not apply
+ * the original query/global contact-state writes. */
+int messiah_collision_contains(const float vertices[4][3],unsigned corners,
+    const float normal[3],const float point[3],double edges[4]);
 #endif
