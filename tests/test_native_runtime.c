@@ -783,10 +783,11 @@ static int capture_attached(void *context,uint8_t mode) {
 }
 static void test_attached_dispatch(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;
-    data[105]=255;data[108]=1;data[113]=255;
+    data[108]=1;data[113]=255;
     uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
     MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
     assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    data[105]=255; /* Set ignored runtime flags after loading the fixed-size fixture. */
     unsigned captured=999;MessiahScriptCalls calls={.context=&captured,.max_call_depth=1,.attached_actors=capture_attached};
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget;
     for (unsigned mode=0;mode<256;++mode) {
