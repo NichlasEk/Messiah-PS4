@@ -287,3 +287,59 @@ int messiah_light_init(const uint8_t *record,size_t size,uint32_t owner,
         light_rotation(record,next.rotation)) return -1;
     *out=next;return 0;
 }
+
+static int light_registry_valid(const MessiahLightRegistry *r) {
+    return r && r->count<=r->capacity && r->capacity<=SIZE_MAX/sizeof(*r->entries) &&
+        (!r->capacity || r->entries);
+}
+int messiah_light_insert(MessiahLightRegistry *registry,const uint8_t *templates,
+    size_t bytes,size_t index,uint32_t id,uint32_t owner,const float position[3],
+    const float color[4],const float direction[3],float radius,size_t budget) {
+    if (!light_registry_valid(registry) || !templates || bytes%103 || index>=bytes/103 || !id) return -1;
+    if (registry->count==registry->capacity || registry->count>budget) return -2;
+    for (size_t i=0;i<registry->count;++i) if (registry->entries[i].id==id) return -1;
+    MessiahLightEntry entry={0};entry.id=id;entry.template_index=index;
+    if (messiah_light_init(templates+index*103,103,owner,position,color,direction,radius,&entry.runtime)) return -1;
+    for (size_t i=registry->count;i>0;--i) registry->entries[i]=registry->entries[i-1];
+    registry->entries[0]=entry;++registry->count;return 0;
+}
+int messiah_light_tick(MessiahLightRegistry *registry,const uint8_t *templates,
+    size_t bytes,const MessiahLightOwner *owners,size_t owner_count,
+    MessiahLightEntry *scratch,size_t capacity,size_t budget,MessiahLightTick *stats) {
+    if (!light_registry_valid(registry) || !stats || bytes%103 ||
+        (registry->count && (!templates || !scratch)) || (owner_count && !owners)) return -1;
+    if (capacity<registry->count) return -2;
+    for (size_t i=0;i<owner_count;++i) {
+        if (!budget--) return -2;
+        if (!owners[i].owner) return -1;
+        for (size_t j=0;j<i;++j) {
+            if (!budget--) return -2;
+            if (owners[i].owner==owners[j].owner) return -1;
+        }
+    }
+    uint32_t random[3]={registry->random[0],registry->random[1],registry->random[2]};
+    MessiahLightTick next={0};size_t survivors=0;
+    for (size_t i=0;i<registry->count;++i) {
+        if (!budget--) return -2;
+        MessiahLightEntry entry=registry->entries[i];
+        if (!entry.id || entry.template_index>=bytes/103) return -1;
+        for (size_t j=0;j<i;++j) {
+            if (!budget--) return -2;
+            if (registry->entries[j].id==entry.id) return -1;
+        }
+        uint32_t owner=entry.runtime.light.owner;int eligible=!owner,found=!owner;
+        for (size_t j=0;owner && j<owner_count;++j) {
+            if (!budget--) return -2;
+            if (owners[j].owner==owner) {found=1;eligible=owners[j].enabled && owners[j].loaded;break;}
+        }
+        if (!found) return -1;
+        int expired;
+        if (messiah_light_update(&entry.runtime,templates+entry.template_index*103,103,eligible,random,&expired)) return -1;
+        ++next.visited;next.eligible+=(size_t)eligible;next.removed+=(size_t)expired;
+        if (!expired) scratch[survivors++]=entry;
+    }
+    for (size_t i=0;i<survivors;++i) registry->entries[i]=scratch[i];
+    registry->count=survivors;
+    for (unsigned i=0;i<3;++i) registry->random[i]=random[i];
+    *stats=next;return 0;
+}

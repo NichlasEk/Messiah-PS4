@@ -111,6 +111,31 @@ static void group_boundaries(void) {
 }
 static void light_selection(void) {
     {
+        uint8_t record[103]={0};record[0]=8;record[94]=2;putf(record+8,1);
+        MessiahLightEntry entries[3],scratch[3];
+        MessiahLightRegistry registry={entries,0,3,{1,2,3}};
+        float point[3]={0},color[4]={10,20,30,1};
+        assert(!messiah_light_insert(&registry,record,103,0,1,1,point,color,NULL,10,10));
+        assert(!messiah_light_insert(&registry,record,103,0,2,9,point,color,NULL,10,10));
+        assert(!messiah_light_insert(&registry,record,103,0,3,0,point,color,NULL,10,10));
+        assert(entries[0].id==3 && entries[1].id==2 && entries[2].id==1);
+        MessiahLightEntry saved[3];memcpy(saved,entries,sizeof saved);
+        uint32_t saved_random[3];memcpy(saved_random,registry.random,sizeof saved_random);
+        MessiahLightTick stats={99,99,99};MessiahLightOwner owners[2]={{1,1,1},{9,0,1}};
+        assert(messiah_light_tick(&registry,record,103,owners,1,scratch,3,100,&stats)==-1);
+        assert(!memcmp(saved,entries,sizeof saved) && registry.count==3 && stats.visited==99);
+        assert(!memcmp(saved_random,registry.random,sizeof saved_random));
+        assert(messiah_light_tick(&registry,record,103,owners,2,scratch,3,1,&stats)==-2);
+        assert(!memcmp(saved,entries,sizeof saved) && stats.visited==99);
+        assert(messiah_light_insert(&registry,record,103,0,4,0,point,color,NULL,10,10)==-2);
+        assert(!memcmp(saved,entries,sizeof saved));
+        assert(!messiah_light_tick(&registry,record,103,owners,2,scratch,3,100,&stats));
+        assert(stats.visited==3 && stats.eligible==2 && stats.removed==0);
+        assert(entries[1].runtime.remaining==1 && entries[1].runtime.light.prepared.color[0]==0);
+        assert(!messiah_light_tick(&registry,record,103,owners,2,scratch,3,100,&stats));
+        assert(stats.visited==3 && stats.eligible==2 && stats.removed==3 && registry.count==0);
+    }
+    {
         uint8_t record[103]={0};record[0]=8;record[93]=1;record[94]=2;
         putf(record+8,1);putf(record+98,30);
         float point[3]={1,2,3},color[4]={10,20,30,40};MessiahLightRuntime runtime;

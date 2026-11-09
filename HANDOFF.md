@@ -1579,3 +1579,26 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   ratherthan castingruntimearray toMessiahLight*. Then wire scriptcreation
   consumers460729/46079d/460807,4c15f7/4c1a25/4c534c and modelrestoration443ef0.
   Wholeworld/script201/gameplay/PS4executable/package/hardware remain pending.
+
+- Added MessiahLightRegistry/Entry/Owner/Tick plus messiah_light_insert/tick.
+  Entry retains constructor/update runtime + templateordinal + callerissued
+  stable nonzeroID. Insert validates ID/capacity/template andprepends like
+  originalhead insertion. Tick validatesuniqueowner/ID tokens withbudget,
+  owner0eligible elsematchingowner enabled&&loaded required; missingownererror
+  notsilentlyinactive. Updates sharedRNG inlistorder, stablycompacts survivors,
+  reportsvisited/eligible/removed beforedeletion. Ineligible timersstillexpire.
+  Whole registry/RNG/stats committed onlyafterallupdates succeed; callerowned
+  scratch maychangeonfailure. No allocation or rawpointer identities.
+- check_light_registry.py1024worlds6144ticksPASS;18471visits6130removals.
+  Runs real4cdd70 constructor,4ce870 updates,4cdf00 listdeletion and4408d0 RNG;
+  onlyallocator/free hooks. Uses32realtemplates withshortlifetimes, varying
+  ownerenabled/loaded over6ticks. Compares prepend/survivororder, allupdated
+  statefields, counters andsharedRNG byteexact. Nativecapacity12 keepsoriginal
+  diagnostic>16 branchoutside scope. Localartifacts/light-registry-oracle.json.
+  Unit lateunresolvedowner afterglobalupdate preservesentireregistry/RNG,
+  budget/capacityatomic, ineligibletimerexpiry PASS;7ASan/UBSan+PS4archivePASS.
+- Next connect registry entries to lighting evaluation via caller-owned packed
+  MessiahLight view/workspace andcommit preparedcaches aftersuccess (runtime
+  stride differs; no casts). Then script/actor creation andSCNowners: current
+  registry is tested withexplicitowner snapshots, notthe liveworldscheduler.
+  Fullgameplay/world201/PS4executable/package/hardware remainunfinished.

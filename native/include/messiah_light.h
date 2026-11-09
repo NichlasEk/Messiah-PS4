@@ -97,4 +97,27 @@ int messiah_light_init(const uint8_t *record,size_t size,uint32_t owner,
  * 0 success,-1 invalid/unsafe; runtime,RNG,expired unchanged on failure. */
 int messiah_light_update(MessiahLightRuntime *runtime,const uint8_t *record,
     size_t size,int eligible,uint32_t random[3],int *expired);
+typedef struct { MessiahLightRuntime runtime;size_t template_index;uint32_t id; } MessiahLightEntry;
+typedef struct {
+    MessiahLightEntry *entries;
+    size_t count,capacity;
+    uint32_t random[3];
+} MessiahLightRegistry;
+typedef struct { uint32_t owner;uint8_t enabled,loaded; } MessiahLightOwner;
+typedef struct { size_t visited,eligible,removed; } MessiahLightTick;
+/* Prepend constructed entry, preserving stable nonzero caller-issued ID.
+ * Templates are a validated CMP light span; table size must be multiple103.
+ * 0 success,-1 invalid,-2 capacity/budget; registry unchanged on failure. */
+int messiah_light_insert(MessiahLightRegistry *registry,const uint8_t *templates,
+    size_t bytes,size_t index,uint32_t id,uint32_t owner,const float position[3],
+    const float color[4],const float direction[3],float radius,size_t budget);
+/* Ordered4ce870 traversal: owner0 eligible; otherwise require matching unique
+ * owner and both flags. Expired entries removed stably after update. Counters
+ * include entries before removal. Shared RNG follows traversal order.
+ * Caller scratch holds count entries, must be disjoint; may change on failure.
+ * Budget bounds visits and validation/owner comparisons. Registry/RNG/stats
+ * commit together on success. -1 invalid/missing owner, -2 budget/capacity. */
+int messiah_light_tick(MessiahLightRegistry *registry,const uint8_t *templates,
+    size_t bytes,const MessiahLightOwner *owners,size_t owner_count,
+    MessiahLightEntry *scratch,size_t capacity,size_t budget,MessiahLightTick *stats);
 #endif
