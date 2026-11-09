@@ -146,4 +146,17 @@ int messiah_collision_edge(MessiahCollisionSweep *sweep,const float a[3],
 int messiah_collision_boundary(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
     uint32_t object,int special,const float vertices[4][3],unsigned corners,
     const float normal[3],const float center[3],float sphere_radius,float response_scale);
+typedef struct {
+    uint32_t material,object,owner; /* Explicit caller tokens, not pointers. */
+} MessiahCollisionAssociation;
+/* Original moving-sphere polygon dispatch after material filtering: face first,
+ * boundary also tested when mode!=0, then association updated on either hit.
+ * Unlike face metadata, association describes the most recent winning polygon.
+ * Returns 1/0/-1; all three states preserved on miss/error. Mode0 ignores sphere
+ * and response scale. Alternate original ray/line path is not implemented here. */
+int messiah_collision_polygon_contact(MessiahCollisionSweep *sweep,
+    MessiahCollisionFace *face,MessiahCollisionAssociation *association,
+    const MessiahCollisionAssociation *candidate,int special,uint8_t mode,
+    const uint8_t metadata[68],const float vertices[4][3],unsigned corners,
+    const float normal[3],const float center[3],float sphere_radius,float response_scale);
 #endif

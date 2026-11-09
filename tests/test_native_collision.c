@@ -45,6 +45,25 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        float v[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}},n[3]={0,0,-1};
+        float center[3]={1,-.2f,0};uint8_t metadata[68]={0};metadata[6]=3;
+        MessiahCollisionSweep sweep={{1,-.2f,-2},{1,-.2f,2},{0,0,1},.5f,4,0,1,9,{7,8,9}},before;
+        MessiahCollisionFace face={0},old;
+        MessiahCollisionAssociation association={7,8,9},candidate={11,12,13},saved;
+        before=sweep;old=face;saved=association;
+        assert(messiah_collision_polygon_contact(&sweep,&face,&association,&candidate,0,0,metadata,v,4,n,center,2.5f,4)==0);
+        assert(!memcmp(&association,&saved,sizeof saved));
+        assert(messiah_collision_polygon_contact(&sweep,&face,&association,&candidate,0,1,metadata,v,4,n,center,2.5f,4)==1);
+        assert(association.material==11 && association.object==12 && association.owner==13);
+        assert(face.object==0 && sweep.response_marker==1); /* Boundary association differs from face object. */
+        sweep=before;face=old;association=saved;
+        sweep.start[1]=sweep.end[1]=1;before=sweep;
+        assert(messiah_collision_polygon_contact(&sweep,&face,&association,&candidate,0,1,metadata,v,4,n,center,NAN,4)==-1);
+        assert(!memcmp(&sweep,&before,sizeof sweep) && !memcmp(&face,&old,sizeof face) && !memcmp(&association,&saved,sizeof saved));
+        assert(messiah_collision_polygon_contact(&sweep,&face,&association,&candidate,0,0,metadata,v,4,n,NULL,NAN,NAN)==1);
+        assert(face.object==12 && association.object==12 && sweep.response_marker==0);
+    }
+    {
         float vertices[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}};
         float n[3]={0,0,-1},center[3]={-.2f,-.2f,0};
         MessiahCollisionSweep sweep={{-.2f,-.2f,-2},{-.2f,-.2f,2},{0,0,1},.5f,4,0,1,9,{7,8,9}},before;

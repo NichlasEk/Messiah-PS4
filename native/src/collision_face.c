@@ -37,3 +37,26 @@ int messiah_collision_face(MessiahCollisionSweep *sweep,MessiahCollisionFace *fa
     *sweep=updated; *face=contact;
     return 1;
 }
+
+int messiah_collision_polygon_contact(MessiahCollisionSweep *sweep,
+    MessiahCollisionFace *face,MessiahCollisionAssociation *association,
+    const MessiahCollisionAssociation *candidate,int special,uint8_t mode,
+    const uint8_t metadata[68],const float vertices[4][3],unsigned corners,
+    const float normal[3],const float center[3],float sphere_radius,float response_scale) {
+    MessiahCollisionSweep tentative;
+    MessiahCollisionFace contact;
+    MessiahCollisionAssociation tokens;
+    int hit,result;
+    if (!sweep || !face || !association || !candidate) return -1;
+    tentative=*sweep;contact=*face;tokens=*candidate;
+    hit=messiah_collision_face(&tentative,&contact,tokens.object,special,metadata,vertices,corners,normal);
+    if (hit<0) return hit;
+    if (mode) {
+        result=messiah_collision_boundary(&tentative,&contact,tokens.object,special,
+            vertices,corners,normal,center,sphere_radius,response_scale);
+        if (result<0) return result;
+        hit|=result;
+    }
+    if (hit) { *sweep=tentative;*face=contact;*association=tokens; }
+    return hit;
+}

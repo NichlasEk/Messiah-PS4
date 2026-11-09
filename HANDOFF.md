@@ -380,3 +380,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   distinct from face-global metadata! Next explicit native association record,
   caller oracle and integration. Alternate BH path 0x4279f0 still unimplemented.
   Scene query API currently face-only; no playable PKG/console validation.
+- Added MessiahCollisionAssociation and messiah_collision_polygon_contact:
+  face then optional boundary, shared closest hit, material/object/owner tokens
+  updated on either hit, all three states atomic on errors/misses.
+- Actual original caller 0x42965b..429755 (real face/boundary/material lookup)
+  vs native: 4,000 cases /1,217 hits, 656 face-final and561 boundary-final;
+  mapped 256-byte query and96-byte contact globals match. Evidence
+  artifacts/collision-polygon-contact-oracle.json. Six sanitizer tests/PS4 archive pass.
+- Next initial-scene polygon/material association wiring and combined contacts
+  through bounded object/scene paths. Existing scene API still face-only;
+  alternate line query and actual actor response not yet implemented.

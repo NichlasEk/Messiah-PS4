@@ -808,3 +808,34 @@ Next add an explicit combined contact record and verify the original caller
 face/boundary gating and association updates, then connect initial scene queries
 and implement actual response/actor movement. Current scene API remains
 face-only despite the standalone complete boundary routine.
+
+### Verified moving-sphere polygon caller
+
+`MessiahCollisionAssociation` records material, object and owner/context tokens
+separately from `MessiahCollisionFace`. `messiah_collision_polygon_contact`
+implements the moving-sphere caller after material filtering: face first,
+boundary if mode!=0, OR hit status, update association when either hits. It
+copies all states before testing and commits only on successful hit. Mode0
+ignores sphere/response-scale arguments; mode!=0 uses the positive-radius/scale
+boundary contract. The alternate ray/line routine remains outside this API.
+
+`tools/check_collision_polygon_contact.py` executes the actual original caller
+0x42965b through 0x429755, including full face/boundary routines and original
+0x4895d0 lookup into a synthetic material table. It compares all 256 query bytes
+(including material/object/owner at +0x5c/+0x94/+0x98) and 96 contact-global bytes
+against native state mapped with equivalent tokens. All 4,000 cases pass:
+1,217 hits, 656 final face contacts, 561 final boundary contacts, 1,334 mode0
+queries. Evidence: `artifacts/collision-polygon-contact-oracle.json`.
+
+The original fixture requires object+0xdc to reference a valid geometry
+descriptor even though prepared vertices are supplied. The first fixture run
+caught this missing setup as an unmapped read; the fixture now supplies a
+zeroed mapped descriptor as in the earlier face oracle. No original math or
+material lookup calls are stubbed.
+
+Six sanitizer tests and PS4 archive pass. New unit coverage distinguishes a
+boundary association from unchanged face-object state, checks rollback after a
+face hit followed by invalid boundary input, and confirms mode0 ignores unused
+sphere inputs. These results verify the polygon caller, not scene integration
+or actor movement. Next add initial-scene association/material wiring and run
+combined contacts through the existing bounded object/scene candidate paths.
