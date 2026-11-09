@@ -410,8 +410,11 @@ the following 442510 transform routine.
 
 The CMP actor record is a definition, not a spawn position. Original callers of
 4450e0 provide placement separately; e.g. 44205a..442091 consumes a runtime
-world record. That source must be traced back to level loading before the Bob
-probe can use an authentic initial position. No origin fallback was introduced.
+pending record (position at+0, matrix at+0c). `InitActor` can create these through
+440cf0; 442120 processes them when their owning scene is enabled and loaded.
+The owned pending queue now reproduces construction and prepend order, but
+script dispatch and actor instantiation from this queue remain unconnected.
+No origin fallback was introduced in the Bob probe.
 
 `tools/check_actor_position.py` runs the original constructor block without
 hooks. 4,096 supplied positions/headers matched all60 output bytes, including

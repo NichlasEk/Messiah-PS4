@@ -235,33 +235,10 @@ int messiah_light_update(MessiahLightRuntime *runtime,const uint8_t *record,
     *runtime=next;for (unsigned i=0;i<3;++i) random[i]=rng[i];*expired=removed;return 0;
 }
 
-static long double light_trig(long double angle,int cosine) {
-#if defined(__i386__) || defined(__x86_64__)
-    long double result;
-    if (cosine) __asm__("fcos" : "=t"(result) : "0"(angle));
-    else __asm__("fsin" : "=t"(result) : "0"(angle));
-    return result;
-#else
-    return cosine?cosl(angle):sinl(angle);
-#endif
-}
 static int light_rotation(const uint8_t *record,float out[12]) {
-    float s[3],c[3];
-    for (unsigned i=0;i<3;++i) {
-        float angle=light_float(record+80+i*4);
-        if (!isfinite(angle)) return -1;
-        long double product=(long double)0x1.921fb6p-10f*angle;
-        s[i]=(float)(double)light_trig(i?(long double)(double)product:product,0);
-        c[i]=(float)(double)light_trig((long double)(double)product,1);
-    }
-    float x[12]={1,0,0,0,c[0],s[0],0,-s[0],c[0],0,0,0};
-    float y[12]={c[1],0,-s[1],0,1,0,s[1],0,c[1],0,0,0};
-    float z[12]={c[2],s[2],0,-s[2],c[2],0,0,0,1,0,0,0},combined[12]={0};
-    for (unsigned i=0;i<3;++i)
-        if (messiah_collision_transform(y+i*3,z,0,combined+i*3)) return -1;
-    for (unsigned i=0;i<3;++i)
-        if (messiah_collision_transform(x+i*3,combined,0,out+i*3)) return -1;
-    out[9]=out[10]=out[11]=0;return 0;
+    float angles[3];
+    for (unsigned i=0;i<3;++i) angles[i]=light_float(record+80+i*4);
+    return messiah_collision_rotation(angles,out);
 }
 int messiah_light_init(const uint8_t *record,size_t size,uint32_t owner,
     const float position[3],const float color[4],const float direction[3],

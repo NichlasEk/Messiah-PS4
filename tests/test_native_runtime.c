@@ -3,11 +3,37 @@
 #include "messiah_runtime.h"
 #include "messiah_collision.h"
 #include "messiah_actor.h"
+#include "messiah_actor_pending.h"
 #include "messiah_ai.h"
 #include "messiah_camera.h"
 #include "messiah_game.h"
 #include <assert.h>
 #include <string.h>
+#include <math.h>
+
+static void test_pending_actors(void) {
+    MessiahPendingActor entries[3]={0};
+    MessiahPendingActors queue={entries,0,3,UINT32_MAX};
+    float point[3]={1,2,3},angles[3]={0},bad[12]={NAN};
+    assert(!messiah_actor_pending_create(&queue,1,-3,point,angles,bad,7,2,-12));
+    assert(queue.count==1 && !queue.next_serial && entries[0].serial==UINT16_MAX);
+    assert(entries[0].matrix[0]==1 && entries[0].matrix[4]==1 && entries[0].matrix[8]==1);
+    assert(entries[0].scene==7 && entries[0].has_script==2 && entries[0].script==-12);
+    MessiahPendingActor first=entries[0];
+    assert(!messiah_actor_pending_create(&queue,4,5,entries[0].position,NULL,entries[0].matrix,9,0,0));
+    assert(!memcmp(&entries[1],&first,sizeof first));
+    assert(!memcmp(entries[0].position,point,sizeof point) && entries[0].serial==0);
+    MessiahPendingActors saved=queue;MessiahPendingActor before[3];memcpy(before,entries,sizeof before);
+    assert(messiah_actor_pending_create(&queue,0,0,NULL,NULL,bad,0,0,0)==-1);
+    assert(!memcmp(&saved,&queue,sizeof saved) && !memcmp(before,entries,sizeof before));
+    assert(messiah_actor_pending_create(&queue,0,0,NULL,bad,NULL,0,0,0)==-1);
+    assert(!memcmp(&saved,&queue,sizeof saved) && !memcmp(before,entries,sizeof before));
+    assert(!messiah_actor_pending_create(&queue,0,0,NULL,NULL,NULL,0,0,0));
+    float zero[12]={0};assert(!memcmp(entries[0].matrix,zero,sizeof zero));
+    saved=queue;memcpy(before,entries,sizeof before);
+    assert(messiah_actor_pending_create(&queue,0,0,NULL,NULL,NULL,0,0,0)==-2);
+    assert(!memcmp(&saved,&queue,sizeof saved) && !memcmp(before,entries,sizeof before));
+}
 
 static void setfloat(uint8_t *p,float value) { memcpy(p,&value,4); }
 static void test_script_light(void) {
@@ -375,6 +401,7 @@ static void test_vectors(void) {
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
 int main(void) {
+    test_pending_actors();
     test_script_light();
     test_ai_update();
     test_vectors();

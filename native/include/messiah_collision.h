@@ -12,6 +12,10 @@ int messiah_collision_material_allows(uint16_t properties,int32_t query_kind,uin
  * Finite/representable results only, output unchanged on failure. */
 int messiah_collision_transform(const float input[3],const float matrix[12],
                                 int point,float output[3]);
+/* Original420c40/420220: Euler angles in4096 units/revolution. Translation0.
+ * x87 trig/rounding on x86; non-x86 libm fallback is not byte-parity verified.
+ * Inputs may alias output; invalid/nonfinite leaves output unchanged. */
+int messiah_collision_rotation(const float angles[3],float output[12]);
 typedef struct {
     float center[3],radius;
     size_t left,right; /* SIZE_MAX left means leaf; right then ignored. */

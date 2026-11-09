@@ -473,3 +473,36 @@ int messiah_collision_response_step(MessiahCollisionSweep *sweep,
     unsigned iterations_left,uint32_t *flags) {
     return messiah_collision_response_motion(sweep,iterations_left,flags,0);
 }
+
+static long double rotation_trig(long double angle,int cosine) {
+#if defined(__i386__) || defined(__x86_64__)
+    long double result;
+    if (cosine) __asm__("fcos" : "=t"(result) : "0"(angle));
+    else __asm__("fsin" : "=t"(result) : "0"(angle));
+    return result;
+#else
+    return cosine?cosl(angle):sinl(angle);
+#endif
+}
+int messiah_collision_rotation(const float angles[3],float output[12]) {
+    if (!angles || !output) return -1;
+    float out[12];
+    float s[3],c[3];
+    for (unsigned i=0;i<3;++i) {
+        float angle=angles[i];
+        if (!isfinite(angle)) return -1;
+        long double product=(long double)0x1.921fb6p-10f*angle;
+        s[i]=(float)(double)rotation_trig(i?(long double)(double)product:product,0);
+        c[i]=(float)(double)rotation_trig((long double)(double)product,1);
+    }
+    float x[12]={1,0,0,0,c[0],s[0],0,-s[0],c[0],0,0,0};
+    float y[12]={c[1],0,-s[1],0,1,0,s[1],0,c[1],0,0,0};
+    float z[12]={c[2],s[2],0,-s[2],c[2],0,0,0,1,0,0,0},combined[12]={0};
+    for (unsigned i=0;i<3;++i)
+        if (messiah_collision_transform(y+i*3,z,0,combined+i*3)) return -1;
+    for (unsigned i=0;i<3;++i)
+        if (messiah_collision_transform(x+i*3,combined,0,out+i*3)) return -1;
+    out[9]=out[10]=out[11]=0;
+    for (unsigned i=0;i<12;++i) output[i]=out[i];
+    return 0;
+}

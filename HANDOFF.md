@@ -1700,3 +1700,33 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   media/extracted/app/pc/3dxprj. Next extract reusable owned world resource
   lifetime and implement verified scene postprocessing/actor registration;
   avoid declaring geometry preflight a completed original scene load.
+
+- Traced actor creation path: InitActor451542..4515c2 resolves scene47de40 and
+  creates pending SXEntity via440cf0. Original442120 traverses pending list
+  5d25b8, requires scene+16enabled AND+17loaded, calls441b30 then440e10.
+  New entries have +57saved-state zero, so441b30->44205a->4450e0 creates actor;
+  saved entries take a different restore path. Runtime pending record is95B:
+  position+0, matrix12floats+0c, serialu16+3c, actoridi32+3e, attachment+42,
+  scene+46, zero+4a, kind+4e, has_scriptbyte+52, scripti32+53, saved+57,next+5b.
+  Important correction: 44205f record+0c is MATRIX, not position; position is
+  record+0 passed as constructor's second argument. Earlier docs ambiguous.
+- Added owned MessiahPendingActors/messiah_actor_pending_create: prepend,
+  caller scene token instead of raw pointer, low16serial from old32counter then
+  u32increment/wrap, nullablepositionzero, angles precedence over directmatrix,
+  both absent means originalzero matrix (notidentity), preserveshas_scriptbyte.
+  Capacity/finite validation failureatomic; aliasedinputfromolderentries safe.
+  No instantiation/restore/world activation/InitActor VM dispatch yet.
+- Extracted existing original420c40 rotation from light.c to shared
+  messiah_collision_rotation in collision_math.c for pending andlight creation.
+  Same x87 math/precision; explicit atomic output andnullcheck. Non-x86 libm
+  fallback remains unverified. check_actor_pending.py1024worlds4096creations
+  PASS full440cf0 with real420c40/420220, onlyallocatorhook. Allrepresented
+  fields, originalpointerlistorder andserialwrap checked. Lightinit4096PASS
+  regression; sevenASan/UBSan tests+PS4staticarchivePASS. Local reports
+  artifacts/actor-pending-oracle.json andlight-init-oracle.json.
+- Clarified47d080 operates optional REN material data (80f790="REN",
+  allocationlabel80f7c0="renmats"), notactorplacement. Actorplacement comes
+  from levelscript InitActor, e.g. local Enemies/c1_sector1.spt andscene2.hxx.
+  Next decode InitActor operands/branchpolicy into pending queue and connect
+  scene gating thenactualactor constructor; do notassume3DXmesh isactor.
+  Probe still24ops/201; gameplay,PS4executable/PKG/hardware remainopen.
