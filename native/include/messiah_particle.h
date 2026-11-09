@@ -197,4 +197,39 @@ const uint8_t *messiah_particle_record(const MessiahParticle *particle);
 int messiah_particle_frame(const MessiahParticle *particle,size_t frame,MessiahPikFrameView *view);
 /* Only live handles are valid. Wrong-list membership returns-1 unchanged. */
 int messiah_particle_list_remove(MessiahParticleList *list,const MessiahParticle *particle);
+typedef struct {
+    size_t template_index;
+    MessiahParticleIdentity identity;
+    float position[3],direction[3];
+    const float *matrix; /* Selected spawn transform; nullable. */
+    float value4f7124,value5bce18;
+} MessiahParticleSpawn;
+typedef struct {
+    uint32_t token;
+    uint8_t present,enabled,loaded,transform_visibility;
+    float visibility_matrix[12]; /* Owner root only when original path uses it. */
+} MessiahParticleSpawnScene;
+typedef struct {
+    void *context;
+    /* Supply current bound-header image token and resolved metadata on misses.
+     * Return0 even for a missing/rejected header so native binding records its
+     * original partial mutations. Borrowed image required only on success.
+     * Services own persistent image/script caches and source identity. */
+    int (*image)(void *,size_t,const uint8_t *,uint32_t *,MessiahParticleImageBinding *,MessiahPikImage **);
+    /* Perform actual owner/fallback selection. Called AFTER image binding. */
+    int (*scene)(void *,uint32_t,uint16_t,MessiahParticleSpawnScene *);
+    /* Actual visibility service, not a default-true fallback. */
+    int (*visible)(void *,uint32_t,const float *,float,int8_t *);
+    int (*script)(void *,int32_t,MessiahParticleScriptBinding *,MessiahParticleScriptResource **);
+} MessiahParticleSpawnServices;
+/* Compose original image-branch constructor in stage order. Mutable template
+ * persists between calls. Services must not reenter/mutate list,template,RNG.
+ * 0 created,1 silent/resource reject,2 counted reject,-2 unsupported resource,
+ * -3 capacity/allocation,-1 invalid/missing service. Only0 sets *out. RNG/list
+ * unchanged on rejection/error; template/cache side effects intentionally remain.
+ * Counter wraps as uint32. Identity tokens are caller-managed opaque IDs.
+ * No profiling counters, non-image path, scheduler, GPU or VM dispatch implied. */
+int messiah_particle_spawn(MessiahParticleList *list,uint8_t *template_record,size_t size,
+    const MessiahParticleSpawn *request,const MessiahParticleSpawnServices *services,
+    MessiahAnimationRandom *random,uint32_t *rejected,const MessiahParticle **out);
 #endif

@@ -5828,3 +5828,48 @@ Next compose this complete record-building chain with entry/scene gates, actual
 image/script caches, mutable template storage and visibility services into one
 native spawn operation, then world/type29 dispatch. No playable executable/PKG
 or physical PS4 gameplay proof yet.
+
+
+### Native image-branch particle spawn entry
+
+Added messiah_particle_spawn, composing the verified stages into one native
+creation operation. Order: entry gate; image service and mutable image binding;
+owner/fallback scene service; selected-scene gate; required actual visibility
+service using selected owner-root visibility matrix (separate from spawn matrix);
+capacity preflight; script resource service and mutable script binding; instance
+identity/vector preparation; owned list insertion and shared RNG numeric init.
+No default-visible fallback. Nonzero mode bypasses visibility only after a valid
+loaded/enabled scene. Signed nonzero visibility results accept as original.
+
+Caller supplies persistent mutable template, native list/shared RNG/reject count,
+request bindings and image/scene/visibility/script services. Services own caches
+and real world resolution; they must not reenter or mutate constructor state.
+Counter increments only for counted rejection and wraps uint32. Success returns
+an owned list instance; rejection/error preserves output/list/RNG while original
+partial template/cache effects remain. Unsupported non-image templates return-2;
+capacity/allocation returns-3. Native script state is independently retained.
+Opaque identity tokens are caller-managed, not cast native pointers.
+
+New C integration uses decoded PIK and actual script resource cache. Verifies
+entry rejection invokes no services, image precedes unloaded-scene rejection,
+visibility rejection leaves RNG untouched, missing visibility fails, negative
+visibility succeeds, visibility uses translated owner-root point while spawn
+position uses separately selected matrix, nonzero mode bypasses visibility,
+script state attachment, full-list preflight before script resolution and final
+image/script lifetime after cache destruction. All8 ASan/UBSan tests pass;
+PS4 static archive builds.
+
+Full original constructor audit now additionally calls this SINGLE native spawn
+entry from pristine template41, with controlled image/scene/visibility services,
+actual decoded Twink6 image, identity transform and original seed. All16 created
+cases match all516 bytes and final RNG; callback order is image,scene,visible.
+Original audit also retains16visibility rejects and6scene rejects; those are not
+claimed as native comparisons in the Python audit (native rejection ordering is
+covered by C integration). Report artifacts/particle-native-spawn.json.
+
+This is a composed image-branch constructor with explicit services, not world
+integration or actual visibility proof. Profiling counters and nine non-image
+resource paths remain unsupported. Next provide world-backed service adapters,
+persistent mutable template storage and stable tokens, then wire script type29
+and advance the real HALO diagnostic. Actual particle scheduling/update/render,
+playable PS4 executable/PKG and physical gameplay remain incomplete.

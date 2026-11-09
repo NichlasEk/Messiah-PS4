@@ -499,3 +499,48 @@ int messiah_particle_template_image(uint8_t *record,size_t size,uint32_t cached_
     } else put32(record+0x1f8,cached_image);
     return 0;
 }
+
+int messiah_particle_spawn(MessiahParticleList *list,uint8_t *template_record,size_t size,
+    const MessiahParticleSpawn *request,const MessiahParticleSpawnServices *services,
+    MessiahAnimationRandom *random,uint32_t *rejected,const MessiahParticle **out) {
+    if (!list || !template_record || size!=516 || !request || !services || !random || !rejected || !out) return -1;
+    int result=messiah_particle_entry_gate(template_record,size,request->identity.mode,
+        request->value4f7124,request->value5bce18);
+    if (result) { if (result==2) ++*rejected;return result; }
+    if (template_record[0xce] && !template_record[0xd2]) return -2;
+    if (!services->image) return -1;
+    uint32_t cached=0;MessiahParticleImageBinding binding={0};MessiahPikImage *image=NULL;
+    if (services->image(services->context,request->template_index,template_record,&cached,&binding,&image)) return -1;
+    result=messiah_particle_template_image(template_record,size,cached,&binding);
+    if (result) return result==-3?-1:result;
+    if (!image || !services->scene) return -1;
+    MessiahParticleSpawnScene scene={0};
+    if (services->scene(services->context,request->identity.owner,request->identity.group,&scene)) return -1;
+    result=messiah_particle_scene_gate(scene.present,scene.enabled,scene.loaded,request->identity.mode);
+    if (result==2) { ++*rejected;return 2; }
+    if (result==3) {
+        if (!services->visible) return -1;
+        float point[3];memcpy(point,request->position,12);
+        if (scene.transform_visibility) {
+            uint8_t temp[516]={0};const float zero[3]={0};
+            if (messiah_particle_init_vectors(temp,516,point,zero,scene.visibility_matrix)) return -1;
+            memcpy(point,temp+0x54,12);
+        }
+        int8_t visible=0;
+        if (services->visible(services->context,scene.token,point,(float)word(template_record+0x104),&visible)) return -1;
+        if (!visible) { ++*rejected;return 2; }
+    }
+    if (list->count==list->capacity) return -3;
+    MessiahParticleScriptResource *script=NULL;MessiahParticleScriptBinding script_binding={0};
+    if (request->identity.override_value!=-1) {
+        if (!services->script || services->script(services->context,request->identity.override_value,&script_binding,&script) || !script) return -1;
+    }
+    if (messiah_particle_template_script(template_record,size,request->identity.override_value,&script_binding)) return -1;
+    if (script && script->count!=word(template_record+0x17c)) return -1;
+    uint8_t prepared[516];memcpy(prepared,template_record,516);
+    MessiahParticleIdentity identity=request->identity;identity.scene=scene.token;
+    if (messiah_particle_init_identity(prepared,516,&identity) ||
+        messiah_particle_init_vectors(prepared,516,request->position,request->direction,request->matrix)) return -1;
+    result=messiah_particle_list_insert_script(list,prepared,516,image,script,random,out);
+    return result==-2?-3:result;
+}

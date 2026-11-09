@@ -155,6 +155,42 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             lib.messiah_particle_record.argtypes=[c.c_void_p];lib.messiah_particle_record.restype=c.c_void_p
             try:
                 assert not lib.messiah_pik_image_create(image_buf,len(image_bytes),palette_buf,len(palette_bytes),16*1024*1024,c.byref(owned))
+                # Compare the single native spawn entry, starting from pristine CMP template.
+                class Spawn(c.Structure):_fields_=[('template_index',c.c_size_t),('identity',Identity),('position',c.c_float*3),('direction',c.c_float*3),('matrix',c.POINTER(c.c_float)),('value4f7124',c.c_float),('value5bce18',c.c_float)]
+                class Scene(c.Structure):_fields_=[('token',c.c_uint32),('present',c.c_uint8),('enabled',c.c_uint8),('loaded',c.c_uint8),('transform_visibility',c.c_uint8),('matrix',c.c_float*12)]
+                ImageCall=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.c_void_p,c.POINTER(c.c_uint32),c.POINTER(ImageBinding),c.POINTER(c.c_void_p))
+                SceneCall=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_uint32,c.c_uint16,c.POINTER(Scene))
+                VisibleCall=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_uint32,c.POINTER(c.c_float),c.c_float,c.POINTER(c.c_int8))
+                events=[]
+                @ImageCall
+                def image_service(context,index,record,cached_out,binding_out,image_out):
+                    events.append('image')
+                    if index!=41:return -1
+                    cached_out[0]=0;binding_out[0]=image_binding;image_out[0]=owned.value;return 0
+                @SceneCall
+                def scene_service(context,owner,group,scene_out):
+                    events.append('scene')
+                    if owner!=actor or group!=0:return -1
+                    scene_out[0]=Scene(scene,1,1,1,1,native_matrix);return 0
+                @VisibleCall
+                def visible_service(context,token,point,radius,visible_out):
+                    events.append('visible')
+                    if token!=scene or list(point[:3])!=[1,2,3] or radius!=image_binding.radius:return -1
+                    visible_out[0]=1;return 0
+                class Services(c.Structure):_fields_=[('context',c.c_void_p),('image',ImageCall),('scene',SceneCall),('visible',VisibleCall),('script',c.c_void_p)]
+                services=Services(None,image_service,scene_service,visible_service,None)
+                request=Spawn(41,identity,(c.c_float*3)(1,2,3),(c.c_float*3)(0,1,0),native_matrix,0,0)
+                spawn_list=c.c_void_p();spawned=c.c_void_p();rejects=c.c_uint32();spawn_rng=Random((c.c_uint32*3)(*seed))
+                spawn_template=c.create_string_buffer(template)
+                lib.messiah_particle_spawn.argtypes=[c.c_void_p,c.c_void_p,c.c_size_t,c.POINTER(Spawn),c.POINTER(Services),c.POINTER(Random),c.POINTER(c.c_uint32),c.POINTER(c.c_void_p)]
+                try:
+                    assert not lib.messiah_particle_list_create(1,c.byref(spawn_list))
+                    assert not lib.messiah_particle_spawn(spawn_list,spawn_template,516,c.byref(request),c.byref(services),c.byref(spawn_rng),c.byref(rejects),c.byref(spawned))
+                    assert events==['image','scene','visible'] and rejects.value==0
+                    assert c.string_at(lib.messiah_particle_record(spawned),516)==output
+                    assert bytes(spawn_rng)==bytes(u.mem_read(0x4f70dc,12))
+                    report['native_spawn_match']=True
+                finally:lib.messiah_particle_list_destroy(spawn_list)
                 assert not lib.messiah_particle_list_create(2,c.byref(particles))
                 state=Random.from_buffer_copy(spread[0][2]);record=vector_record
                 assert not lib.messiah_particle_list_insert(particles,record,516,owned,c.byref(state),c.byref(particle))
@@ -192,7 +228,7 @@ def audit(root,exe,library=None):
             assert not r['allocations'] and not r['visibility_calls']
             assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
     return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
-        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),native_template_script_compared=bool(library),native_template_image_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
-        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional complete native numeric stage comparison only; no full native constructor or actual scene visibility proof.')
+        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),native_template_script_compared=bool(library),native_template_image_compared=bool(library),native_spawn_compared=bool(library),native_spawn_cases=16 if library else 0,phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor with explicit cached image/identity transform and substituted allocator/visibility. Optional native image-branch spawn compares16 created records and RNG from pristine CMP through owned instance, using controlled scene/image/visibility services. Reject cases exercise original only here; native rejection ordering covered by C tests. No actual scene visibility/world/VM/GPU proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

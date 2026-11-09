@@ -1182,6 +1182,68 @@ static int particle_image_test_load(void *context,const uint8_t *cmp,size_t size
     assert(!messiah_pik_image_create(data,sizeof data,palette,512,4096,out));
     return state->fail;
 }
+typedef struct {
+    MessiahPikImage *image;MessiahParticleScriptCache *scripts;
+    unsigned events[8],count;uint8_t loaded;int8_t visible;
+} ParticleSpawnTest;
+static int spawn_image(void *context,size_t index,const uint8_t *record,uint32_t *cached,
+    MessiahParticleImageBinding *binding,MessiahPikImage **image) {
+    ParticleSpawnTest *c=context;c->events[c->count++]=1;assert(index==41);
+    *cached=record[0x1f4]?222:0;*binding=(MessiahParticleImageBinding){111,222,0x42,9};*image=c->image;return 0;
+}
+static int spawn_scene(void *context,uint32_t owner,uint16_t group,MessiahParticleSpawnScene *scene) {
+    ParticleSpawnTest *c=context;c->events[c->count++]=2;assert(owner==5 && group==7);
+    *scene=(MessiahParticleSpawnScene){.token=99,.present=1,.enabled=1,.loaded=c->loaded,.transform_visibility=1,
+        .visibility_matrix={1,0,0,0,1,0,0,0,1,10,0,0}};return 0;
+}
+static int spawn_visible(void *context,uint32_t scene,const float *point,float radius,int8_t *visible) {
+    ParticleSpawnTest *c=context;c->events[c->count++]=3;
+    assert(scene==99 && point[0]==11 && point[1]==2 && point[2]==3 && radius==9);
+    *visible=c->visible;return 0;
+}
+static int spawn_script(void *context,int32_t id,MessiahParticleScriptBinding *binding,MessiahParticleScriptResource **script) {
+    ParticleSpawnTest *c=context;c->events[c->count++]=4;
+    *binding=(MessiahParticleScriptBinding){333,0,0};return messiah_particle_script_cache_get(c->scripts,id,script);
+}
+static void particle_spawn_pipeline(void) {
+    ParticleLoaderTest loader={0};MessiahParticleImageSpec image_spec={0};image_spec.image_path.length=1;
+    ParticleSpawnTest c={0};assert(!particle_image_test_load(&loader,(const uint8_t *)"a",2,&image_spec,&c.image));
+    uint8_t cmp[100]={0};cmp[20]=1;cmp[50]=7;
+    assert(!messiah_particle_script_cache_create(cmp,sizeof cmp,1,4096,&c.scripts));
+    MessiahParticleList *list=NULL;assert(!messiah_particle_list_create(2,&list));
+    MessiahParticleSpawn request={.template_index=41,.identity={.owner=5,.group=7,.override_value=-1},
+        .position={1,2,3},.direction={0,1,0}};
+    MessiahParticleSpawnServices services={&c,spawn_image,spawn_scene,spawn_visible,spawn_script};
+    uint8_t record[516]={0};record[0xd0]=26;
+    MessiahAnimationRandom rng={{1,2,3}},before=rng;uint32_t rejected=0;const MessiahParticle *out=NULL;
+    request.value4f7124=2;
+    assert(messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out)==2);
+    assert(rejected==1 && !out && !c.count && !memcmp(&rng,&before,sizeof rng));
+    request.value4f7124=0;c.loaded=0;
+    assert(messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out)==2);
+    assert(rejected==2 && c.count==2 && c.events[0]==1 && c.events[1]==2 && record[0xd4]==0x42);
+    c.count=0;c.loaded=1;c.visible=0;
+    assert(messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out)==2);
+    assert(rejected==3 && c.count==3 && c.events[2]==3 && !out && !memcmp(&rng,&before,sizeof rng));
+    c.count=0;services.visible=NULL;
+    assert(messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out)==-1);
+    assert(rejected==3 && !out && !memcmp(&rng,&before,sizeof rng));
+    c.count=0;services.visible=spawn_visible;c.visible=-1;
+    assert(!messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out));
+    assert(out && c.count==3 && !messiah_particle_script(out) && memcmp(&rng,&before,sizeof rng));
+    const uint8_t *bytes=messiah_particle_record(out);float position[3];memcpy(position,bytes+0x54,12);
+    assert(position[0]==1 && position[1]==2 && position[2]==3 && bytes[0]==99);
+    c.count=0;request.identity.mode=1;request.identity.override_value=7;request.identity.script_variables=1234;
+    services.visible=NULL;
+    assert(!messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out));
+    assert(c.count==3 && c.events[2]==4 && messiah_particle_script(out));
+    before=rng;const MessiahParticle *saved=out;c.count=0;
+    assert(messiah_particle_spawn(list,record,516,&request,&services,&rng,&rejected,&out)==-3);
+    assert(out==saved && c.count==2 && !memcmp(&rng,&before,sizeof rng));
+    messiah_particle_script_cache_destroy(c.scripts);messiah_pik_image_release(c.image);
+    MessiahPikFrameView frame;assert(!messiah_particle_frame(out,0,&frame));
+    messiah_particle_list_destroy(list);
+}
 static void particle_script_cache_identity(void) {
     uint8_t cmp[72+2*48]={0};cmp[20]=2;
     for (unsigned i=0;i<2;++i) {
@@ -1331,6 +1393,7 @@ static void particle_cache_lifetime(void) {
     messiah_particle_list_destroy(list);
 }
 int main(int argc,char **argv) {
+    particle_spawn_pipeline();
     particle_script_cache_identity();
     particle_vector_vm();
     particle_script_sharing();
