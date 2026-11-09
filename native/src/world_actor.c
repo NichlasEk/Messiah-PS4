@@ -219,6 +219,8 @@ int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     if (rc) goto fail;
     unsigned health=header[28]|(unsigned)header[29]<<8;
     a.header_health=(int16_t)(health<32768?(int)health:(int)health-65536);
+    a.ai_category=header[13];a.ai_sight_bone=header[0x118];
+    a.ai_object_range=(uint16_t)(header[0x100]|(uint16_t)header[0x101]<<8);
     a.header_radius=(uint16_t)(header[32]|(uint16_t)header[33]<<8);
     unsigned offset=header[34]|(unsigned)header[35]<<8;
     a.header_offset=(int16_t)(offset<32768?(int)offset:(int)offset-65536);
@@ -331,6 +333,92 @@ int messiah_world_ai_work_step(MessiahWorldActors *w,const uint64_t *live,size_t
         }
     }
     --w->ai.queue.count;return 0;
+}
+
+typedef struct {
+    MessiahWorldActor **actors;MessiahAISearchActor *snapshot;
+    const MessiahWorldAISight *sight;MessiahWorldCollisionCarry carry;
+} WorldSearch;
+static int search_angle(void *context,size_t observer,size_t candidate,uint8_t bone,int32_t *angle) {
+    (void)bone;WorldSearch *c=context;
+    return messiah_ai_sight_angle(c->snapshot[observer].position,c->snapshot[candidate].position,
+        c->actors[observer]->orientation,angle);
+}
+static int search_ray(void *context,size_t scene,int32_t kind,const float start[3],const float end[3],int *blocked) {
+    WorldSearch *c=context;const MessiahWorldAISight *s=c->sight;size_t selected=SIZE_MAX;
+    if (scene!=SIZE_MAX) {
+        if (s->scene_count>s->scene_budget) return -2;
+        for (size_t i=0;i<s->scene_count;++i) if (s->scenes[i].owner==scene) {selected=i;break;}
+        if (selected==SIZE_MAX) return -1;
+    }
+    MessiahSceneMoveConfig config=s->config;config.kind=kind;config.mode=0;config.iterations=1;
+    MessiahCollisionMove move={0};carry_into(&c->carry,&move);
+    memcpy(move.sweep.start,start,sizeof move.sweep.start);memcpy(move.sweep.end,end,sizeof move.sweep.end);
+    int rc=messiah_world_move(s->scenes,s->scene_count,selected,s->scene_budget,&config,
+        s->scene_workspace,s->object_workspace,&move);
+    if (rc) return rc;
+    carry_from(&c->carry,&move);*blocked=move.flags!=0;return 0;
+}
+static int search_visibility(void *context,size_t observer,size_t candidate,int *blocked) {
+    WorldSearch *c=context;MessiahAISearchServices service={.context=c,.object_blocked=search_ray};
+    return messiah_ai_visibility(c->snapshot+observer,c->snapshot+candidate,&service,blocked);
+}
+static void ai_word(uint8_t *p,uint32_t value) {
+    for (unsigned i=0;i<4;++i) p[i]=(uint8_t)(value>>(8*i));
+}
+int messiah_world_actor_search(MessiahWorldActors *w,uint64_t handle,
+    const uint64_t *handles,size_t count,const size_t *ai_order,size_t ai_count,
+    const size_t *object_order,size_t object_count,size_t parent,size_t target,
+    int32_t interval,const MessiahWorldAISight *sight,size_t budget,size_t limit) {
+    if (!w || !handle || !handles || !count || !sight ||
+        (sight->scene_count && !sight->scenes) || !sight->scene_workspace || !sight->object_workspace) return -1;
+    size_t stride=sizeof(MessiahWorldActor *)+sizeof(MessiahAISearchActor)+2;
+    if (count>limit/stride || count>budget) return -2;
+    MessiahWorldActor **actors=calloc(count,sizeof *actors);
+    MessiahAISearchActor *snapshot=calloc(count,sizeof *snapshot);
+    uint8_t *scratch=calloc(count,1),*seen=calloc(count,1);int rc=-3;
+    if (!actors || !snapshot || !scratch || !seen) goto done;
+    size_t observer=SIZE_MAX,remaining=budget;rc=-1;
+    for (size_t i=0;i<count;++i) {
+        if (!remaining--) {rc=-2;goto done;}
+        for (size_t j=0;j<i;++j) {
+            if (!remaining--) {rc=-2;goto done;}
+            if (handles[i]==handles[j]) goto done;
+        }
+        MessiahWorldActor *a=messiah_world_actor_get(w,handles[i]);if (!a) goto done;
+        if (a->actor.has_ai && !a->ai.valid) goto done;
+        actors[i]=a;if (handles[i]==handle) observer=i;
+        MessiahAISearchActor *v=snapshot+i;v->ai=a->ai.valid?&a->ai:NULL;
+        memcpy(v->position,a->position.positions[0],sizeof v->position);
+        v->flags=a->actor.core.flags;v->state=a->actor.state;v->scene=a->scene;
+        v->body_radius=a->actor.core.body_radius;v->object_range=a->ai_object_range;
+        v->category=a->ai_category;v->sight_bone=a->ai_sight_bone;
+        v->has_action=a->animation_ready;v->action_noise=a->animation_ready?a->action_record[5]:0;
+        if (a->poses) {
+            if (a->ai_sight_bone>=a->pose_count) goto done;
+            v->has_sight_point=1;memcpy(v->sight_point,a->poses+12*a->ai_sight_bone+9,sizeof v->sight_point);
+        }
+    }
+    if (observer==SIZE_MAX || !actors[observer]->ai.valid) goto done;
+    WorldSearch context={actors,snapshot,sight,w->collision};
+    MessiahAISearchServices services={&context,search_angle,search_visibility,search_ray};
+    MessiahAISearchResult result;
+    rc=messiah_ai_search(snapshot,count,ai_order,ai_count,object_order,object_count,
+        observer,parent,target,interval,budget,&services,scratch,seen,&result);
+    if (rc) goto done;
+    MessiahWorldActor *a=actors[observer];
+    memset(a->ai_contacts,0,sizeof a->ai_contacts);a->ai_contact_count=result.count;
+    for (size_t i=0;i<result.count;++i) {
+        a->ai_contacts[i]=(MessiahWorldAIContact){handles[result.contacts[i].actor],result.contacts[i].kind};
+        /* Original pointer slots stay zero; native contacts use owned handles. */
+        ai_word(a->ai.record+0xbc+8*i,0);a->ai.record[0xc0+8*i]=result.contacts[i].kind;
+    }
+    ai_word(a->ai.record+0xb8,(uint32_t)result.count);ai_word(a->ai.record+0x18,result.elapsed);
+    a->ai.record[0xb2]=result.flags;a->ai.record[0xb3]=result.previous_flags;
+    for (size_t i=0;i<count;++i) if (actors[i]->ai.valid) actors[i]->ai.record[0x18f]=seen[i];
+    w->collision=context.carry;
+done:
+    free(actors);free(snapshot);free(scratch);free(seen);return rc;
 }
 
 int messiah_world_actor_update_ai(MessiahWorldActors *w,uint64_t handle,

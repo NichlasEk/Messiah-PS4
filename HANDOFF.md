@@ -3099,3 +3099,34 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   PS4static build PASS. World probe intentionally still reports unavailable201:
   next implement actual world perception snapshot/services and result publication,
   then bind/drain queue; do not turn a job acceptance into a successful search.
+
+- Added world_actor_search with explicit live handle array plus AI/object traversal
+  indices, parent/target indices and bounded MessiahWorldAISight context. Snapshots
+  actual AI/core/state/position/body radius, constructor header category13/range100/
+  sightbone118, prepared action byte5 noise, and selected pose bone translation.
+  AI sight angle uses actual orientation; visibility follows existing both-pose
+  rule. Ray scene token resolves to registry index, kind from perception, mode0/
+  iterations1 through actual world_move with staged shared carry. No dynamic cache.
+- Success publishes up to20owned {handle,kind} contacts, AI countb8/flagsb2,b3/
+  elapsed18 and all seen18f bytes together with collision carry. Original pointer
+  slots remainzero; native references never enter record pointer slots. No current
+  target assignment. Errors preserve all actor/carry state (scratch expendable).
+- Twoactor test verifies visible enemy contact/seenflag/elapsed reset with real
+  angle+empty-world ray, ownedhandle and zero originalpointer; invalid scene ray,
+  duplicatehandle and allocationlimit fail atomically. Moved AI fixture block
+  after independent movement tests so search's shared carry cannot erase their
+  initialfraction0 rollback coverage. All7host sanitizer tests and PS4static PASS.
+- world_probe --script-probe [counter [ai-seed]] optionally prepares explicit
+  world CRT seed, peractor32timer reserve, real selected-scene ray workspaces.
+  Its single-actor callback invokes world_actor_search, refusing registrycount!=1.
+  After VM run, explicitly dispatches queued work and requires successful search;
+  scriptstatus and queuestatus logged separately. This is diagnostic order only.
+- City1 Bob with counter0/CRTseed1: SpawnAction586 and AI208 succeed;201 request
+  key5450/interval10 schedules one job; actual search succeeds0contacts and queue
+  becomesempty. Originalscript completes28ops/33conditions, stops command54/op64
+  type4 call83 offset4854063. Post-stop actionpose25nodes/blend2 succeeds.
+  artifacts/world-original-script-search.log; exit1 still unresolved service,
+  not gameplay. Next decode/integrate83 and expand actual scene population;
+  separate geometry occlusion integration test remains desirable.
+- Unchanged eight-level motion sequence rerun PASS960steps/24syntheticqueries;
+  artifacts/world-motion-search-regression.json. No nativePS4executable/PKG/hardwareproof.

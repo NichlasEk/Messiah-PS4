@@ -176,7 +176,7 @@ context. Missing contact data fails without falling back to an external snapshot
 Script failures can follow earlier writes; this API does not roll back a script
 or supply scheduling, action transitions or AI services.
 
-`messiah_world_probe ... --script-probe [counter]` runs the original actor program after
+`messiah_world_probe ... --script-probe [counter [ai-seed]]` runs the original actor program after
 the same diagnostic motion sequence. It loads constructor globals and owned
 subroutines, binds vector operations to the actual actor position and variables,
 and provides camera properties and literal script output. Missing engine services
@@ -225,3 +225,16 @@ target checks use the actor's active_time counter. Queue processing removes the
 oldest job only after successful search, or drops it when its actor has vanished
 or is absent from the host-supplied live AI list. Search callbacks remain required;
 the original-script probe is not yet connected to actual world perception.
+
+World perception now snapshots live actor positions, poses, header sight metadata
+and action noise, evaluates sight angles and static-scene rays, then publishes
+owned handle contacts and AI flags/counters/seen bytes together. Failed searches
+preserve actors and shared collision carry. Contact discovery does not assign a
+current target. Explicit AI/object traversal order is still supplied by the host.
+
+With `--script-probe 0 1`, the diagnostic explicitly initializes the world clock
+and separate AI CRT seed. Bob now passes call201; its queued search executes and
+the queue becomes empty. This single-actor search finds no contacts. The original
+script reaches28operations/33conditions and stops at call83. A separate two-actor
+test verifies a visible contact and rollback on invalid scene data. Full scene
+population, dynamic collision handling and normal scheduler order remain pending.

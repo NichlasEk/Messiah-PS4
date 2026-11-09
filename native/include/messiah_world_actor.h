@@ -30,10 +30,13 @@ typedef struct {
  * eventually use the same world context before full scheduler integration. */
 const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *world);
 typedef struct MessiahWorldActionResource MessiahWorldActionResource;
+typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {
     MessiahActorInstance actor;
     MessiahActorPosition position;
     MessiahAIState ai;
+    MessiahWorldAIContact ai_contacts[20];size_t ai_contact_count;
+    uint16_t ai_object_range;uint8_t ai_category,ai_sight_bone;
     MessiahAITimers ai_timers; /* Owned capacity, preserved across script runs. */
     MessiahModelInstance *model_instance;
     uint32_t scene,serial;
@@ -111,6 +114,24 @@ int messiah_world_actor_check_target(MessiahWorldActors *world,uint64_t handle,
  * Errors preserve queue. No implicit scene population or tick cadence. */
 int messiah_world_ai_work_step(MessiahWorldActors *world,const uint64_t *live,size_t count,
     size_t budget,MessiahWorldAISearchRun run,void *context);
+typedef struct {
+    const MessiahCollisionScene *scenes;size_t scene_count,scene_budget;
+    MessiahSceneMoveConfig config;
+    MessiahCollisionWorkspace *scene_workspace,*object_workspace;
+} MessiahWorldAISight;
+/* Live perception snapshot from explicit actor order and AI/object traversal
+ * indices. parent/target are indices or SIZE_MAX. Uses actual positions, poses,
+ * header metadata and action noise. Services evaluate original sight angle and
+ * static-world rays with staged shared collision carry. Successful search commits
+ * owned handle contacts, AI flags/counters and all seen bytes together; failures
+ * preserve actors/carry. It discovers contacts, not a current-target assignment.
+ * Scratch memory/validation/traversal and each ray are bounded independently.
+ * Requires configured sight services even when this search happens to cast no ray.
+ * No dynamic collision cache/platform or original list population is implied. */
+int messiah_world_actor_search(MessiahWorldActors *world,uint64_t handle,
+    const uint64_t *actors,size_t count,const size_t *ai_order,size_t ai_count,
+    const size_t *object_order,size_t object_count,size_t parent,size_t target,
+    int32_t interval,const MessiahWorldAISight *sight,size_t budget,size_t memory_limit);
 /* Explicit original traversal order and links; indices refer to this array,
  * SIZE_MAX means absent. Handles must be distinct live actors. This snapshot
  * must contain initialized AI actors, matching the original AI list.

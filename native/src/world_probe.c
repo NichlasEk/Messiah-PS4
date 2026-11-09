@@ -83,6 +83,7 @@ typedef struct ScriptProgram {
 } ScriptProgram;
 typedef struct {
     ScriptProgram *programs;
+    MessiahWorldAISight sight;
     MessiahWorldActors *world;uint64_t handle;
     const MessiahAnimationArchive *archive;MessiahAnimationRandom *random;
     MessiahActorVariables *globals;
@@ -134,11 +135,23 @@ static int script_vector(void *context,const uint8_t *op,size_t size,
     return messiah_vector_operation(op,size,&c->actor->actor.variables,c->globals,
         scope->parameters,scope->parameter_count,&c->actor->position);
 }
-static int script_target_check(void *context,const MessiahScriptTargetCheck *request) {
+static int script_search(void *context,uint64_t handle,int32_t interval) {
     ScriptServices *c=context;
-    fprintf(stderr,"world_ai_target_check actor=%" PRIu64 " key=%u interval=%d force=%u; scheduling/search service unavailable\n",
-        c->handle,request->key,request->interval,request->force);
-    return -1;
+    if (handle!=c->handle || messiah_world_actor_count(c->world)!=1) return -1;
+    size_t order=0;
+    int result=messiah_world_actor_search(c->world,handle,&handle,1,&order,1,NULL,0,
+        SIZE_MAX,SIZE_MAX,interval,&c->sight,1000,1024*1024);
+    fprintf(stderr,"world_ai_search status=%d contacts=%zu interval=%d; actual single-actor diagnostic, no populated game scene\n",
+        result,c->actor->ai_contact_count,interval);
+    return result;
+}
+static int script_target_check(void *context,const MessiahScriptTargetCheck *request) {
+    ScriptServices *c=context;MessiahAITargetSchedule schedule={0};
+    int result=messiah_world_actor_check_target(c->world,c->handle,request,script_search,c,&schedule);
+    fprintf(stderr,"world_ai_target_check actor=%" PRIu64 " key=%u interval=%d force=%u status=%d due=%u immediate=%u queued=%zu\n",
+        c->handle,request->key,request->interval,request->force,result,schedule.due,schedule.immediate,
+        messiah_world_ai(c->world)->queue.count);
+    return result;
 }
 static int script_update_ai(void *context) {
     ScriptServices *c=context;
@@ -181,10 +194,11 @@ static int script_query(void *context,int16_t id,int32_t mask,int32_t *value) {
 }
 static int original_script(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpAction *actions,size_t action_count,
-    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random) {
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,Scene *scene,uint16_t owner_flags) {
     MessiahWorldActor *a=messiah_world_actor_get(world,handle);
     MessiahCmpStats stats;MessiahCmpProgram p={0};MessiahActorVariables globals={0};
-    ScriptServices services={0};
+    ScriptServices services={0};MessiahCollisionWorkspace workspace[2]={{0}};
+    MessiahCollisionScene collision_scene={0};
     int result=-1;
     if (!a || messiah_cmp_scan(data,size,&stats,NULL,NULL) || !stats.programs) goto done;
     int status=messiah_cmp_load_program(data,size,a->actor.definition.program_ordinal,&p);
@@ -202,12 +216,30 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     if (!globals.data || messiah_global_variables_from_cmp(data,size,stats.programs-1,&globals)) goto done;
     services=(ScriptServices){.world=world,.handle=handle,.archive=archive,.random=random,.globals=&globals,.controls={1,0,0},.actor=a,.data=data,.size=size,
         .actions=actions,.action_count=action_count};
+    size_t n=scene->tree_nodes?scene->tree_nodes:1;
+    for (unsigned i=0;i<2;++i) {
+        workspace[i].nodes=calloc(n,sizeof *workspace[i].nodes);
+        workspace[i].stack=calloc(n,sizeof *workspace[i].stack);
+        workspace[i].candidates=calloc(n,sizeof *workspace[i].candidates);
+        workspace[i].node_capacity=workspace[i].stack_capacity=workspace[i].candidate_capacity=n;
+        if (!workspace[i].nodes || !workspace[i].stack || !workspace[i].candidates) goto done;
+    }
+    collision_scene=(MessiahCollisionScene){&scene->model,a->scene,owner_flags,1,1};
+    services.sight=(MessiahWorldAISight){&collision_scene,1,2,{0,0,0,0,1,n,n,n},&workspace[0],&workspace[1]};
+    if (messiah_world_ai(world)->ready && messiah_world_actor_reserve_ai_timers(world,handle,32,4096)) goto done;
     MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
         .ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
         .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
         .camera_pair=script_camera_pair};
     MessiahScalarRun report={0};size_t budget=1000000;
     result=messiah_world_actor_run_script(world,handle,data,size,&p,&globals,&calls,&budget,&report);
+    int script_status=result;
+    if (messiah_world_ai(world)->ready && messiah_world_ai(world)->queue.count) {
+        int work_status=messiah_world_ai_work_step(world,&handle,1,1000,script_search,&services);
+        fprintf(stderr,"world_ai_queue_step status=%d remaining=%zu; explicit diagnostic dispatch after script\n",
+            work_status,messiah_world_ai(world)->queue.count);
+        if (work_status<0) result=work_status;
+    }
     if (a->actor.current_action!=a->actor.initial_action) {
         int pose_status=messiah_world_actor_update_pose(world,handle,16*1024*1024);
         fprintf(stderr,"post_script_action_pose status=%d action=%u nodes=%zu blend_left=%u; explicit diagnostic update after script stop\n",
@@ -216,7 +248,7 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     }
     fflush(stdout);
     fprintf(stderr,"original_world_script actor=%" PRIu64 " program=%zu status=%d operations=%zu conditions=%zu stage=%d command=%zu operation=%zu camera_valid=%u; constructor globals and explicit camera controls, no scheduler\n",
-        handle,a->actor.definition.program_ordinal,result,report.operations,report.conditions,
+        handle,a->actor.definition.program_ordinal,script_status,report.operations,report.conditions,
         report.failure,report.fault_command,report.fault_operation,services.camera.valid);
     if (report.failure==2 && report.fault_operation<p.operation_count) {
         MessiahCmpSpan span=p.operations[report.fault_operation];
@@ -237,6 +269,7 @@ done:
         ScriptProgram *next=services.programs->next;
         script_program_free(&services.programs->program);free(services.programs);services.programs=next;
     }
+    for (unsigned i=0;i<2;++i) {free(workspace[i].nodes);free(workspace[i].stack);free(workspace[i].candidates);}
     free(globals.data);script_program_free(&p);
     return result;
 }
@@ -366,16 +399,17 @@ done:
     return result;
 }
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe [counter]]]]\n",argv[0]);return 2;}
-    uint32_t counter_snapshot=0;
-    if (argc==14) {
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe [counter [ai-seed]]]]]\n",argv[0]);return 2;}
+    uint32_t counter_snapshot=0,ai_seed=0;
+    if (argc>=14) {
         if (strcmp(argv[12],"--script-probe")) return 2;
-        const char *text=argv[13];
-        if (!*text) return 2;
-        for (const char *p=text;*p;++p) if (*p<'0' || *p>'9') return 2;
-        char *end;unsigned long long value=strtoull(text,&end,10);
-        if (*end || value>UINT32_MAX) return 2;
-        counter_snapshot=(uint32_t)value;
+        for (int i=13;i<argc;++i) {
+            const char *text=argv[i];if (!*text) return 2;
+            for (const char *p=text;*p;++p) if (*p<'0' || *p>'9') return 2;
+            char *end;unsigned long long value=strtoull(text,&end,10);
+            if (*end || value>UINT32_MAX) return 2;
+            if (i==13) counter_snapshot=(uint32_t)value;else ai_seed=(uint32_t)value;
+        }
     }
     int32_t actor_id=0;
     if (argc>=7) {
@@ -417,9 +451,13 @@ int main(int argc,char **argv) {
         if (messiah_model_create_cached(dcr,dcr_size,cache,cache_size,spec.resource_scale,8,0x40,spec.material_flags,1000000,&actor_model) ||
             messiah_world_actors_create(view.count?view.count:1,16*1024*1024,&actors)) goto done;
     }
-    if (argc==14) {
+    if (argc>=14) {
         if (messiah_world_counter_set(actors,counter_snapshot)) goto done;
         fprintf(stderr,"Explicit shared world counter=%u; no automatic clock advancement\n",counter_snapshot);
+    }
+    if (argc==15) {
+        if (messiah_world_ai_prepare(actors,view.count?view.count:1,ai_seed,1024*1024)) goto done;
+        fprintf(stderr,"Explicit world AI CRT seed=%u; separate from animation RNG\n",ai_seed);
     }
     if (argc>=12) {
         animation_index=read_blob(argv[7],&index_size);animation_data=read_blob(argv[8],&animation_size);
@@ -469,7 +507,7 @@ int main(int argc,char **argv) {
                         if (pose_snapshot(actors,handle)) goto done;
                         if (argc>=13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,strcmp(argv[12],"--ground-probe")!=0)) goto done;
                         if (argc>=13 && !strcmp(argv[12],"--script-probe") &&
-                            original_script(actors,handle,cmp,cmp_size,actions,action_count,&archive,&random)) goto done;
+                            original_script(actors,handle,cmp,cmp_size,actions,action_count,&archive,&random,s,state->entry.owner_flags)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,
