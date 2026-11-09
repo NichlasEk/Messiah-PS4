@@ -43,6 +43,7 @@ typedef struct {
     MessiahCmpSpan model_path; /* Borrowed CMP bytes, excludes terminating NUL. */
     float resource_scale; /* Header+30, distinct from actor core.scale. */
     uint16_t material_flags;
+    uint16_t instance_capacity[3]; /* Header+3c,+3e,+40 by quality index. */
 } MessiahActorModelSpec;
 /* Resolve actor -> header -> model path and resource options used by4421c0.
  * Whole CMP validated; missing/empty/unterminated path or nonfinite resource

@@ -32,8 +32,11 @@ def check(exe,library):
         for capacity in [0,1,2,3,5,100,19000,32768,54613,65535]+[rng.randrange(65536) for _ in range(118)]:
             for nodes,flags in ((0,0),(0,0x20),(1,0),(1,0x20)):
                 sizes.clear();heap=heap_start
+                quality=cases%3
+                capacities=[rng.randrange(65536) for _ in range(3)];capacities[quality]=capacity
+                u.mem_write(0x715380,struct.pack("<I",quality))
                 u.mem_write(actor,b'\0'*1024);u.mem_write(actor+20,struct.pack('<I',header));u.mem_write(actor+0x18c,bytes([flags]))
-                u.mem_write(header+0x11c,struct.pack('<I',model));u.mem_write(header+0x3c,struct.pack('<H',capacity));u.mem_write(model+28,struct.pack('<H',nodes))
+                u.mem_write(header+0x11c,struct.pack('<I',model));u.mem_write(header+0x3c,struct.pack('<3H',*capacities));u.mem_write(model+28,struct.pack('<H',nodes))
                 u.mem_write(stack,struct.pack('<II',stop,actor));u.reg_write(UC_X86_REG_ESP,stack);u.emu_start(0x442510,stop,count=10000);assert u.reg_read(UC_X86_REG_EIP)==stop
                 instance=c.c_void_p();assert not lib.messiah_model_instance_create(resources[nodes],flags,capacity,16*1024*1024,c.byref(instance))
                 try:
@@ -55,6 +58,6 @@ def check(exe,library):
                 cases+=1
     finally:
         for resource in resources:lib.messiah_model_destroy(resource)
-    return dict(result='PASS',cases=cases,skipped_buffers=skips,scope='Full original442510 with allocator/log hooks; shared renderer workspace pre-reserved and global fallback mesh pre-existing. All160B instance nonpointer state, symbolic actor/model bindings, auxiliary16B, private buffer allocation sizes/flags/u16 limits match. Shared/global allocation paths, pose, actor registration and rendering are not implemented by this API.')
+    return dict(result='PASS',cases=cases,skipped_buffers=skips,scope='Full original442510 with allocator/log hooks, quality indices0..2 selecting distinct header capacities; shared renderer workspace pre-reserved and global fallback mesh pre-existing. All160B instance nonpointer state, symbolic actor/model bindings, auxiliary16B, private buffer allocation sizes/flags/u16 limits match. Shared/global allocation paths, pose, actor registration and rendering are not implemented by this API.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))

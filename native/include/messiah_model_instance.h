@@ -1,6 +1,7 @@
 #ifndef MESSIAH_MODEL_INSTANCE_H
 #define MESSIAH_MODEL_INSTANCE_H
 #include "messiah_dcr_model.h"
+#include "messiah_actor.h"
 typedef struct MessiahModelInstance MessiahModelInstance;
 typedef struct {
     uint32_t flags;
@@ -21,6 +22,14 @@ typedef struct {
  * No pose, actor registration or draw submission is implied by success. */
 int messiah_model_instance_create(const MessiahModel *model,uint8_t actor_flags,
     uint16_t header_capacity,size_t memory_limit,MessiahModelInstance **out);
+/* Bind the private instance to an initialized actor's matching model spec.
+ * Caller supplies the resource loaded for this spec; it remains borrowed.
+ * Quality0..2 selects header+3c/3e/40 (original4425d7). Uses actor_flags low
+ * byte (runtime+18c). No script/world registration or shared-resource registry.
+ * Same errors and failure-atomic output as create; mismatched definitions fail. */
+int messiah_model_instance_create_for_actor(const MessiahModel *model,
+    const MessiahActorModelSpec *spec,const MessiahActorInstance *actor,
+    unsigned quality,size_t memory_limit,MessiahModelInstance **out);
 MessiahModelInstanceView *messiah_model_instance_get(MessiahModelInstance *instance);
 void messiah_model_instance_destroy(MessiahModelInstance *instance);
 #endif

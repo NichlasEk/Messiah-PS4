@@ -162,12 +162,14 @@ static void actor_model_spec_boundaries(void) {
     data[12]=1;data[20]=1;data[h]=sizeof path;data[h+4]=2;
     data[h+0x33]=0x3e; /* resource scale0.125, independent of actor scale byte9 */
     data[h+9]=25;data[h+0x104]=0x10;
+    data[h+0x3c]=100;data[h+0x3e]=200;data[h+0x40]=255;
     memcpy(data+h+542,path,sizeof path);data[program+4]=2;data[program+6]=7;
     MessiahActorModelSpec out={0};
     assert(!messiah_actor_model_spec(data,sizeof data,7,&out));
     assert(out.definition.actor_id==7 && out.definition.header_id==2);
     assert(out.model_path.offset==h+542 && out.model_path.length==sizeof path-1);
     assert(out.resource_scale==0.125f && out.material_flags==0x80);
+    assert(out.instance_capacity[0]==100 && out.instance_capacity[1]==200 && out.instance_capacity[2]==255);
     MessiahActorModelSpec before=out;
     for (size_t n=0;n<sizeof data;++n) {
         assert(messiah_actor_model_spec(data,n,7,&out)==-1);

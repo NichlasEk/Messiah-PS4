@@ -2383,3 +2383,25 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next: connect resolved actor model specification to owned model/instance
   lifetime and world resource binding. Actor world transform, animation timing,
   full gameplay, PS4 executable/PKG and physical-console proof remain pending.
+
+
+- Model-instance actor binding: CMP model spec now copies all three header
+  capacities+3c/+3e/+40. Original4425d7 indexes these by global715380; menu
+  433d16..433d33 cycles0..2. New model_instance_create_for_actor checks matching
+  actor/header definitions and quality range, then uses actor_flags low byte
+  (runtime18c) and selected capacity. Model remains borrowed and must outlive
+  the private instance. No shared resource registry or world registration yet.
+- CMP viewer initializes actual actor/script locals (capacity-query then owned
+  allocation) and creates this instance at diagnostic quality0. Bob1439:
+  34locals, headercapacity18400, records17664/vectors22080/indices13248. Cleanup
+  releases private instance before resource and frees locals on all exits.
+  Draw still uses separate posed mesh, not instance working buffers.
+- check_model_instance.py now varies original quality selector0..2 with
+  distinct header capacities. Full original442510 allocator/log-hook oracle:
+  512cases PASS,128 skipped-buffer cases; shared workspace pre-reserved and
+  fallback pre-existing as before. artifacts/model-instance-quality-oracle.json.
+- All7 ASan/UBSan tests PASS, host viewer and PS4static archive builds PASS.
+  Bounded300tick actual-Bob viewer exits0/noGLerror. bob-instance-300.bmp is
+  byte-identical to bob-bound-scale-300.bmp (SHA25637cd84cf4d319ab06b3f2e69750f6bbb83cfe9af9e30cad05e6ac5d62f24ba3a).
+  No visual change claimed. Next integrate actor/resource ownership into world
+  registry and animation scheduling; PS4 executable/PKG/gameplay still absent.

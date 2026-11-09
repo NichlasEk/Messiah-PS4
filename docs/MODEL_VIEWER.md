@@ -73,3 +73,13 @@ Resource scale copying and animation height division are checked against
 original442327 and46d6dc by `tools/check_pose_scale.py` (8192 cases). The
 native helper rejects nonfinite or near-zero reference heights; the original
 near-zero diagnostic path is excluded from the equivalence claim.
+
+With CMP inputs, the preview also initializes the actor's script state and owned
+local variables, then creates its private model instance borrowing the loaded
+resource. Diagnostic quality index0 selects header capacity+3c (indices1/2 map
+to+3e/+40); Bob uses18400, yielding17664 records,22080 vectors and13248 indices.
+The instance is destroyed before the shared resource. Rendering still uses the
+separate owned posed mesh; these private work buffers are not submitted to the
+renderer yet. No actor registry, scheduler or gameplay activation is implied.
+`tools/check_model_instance.py` checks512 constructor cases against original
+442510, including all three capacity selectors and the no-node buffer skip.

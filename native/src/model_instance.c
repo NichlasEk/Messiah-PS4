@@ -46,3 +46,15 @@ int messiah_model_instance_create(const MessiahModel *model,uint8_t actor_flags,
     }
     *out=instance;return 0;
 }
+
+int messiah_model_instance_create_for_actor(const MessiahModel *model,
+    const MessiahActorModelSpec *spec,const MessiahActorInstance *actor,
+    unsigned quality,size_t memory_limit,MessiahModelInstance **out) {
+    if (!spec || !actor || quality>2) return -1;
+    const MessiahCmpActor *a=&actor->definition,*b=&spec->definition;
+    if (a->actor_id!=b->actor_id || a->header_id!=b->header_id ||
+        a->header_offset!=b->header_offset || a->descriptor_offset!=b->descriptor_offset ||
+        a->program_ordinal!=b->program_ordinal) return -1;
+    return messiah_model_instance_create(model,(uint8_t)actor->actor_flags,
+        spec->instance_capacity[quality],memory_limit,out);
+}

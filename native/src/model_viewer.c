@@ -1,7 +1,7 @@
 /* Diagnostic native actor preview. Timing/camera are viewer inputs, not gameplay. */
 #include "messiah_model_mesh.h"
 #include "messiah_pose.h"
-#include "messiah_actor.h"
+#include "messiah_model_instance.h"
 #include <ctype.h>
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -34,11 +34,13 @@ int main(int argc,char **argv) {
     if (!frames || frames>36000 || (end && *end)) return 2;
     int result=1;void *blobs[5]={0};size_t sizes[5]={0};MessiahModel *model=NULL;
     MessiahModelMesh *mesh=NULL;float *poses=NULL;GLuint *textures=NULL;
+    MessiahActorModelSpec spec={0};MessiahActorInstance actor={0};
+    MessiahModelInstance *instance=NULL;
     SDL_Window *window=NULL;SDL_GLContext context=NULL;int sdl=0;
     for (unsigned i=0;i<4;++i) {blobs[i]=read_blob(argv[i+1],sizes+i);if (!blobs[i]) goto done;}
     uint16_t material_flags=0;float resource_scale=1;
     if (argc==10) {
-        char *tail=NULL;long id=strtol(argv[9],&tail,10);MessiahActorModelSpec spec;
+        char *tail=NULL;long id=strtol(argv[9],&tail,10);
         if (!tail || *tail || id<INT16_MIN || id>INT16_MAX) goto done;
         blobs[4]=read_blob(argv[8],sizes+4);
         if (!blobs[4] || messiah_actor_model_spec(blobs[4],sizes[4],(int32_t)id,&spec)) goto done;
@@ -51,10 +53,25 @@ int main(int argc,char **argv) {
             if (b=='\\') b='/';
             if (tolower(a)!=tolower(b)) goto done;
         }
+        int rc=messiah_actor_instance_init(blobs[4],sizes[4],(int32_t)id,&actor);
+        if (rc==-2) {
+            actor.variables.data=malloc(actor.variables.size);
+            if (!actor.variables.data) goto done;
+            actor.variables.capacity=actor.variables.size;
+            rc=messiah_actor_instance_init(blobs[4],sizes[4],(int32_t)id,&actor);
+        }
+        if (rc) goto done;
         material_flags=spec.material_flags;resource_scale=spec.resource_scale;
         printf("actor model: id=%ld header=%u scale=%g flags=%04x\n",id,spec.definition.header_id,resource_scale,material_flags);
     }
     if (messiah_model_create_cached(blobs[0],sizes[0],blobs[1],sizes[1],resource_scale,8,0x40,material_flags,1000000,&model)) goto done;
+    if (argc==10) {
+        /* Diagnostic quality index0, not a user/game graphics setting yet. */
+        if (messiah_model_instance_create_for_actor(model,&spec,&actor,0,4*1024*1024,&instance)) goto done;
+        const MessiahModelInstanceView *iv=messiah_model_instance_get(instance);
+        printf("actor instance: quality=0 capacity=%u records=%zu vectors=%zu indices=%zu locals=%zu\n",
+            spec.instance_capacity[0],iv->record_capacity,iv->vector_capacity,iv->index_capacity,actor.variables.count);
+    }
     MessiahAnimationArchive archive;MessiahAnimation animation;MessiahAnimationSequence sequence;
     if (messiah_animation_archive_open(&archive,blobs[2],sizes[2],blobs[3],sizes[3]) ||
         messiah_animation_find(&archive,argv[5],&animation) ||
@@ -153,7 +170,8 @@ done:
     if (context) SDL_GL_DeleteContext(context);
     if (window) SDL_DestroyWindow(window);
     if (sdl) SDL_Quit();
-    free(textures);free(poses);messiah_model_mesh_destroy(mesh);messiah_model_destroy(model);
+    free(textures);free(poses);messiah_model_mesh_destroy(mesh);
+    messiah_model_instance_destroy(instance);messiah_model_destroy(model);free(actor.variables.data);
     for (unsigned i=0;i<5;++i) free(blobs[i]);
     return result;
 }

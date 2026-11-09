@@ -321,6 +321,20 @@ static void model_instance_lifecycle(void) {
     assert(s->records!=v->records && s->vectors!=v->vectors);
     messiah_model_instance_destroy(second);
     assert(((uint8_t *)v->vectors)[v->vector_capacity*12-1]==0x5a);
+    MessiahActorInstance actor={0};MessiahActorModelSpec spec={0};
+    spec.instance_capacity[0]=100;spec.instance_capacity[1]=200;spec.instance_capacity[2]=300;
+    for (unsigned q=0;q<3;++q) {
+        assert(!messiah_model_instance_create_for_actor(model,&spec,&actor,q,100000,&second));
+        assert(messiah_model_instance_get(second)->vector_capacity==120*(q+1));
+        messiah_model_instance_destroy(second);
+    }
+    assert(messiah_model_instance_create_for_actor(model,&spec,&actor,3,SIZE_MAX,&first)==-1 && first==before);
+    actor.definition.actor_id=1;
+    assert(messiah_model_instance_create_for_actor(model,&spec,&actor,0,SIZE_MAX,&first)==-1 && first==before);
+    actor.definition=spec.definition;actor.actor_flags=0x20;
+    assert(!messiah_model_instance_create_for_actor(model,&spec,&actor,0,4096,&second));
+    assert(!messiah_model_instance_get(second)->vectors);
+    messiah_model_instance_destroy(second);
     messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
     messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
 }

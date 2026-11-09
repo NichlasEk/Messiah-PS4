@@ -54,6 +54,7 @@ int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
     const uint8_t *end=memchr(path,0,next.definition.header_payload_size);
     if (!end || end==path) return -1;
     next.model_path.length=(size_t)(end-path);
+    for (unsigned i=0;i<3;++i) next.instance_capacity[i]=word(header+0x3c+2*i);
     next.resource_scale=real(header+0x30);
     if (!isfinite(next.resource_scale)) return -1;
     next.material_flags=messiah_model_material_flags_from_class(dword(header+0x104));
