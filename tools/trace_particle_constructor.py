@@ -39,10 +39,12 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
     u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
     u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
     u.mem_write(0x4fda64,struct.pack('<I',allocator))
-    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[];spread=[];spread_after=[]
+    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[];spread=[];spread_after=[];vector_inputs=[]
     def hook(uc,address,size,unused):
         nonlocal heap,steps
         steps+=1;visited.add(address)
+        if address==0x43b242:
+            vector_inputs.append(bytes(uc.mem_read(uc.reg_read(UC_X86_REG_EBP),516)))
         if address==0x439db0:
             sp=uc.reg_read(UC_X86_REG_ESP);pointer=struct.unpack('<I',uc.mem_read(sp+4,4))[0]
             assert struct.unpack('<I',uc.mem_read(0x5c1e2c,4))[0]==pointer
@@ -110,6 +112,14 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             assert not numeric(record,516,frames,c.byref(state))
             assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
             report['native_numeric_match']=True
+            assert len(vector_inputs)==1
+            vector_record=c.create_string_buffer(vector_inputs[0])
+            native_vectors=(c.c_float*6)(1,2,3,0,1,0)
+            native_matrix=(c.c_float*12)(1,0,0,0,1,0,0,0,1,0,0,0)
+            lib.messiah_particle_init_vectors.argtypes=[c.c_void_p,c.c_size_t,c.c_void_p,c.c_void_p,c.c_void_p]
+            assert not lib.messiah_particle_init_vectors(vector_record,516,native_vectors,c.byref(native_vectors,12),native_matrix)
+            assert vector_record.raw[:516]==spread[0][1]
+            report['native_vectors_match']=True
             # Integrate the owned native list with real decoded image data.
             palette_file=next(p for p in root.rglob('*') if str(p.relative_to(root)).lower()=='pc/fx/palette/explo.pal')
             image_bytes=image_file.read_bytes();palette_bytes=palette_file.read_bytes()
@@ -124,7 +134,7 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             try:
                 assert not lib.messiah_pik_image_create(image_buf,len(image_bytes),palette_buf,len(palette_bytes),16*1024*1024,c.byref(owned))
                 assert not lib.messiah_particle_list_create(2,c.byref(particles))
-                state=Random.from_buffer_copy(spread[0][2]);record=c.create_string_buffer(spread[0][1])
+                state=Random.from_buffer_copy(spread[0][2]);record=vector_record
                 assert not lib.messiah_particle_list_insert(particles,record,516,owned,c.byref(state),c.byref(particle))
                 lib.messiah_pik_image_release(owned);owned=c.c_void_p()
                 c.memset(record,0,516);c.memset(image_buf,0,len(image_bytes));c.memset(palette_buf,0,len(palette_bytes))
@@ -160,7 +170,7 @@ def audit(root,exe,library=None):
             assert not r['allocations'] and not r['visibility_calls']
             assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
     return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
-        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
         scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional complete native numeric stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

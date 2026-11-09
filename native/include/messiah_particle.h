@@ -29,6 +29,12 @@ int messiah_particle_init_angles(uint8_t *record,size_t size,MessiahAnimationRan
  * Does not allocate, resolve visibility/resources, own pointers or publish lists. */
 int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_frames,
     MessiahAnimationRandom *random);
+/* Original43b242..43b317 vector preparation. Optional column-major affine
+ * matrix[12]; null matrix or recordfa bypasses transformation. Position gets
+ * translation, direction does not. Also initializes1f2 and conditionalcd
+ * history fields. Disjoint inputs; no RNG/resources/list changes. */
+int messiah_particle_init_vectors(uint8_t *record,size_t size,
+    const float position[3],const float direction[3],const float *matrix);
 /* Host/PS4 ownership container. Prepared records are at439db0 entry, after
  * eligibility/transforms/resource resolution. This is not the full43af10 entry.
  * Legacy pointer slots remain opaque; native pointers are stored separately.

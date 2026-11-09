@@ -959,6 +959,29 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_vectors(void) {
+    uint8_t record[516]={0};
+    float p[3]={1,2,3},d[3]={4,5,6};
+    float m[12]={0,1,0,-1,0,0,0,0,1,10,20,30};
+    record[0xcd]=1;setfloat(record+0x134,9);
+    assert(!messiah_particle_init_vectors(record,516,p,d,m));
+    float out[3];memcpy(out,record+0x54,12);
+    assert(out[0]==8 && out[1]==21 && out[2]==33);
+    memcpy(out,record+0x78,12);assert(out[0]==-5 && out[1]==4 && out[2]==6);
+    assert(!memcmp(record+0x48,record+0x54,12));
+    assert(!memcmp(record+0x6c,record+0x78,12));
+    assert(!memcmp(record+0x1c8,record+0x134,12));
+    assert(record[0x1f2]==255 && record[0x1f3]==255);
+    record[0xfa]=1;
+    assert(!messiah_particle_init_vectors(record,516,p,d,m));
+    assert(!memcmp(record+0x54,p,12) && !memcmp(record+0x78,d,12));
+    record[0xfa]=0;
+    assert(!messiah_particle_init_vectors(record,516,p,d,NULL));
+    assert(!memcmp(record+0x54,p,12));
+    uint8_t before[516];memcpy(before,record,516);
+    assert(messiah_particle_init_vectors(record,516,NULL,d,m)==-1);
+    assert(!memcmp(record,before,516));
+}
 static void test_particle_ownership(void) {
     uint8_t data[21]={1,0,0,0,1,0,0,0,1,0,0,0,18,0,0,0,0,0,1,1,0};
     uint8_t palette[512]={0};palette[2]=31;
@@ -1065,6 +1088,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_vectors();
     test_particle_ownership();
     test_particle_numeric();
     test_particle_spread();

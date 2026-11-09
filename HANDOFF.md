@@ -5430,3 +5430,35 @@ executable/PKG/physical gameplay is claimed.
 
 Next integrate template/resource cache, transforms, eligibility and auxiliary
 override arrays with this owned list, then wire script type29 and world cleanup.
+
+
+### Native particle vector preparation
+
+Added messiah_particle_init_vectors, matching original43b242..43b317. A supplied
+column-major affine matrix transforms position with translation (467080) and
+direction without translation (467020), preserving original z+y+x extended
+arithmetic order before float stores. Null matrix or nonzerofa copies vectors
+unchanged. It writes word1f2=ffff and, when bytecd is nonzero, copies134..13f to
+1c8..1d3 and current position/direction to48/6c history fields. No RNG consumption,
+allocation, normalization or changes to owner/scene pointers.
+
+New check_particle_vectors.py executes original code including both transform
+functions without hooks:4096 randomized finite affine-matrix/vector cases,
+null matrix and bypass flag, both history branches, exact whole516-byte result.
+Invalid size preserves output. Report artifacts/particle-vectors-oracle.json.
+Native regression checks rotation+translation, direction without translation,
+history copies, sentinel, null/bypass and invalid-pointer atomicity.
+
+Full constructor trace now captures43b242 input and compares native vector
+preparation to original439db0 input. That native-generated record then enters
+the owned native list and numeric stages with actual Twink6.PIK/Explo.PAL,
+matching returned original record/RNG in all16 creation cases;16 visibility
+rejects and6 scene-gate cases also pass. Fixture still supplies identity matrix
+and explicit visibility/cache/allocator services. Report:
+artifacts/particle-vectors-owned.json. All8 host ASan/UBSan tests and PS4 static
+archive pass. No full native constructor/VM type29/PS4 executable yet.
+
+Next: template cache binding and pre-vector constructor fields, auxiliary
+override arrays, scene eligibility, then native world/VM type29 integration.
+Matrix selection (root/bone/special modes) remains the caller's responsibility;
+this stage executes a selected matrix only and does not fabricate one.

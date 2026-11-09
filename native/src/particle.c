@@ -206,3 +206,29 @@ int messiah_particle_list_remove(MessiahParticleList *list,const MessiahParticle
     MessiahParticle *p=*link;*link=p->next;--list->count;
     messiah_pik_image_release(p->image);free(p);return 0;
 }
+
+int messiah_particle_init_vectors(uint8_t *record,size_t size,
+    const float position[3],const float direction[3],const float *matrix) {
+    if (!record || size!=516 || !position || !direction) return -1;
+    for (unsigned i=0;i<3;++i) {
+        float p=position[i],d=direction[i];
+        if (matrix && !record[0xfa]) {
+            long double a=(long double)position[2]*matrix[6+i];
+            a+=(long double)matrix[3+i]*position[1];
+            a+=(long double)matrix[i]*position[0];
+            p=(float)(a+matrix[9+i]);
+            a=(long double)direction[2]*matrix[6+i];
+            a+=(long double)matrix[3+i]*direction[1];
+            a+=(long double)matrix[i]*direction[0];
+            d=(float)a;
+        }
+        putfloat(record+0x54+i*4,p);putfloat(record+0x78+i*4,d);
+    }
+    putword(record+0x1f2,65535);
+    if (record[0xcd]) {
+        memcpy(record+0x1c8,record+0x134,12);
+        memcpy(record+0x48,record+0x54,12);
+        memcpy(record+0x6c,record+0x78,12);
+    }
+    return 0;
+}
