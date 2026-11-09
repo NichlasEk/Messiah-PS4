@@ -2,6 +2,23 @@
 #include <math.h>
 #include <float.h>
 
+int messiah_collision_transform(const float input[3],const float matrix[12],
+                                int point,float output[3]) {
+    float result[3];
+    if (!input || !matrix || !output || (point!=0 && point!=1)) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(input[i])) return -1;
+    for (unsigned i=0;i<(point?12u:9u);++i) if (!isfinite(matrix[i])) return -1;
+    for (unsigned i=0;i<3;++i) {
+        long double value=(long double)input[2]*matrix[6+i]+(long double)matrix[3+i]*input[1];
+        value+=(long double)matrix[i]*input[0];
+        if (point) value+=matrix[9+i];
+        if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+        result[i]=(float)value;
+    }
+    for (unsigned i=0;i<3;++i) output[i]=result[i];
+    return 0;
+}
+
 static int finite_vector(const float v[2]) {
     return v && isfinite(v[0]) && isfinite(v[1]);
 }

@@ -8,6 +8,7 @@ typedef struct {
     float position[3], matrix[9];
     uint32_t vertices, triangles, quads;
     size_t vertex_offset, triangle_offset, quad_offset;
+    size_t object_offset;
 } MessiahMesh;
 typedef struct {
     char name[21];
@@ -43,6 +44,12 @@ typedef struct {
  * local-space vertices and stored normal, not a reconstructed render normal.
  * Transform/contact testing is caller work. Failure leaves output unchanged. */
 int messiah_3dx_collision_polygon(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
+                                 Messiah3dxCollisionPolygon *out);
+/* Prepare collision vertices/normal using the serialized initial object pose.
+ * Flag 0x200000 uses object translation; otherwise the original affine matrix.
+ * Moving objects require runtime pose updates; this does not simulate them.
+ * Failure preserves output. */
+int messiah_3dx_collision_prepare(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
                                  Messiah3dxCollisionPolygon *out);
 /* Serialized sphere-tree span. Ordinal 0=scene, mesh+1=object tree. Requires
  * successfully opened immutable view. No original pointers are followed.

@@ -2,6 +2,12 @@
 #define MESSIAH_COLLISION_H
 #include <stdint.h>
 #include <stddef.h>
+/* Original vector/point transforms 0x467020/0x467080. Matrix contains nine
+ * row-major rotation/scale floats followed by three translation floats.
+ * point=0 ignores translation; point=1 includes it. Input/output may alias.
+ * Finite/representable results only, output unchanged on failure. */
+int messiah_collision_transform(const float input[3],const float matrix[12],
+                                int point,float output[3]);
 typedef struct {
     float center[3],radius;
     size_t left,right; /* SIZE_MAX left means leaf; right then ignored. */

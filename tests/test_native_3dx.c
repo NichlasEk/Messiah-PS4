@@ -35,6 +35,7 @@ static void corpus_file(const char *path) {
             assert(!messiah_3dx_collision_polygon(&view,i,(uint16_t)leaf,&polygon));
             assert(polygon.corners==(q?4u:3u) && polygon.material==material);
             assert(!memcmp(polygon.indices,ids,polygon.corners*sizeof(*ids)));
+            assert(!messiah_3dx_collision_prepare(&view,i,(uint16_t)leaf,&polygon));
         }
     }
     free(textures);free(meshes);free(data);
@@ -85,6 +86,13 @@ int main(int argc,char **argv) {
         assert(!messiah_3dx_collision_polygon(&v,0,0,&polygon));
         assert(polygon.corners==3 && polygon.normal[0]==1 && polygon.indices[2]==2);
         assert(polygon.vertices[1][0]==1 && polygon.vertices[2][1]==1);
+        putf(data+128+84,4);putf(data+128+88,5);putf(data+128+92,6);
+        assert(!messiah_3dx_collision_prepare(&v,0,0,&polygon));
+        assert(polygon.vertices[0][0]==4 && polygon.vertices[0][1]==5 && polygon.vertices[0][2]==6);
+        put32(data+128+204,0x200000);
+        assert(!messiah_3dx_collision_prepare(&v,0,0,&polygon));
+        assert(polygon.vertices[0][0]==1 && polygon.vertices[0][1]==2 && polygon.vertices[0][2]==3);
+        assert(polygon.normal[0]==1);
         unchanged=polygon;
         assert(messiah_3dx_collision_polygon(&v,0,1,&polygon)==-1);
         assert(!memcmp(&polygon,&unchanged,sizeof polygon));

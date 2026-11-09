@@ -45,6 +45,18 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        float matrix[12]={0,1,0,-1,0,0,0,0,1,10,20,30};
+        float input[3]={2,3,4},out[3]={0};
+        assert(!messiah_collision_transform(input,matrix,0,out));
+        assert(out[0]==-3 && out[1]==2 && out[2]==4);
+        assert(!messiah_collision_transform(input,matrix,1,input));
+        assert(input[0]==7 && input[1]==22 && input[2]==34);
+        matrix[9]=NAN;
+        assert(messiah_collision_transform(input,matrix,1,out)==-1);
+        assert(out[0]==-3 && out[1]==2 && out[2]==4);
+        assert(!messiah_collision_transform(input,matrix,0,out));
+    }
+    {
         float vertices[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}};
         float normal[3]={0,0,-1}; uint8_t metadata[68]={0};
         MessiahCollisionSweep sweep={{1,.5f,-2},{1,.5f,2},{0,0,4},0,1,0,1,9,{7,8,9}},saved;

@@ -245,3 +245,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Six sanitizer tests incl closest-hit sequence pass; PS4 archive builds.
   Next collision transforms/runtime metadata for real 3DX face queries, then
   edge/vertex contact 0x428260 and response loop. Still no playable executable.
+- Added verified original vector/point affine transforms and
+  messiah_3dx_collision_prepare using serialized initial object flags/pose.
+  4,000 x86 transform comparisons pass; 25,257 first/last real polygon samples
+  across 319 files pass; all 259,468 polygons prepare under ASan/UBSan.
+  artifacts/collision-transforms-oracle.json. Translation-only objects 10,639;
+  affine objects 2,920. Initial pose only, not runtime animation/movement.
+- MessiahMesh appends object_offset (ABI size changed). ctypes native_assets.py
+  and native host viewer rebuilt; full 319-file geometry/resource regression
+  passes. Six sanitizer tests and PS4 archive build pass.
+- Next runtime polygon metadata and face sweeps on real prepared polygons,
+  preserving candidate/material filters. Edge/vertex path and actor response
+  remain. No playable executable or PKG yet.

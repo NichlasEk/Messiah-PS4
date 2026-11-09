@@ -7,7 +7,7 @@ from pathlib import Path
 class Mesh(C.Structure):
     _fields_=[('name',C.c_char*17),('position',C.c_float*3),('matrix',C.c_float*9),
               ('vertices',C.c_uint32),('triangles',C.c_uint32),('quads',C.c_uint32),
-              ('vertex_offset',C.c_size_t),('triangle_offset',C.c_size_t),('quad_offset',C.c_size_t)]
+              ('vertex_offset',C.c_size_t),('triangle_offset',C.c_size_t),('quad_offset',C.c_size_t),('object_offset',C.c_size_t)]
 
 
 class Texture(C.Structure):

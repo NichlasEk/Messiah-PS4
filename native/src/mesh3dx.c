@@ -58,6 +58,7 @@ int messiah_3dx_open(Messiah3dx *out, const void *input, size_t size,
     for (uint32_t i=0;i<v.mesh_count;++i) {
         MessiahMesh *m=&meshes[i]; size_t obj=objects+(size_t)i*248, header;
         memset(m,0,sizeof(*m)); memcpy(m->name,data+obj,16);
+        m->object_offset=obj;
         if (u32(data+obj+216)) return -1;
         for (unsigned j=0;j<3;++j) {
             m->position[j]=f32(data+obj+16+j*4);

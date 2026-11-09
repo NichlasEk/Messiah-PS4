@@ -300,3 +300,50 @@ PS4 static archive builds. Next prepare original collision transforms and
 runtime polygon metadata from decoded 3DX, then query real scene geometry.
 Edge/vertex-contact mode 0x428260 and the surrounding response loop remain
 required before this can replace full actor collision processing.
+
+## Initial object collision transforms
+
+`messiah_collision_transform` implements original vector `0x467020` and point
+`0x467080` transforms with Z,Y,X extended product accumulation, optional
+translation, then float storage. Matrix layout is the original nine floats
+followed by three translation floats. Normals use the vector path without
+translation or renormalization. Finite/representable results are required;
+errors preserve output. Native in-place use is supported via a temporary,
+while the original oracle uses separate input/output storage.
+
+`messiah_3dx_collision_prepare` resolves a leaf and prepares its vertices and
+normal from the serialized initial object record. Original flag 0x200000 at
+object +0xcc selects translation-only position +0x10 with unchanged normal.
+Otherwise it uses the twelve-float affine transform at object +0x30 (including
+translation at +0x54). This follows preparation in `0x428d40`; it is not a
+runtime moving-object pose service. In the supplied corpus, matrix translation
+matches the separate position field for all 2,920 matrix-path objects; 10,639
+objects use the translation-only path.
+
+`MessiahMesh` now appends `object_offset`. Its size changed: native clients and
+ctypes bridges must be rebuilt together. `tools/native_assets.py` is updated,
+and the native host viewer was rebuilt. Existing render transform behavior
+was not changed; this entry point prepares collision geometry separately.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/mesh3dx.c native/src/collision_math.c native/src/collision_geometry.c \
+  -lm -o build/native-host/libcollision-transforms-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_transforms.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-transforms-compare.so \
+  media/extracted/app/pc/3dxprj
+```
+
+4,000 synthetic vector/point comparisons match original float output bytes.
+Real-data preparation compares the first/last polygon of every nonempty object
+across all 319 files: 25,257 polygons pass. Matrix vertices/normals are compared
+to original routine execution; translation-only vertices to exact float
+addition and unchanged normals. This is not a full original scene-loader run.
+Separately, all 259,468 original polygons pass native sanitizer preparation.
+Six native tests and OpenOrbis static archive compilation pass. The full native/
+Python 3DX geometry/resource regression also passes after the ABI change.
+
+Next construct runtime polygon metadata and run face sweeps against these
+prepared real polygons, retaining original candidate/material filtering order.
+Moving-object transforms, edge/vertex contacts and actor response are still
+required. No PS4 executable/package or console verification exists yet.
