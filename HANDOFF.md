@@ -476,3 +476,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   MessiahScripts/CharMain.hxx; Bob1 in bob5.hxx uses bobHeader,BobIdle,BobGen.hxx.
   CMP section5 actor28-byte records, section3 header542-byte records. Need actual
   runtime constructor and compiled mapping, not guessed source ordinal.
+
+- Added messiah_cmp_find_actor: full-file validated signed actor ID lookup,
+  unsigned header ID selection, descriptor/header offsets, program ordinal,
+  header payload size/raw+8/+10 fields. Atomic missing/malformed errors.
+- Actual original440650/440610 list lookups match275queries:267actor IDs plus
+  boundaries;138resolve bothactor/header. Bob1439=>program83/header157,+8=1,
+  +10=534 (sourceBobIdle). artifacts/cmp-actor-lookup-oracle.json.
+- Constructor4450e0 lookup, cachedheaderfallback445cba, allocation/zero0x274at
+  4452aa; ID->actor17e. variables copy445713..445806 writesactor218. Need decode
+  header consumedfields and complete actor/model/state construction next.
+- Six sanitizer tests, viewer and PS4 static archive pass; no gameplay/PKG.

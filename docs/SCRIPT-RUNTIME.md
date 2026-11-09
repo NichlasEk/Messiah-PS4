@@ -553,3 +553,37 @@ Six native ASan/UBSan tests and the PS4 static archive build pass. This adds a
 libm link dependency; PS4 executable linkage and console execution remain
 unverified. Next trace contact generation and material writes, then construct
 real actor/world inputs before enabling queries in the host script probe.
+
+
+## Actor descriptor selection
+
+`messiah_cmp_find_actor` resolves a signed actor ID to the first matching CMP
+section5 descriptor, its program ordinal, and the first matching unsigned
+section3 header ID. It validates the whole file before publishing offsets.
+The API returns header payload length and raw descriptor fields +8/+10;
+no original pointers are exposed or dereferenced. Missing actor/header and
+malformed input return -1 with the output preserved.
+
+Original evidence: actor lookup440650 sign-extends descriptor+6 and follows
++18 links; header lookup440610 zero-extends header+4 and follows +21a links.
+Constructor4450e0 calls the actor lookup and resolves descriptor+4 to the
+header when its cached pointer is absent (445cba). It allocates/zeros a 0x274
+runtime actor at4452aa and copies actor ID to +17e. Further construction,
+model loading, initial state/action and variable instantiation remain pending.
+The actor variable-copy loop begins445713 and writes runtime +218.
+
+`tools/check_cmp_actors.py` reconstructs both lists from independently parsed
+serialized records and runs the actual original lookup routines. 275 queries
+(267 corpus actor IDs plus signed/out-of-range boundaries) pass; 138 resolve
+both an actor and a header. Missing header matches are preserved as errors,
+not silently replaced. Evidence `artifacts/cmp-actor-lookup-oracle.json`.
+Bob1 ID1439 resolves program ordinal83/header157, raw fields +8=1/+10=534.
+The supplied source definitions independently name BOBHEADER157 and BOBIDLE534,
+and bob5.hxx declares Bob1 with that header and initial action. This establishes
+selection, not a constructed or animated Bob instance.
+
+Synthetic tests cover negative signed ID versus unsigned 65535, duplicate ID
+first-match behavior, missing header, every bytewise truncation and atomic
+output. Six sanitizer tests, host viewer and PS4 static archive build pass.
+Next decode header fields consumed by actor initialization and connect actor
+variables/script program/model resources; no gameplay or PS4 PKG yet.

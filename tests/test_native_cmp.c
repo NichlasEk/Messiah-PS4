@@ -49,6 +49,30 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
     free(p.records); free(p.links); free(p.commands); free(p.operations);
 }
 int main(int argc,char **argv) {
+    {
+        uint8_t fixture[44+542+56+28]={0};
+        MessiahCmpActor actor={0},saved;
+        fixture[12]=1;fixture[20]=2; /* One header, two empty actor programs. */
+        fixture[48]=255;fixture[49]=255; /* Header ID 65535. */
+        size_t first=44+542;
+        fixture[first+4]=255;fixture[first+5]=255;
+        fixture[first+6]=255;fixture[first+7]=255; /* Signed actor ID -1. */
+        fixture[first+8]=7;fixture[first+10]=9;
+        memcpy(fixture+first+28,fixture+first,28);fixture[first+28+8]=12;
+        assert(!messiah_cmp_find_actor(fixture,sizeof fixture,-1,&actor));
+        assert(actor.descriptor_offset==first && actor.program_ordinal==0 && actor.header_offset==44);
+        assert(actor.header_id==65535 && actor.actor_id==-1 && actor.field8==7 && actor.field10==9);
+        saved=actor;
+        assert(messiah_cmp_find_actor(fixture,sizeof fixture,65535,&actor)==-1);
+        assert(!memcmp(&actor,&saved,sizeof actor));
+        for (size_t n=0;n<sizeof fixture;++n) {
+            assert(messiah_cmp_find_actor(fixture,n,-1,&actor)==-1);
+            assert(!memcmp(&actor,&saved,sizeof actor));
+        }
+        fixture[48]=0;
+        assert(messiah_cmp_find_actor(fixture,sizeof fixture,-1,&actor)==-1);
+        assert(!memcmp(&actor,&saved,sizeof actor));
+    }
     uint8_t data[137]={0}; MessiahCmpStats stats;
     MessiahCmpProgramInfo info={0};
     assert(messiah_cmp_program_info(data,72,0,&info)==0);

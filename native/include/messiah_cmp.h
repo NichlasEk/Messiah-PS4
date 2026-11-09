@@ -56,4 +56,14 @@ int messiah_cmp_program_info(const uint8_t *data, size_t size, size_t ordinal,
                              MessiahCmpProgramInfo *info);
 /* First matching active header-6 record, matching original u16 ID lookup. */
 int messiah_cmp_find_subroutine(const uint8_t *data,size_t size,uint16_t id,size_t *ordinal);
+typedef struct {
+    size_t descriptor_offset, program_ordinal, header_offset, header_payload_size;
+    uint16_t header_id, field8, field10;
+    int16_t actor_id;
+} MessiahCmpActor;
+/* Resolve first signed actor ID (+6) and its unsigned header ID (+4).
+ * Header span is 542 bytes followed by header_payload_size bytes. Fields8/10
+ * retain raw u16 values pending complete state/action initialization.
+ * Whole CMP must validate; -1 missing/invalid, output unchanged on failure. */
+int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmpActor *actor);
 #endif

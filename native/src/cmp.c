@@ -7,6 +7,7 @@ typedef struct {
     MessiahCmpProgramInfo current, *info;
     size_t ordinal;
     uint16_t sub_id; size_t *sub_ordinal;
+    int32_t actor_id; MessiahCmpActor *actor;
 } Reader;
 static uint32_t u32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
@@ -68,11 +69,11 @@ static int program(Reader *r, uint32_t count) {
 }
 static int scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
                 MessiahCmpVisitor visitor, void *context, size_t ordinal, MessiahCmpProgramInfo *info,
-                uint16_t sub_id,size_t *sub_ordinal) {
+                uint16_t sub_id,size_t *sub_ordinal,int32_t actor_id,MessiahCmpActor *actor) {
     if (!data || !stats || size<44) return -1;
     memset(stats,0,sizeof(*stats));
     Reader r={.data=data,.size=size,.stats=stats,.visit=visitor,.context=context,.info=info,.ordinal=ordinal,
-              .sub_id=sub_id,.sub_ordinal=sub_ordinal};
+              .sub_id=sub_id,.sub_ordinal=sub_ordinal,.actor_id=actor_id,.actor=actor};
     const uint8_t *header=take(&r,44);
     for (unsigned i=0;i<11;++i) stats->header[i]=u32(header+i*4);
     const uint32_t *h=stats->header;
@@ -96,6 +97,18 @@ static int scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
         size_t owner=r.at;
         const uint8_t *p=take(&r,28);
         if (!p) return -1;
+        if (r.actor && r.actor->descriptor_offset==SIZE_MAX) {
+            unsigned raw=u16(p+6);
+            int32_t id=raw<32768?(int32_t)raw:(int32_t)raw-65536;
+            if (id==r.actor_id) {
+                r.actor->descriptor_offset=owner;
+                r.actor->program_ordinal=stats->programs;
+                r.actor->actor_id=(int16_t)id;
+                r.actor->header_id=(uint16_t)u16(p+4);
+                r.actor->field8=(uint16_t)u16(p+8);
+                r.actor->field10=(uint16_t)u16(p+10);
+            }
+        }
         r.current=(MessiahCmpProgramInfo){owner,r.at,u16(p+14),5,i};
         if (!p || variables(&r,u16(p+14)) || program(&r,u32(p+20))) return -1;
     }
@@ -121,19 +134,19 @@ static int scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
 }
 int messiah_cmp_scan(const uint8_t *data,size_t size,MessiahCmpStats *stats,
                      MessiahCmpVisitor visitor,void *context) {
-    return scan(data,size,stats,visitor,context,0,NULL,0,NULL);
+    return scan(data,size,stats,visitor,context,0,NULL,0,NULL,0,NULL);
 }
 int messiah_cmp_program_info(const uint8_t *data,size_t size,size_t ordinal,
                              MessiahCmpProgramInfo *info) {
     if (!info) return -1;
     MessiahCmpStats stats; MessiahCmpProgramInfo found={0};
-    if (scan(data,size,&stats,NULL,NULL,ordinal,&found,0,NULL) || ordinal>=stats.programs) return -1;
+    if (scan(data,size,&stats,NULL,NULL,ordinal,&found,0,NULL,0,NULL) || ordinal>=stats.programs) return -1;
     *info=found; return 0;
 }
 int messiah_cmp_find_subroutine(const uint8_t *data,size_t size,uint16_t id,size_t *ordinal) {
     if (!ordinal) return -1;
     size_t found=SIZE_MAX; MessiahCmpStats stats;
-    if (scan(data,size,&stats,NULL,NULL,0,NULL,id,&found) || found==SIZE_MAX) return -1;
+    if (scan(data,size,&stats,NULL,NULL,0,NULL,id,&found,0,NULL) || found==SIZE_MAX) return -1;
     *ordinal=found; return 0;
 }
 
@@ -184,4 +197,23 @@ int messiah_cmp_load_program(const uint8_t *data, size_t size, size_t ordinal,
         return -2;
     return messiah_program_links(program->records,program->command_count*32,
                                   program->links,program->command_capacity);
+}
+
+int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmpActor *actor) {
+    MessiahCmpStats stats;
+    MessiahCmpActor found={.descriptor_offset=SIZE_MAX};
+    if (!actor || scan(data,size,&stats,NULL,NULL,0,NULL,0,NULL,id,&found) ||
+        found.descriptor_offset==SIZE_MAX) return -1;
+    /* The complete scan validated these sections and all variable payloads. */
+    size_t offset=44+(size_t)stats.header[0]*264+(size_t)stats.header[1]*516+
+        (size_t)stats.header[2]*103;
+    for (uint32_t i=0;i<stats.header[3];++i) {
+        uint32_t payload=u32(data+offset);
+        if (u16(data+offset+4)==found.header_id) {
+            found.header_offset=offset;found.header_payload_size=payload;
+            *actor=found;return 0;
+        }
+        offset+=542+(size_t)payload;
+    }
+    return -1;
 }
