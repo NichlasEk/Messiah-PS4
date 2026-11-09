@@ -36,3 +36,40 @@ int messiah_pose_compose(const float local[12],const float parent[12],float out[
     }
     memcpy(out,next,sizeof next);return 0;
 }
+
+static long double pose_sin(long double value) {
+#if defined(__i386__) || defined(__x86_64__)
+    long double out;__asm__("fsin" : "=t"(out) : "0"(value));return out;
+#else
+    return sinl(value);
+#endif
+}
+static long double pose_atan(long double y,long double x) {
+#if defined(__i386__) || defined(__x86_64__)
+    long double out;__asm__("fpatan" : "=t"(out) : "0"(x),"u"(y) : "st(1)");return out;
+#else
+    return atan2l(y,x);
+#endif
+}
+int messiah_pose_interpolate(const float a[4],const float b[4],float fraction,float out[4]) {
+    if (!a || !b || !out || !isfinite(fraction)) return -1;
+    for (unsigned i=0;i<4;++i) if (!isfinite(a[i]) || !isfinite(b[i])) return -1;
+    long double dot=((long double)a[3]*b[3]+(long double)a[2]*b[2]);
+    dot+=(long double)a[0]*b[0];dot+=(long double)a[1]*b[1];
+    int negate=dot<0;if (negate) dot=-dot;
+    double first;long double second;
+    if (1.0L-dot>(long double)0.00001) {
+        long double angle=pose_atan(sqrtl((1.0L+dot)*(1.0L-dot)),dot);
+        double stored_angle=(double)angle;
+        double reciprocal=(double)(1.0L/pose_sin(angle));
+        first=(double)(pose_sin((1.0L-fraction)*stored_angle)*reciprocal);
+        second=pose_sin((long double)stored_angle*fraction)*reciprocal;
+    } else {first=(double)(1.0L-fraction);second=fraction;}
+    float next[4];
+    for (unsigned i=0;i<4;++i) {
+        long double target=negate?-(long double)b[i]:b[i];
+        next[i]=(float)(target*second+(long double)a[i]*first);
+        if (!isfinite(next[i])) return -1;
+    }
+    memcpy(out,next,sizeof next);return 0;
+}

@@ -2017,3 +2017,25 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   interpolation/linkedtransforms andpostpose stages beforecallingposecomplete.
   Next467220 interpolation, thenassembleactualframepose andskin/renderBob.
   HostVMstill201, noPS4executable/PKG/gameplay proof.
+
+- Added messiah_pose_interpolate for467220. Dot accumulation w,z,x,y inextended
+  precision; negative dot flipssecondquaternion. If1-abs(dot)>double1e-5 use
+  sphericalweights viax87sqrt/fpatan/fsin, originaldouble spills onangle,
+  reciprocal sine andfirstweight; otherwise linearweights. No normalization
+  orfractionclamping; finite extrapolation andzero inputs followoriginal.
+  Outputs staged/failureatomic/alias-safe. x86 exacttrig; nonx86 libm fallback
+  notbitwiseverified. Finite dot aftersignflip>=0 meansoriginalnear-antipodal
+  fallback46739b unreachable; itsNaN-onlybehavior deliberatelyrejected.
+- Extended poseoracle full467220 NOhooks:32792PASS, all16Boutputs exact.
+  Includes adjacentfloatdotvalues straddling1e-5 threshold, identical/opposite
+  signs, unnormalizedlarge-dotinputs, zeroquaternions, endpoints/interior/
+  extrapolation. Existing8198quaternion+8198compose casesremainPASS.
+  artifacts/pose-math-oracle.json. Unitantipodal/knownmidpoint/alias/NAN/INF/
+  zero/extrapolation checksPASS; sevenASan/UBSan+PS4staticarchivePASS.
+- Important4699e0 callsite:467220 at469c03 blendsfirst/second animationstreams
+  withinstance+3c blendweight whensecondanimationpresent. Withoutsecond it
+  calls467440 directly at46a4f0. DoNOTassume thishelperalone implementsframe
+  time interpolation. Needtracehowfirststreamquaternionarray atstack+138 is
+  sampled/prepared, thenrootmotion andlinkedtransform/postposebranches.
+  Poseevaluation/modelrendering/actorworldregistration remainincomplete;
+  noPS4executable/PKG/gameplay proof. Goal remainsactive.

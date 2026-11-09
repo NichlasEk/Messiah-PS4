@@ -298,6 +298,24 @@ static void pose_math_boundaries(void) {
     out[11]=0;identity[0]=0x1p127f;out[0]=4;
     assert(messiah_pose_compose(identity,out,result)==-1 && !memcmp(result,saved,sizeof saved));
 }
+static void pose_interpolation_boundaries(void) {
+    float a[4]={0,0,0,1},b[4]={0,0,0,-1},out[4],saved[4];
+    assert(!messiah_pose_interpolate(a,b,0.5f,out));
+    assert(out[0]==0 && out[1]==0 && out[2]==0 && out[3]==1);
+    b[2]=1;b[3]=0;
+    assert(!messiah_pose_interpolate(a,b,0.5f,out));
+    assert(fabsf(out[2]-0.70710678f)<1e-7f && fabsf(out[3]-0.70710678f)<1e-7f);
+    memcpy(saved,out,sizeof out);
+    assert(!messiah_pose_interpolate(a,b,0.5f,a) && !memcmp(a,saved,sizeof a));
+    assert(messiah_pose_interpolate(a,b,NAN,out)==-1 && !memcmp(out,saved,sizeof out));
+    b[0]=INFINITY;
+    assert(messiah_pose_interpolate(a,b,0.5f,out)==-1 && !memcmp(out,saved,sizeof out));
+    memset(a,0,sizeof a);memset(b,0,sizeof b);
+    assert(!messiah_pose_interpolate(a,b,0.5f,out));
+    assert(!memcmp(out,a,sizeof out));
+    a[3]=2;b[3]=4;
+    assert(!messiah_pose_interpolate(a,b,2,out) && out[3]==6);
+}
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
 }
@@ -786,6 +804,7 @@ int main(int argc,char **argv) {
     dcr_model_lifecycle();
     model_instance_lifecycle();
     pose_math_boundaries();
+    pose_interpolation_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();
