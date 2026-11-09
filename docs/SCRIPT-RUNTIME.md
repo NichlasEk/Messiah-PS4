@@ -1411,3 +1411,35 @@ reached camera service until composed by the world adapter. Camera-path evaluati
 interaction branches1/4, message payload service and mutable scene trigger ownership
 remain. Bob is still stopped at CheckTriggers. No PS4 executable/package/hardware
 proof added, and the full playable-port objective remains active.
+
+### Nearest camera point, not path interpolation
+
+Resolved43f120 called by trigger43fe46: this is nearest-camera-point selection,
+not interpolation. It traverses scene64 through point0c links; each point is three
+floats. Squared distance is (dy*dy+dz*dz)+dx*dx in extended precision. Initial
+best distance is float809c34=100000000. Strict less-than selects points, so equal
+distance retains first and exact distance10000 is excluded. Best distance stays
+extended throughout traversal. Always sets global7fdda4 lock to1; if a point was
+selected, copies its position to7fddd8/dc/e0, otherwise retains previous target.
+This corrects earlier handoff terminology calling43f120 camera-path evaluation.
+
+Implemented messiah_trigger_camera_nearest using bounded linked indices and
+explicit caller-owned controls/target. Invalid/nonfinite input, cyclic chain and
+exhausted budget preserve output. Finite coordinates required. No allocation,
+interpolation or camera view matrix implied. The simple camera-enter stage still
+signals-3 when scene camera count is nonzero; caller composition must invoke this
+point-selection stage using actual scene list and actor position after entry
+gates, instead of feeding dummy points or treating-3 as success.
+
+check_trigger_camera_nearest.py passes8,192 complete original43f120 executions
+without hooks: randomized linked order, empty lists, threshold-adjacent float
+values and equal-distance opposite positions. Exact target bytes and lock state
+match; independent controls preserved. Native tests cover retain/lock on no match,
+first-tie behavior, cycle/budget rollback. Seven sanitizer tests and PS4 static
+archive pass. artifacts/trigger-camera-nearest-oracle.json.
+
+Next bind actual serialized16-byte camera records (header1a, after trigger and
+header18 metadata) through original loader verification, then compose camera
+services with mutable scene triggers. Interaction effects and full Call35 world
+binding remain. Bob still stops CheckTriggers; no PS4 executable or hardware
+proof added. Full playable-port objective remains active.

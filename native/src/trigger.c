@@ -136,3 +136,24 @@ int messiah_trigger_camera_enter(MessiahTriggerNode *nodes,size_t count,size_t i
     if (height) state->camera_height=height;
     return 0;
 }
+
+int messiah_trigger_camera_nearest(const MessiahTriggerCameraPoint *points,size_t count,
+    size_t head,const float position[3],MessiahTriggerCameraControls *controls,
+    float target[3],size_t budget) {
+    if (!position || !controls || !target || (count && !points)) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(position[i])) return -1;
+    long double best=100000000.0L;size_t selected=SIZE_MAX,visited=0;
+    for (size_t i=head;i!=SIZE_MAX;i=points[i].next) {
+        if (i>=count || visited>=count) return -1;
+        if (visited++>=budget) return -2;
+        long double delta[3];
+        for (unsigned j=0;j<3;++j) {
+            if (!isfinite(points[i].position[j])) return -1;
+            delta[j]=(long double)points[i].position[j]-position[j];
+        }
+        long double distance=(delta[1]*delta[1]+delta[2]*delta[2])+delta[0]*delta[0];
+        if (distance<best) {best=distance;selected=i;}
+    }
+    if (selected!=SIZE_MAX) memcpy(target,points[selected].position,3*sizeof(float));
+    controls->locked=1;return 0;
+}

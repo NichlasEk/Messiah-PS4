@@ -508,6 +508,19 @@ static void test_vectors(void) {
     table[4]=16;uint8_t parameter[6]={0};scope.parameters=parameter;scope.parameter_count=1;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static void test_trigger_camera_nearest(void) {
+    MessiahTriggerCameraPoint points[2]={{{-1,0,0},1},{{1,0,0},SIZE_MAX}};
+    MessiahTriggerCameraControls controls={0};float position[3]={0},target[3]={4,5,6};
+    assert(!messiah_trigger_camera_nearest(points,2,0,position,&controls,target,2));
+    assert(controls.locked && target[0]==-1);
+    controls.locked=0;points[0].position[0]=10000;points[0].next=SIZE_MAX;target[0]=4;
+    assert(!messiah_trigger_camera_nearest(points,2,0,position,&controls,target,1) && target[0]==4 && controls.locked);
+    controls.locked=0;points[0].next=0;
+    assert(messiah_trigger_camera_nearest(points,2,0,position,&controls,target,3)==-1 && !controls.locked && target[0]==4);
+    points[0].next=SIZE_MAX;
+    assert(messiah_trigger_camera_nearest(points,2,0,position,&controls,target,0)==-2 && !controls.locked && target[0]==4);
+    assert(!messiah_trigger_camera_nearest(NULL,0,SIZE_MAX,position,&controls,target,0) && controls.locked && target[0]==4);
+}
 static void test_trigger_camera(void) {
     MessiahTriggerNode nodes[2]={{SIZE_MAX,0,0x40,0,0},{SIZE_MAX,0,0x40,0,0}};
     MessiahTriggerPass state={0,1,SIZE_MAX,123.5,-456.5};
@@ -576,6 +589,7 @@ int main(void) {
     test_trigger_pass();
     test_trigger_contact();
     test_trigger_camera();
+    test_trigger_camera_nearest();
     {
         float p[3]={0,0,0},previous[3]={1,0,0};
         float planes[5][4]={{1,0,0,0},{0,1,0,-1},{0,-1,0,-1},{0,0,1,-1},{0,0,-1,-1}};

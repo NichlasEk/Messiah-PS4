@@ -64,9 +64,17 @@ typedef struct {
 } MessiahTriggerCameraControls;
 /* Camera branch43fd81 after spherical geometry passes and flags1/4/8/10 are
  * absent. Saves/restores use the same nodes and pass as messiah_trigger_pass.
- * Returns-3 for reached scene camera-path evaluation, -1 invalid storage.
+ * Returns-3 for reached scene nearest-point selection, -1 invalid storage.
  * Failure preserves state. Does not perform geometry or message dispatch. */
 int messiah_trigger_camera_enter(MessiahTriggerNode *nodes,size_t count,size_t index,
     MessiahTriggerPass *state,const MessiahTriggerCameraControls *controls,
     int16_t distance,int16_t height);
+typedef struct { float position[3];size_t next; } MessiahTriggerCameraPoint;
+/*43f120: nearest point with squared distance strictly below100000000;
+ * ties retain the first point. Always sets controls.locked even when no point
+ * qualifies, preserving target then. Finite inputs and bounded acyclic list.
+ * Failure preserves controls and target. No interpolation or view transform. */
+int messiah_trigger_camera_nearest(const MessiahTriggerCameraPoint *points,size_t count,
+    size_t head,const float actor_position[3],MessiahTriggerCameraControls *controls,
+    float target[3],size_t budget);
 #endif
