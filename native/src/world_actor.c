@@ -795,3 +795,20 @@ int messiah_world_actor_apply_rotation(MessiahWorldActors *w,uint64_t handle,
     return messiah_pose_apply_rotation(a->actor.core.type,&a->runtime_flags186,
         a->rotation_delta,a->orientation,a->rotation_alternate,is_player,camera);
 }
+
+int messiah_world_actor_reset_offset(MessiahWorldActors *w,uint64_t handle,
+    MessiahOffsetCollision collision,void *context) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a) return -1;
+    float z=a->feet_offset_xz[1];
+    /* Original unordered comparison follows the skip branch. */
+    if (!(fabs((double)z)>0.0001)) return 0;
+    if (!collision) return -4;
+    float offset[3]={a->feet_offset_xz[0],a->actor.core.feet_offset,z};
+    float delta[3]={0,0,-z};
+    int status=messiah_pose_offset_change(offset,a->position.positions[2],a->position.positions[0],
+        delta,a->previous_orientation,a->orientation,collision,context);
+    if (status) return status;
+    a->feet_offset_xz[0]=offset[0];a->actor.core.feet_offset=offset[1];a->feet_offset_xz[1]=offset[2];
+    return 0;
+}

@@ -50,6 +50,7 @@ typedef struct {
     /* Original1a0/1a8 and6c. Allocation initializes zero; body Y is live
      * actor.core.body_offset. Possession must copy the complete body geometry. */
     float body_offset_xz[2],trigger_normal[3];
+    float feet_offset_xz[2]; /* Original1ac/1b4, constructor zero; Y is core.feet_offset. */
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
     uint64_t attached_next; /* Original230. Zero is an empty owned chain; processing nonempty chains is pending. */
     uint64_t animation_source; /* Original268, zero absent; explicit link, no population implied. */
@@ -233,6 +234,12 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
  * retained poses/assets. 0 success,-1 invalid,-2 budget,-3 allocation,-4 missing
  * service. On any failure all actor state and previous poses remain unchanged.
  * Pose matrices include current position; actor scale/view transforms pending. */
+/* Call126/450120: reset offset Z only when abs(Z)>double0.0001.
+ * Collision service is required only for that branch and owns scene/cache
+ * processing. On success commits offset and contact-corrected position18/30.
+ * Missing service returns-4; no implicit empty scene. */
+int messiah_world_actor_reset_offset(MessiahWorldActors *world,uint64_t handle,
+    MessiahOffsetCollision collision,void *context);
 /* Explicit4618b7 orientation stage; caller supplies player identity and known
  * camera7fdde8/ec/f0 when player has nonzero pending rotation. No full tick. */
 int messiah_world_actor_apply_rotation(MessiahWorldActors *world,uint64_t handle,

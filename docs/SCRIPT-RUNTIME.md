@@ -2401,3 +2401,42 @@ sets Y from header signedword38;4452c1..4452ca zeros X/Z. Core.feet_offset is
 currentY; body_offset_xz is a DIFFERENT field and must not be reused. Existing
 world_move is static-world without cache/dynamic preprocessing; do not label
 that complete original44c2d0. No PS4 executable/package/gameplay yet.
+
+### Call126 dispatch, owned feet X/Z and120 persistent script runs
+
+World actors now own feet_offset_xz (original1ac/1b4), zero from constructor;
+Y remains actor.core.feet_offset. messiah_world_actor_reset_offset implements
+450120's abs(Z)>double0.0001 gate (unordered NaN skips like original). Small
+values preserve every bit and require no collision service. Larger values
+require explicit MessiahOffsetCollision and use verified pose_offset_change;
+missing service returns-4 with no actor mutation. Successful service commits
+offset and contact-dependent position18/30. No cache or scene inferred.
+Call126 dispatch ignores operands/flags and invokes reset_offset callback.
+World script default uses owned state and no collision service; external
+reset_offset can supply full service using the world API. Thus nonzero-offset
+world scripting remains unsupported without an explicit provider.
+
+Oracle check_offset_reset.py:4096 full4561e0/450120 executions,2229 calls of
+intercepted44c2d0, exact gate/arguments including neighboring threshold floats,
+NaN/infinity PASS. Actual native nonfinite adjusting input still rejected by
+pose helper. Native VM tests cover ignored operands, no-service skip, nonzero
+failure unchanged, explicit miss service and next-float-above-threshold guard.
+Seven sanitizer tests, PS4 static archive and31 CallSub regression cases PASS.
+artifacts/offset-reset-oracle.json and callsub-reset-offset-oracle.json.
+
+Actual City1 Bob --script-probe0 1 0 0 120 now completes all120 script/pose
+invocations: first80ops192conditions, subsequent81ops192conditions; retained
+locals/globals/AI/trigger/camera, action586 animation phase advances and wraps.
+Verified120 status0 reports in artifacts/world-original-reset-offset.log.
+This is NOT120 game frames: counters frozen, no inter-iteration physics/history,
+input, population, scene activation, linked actors or object-animation playback.
+Bob's actual owned offsetZ remains zero and therefore does not test collision.
+
+Cache research:5b19c0 is a spatial query cache pointer, not the contact's object
+association.42a50f..42a5d9 checks cache sphere center/radius against query sphere,
+uses/rebuilds/releases it (427950); don't substitute CollisionAssociation.object.
+Static world_move currently excludes this preprocessing. Full nonzero-offset
+integration still needs that lifecycle or a separately justified equivalent
+query path, not an assumed zero cache. Next advance the repeat harness toward
+explicit actor counters and motion stages in original order; retain these
+limits and stop on unsupported branch. No executable/PKG or hardware proof.

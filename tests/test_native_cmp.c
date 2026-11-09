@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int offset_miss(void *context,const float start[3],const float end[3],float out[3],uint32_t *contacts) {
+    unsigned *calls=context;++*calls;(void)start;memcpy(out,end,3*sizeof(float));*contacts=0;return 0;
+}
 typedef struct { unsigned queries;float clearance;const MessiahCmpProgram *callee;unsigned lookups; } ScriptExternal;
 static int world_script_aim_capture(void *context,int32_t mask,float unused) {
     int *calls=context;assert(mask==152 && unused==10000);++*calls;return 0;
@@ -296,6 +299,25 @@ static void actor_model_spec_boundaries(void) {
         a->attached_next=first;budget=100;MessiahWorldActor linked=*a;
         assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report)==-1);
         assert(!memcmp(&linked,a,sizeof linked));a->attached_next=0;
+        bytes[108]=126;budget=100;MessiahWorldActor offset_before=*a;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report));
+        assert(!memcmp(&offset_before,a,sizeof offset_before));
+        a->feet_offset_xz[1]=3;budget=100;MessiahWorldActor shifted=*a;
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report)==-1);
+        assert(!memcmp(&shifted,a,sizeof shifted));
+        unsigned offset_calls=0;
+        assert(!messiah_world_actor_reset_offset(world,first,offset_miss,&offset_calls));
+        assert(offset_calls==1 && a->feet_offset_xz[1]==0);
+        assert(!memcmp(&a->position,&shifted.position,sizeof a->position));
+        float limits[]={0,-0.0f,0.0001f,-0.0001f,NAN};
+        for (unsigned i=0;i<sizeof limits/sizeof *limits;++i) {
+            a->feet_offset_xz[1]=limits[i];shifted=*a;
+            assert(!messiah_world_actor_reset_offset(world,first,NULL,NULL));
+            assert(!memcmp(&shifted,a,sizeof shifted));
+        }
+        a->feet_offset_xz[1]=nextafterf(0.0001f,INFINITY);
+        assert(messiah_world_actor_reset_offset(world,first,NULL,NULL)==-4);
+        *a=offset_before;
         memset(bytes+105,0,31);
 
         bytes[104]=12;int32_t angle=90;memcpy(bytes+108,&angle,4);budget=100;

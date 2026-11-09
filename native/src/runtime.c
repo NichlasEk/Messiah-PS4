@@ -221,6 +221,8 @@ int messiah_script_velocity_add(const uint8_t *op,size_t size,
     memcpy(velocity,result,sizeof result);return 0;
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==126)
+        return r->calls && r->calls->reset_offset?r->calls->reset_offset(r->calls->context):-1;
     if (op[0]==4 && u32(op+4)==1)
         return r->calls && r->calls->attached_actors?
             r->calls->attached_actors(r->calls->context,op[8]):-1;
