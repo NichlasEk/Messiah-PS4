@@ -1025,3 +1025,18 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   no targets/links. Bob1439counter3pcseeds1/2/3S1R4.3dx0 now24operations,
   next201AIcheckfortarget(command45op59offset4853603); artifacts/bob-ai-update.log.
   Next targetacquisition201+worldregistry or actualtick/visibleactorpose. NoPKG.
+
+- Traced201dispatch table80aae0[201]=>4575e0. Operandinterval=signedu16op+8
+  resolvedselector1 via44d990 thenoriginaldoubleintbits; key=u32op+24;
+  force=(signedu16op+10!=0) withoutscalarresolution. Calls4b79b0(actor,key,
+  interval,force). It queriesactor+220timerlist44d8d0; due iff signeddeadline
+  < signedactive_time(+190) ORforce. Missingdeadline=-1. Equalitynotdue.
+- AddedAITimers ownedcapacityboundedarray/get/set/due. Firstmatchlookup/update,
+  prependnewkey, original32bitkeys. Noalloc/pointers/counteradvance. Failureatomic.
+- check_ai_timers.py original44d910(onlyallocatorhook)+44d8d0+4b79b0gate
+  2048cases66allocationsPASS; artifacts/ai-timers-oracle.json. Nativecapacity/
+  malformed/signedtime/force testsPASS;7ASan/UBSantests+PS4archivePASS.
+- Remaining4b79b0aftergate calls4c8bd0(floatbits3ffeb852,byte0) forjitter;
+  deadline=integerbits(double(jitter+signedwrapped(active+interval))), writes
+  via44d910. Force=>direct4b7ab0(actor,interval), else4b7870(actor,interval,
+  callback4b7ab0) queue. Do notskip201asno-op. Probeunchanged24ops/201.

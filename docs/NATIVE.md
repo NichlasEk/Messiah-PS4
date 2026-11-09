@@ -637,3 +637,26 @@ probe supplies its explicitly isolated one-actor world and commits the returned
 AI state. Bob now completes 24 operations and stops at call 201, AIcheckfortarget,
 command 45 / operation 59. Log: artifacts/bob-ai-update.log. This is not a full
 scene population, scheduler or physical-console run.
+
+### Target-check timers
+
+`MessiahAITimers` is an owned, capacity-bounded equivalent of the actor+0x220
+linked list. `messiah_ai_timer_get/set` retain 32-bit call keys, first-match
+lookup/update semantics, missing deadline -1, and insertion at the head. They
+never allocate or import original pointers; invalid input/capacity failure
+preserves state. `messiah_ai_target_check_due` implements the original signed
+comparison: deadline < signed actor active time, or a nonzero force byte. Equal
+time is not due; an empty timer table is not equivalent to a deadline of zero.
+
+`tools/check_ai_timers.py` compares 2048 updates, lookups and target-check gates
+against original 44d910, 44d8d0 and the initial branch of 4b79b0. Only list-node
+allocation is hooked; the gate stops before scheduling/RNG. All comparisons
+pass (66 original allocations), including high-bit keys, signed time extremes,
+equality and force bytes. Native tests cover capacity failure and malformed
+state atomically. Local report: artifacts/ai-timers-oracle.json. Seven sanitizer
+tests and the PS4 archive build pass.
+
+Call 201 is not yet enabled: after this gate, original 4b79b0 samples 4c8bd0,
+sets a new deadline, and either calls 4b7ab0 immediately or queues it through
+4b7870. A correct port still needs these scheduling and target-search stages;
+Bob remains at the previously reported operation 59.

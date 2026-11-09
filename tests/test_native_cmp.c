@@ -89,6 +89,25 @@ static void test_global_variables(void) {
 }
 int main(int argc,char **argv) {
     {
+        MessiahAITimer entries[2]={{0}};MessiahAITimers timers={entries,0,2};
+        int32_t deadline;int due;
+        assert(!messiah_ai_timer_get(&timers,0xffffffff,&deadline) && deadline==-1);
+        assert(!messiah_ai_target_check_due(&timers,7,0,0,&due) && due);
+        assert(!messiah_ai_target_check_due(&timers,7,0xffffffff,0,&due) && !due);
+        assert(!messiah_ai_timer_set(&timers,7,10));
+        assert(!messiah_ai_target_check_due(&timers,7,10,0,&due) && !due);
+        assert(!messiah_ai_target_check_due(&timers,7,11,0,&due) && due);
+        assert(!messiah_ai_target_check_due(&timers,7,10,255,&due) && due);
+        assert(!messiah_ai_timer_set(&timers,8,20) && entries[0].key==8 && entries[1].key==7);
+        assert(!messiah_ai_timer_set(&timers,7,-20) && entries[1].deadline==-20);
+        MessiahAITimer saved[2];memcpy(saved,entries,sizeof saved);
+        assert(messiah_ai_timer_set(&timers,9,30)==-2 && timers.count==2 && !memcmp(saved,entries,sizeof saved));
+        timers.count=3;deadline=123;due=77;
+        assert(messiah_ai_timer_get(&timers,7,&deadline)==-1 && deadline==123);
+        assert(messiah_ai_target_check_due(&timers,7,1,0,&due)==-1 && due==77);
+    }
+
+    {
         uint8_t h[542]={0};h[8]=8;h[0x104]=1;
         MessiahAIState ai;assert(!messiah_ai_init(h,sizeof h,0,&ai));
         MessiahAIWorldActor world={&ai,0x100,8,SIZE_MAX,SIZE_MAX},scratch;

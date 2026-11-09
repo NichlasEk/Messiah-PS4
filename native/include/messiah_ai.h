@@ -47,4 +47,15 @@ int messiah_ai_update(const MessiahAIWorldActor *world,size_t count,size_t leade
     int16_t health,int16_t header_health,size_t target,size_t group_target,
     const float (*positions)[3],MessiahAIWorldActor *scratch,size_t capacity,
     size_t budget,MessiahAIUpdate *out);
+typedef struct { uint32_t key; int32_t deadline; } MessiahAITimer;
+typedef struct { MessiahAITimer *entries; size_t count,capacity; } MessiahAITimers;
+/* Owned equivalent of actor+0x220 list (44d8d0/44d910). First match wins;
+ * missing lookup returns -1 as an ordinary deadline. New keys prepend.
+ * Set returns -2 at capacity; malformed input returns -1. Failures preserve
+ * state/output. Call keys retain all 32 bits (original operation+24).
+ * due matches signed deadline < signed actor time, or a nonzero force byte. */
+int messiah_ai_timer_get(const MessiahAITimers *timers,uint32_t key,int32_t *deadline);
+int messiah_ai_timer_set(MessiahAITimers *timers,uint32_t key,int32_t deadline);
+int messiah_ai_target_check_due(const MessiahAITimers *timers,uint32_t key,
+    uint32_t actor_time,uint8_t force,int *due);
 #endif

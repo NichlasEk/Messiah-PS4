@@ -184,3 +184,33 @@ int messiah_ai_update(const MessiahAIWorldActor *world,size_t count,size_t leade
         scratch[leader]=world[leader];
     return status;
 }
+
+static int timers_valid(const MessiahAITimers *timers) {
+    return timers && timers->count<=timers->capacity &&
+        timers->capacity<=SIZE_MAX/sizeof(*timers->entries) &&
+        (!timers->capacity || timers->entries);
+}
+int messiah_ai_timer_get(const MessiahAITimers *timers,uint32_t key,int32_t *deadline) {
+    if (!timers_valid(timers) || !deadline) return -1;
+    int32_t value=-1;
+    for (size_t i=0;i<timers->count;++i) if (timers->entries[i].key==key) {
+        value=timers->entries[i].deadline;break;
+    }
+    *deadline=value;return 0;
+}
+int messiah_ai_timer_set(MessiahAITimers *timers,uint32_t key,int32_t deadline) {
+    if (!timers_valid(timers)) return -1;
+    for (size_t i=0;i<timers->count;++i) if (timers->entries[i].key==key) {
+        timers->entries[i].deadline=deadline;return 0;
+    }
+    if (timers->count==timers->capacity) return -2;
+    if (timers->count) memmove(timers->entries+1,timers->entries,timers->count*sizeof(*timers->entries));
+    timers->entries[0].key=key;timers->entries[0].deadline=deadline;
+    ++timers->count;return 0;
+}
+int messiah_ai_target_check_due(const MessiahAITimers *timers,uint32_t key,
+    uint32_t actor_time,uint8_t force,int *due) {
+    int32_t deadline;
+    if (!due || messiah_ai_timer_get(timers,key,&deadline)) return -1;
+    *due=deadline<signed32(actor_time) || force!=0;return 0;
+}
