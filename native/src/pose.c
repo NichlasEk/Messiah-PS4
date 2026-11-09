@@ -290,3 +290,33 @@ int messiah_pose_apply_rotation(uint8_t type,uint16_t *runtime_flags,float delta
     if (is_player) memcpy(camera,camera_next,sizeof camera_next);
     memset(delta,0,3*sizeof(float));return 0;
 }
+
+int messiah_pose_offset_change(float offset[3],float previous[3],float current[3],
+    const float delta[3],const float previous_orientation[12],
+    const float current_orientation[12],MessiahOffsetCollision collision,void *context) {
+    if (!offset || !previous || !current || !delta || !collision) return -1;
+    float old_rotated[3],new_offset[3],new_rotated[3],start[3],end[3],response[3];
+    if (messiah_collision_transform(offset,previous_orientation,0,old_rotated)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(delta[i]) || !isfinite(previous[i]) || !isfinite(current[i])) return -1;
+        new_offset[i]=(float)((long double)offset[i]+delta[i]);
+        if (!isfinite(new_offset[i])) return -1;
+    }
+    if (messiah_collision_transform(new_offset,current_orientation,0,new_rotated)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        start[i]=(float)((long double)previous[i]+old_rotated[i]);
+        end[i]=(float)((long double)current[i]+new_rotated[i]);
+        if (!isfinite(start[i]) || !isfinite(end[i])) return -1;
+    }
+    uint32_t contacts=0;
+    int status=collision(context,start,end,response,&contacts);
+    if (status) return status;
+    if (contacts) for (unsigned i=0;i<3;++i) {
+        if (!isfinite(response[i])) return -1;
+        response[i]=(float)((long double)response[i]-new_rotated[i]);
+        if (!isfinite(response[i])) return -1;
+    }
+    memcpy(offset,new_offset,sizeof new_offset);
+    if (contacts) {memcpy(previous,response,sizeof response);memcpy(current,response,sizeof response);}
+    return 0;
+}

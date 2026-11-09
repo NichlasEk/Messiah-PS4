@@ -2369,3 +2369,35 @@ no contacts leaves positions unchanged although offset already changed.
 World lacks owned feet-offset X/Z and full cache association1d0, so don't
 substitute body_offset_xz, assume zero or implement a successful stub. Need
 owned complete collision offset and shared query integration, then wire Call126.
+
+### Collision offset adjustment44c2d0 arithmetic and response contract
+
+Implemented messiah_pose_offset_change in pose.c. It rotates the old offset
+with previous orientation, adds delta with float stores, rotates the new offset
+with current orientation, and passes exact collision-space endpoints to an
+explicit collision callback. The callback owns real scene/cache processing.
+Successful misses commit only offset; hits set BOTH current18 and previous30
+positions to response minus new rotated offset. This deliberately differs from
+ordinary pose_collision_finish, whose previous-position float roundtrip is not
+appropriate here. Matrix translations are ignored. Native invalid inputs or
+callback errors preserve offset and both positions; callback-owned side effects
+are not rolled back. Disjoint output arrays required.
+
+check_offset_change.py:8192 comparisons against complete original44c2d0,
+including original467020 transforms, replacing only42a270 with scripted hit/
+miss outcomes. Exact query endpoints, resulting offset and both position slots
+PASS; a third of cases uses Call126-style delta(0,0,-offsetZ). This oracle does
+NOT prove scene collision/cache or Call126 dispatch. Native tests cover hit,
+miss, ignored matrix translation, callback error and invalid-input rollback.
+Seven host ASan/UBSan tests and PS4 static library build PASS. Local evidence:
+artifacts/offset-change-oracle.json, offset-change-build.log,
+offset-change-ps4-build.log.
+
+Original reentry remains blocked at Call126 on iteration2; not rerun because
+no probe/dispatch behavior changed. Next integrate complete owned offset1ac/
+1b0/1b4 and actor1d0/shared5b19c0 cache lifecycle with collision callback, then
+wire4561e0/450120. Constructor evidence already in this file:442a73..442a7f
+sets Y from header signedword38;4452c1..4452ca zeros X/Z. Core.feet_offset is
+currentY; body_offset_xz is a DIFFERENT field and must not be reused. Existing
+world_move is static-world without cache/dynamic preprocessing; do not label
+that complete original44c2d0. No PS4 executable/package/gameplay yet.

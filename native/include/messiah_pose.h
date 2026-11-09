@@ -23,6 +23,19 @@ int messiah_pose_collision_prepare(const float previous[3],const float current[3
     const float current_orientation[12],MessiahPoseCollisionFrame *out);
 int messiah_pose_collision_finish(const MessiahPoseCollisionFrame *frame,
     const float response[3],MessiahPoseCollisionFrame *out);
+/* Original44c2d0: rotate old offset with previous orientation, add delta,
+ * rotate new offset with current orientation, query between position+offset.
+ * Callback owns collision/cache state and must return0 or an error; response
+ * is used only when contacts is nonzero. On contact both positions become
+ * response minus new rotated offset; on miss both positions stay unchanged.
+ * Offset changes on either successful outcome. Finite inputs/results required.
+ * Native errors preserve the three disjoint output arrays. Callback side
+ * effects are caller-owned; this does not implement original cache handling. */
+typedef int (*MessiahOffsetCollision)(void *context,const float start[3],
+    const float end[3],float response[3],uint32_t *contacts);
+int messiah_pose_offset_change(float offset[3],float previous[3],float current[3],
+    const float delta[3],const float previous_orientation[12],
+    const float current_orientation[12],MessiahOffsetCollision collision,void *context);
 /* Original467220 shortest-path quaternion interpolation. Dot products near1
  * use linear weights; no input/output normalization or fraction clamping.
  * Finite extrapolation is supported, zero inputs follow original arithmetic.

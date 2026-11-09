@@ -798,7 +798,34 @@ static void test_attached_dispatch(void) {
     calls.attached_actors=NULL;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+typedef struct { unsigned calls;uint32_t contacts;int error; } OffsetTest;
+static int offset_collision(void *context,const float start[3],const float end[3],
+    float response[3],uint32_t *contacts) {
+    OffsetTest *test=context;++test->calls;
+    assert(start[0]==11 && start[1]==22 && start[2]==33);
+    assert(end[0]==101 && end[1]==202 && end[2]==300);
+    response[0]=40;response[1]=50;response[2]=60;
+    *contacts=test->contacts;return test->error;
+}
+static void test_offset_change(void) {
+    float identity[12]={1,0,0,0,1,0,0,0,1,99,88,77};
+    float offset[3]={1,2,3},previous[3]={10,20,30},current[3]={100,200,300},delta[3]={0,0,-3};
+    OffsetTest test={0,0,-2};
+    assert(messiah_pose_offset_change(offset,previous,current,delta,identity,identity,offset_collision,&test)==-2);
+    assert(offset[2]==3 && previous[2]==30 && current[2]==300);
+    test.error=0;
+    assert(!messiah_pose_offset_change(offset,previous,current,delta,identity,identity,offset_collision,&test));
+    assert(offset[2]==0 && previous[2]==30 && current[2]==300);
+    offset[2]=3;test.contacts=1;
+    assert(!messiah_pose_offset_change(offset,previous,current,delta,identity,identity,offset_collision,&test));
+    assert(offset[2]==0 && previous[0]==39 && previous[1]==48 && previous[2]==60);
+    assert(!memcmp(previous,current,sizeof previous) && test.calls==3);
+    delta[0]=NAN;
+    assert(messiah_pose_offset_change(offset,previous,current,delta,identity,identity,offset_collision,&test)==-1);
+    assert(test.calls==3 && previous[0]==39 && offset[0]==1);
+}
 int main(void) {
+    test_offset_change();
     test_attached_dispatch();
     test_apply_rotation();
     test_rotation_add();
