@@ -839,3 +839,46 @@ face hit followed by invalid boundary input, and confirms mode0 ignores unused
 sphere inputs. These results verify the polygon caller, not scene integration
 or actor movement. Next add initial-scene association/material wiring and run
 combined contacts through the existing bounded object/scene candidate paths.
+
+### Initial-scene combined contacts
+
+`MessiahSceneContactQuery` carries the explicit world broad-phase sphere,
+response-loop scale, owner token, query kind and mode. New APIs
+`messiah_scene_polygon_contact` and `messiah_scene_contacts` connect original
+initial-pose geometry/material data to the verified combined polygon caller.
+The latter uses the existing bounded scene/object traversal, reverse scene
+candidate order, object flag exclusion and original local-sphere conversion.
+The old face-only APIs remain available and share traversal internals.
+
+Associations use local texture index+1 as material token, mesh index+1 as object
+token, and the caller query.owner. These are scoped to this view; they are not
+runtime-global material IDs. Runtime remapping/material changes and moving
+poses remain unimplemented. Contact, face and association states commit
+atomically on successful hit and survive errors unchanged. Two disjoint
+workspaces and existing per-traversal/per-object budgets are required.
+
+`tools/check_scene_contacts.py` independently traverses serialized scene and
+object trees, filters flags/materials, and assembles triangle/quad metadata.
+It then calls the verified generic polygon caller as the narrow-phase reference
+and compares all three states to the composed scene API. It does not execute
+the original full scene/response code. `--interiors` aims near face centroids;
+the default aims just off the first polygon edge to exercise boundaries.
+
+The centroid run passes all 319 files / 2,508 queries / 840,205 polygon tests,
+with 2,372 hits and two final boundary contacts. Evidence:
+`artifacts/scene-contacts-integration.json`. Degenerate zero-normal sample
+sweeps are skipped because they have zero query scale. Original face-only
+regression still passes 1,270 queries across all 319 files after traversal
+refactoring. Six sanitizer tests and PS4 static archive pass, including a
+boundary-only scene hit with correct association and unchanged face-object,
+and unchanged output on object budget exhaustion.
+
+The edge-targeted run also passes all 319 files / 2,508 queries / 839,694 polygon
+tests, with 2,374 hits and 26 final boundary contacts. Evidence:
+`artifacts/scene-contacts-edges-integration.json`. The majority remain face
+contacts because entire scenes contain adjacent/overlapping faces; isolated
+original boundary comparisons remain the stronger arithmetic coverage.
+
+Next consume these contacts in the original response loop and represent its
+runtime material/object associations. The combined query finds contacts only;
+it does not yet implement sliding, movement correction or dynamic actor state.

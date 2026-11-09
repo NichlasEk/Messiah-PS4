@@ -48,4 +48,23 @@ int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     size_t node_budget,size_t object_budget,size_t face_budget,
     MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
+typedef struct {
+    float center[3],radius,response_scale; /* World sphere and original response scale. */
+    uint32_t owner;
+    int32_t kind;
+    uint8_t mode; /* Nonzero enables boundary contacts and material override. */
+} MessiahSceneContactQuery;
+/* Initial serialized pose/material combined contact. Association material is
+ * local texture index+1, object is mesh index+1, owner is caller query token.
+ * Runtime global material remapping/pose mutation is not performed. */
+int messiah_scene_polygon_contact(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
+    const MessiahSceneContactQuery *query,MessiahCollisionSweep *sweep,
+    MessiahCollisionFace *face,MessiahCollisionAssociation *association);
+/* Bounded whole-scene face/boundary query, using the same workspace/budget
+ * contracts as scene_faces. All three output states commit only on successful
+ * hit. This tests contacts only, without movement response. */
+int messiah_scene_contacts(const Messiah3dx *view,const MessiahSceneContactQuery *query,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    size_t node_budget,size_t object_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,MessiahCollisionAssociation *association);
 #endif

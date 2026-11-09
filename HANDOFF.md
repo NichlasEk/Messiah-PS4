@@ -390,3 +390,16 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next initial-scene polygon/material association wiring and combined contacts
   through bounded object/scene paths. Existing scene API still face-only;
   alternate line query and actual actor response not yet implemented.
+- Added MessiahSceneContactQuery, messiah_scene_polygon_contact and
+  messiah_scene_contacts. Combined face/boundary caller now runs through bounded
+  scene/object candidates, initial materials, local spheres and original order.
+  Associations: material local index+1, object mesh+1, owner caller token.
+  Three states atomic; shared traversal retains old face-only APIs.
+- Independent serialized-tree/filter/metadata integration on all 319 files:
+  centroid 2,508 queries/2,372 hits (2 boundary-final); edge targets 2,508 queries/
+  2,374 hits (26 boundary-final). Evidence scene-contacts-integration.json and
+  scene-contacts-edges-integration.json. Generic verified native polygon caller
+  is reference narrow phase; not original full scene/response proof.
+- Face-only 1,270-query regression, six sanitizer tests and PS4 archive pass.
+  Next original response loop consuming contacts, runtime associations/moving
+  poses and actual actor movement. Contacts alone are not playable movement.

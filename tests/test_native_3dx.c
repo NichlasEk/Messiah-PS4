@@ -208,6 +208,20 @@ int main(int argc,char **argv) {
         sweep=before;face=old_face;
         put32(scene_data+128+204,0x204200);
         assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==0);
+        {
+            MessiahSceneContactQuery query={{1.2f,1.8f,3},2.5f,4,77,0,1};
+            MessiahCollisionAssociation association={7,8,9},saved=association;
+            put32(scene_data+128+204,0x200000);
+            sweep=before;face=old_face;sweep.start[1]=sweep.end[1]=1.8f;
+            sweep.direction[2]=1;sweep.scale=4;sweep.radius=.5f;
+            MessiahCollisionSweep prior=sweep;
+            assert(messiah_scene_contacts(&scene,&query,&a,&b,1,0,1,&sweep,&face,&association)==-2);
+            assert(!memcmp(&association,&saved,sizeof saved) && !memcmp(&sweep,&prior,sizeof prior));
+            assert(messiah_scene_contacts(&scene,&query,&a,&b,1,1,1,&sweep,&face,&association)==1);
+            assert(association.material==1 && association.object==1 && association.owner==77);
+            assert(sweep.response_marker==1 && face.object==0);
+            sweep=before;face=old_face;
+        }
         put32(scene_data+511+20,1);
         assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==-1);
         assert(!memcmp(&before,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));

@@ -2,15 +2,17 @@
 #include <string.h>
 #include <math.h>
 
-int messiah_scene_object_faces(const Messiah3dx *view,uint32_t mesh,uint32_t object,
+static int scene_object_query(const Messiah3dx *view,uint32_t mesh,uint32_t object,
     const float local_center[3],float local_radius,int32_t query_kind,uint8_t mode,
     MessiahCollisionWorkspace *workspace,size_t node_budget,size_t face_budget,
-    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    const MessiahSceneContactQuery *query,MessiahCollisionAssociation *association) {
     const uint8_t *tree;
     size_t size,count,consumed,candidates;
     int result,hit=0;
     MessiahCollisionSweep tentative;
     MessiahCollisionFace contact;
+    MessiahCollisionAssociation tokens={0};
     if (!view || mesh>=view->mesh_count || !workspace || !sweep || !face ||
         !local_center || !isfinite(local_radius) || local_radius<0) return -1;
     for (unsigned i=0;i<3;++i) if (!isfinite(local_center[i])) return -1;
@@ -23,14 +25,14 @@ int messiah_scene_object_faces(const Messiah3dx *view,uint32_t mesh,uint32_t obj
         workspace->stack_capacity,node_budget,&candidates);
     if (result) return result;
     if (candidates>face_budget) return -2;
-    tentative=*sweep; contact=*face;
+    tentative=*sweep; contact=*face;if (association) tokens=*association;
     for (size_t i=0;i<candidates;++i) {
-        result=messiah_scene_material_face(view,mesh,workspace->candidates[i],object,
-                                          query_kind,mode,&tentative,&contact);
+        result=query?messiah_scene_polygon_contact(view,mesh,workspace->candidates[i],query,&tentative,&contact,&tokens):
+            messiah_scene_material_face(view,mesh,workspace->candidates[i],object,query_kind,mode,&tentative,&contact);
         if (result<0) return result;
         if (result) hit=1;
     }
-    if (hit) { *sweep=tentative; *face=contact; }
+    if (hit) { *sweep=tentative; *face=contact;if (association) *association=tokens; }
     return hit;
 }
 
@@ -68,16 +70,18 @@ int messiah_scene_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
         polygon.vertices,polygon.corners,polygon.normal);
 }
 
-int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
+static int scene_query(const Messiah3dx *view,const float world_center[3],
     float world_radius,int32_t query_kind,uint8_t mode,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     size_t node_budget,size_t object_budget,size_t face_budget,
-    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    const MessiahSceneContactQuery *query,MessiahCollisionAssociation *association) {
     const uint8_t *tree;
     size_t size,count,consumed,candidates;
     int result,hit=0;
     MessiahCollisionSweep tentative;
     MessiahCollisionFace contact;
+    MessiahCollisionAssociation tokens={0};
     if (!view || !view->data || !view->meshes || !world_center ||
         !isfinite(world_radius) || world_radius<0 || !scene_workspace ||
         !object_workspace || scene_workspace==object_workspace || !sweep || !face) return -1;
@@ -92,7 +96,7 @@ int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
         scene_workspace->stack_capacity,node_budget,&candidates);
     if (result) return result;
     if (candidates>object_budget) return -2;
-    tentative=*sweep;contact=*face;
+    tentative=*sweep;contact=*face;if (association) tokens=*association;
     while (candidates) {
         uint32_t mesh=scene_workspace->candidates[--candidates],flags;
         size_t offset;
@@ -105,11 +109,65 @@ int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
         flags=(uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
         if (flags&UINT32_C(0x4200)) continue;
         if (messiah_3dx_collision_local_sphere(view,mesh,world_center,world_radius,center,&radius)) return -1;
-        result=messiah_scene_object_faces(view,mesh,mesh+1,center,radius,query_kind,mode,
-            object_workspace,node_budget,face_budget,&tentative,&contact);
+        result=scene_object_query(view,mesh,mesh+1,center,radius,query_kind,mode,
+            object_workspace,node_budget,face_budget,&tentative,&contact,query,query?&tokens:NULL);
         if (result<0) return result;
         if (result) hit=1;
     }
-    if (hit) { *sweep=tentative;*face=contact; }
+    if (hit) { *sweep=tentative;*face=contact;if (association) *association=tokens; }
     return hit;
+}
+
+int messiah_scene_object_faces(const Messiah3dx *view,uint32_t mesh,uint32_t object,
+    const float local_center[3],float local_radius,int32_t query_kind,uint8_t mode,
+    MessiahCollisionWorkspace *workspace,size_t node_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    return scene_object_query(view,mesh,object,local_center,local_radius,query_kind,mode,
+        workspace,node_budget,face_budget,sweep,face,NULL,NULL);
+}
+
+int messiah_scene_faces(const Messiah3dx *view,const float world_center[3],
+    float world_radius,int32_t query_kind,uint8_t mode,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    size_t node_budget,size_t object_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    return scene_query(view,world_center,world_radius,query_kind,mode,scene_workspace,
+        object_workspace,node_budget,object_budget,face_budget,sweep,face,NULL,NULL);
+}
+
+int messiah_scene_contacts(const Messiah3dx *view,const MessiahSceneContactQuery *query,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    size_t node_budget,size_t object_budget,size_t face_budget,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,MessiahCollisionAssociation *association) {
+    if (!query || !association) return -1;
+    return scene_query(view,query->center,query->radius,query->kind,query->mode,scene_workspace,
+        object_workspace,node_budget,object_budget,face_budget,sweep,face,query,association);
+}
+
+int messiah_scene_polygon_contact(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
+    const MessiahSceneContactQuery *query,MessiahCollisionSweep *sweep,
+    MessiahCollisionFace *face,MessiahCollisionAssociation *association) {
+    Messiah3dxCollisionPolygon polygon;
+    MessiahCollisionAssociation candidate;
+    const MessiahMesh *m;
+    const uint8_t *record,*special;
+    uint8_t metadata[68]={0};
+    if (!query || !sweep || !face || !association ||
+        messiah_3dx_collision_prepare(view,mesh,leaf,&polygon) || !view->textures ||
+        polygon.material<0 || (uint32_t)polygon.material>=view->texture_count) return -1;
+    if (!messiah_collision_material_allows(view->textures[polygon.material].properties,query->kind,query->mode)) return 0;
+    m=&view->meshes[mesh];
+    if (polygon.corners==4) {
+        record=view->data+m->quad_offset+((size_t)leaf-m->triangles)*68;
+        memcpy(metadata,record,68);
+    } else {
+        record=view->data+m->triangle_offset+(size_t)leaf*55;
+        memcpy(metadata,record,6);metadata[6]=metadata[7]=255;
+        memcpy(metadata+56,record+43,12);
+    }
+    candidate.material=(uint32_t)polygon.material+1;candidate.object=mesh+1;candidate.owner=query->owner;
+    special=view->data+m->object_offset+0xe4;
+    return messiah_collision_polygon_contact(sweep,face,association,&candidate,
+        special[0] || special[1] || special[2] || special[3],query->mode,metadata,
+        polygon.vertices,polygon.corners,polygon.normal,query->center,query->radius,query->response_scale);
 }
