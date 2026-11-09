@@ -46,6 +46,10 @@ int messiah_script_state_decode(const uint8_t *op,size_t size,
 /* Type38 CameraGroundClearance: signedint+4 -> float -> scalar -> float. */
 int messiah_script_camera_clearance_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,float *value);
+/* Type15 Camera / type16 Target: signedint32+4 and signedint16+8,
+ * scalar selectors1/2, independently converted to float. Atomic outputs. */
+int messiah_script_camera_pair_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,float *distance,float *angle);
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -62,6 +66,7 @@ typedef struct {
     int (*direction)(void *context,uint16_t mode,uint32_t mask);
     int (*state)(void *context,uint16_t mode,uint32_t mask,uint32_t replacement);
     int (*camera_ground_clearance)(void *context,float value);
+    int (*camera_pair)(void *context,uint8_t type,float distance,float angle);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

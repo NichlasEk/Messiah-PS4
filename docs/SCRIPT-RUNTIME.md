@@ -999,3 +999,40 @@ arguments are250 and70; handler459430 is next.13 operations completed before
 this failure (`artifacts/bob-after-camera-clearance.log`, expectedexit1). The31
 CallSub cases, scalar266100-invocation regression, six sanitizer tests, viewer
 and PS4 static archive builds pass. No PS4 executable/PKG/physical gameplay yet.
+
+### Camera and Target pairs (types15/16)
+
+The shared camera state now distinguishes desired/current Camera and Target
+pairs. Type15 resolves signedint32+4 with selector1 and signedint16+8 with
+selector2, storing floats at context+1a8/+1b0. Type16 has the same operand rules
+and writes+1b8/+1c0. These are native script units, not inferred radians or a
+computed view transform. Invalid operands fail before publishing either value.
+The original writes the first field before resolving the second; valid scalar
+inputs agree, while invalid references intentionally fail atomically natively.
+
+`MessiahCameraControls` explicitly carries original byte4f89d8 and global7fdd80/
+float7fdb18. With interpolation disabled, desired values also copy into current
+Camera+1a4/+1ac or Target+1b4/+1bc. With interpolation enabled those fields and
+their validity remain untouched. Type15 updates an enabled override distance
+only when its previous value is ordered and nonzero; zero (including negative
+zero) and NaN follow the original no-update branch. Type16 leaves it unchanged.
+The probe uses explicit controls{interpolate1,override0,distance0}; byte1 matches
+the executable's static interpolation initializer, but this is not a full
+post-startup/input-controller reconstruction. Actual interpolation and camera
+collision/view generation remain unimplemented.
+
+`tools/check_camera_pairs.py` executes original459430/4594f0 through45ea56 with
+no hooks.3,600 cases compare both independently scoped operands, signed16 angles,
+float/int descriptors, every camera property, interpolation policy and override
+writes (zero/nonzero/NaN/infinity). Actor memory and unrelated context bytes stay
+unchanged. Evidence: `artifacts/camera-pair-oracle.json`.3,000 clearance cases and
+31 CallSub cases pass after their ctypes ABI updates; native tests check atomic
+failures, selected-target state, missing controls/callbacks and validity.
+
+Bob completes Sub_SetCameraNormal and Sub_ChangeStateToNormal, reaching19
+completed operations. Desired Camera=(250,70), Target=(-120,20), clearance100.
+Next is query28 VGameCounter, right operand2, command30 (original handler44e532).
+Evidence: `artifacts/bob-after-camera-pairs.log`, expectedexit1. Investigate the
+global counter's producer/update ordering before exposing a snapshot. Six
+sanitizer tests, scalar266100-invocation regression, viewer and PS4 archive builds
+pass; no rendered-camera/PS4 executable/PKG/physical-console proof yet.

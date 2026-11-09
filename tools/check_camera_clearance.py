@@ -8,7 +8,7 @@ import random
 import struct
 from check_scalar_runtime import Scope
 class Camera(c.Structure):
-    _fields_=[('ground_clearance',c.c_float),('valid',c.c_uint32)]
+    _fields_=[('ground_clearance',c.c_float),('valid',c.c_uint32)]+[(name,c.c_float) for name in ('distance','angle','current_distance','current_angle','target_distance','target_angle','current_target_distance','current_target_angle')]
 
 def check(executable,library):
     import pefile
@@ -40,7 +40,7 @@ def check(executable,library):
         if uc.reg_read(UC_X86_REG_EIP)!=0x45ea56:raise ValueError('Original bound')
         expected=bytes(uc.mem_read(cameras[selected]+0x1c4,4));output=c.c_float();source=c.create_string_buffer(bytes(op));states=(Camera*2)();states[selected].valid=8
         if decode(source,32,c.byref(scope),c.byref(output)) or write(c.byref(states[selected]),output):raise ValueError('Native failure')
-        if bytes(states[selected])[:4]!=expected or states[selected].valid!=9 or bytes(states[1-selected])!=bytes(8):raise ValueError(f'Native value/target mismatch {case}')
+        if bytes(states[selected])[:4]!=expected or states[selected].valid!=9 or bytes(states[1-selected])!=bytes(c.sizeof(Camera)):raise ValueError(f'Native value/target mismatch {case}')
         changed=bytearray(sentinel);changed[0x1c4:0x1c8]=expected
         if bytes(uc.mem_read(cameras[selected],512))!=changed or bytes(uc.mem_read(cameras[1-selected],512))!=sentinel or bytes(uc.mem_read(actor,0x274))!=actor_before:raise ValueError('Original target/scope mismatch')
     return dict(result='PASS',cases=cases,scope='Original45c0e0 operand resolver and float write to explicit shared context5ce300, separate from actor; no hooks. Checks selected target and unchanged other fields, not camera collision/view rendering.')

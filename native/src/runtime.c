@@ -89,6 +89,25 @@ int messiah_script_camera_clearance_decode(const uint8_t *op,size_t size,
     if (messiah_scalar_resolve(scope,op[1],1,(float)integer,&resolved)) return -1;
     *value=(float)resolved;return 0;
 }
+int messiah_script_camera_pair_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,float *distance,float *angle) {
+    if (!op || size!=32 || (op[0]!=15 && op[0]!=16) || op[1]==255 || !distance || !angle) return -1;
+    uint32_t raw=u32(op+4);unsigned word=u16(op+8);
+    int32_t first=raw<UINT32_C(0x80000000)?(int32_t)raw:(int32_t)((int64_t)raw-INT64_C(4294967296));
+    int second=word<32768?(int)word:(int)word-65536;
+    double a,b;
+    if (messiah_scalar_resolve(scope,op[1],1,(float)first,&a) ||
+        messiah_scalar_resolve(scope,op[1],2,(float)second,&b)) return -1;
+    *distance=(float)a;*angle=(float)b;return 0;
+}
+static int camera_pair_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || !r->calls->camera_pair) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    float distance,angle;
+    if (messiah_script_camera_pair_decode(op,size,&scope,&distance,&angle)) return -1;
+    return r->calls->camera_pair(r->calls->context,op[0],distance,angle);
+}
 static int camera_clearance_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (!r->calls || !r->calls->camera_ground_clearance) return -1;
     MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
@@ -204,6 +223,7 @@ static int action(void *context,size_t node,int *value) {
             }
             chain_value=nested.value;
         } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        else if (op[0]==15 || op[0]==16) { if (camera_pair_operation(r,op,span.length)) return -1; }
         else if (op[0]==38) { if (camera_clearance_operation(r,op,span.length)) return -1; }
         else if (op[0]==8) { if (state_operation(r,op,span.length)) return -1; }
         else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }

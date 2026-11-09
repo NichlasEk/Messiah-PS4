@@ -10,7 +10,7 @@
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; MessiahCameraControls *camera_controls; } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -74,6 +74,10 @@ static int camera_clearance(void *context,float value) {
     ProgramCache *cache=context;
     return messiah_camera_ground_clearance(cache->camera,value);
 }
+static int camera_pair(void *context,uint8_t type,float distance,float angle) {
+    ProgramCache *cache=context;
+    return messiah_camera_pair(cache->camera,cache->camera_controls,type,distance,angle);
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -119,7 +123,8 @@ int main(int argc,char **argv) {
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
     MessiahCameraState camera={0};
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance};
+    MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {
@@ -130,7 +135,7 @@ int main(int argc,char **argv) {
         actor.variables.data=locals;actor.variables.capacity=actor.variables.size;
         if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
         ordinal=actor.definition.program_ordinal;
-        cache.actor=&actor;cache.camera=&camera;
+        cache.actor=&actor;cache.camera=&camera;cache.camera_controls=&camera_controls;
         int indexed=messiah_cmp_actions(data,size,NULL,0,&cache.action_count);
         if (indexed!=0 && indexed!=-2) goto done;
         if (cache.action_count>SIZE_MAX/sizeof(*cache.actions)) goto done;
@@ -176,6 +181,8 @@ int main(int argc,char **argv) {
                         data[span.offset],data[span.offset+1],data[span.offset+10]|(unsigned)data[span.offset+11]<<8,span.offset);
             }
             if (camera.valid&MESSIAH_CAMERA_GROUND_CLEARANCE) fprintf(stderr,"Camera ground clearance=%g (script property only)\n",camera.ground_clearance);
+            if (camera.valid&MESSIAH_CAMERA_PAIR) fprintf(stderr,"Camera desired=%g,%g (script properties only)\n",camera.distance,camera.angle);
+            if (camera.valid&MESSIAH_CAMERA_TARGET_PAIR) fprintf(stderr,"Camera target desired=%g,%g (script properties only)\n",camera.target_distance,camera.target_angle);
             fprintf(stderr,"ModelAmbient=%g,%g,%g (probe starts at 1,1,1)\n",model.ambient[0],model.ambient[1],model.ambient[2]); goto done;
         }
         operations+=report.operations; conditions+=report.conditions;

@@ -649,3 +649,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   bob-after-camera-clearance.logexpectedexit1. Noactualcameratransformyet.
 - Sixsanitizertests,CallSub31,scalar266100invocations,viewer/PS4archivePASS.
   NoPS4executable/PKG/hardwareverification.
+
+- Camera/Target type15/16implemented: signedint32+4 selector1,signedint16+8
+  selector2 ->floatpairs. Separatecamera desired/current andtargetdesired/current
+  fields+validity. ExplicitControls(u8interpolate,u32override_enabled,floatoverride).
+  Interpolationdisabledcopiesdesiredtocurrent; enabledpreservescurrent/validity.
+  Camera overrides enabledorderednonzerooldoverride;Targetleavesit. Original
+  globals4f89d8/7fdd80/7fdb18. Probecontrols1,0,0explicitdiagnosticpolicy;static
+  interpolationbyteis1butnotfullstartup/inputproof. Noactualsmoothing/rendering.
+- check_camera_pairs.py3600original459430/4594f0comparisonsnohooksPASS;fields/
+  operands/overrides/policy/actorunchanged. Clearance3000+CallSub31regressionsPASS;
+  ctypesCamera/ScriptCallsupdated. Sixsanitizertests,scalar266100invocations,
+  viewer/PS4archivePASS. Invalidsecondoperandfailsatomic,unlikeoriginalpartialwrite.
+- Bob19opscompleted,Camera250/70,Target-120/20,clearance100. Sub_SetCameraNormal/
+  Sub_ChangeStateToNormalcomplete. Nextquery28VGameCounter right2 atcommand30;
+  original44e532. Needglobalcounterproducer/orderbeforewiring. Evidence
+  bob-after-camera-pairs.log expectedexit1. NoPS4PKG/executable/hardwaretest.

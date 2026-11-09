@@ -29,7 +29,7 @@ static void test_callsub(void) {
     assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
     uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
     MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
-    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
     float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
     assert(scope.parameters==prior && scope.parameter_count==1);
@@ -52,7 +52,7 @@ static void test_print(void) {
     assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
     unsigned count=0;
-    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL,NULL,NULL};
+    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL,NULL,NULL,NULL};
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(count==1 && report.operations==1);
     calls.print=NULL;budget=100;
@@ -180,7 +180,7 @@ static void test_camera_clearance(void) {
     uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
     MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
     assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
-    MessiahCameraState camera={0},other={123,1};
+    MessiahCameraState camera={0},other={.ground_clearance=123,.valid=1};
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
     MessiahScriptCalls calls={.context=&camera,.max_call_depth=1,.camera_ground_clearance=camera_clearance};
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
@@ -198,7 +198,44 @@ static void test_camera_clearance(void) {
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && other.ground_clearance==200);
     assert(messiah_camera_ground_clearance(NULL,100)==-1);
 }
+typedef struct { MessiahCameraState camera; MessiahCameraControls controls; } CameraContext;
+static int camera_pair(void *context,uint8_t type,float distance,float angle) {
+    CameraContext *c=context;
+    return messiah_camera_pair(&c->camera,&c->controls,type,distance,angle);
+}
+static void test_camera_pairs(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;
+    data[104]=15;data[108]=250;data[112]=70;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    CameraContext c={0};c.controls.interpolate=1;c.controls.override_enabled=1;c.controls.override_distance=12;
+    c.camera.current_distance=77;c.camera.current_angle=33;
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    MessiahScriptCalls calls={.context=&c,.max_call_depth=1,.camera_pair=camera_pair};
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(c.camera.distance==250 && c.camera.angle==70 && c.camera.current_distance==77 && c.camera.current_angle==33);
+    assert(c.camera.valid==MESSIAH_CAMERA_PAIR && c.controls.override_distance==250);
+    data[104]=16;c.controls.interpolate=0;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(c.camera.target_distance==250 && c.camera.target_angle==70 && c.camera.current_target_distance==250 && c.camera.current_target_angle==70);
+    assert(c.camera.current_distance==77 && c.controls.override_distance==250);
+    CameraContext before=c;float distance=17,angle=19;
+    data[105]=2; /* Missing second local; first output must remain unpublished. */
+    assert(messiah_script_camera_pair_decode(data+104,32,NULL,&distance,&angle)==-1 && distance==17 && angle==19);
+    budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && !memcmp(&before,&c,sizeof c));
+    data[105]=0;data[112]=0;data[113]=128;
+    assert(!messiah_script_camera_pair_decode(data+104,32,NULL,&distance,&angle) && angle==-32768);
+    calls.camera_pair=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && !memcmp(&before,&c,sizeof c));
+    assert(messiah_camera_pair(&c.camera,NULL,15,1,2)==-1 && !memcmp(&before,&c,sizeof c));
+    assert(messiah_camera_pair(&c.camera,&c.controls,38,1,2)==-1 && !memcmp(&before,&c,sizeof c));
+    c.controls.override_distance=0;
+    assert(!messiah_camera_pair(&c.camera,&c.controls,15,123,45) && c.controls.override_distance==0 && c.camera.current_distance==123);
+}
 int main(void) {
+    test_camera_pairs();
     test_camera_clearance();
     test_state();
     test_direction();
@@ -249,7 +286,7 @@ int main(void) {
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.failure==2 && report.fault_operation==0);
     MessiahCollisionState collision={45,-90,UINT32_C(0x80000001),7};
-    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL,NULL,NULL};
+    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL,NULL,NULL,NULL};
     int32_t answer=123;
     assert(messiah_collision_query(&collision,44,-1,&answer)==0 && answer==-90);
     assert(messiah_collision_query(&collision,26,-1,&answer)==0 && answer==INT32_MIN+1);
