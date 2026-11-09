@@ -1651,3 +1651,42 @@ Next attach this shared list using world object identities and implement flag4
 trigger evaluation, including core4000/facing gate, matching animation activation,
 core4000 consumption and linked activation. No flag4 success stub was added.
 World Call35 still stops explicitly; no PS4 executable/package/hardware proof.
+
+
+### Use-trigger evaluation with explicit shared object bindings
+
+Added messiah_trigger_scene_check_objects, composing original flag4 use branch
+with the owned object queue. Caller supplies queue, original actor234 owner
+handle and globally unique object handles indexed by this set's meshes. Existing
+check wrapper uses no bindings and returns -3 only if matching use activation
+actually reaches queue insertion. No generated identities or fake queue service.
+World registry ownership/Call35 binding is still pending.
+
+On sphere hit, actor188 priority bits use the original live-animation/2000 gate.
+Use requires core8 bit4000 and extended facing dot strictly greater than double
+0.6. Matching unsigned animation ID1e against signed trigger2e marks core2000000
+and trigger8000, starts state1/frame word30 without changing direct mode, queues
+owner/object with absent position and flags0, then consumes core4000. Following
+consecutive flag2 animations activate whenever use/facing gates pass, even on ID
+mismatch or missing direct animation; then use bit remains set. Plane and flag1
+priority still precede flag4, and combined camera flags retain outer-pass rules.
+
+Native validation/unsupported-message errors are staged, not exact original
+partial-write emulation. Queue insertion can persist if subsequent chain
+validation fails; previous nodes and failing node outer clear remain committed.
+Missing binding, invalid handle-array bounds and full queue fail explicitly.
+Direction/facing must be finite when evaluated. No consumer/playback added.
+
+Expanded full4400b0 oracle to8,192 cases calling actual43f720,43f1c0,43f120 and
+427870. Only diagnostics and allocation are hooked.41 cases actually queue an
+object, compared by owner/object/flags/order and absent-position status. Tests
+include threshold-adjacent and general3D facing, competing flags, live animation
+suppression, direct mismatch/absence, chained activation and consumed use bit.
+artifacts/trigger-scene-pass-oracle.json PASS. Native tests verify missing binding,
+full queue, duplicate insertion, wrong facing and mismatch still activating chain.
+All seven sanitizer tests and PS4 static archive build pass.
+
+Next bind real world actor geometry and scene-owned trigger/object identities to
+Call35; spawning flag1+2000, payload messages, object playback and shared-list
+consumers still need work. Bob's full script remains stopped at CheckTriggers;
+no PS4 executable/package or physical gameplay proof added.

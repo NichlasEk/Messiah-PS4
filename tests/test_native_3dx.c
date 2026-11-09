@@ -709,9 +709,30 @@ static void trigger_scene_ownership(void) {
     scene->resources[0].animation_id=0;
     assert(!messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report));
     assert(scene->animations[0].state==1 && scene->animations[0].frame==65529);
-    scene->nodes[0].flags=4;
+    scene->nodes[0].flags=4;actor.core_flags|=0x4000;actor.facing[0]=1;scene->contacts[0].direction[0]=1;
     assert(messiah_trigger_scene_check(scene,&actor,&pass,&controls,target,100,&report)==-3);
     assert(report.visited==1 && report.stopped_index==0 && !(scene->nodes[0].state&0x8000));
+    MessiahObjectQueueEntry queued[1]={0};MessiahObjectQueue queue={queued,0,1};
+    uint64_t objects[1]={123};MessiahTriggerObjectBindings bindings={&queue,456,objects,1};
+    assert(!messiah_trigger_scene_check_objects(scene,&actor,&pass,&controls,target,100,&report,&bindings));
+    assert(!(actor.core_flags&0x4000) && (actor.core_flags&0x2000000));
+    assert(scene->nodes[0].state&0x8000);
+    assert(queue.count==1 && queued[0].owner==456 && queued[0].object==123 && !queued[0].position_known);
+    actor.core_flags|=0x4000;
+    assert(!messiah_trigger_scene_check_objects(scene,&actor,&pass,&controls,target,100,&report,&bindings));
+    assert(queue.count==1 && !(actor.core_flags&0x4000));
+    /* Facing rejection keeps use bit; matching activation requires real queue capacity. */
+    actor.core_flags|=0x4000;actor.facing[0]=0;scene->animations[0].state=0;
+    assert(!messiah_trigger_scene_check_objects(scene,&actor,&pass,&controls,target,100,&report,&bindings));
+    assert((actor.core_flags&0x4000) && !(scene->nodes[0].state&0x8000) && !scene->animations[0].state);
+    actor.facing[0]=1;queue.count=0;queue.capacity=0;
+    assert(messiah_trigger_scene_check_objects(scene,&actor,&pass,&controls,target,100,&report,&bindings)==-2);
+    assert(!queue.count && (actor.core_flags&0x4000) && !scene->animations[0].state);
+    /* ID mismatch still activates following flag2 nodes, without consuming use. */
+    scene->resources[0].animation_id=123;scene->nodes[1].flags=2;
+    assert(!messiah_trigger_scene_check_objects(scene,&actor,&pass,&controls,target,100,&report,&bindings));
+    assert(!queue.count && (actor.core_flags&0x4000) && scene->animations[0].state==1);
+    assert(!(scene->nodes[0].state&0x8000) && scene->animations[0].mode==1);
     assert(!messiah_trigger_scene_create(&view,100,scene->allocated_bytes,&second));
     assert(second->animations[0].state==7 && second->animations[0].frame==9 && !memcmp(original,data,sizeof data));
     MessiahTriggerScene *unchanged=second;

@@ -69,7 +69,7 @@ int messiah_trigger_scene_activate(MessiahTriggerScene *s,size_t head,uint16_t f
 typedef struct {
     MessiahTriggerScene *scene;MessiahTriggerActor *actor;MessiahTriggerPass *pass;
     MessiahTriggerCameraControls *controls;float *target;size_t budget;
-    MessiahTriggerSceneReport *report;
+    MessiahTriggerSceneReport *report;const MessiahTriggerObjectBindings *objects;
 } TriggerCheck;
 static int scene_visit(void *context,size_t index,uint8_t *hit) {
     TriggerCheck *c=context;MessiahTriggerScene *s=c->scene;
@@ -81,6 +81,32 @@ static int scene_visit(void *context,size_t index,uint8_t *hit) {
     trigger.linked_animation_active=animation!=SIZE_MAX && s->animations[animation].state!=0;
     MessiahTriggerActor actor=*c->actor;actor.actor_flags=c->pass->actor_flags;
     uint16_t original_flags=trigger.flags;
+    uint8_t use=(trigger.flags&4) && !(trigger.flags&0x21),use_passed=0,use_matched=0;
+    if (use) {
+        uint8_t inside;
+        int status=messiah_trigger_sphere_test(actor.position,actor.body_offset,actor.body_radius,
+            trigger.position,trigger.radius,1,&inside);if (status) return status;
+        if (inside) {
+            if ((trigger.flags&0x2000) || !trigger.linked_animation_active) {
+                if (trigger.flags&0x800) actor.actor_flags|=2;
+                else if (trigger.flags&0x1000) actor.actor_flags|=4;
+                else if (trigger.flags&0x4000) actor.actor_flags|=0x2000;
+            }
+            if (actor.core_flags&0x4000) {
+                for (unsigned j=0;j<3;++j)
+                    if (!isfinite(actor.facing[j]) || !isfinite(trigger.direction[j])) return -1;
+                long double dot=((long double)actor.facing[1]*trigger.direction[1]+
+                    (long double)actor.facing[0]*trigger.direction[0])-
+                    (long double)actor.facing[2]*trigger.direction[2];
+                use_passed=dot>(long double)(double)0.6;
+                const uint8_t *p=s->source.data+s->records[index].record_offset;
+                use_matched=use_passed && animation!=SIZE_MAX &&
+                    s->resources[animation].animation_id==s16(p+46);
+            }
+        }
+        /* Delegate geometry/mark/message tail with lower-priority bits removed. */
+        trigger.flags=(uint16_t)((trigger.flags&~0x5du)|(use_matched?8:0));
+    }
     uint8_t activation=(trigger.flags&1) && !(trigger.flags&0x2020);
     /* Non-spawning flag1 has the same contact/188 effects as flag8, before
      * direct and chained animation activation. Keep original priority even
@@ -89,6 +115,25 @@ static int scene_visit(void *context,size_t index,uint8_t *hit) {
     uint8_t camera=(trigger.flags&0x40) && !(trigger.flags&0x3d);
     if (camera) trigger.flags&=(uint16_t)~0x40;
     int status=messiah_trigger_contact(&actor,&trigger,1,hit);if (status) return status;
+    if (use) {
+        trigger.flags=(uint16_t)((original_flags&~0x200u)|(trigger.flags&0x200));
+        if (use_passed) {
+            uint16_t frame=(uint16_t)s->nodes[index].saved_distance;
+            if (use_matched) {
+                const MessiahTriggerObjectBindings *b=c->objects;size_t mesh=s->records[index].mesh;
+                if (!b || !b->queue || !b->objects) return -3;
+                if (mesh>=b->count || mesh>=s->mesh_count) return -1;
+                status=messiah_object_queue_add(b->queue,b->owner,b->objects[mesh],NULL,0);
+                if (status) return status;
+            }
+            status=messiah_trigger_scene_activate(s,s->nodes[index].next,frame,1,1,c->budget);
+            if (status) return status;
+            if (use_matched) {
+                s->animations[animation].state=1;s->animations[animation].frame=frame;
+                actor.core_flags^=0x4000;
+            }
+        }
+    }
     if (activation) {
         trigger.flags=(uint16_t)((original_flags&~0x200u)|(trigger.flags&0x200));
         if (*hit) {
@@ -121,15 +166,21 @@ static int scene_visit(void *context,size_t index,uint8_t *hit) {
     s->nodes[index].flags=trigger.flags;s->nodes[index].state=trigger.state;
     c->report->hits+=*hit!=0;c->report->stopped_index=SIZE_MAX;return 0;
 }
-int messiah_trigger_scene_check(MessiahTriggerScene *s,MessiahTriggerActor *actor,
+int messiah_trigger_scene_check_objects(MessiahTriggerScene *s,MessiahTriggerActor *actor,
     MessiahTriggerPass *pass,MessiahTriggerCameraControls *controls,float target[3],
-    size_t budget,MessiahTriggerSceneReport *report) {
+    size_t budget,MessiahTriggerSceneReport *report,const MessiahTriggerObjectBindings *objects) {
     if (!s || !actor || !pass || !controls || !target || !report) return -1;
     *report=(MessiahTriggerSceneReport){0,0,SIZE_MAX};
     MessiahTriggerPass next=*pass;next.actor_flags=actor->actor_flags;
-    TriggerCheck context={s,actor,&next,controls,target,budget,report};
+    TriggerCheck context={s,actor,&next,controls,target,budget,report,objects};
     int status=messiah_trigger_pass((uint16_t)s->count,s->nodes,s->count,s->count?0:SIZE_MAX,
         &next,scene_visit,&context,budget);
     if (!status || report->visited) {*pass=next;actor->actor_flags=next.actor_flags;}
     return status;
+}
+
+int messiah_trigger_scene_check(MessiahTriggerScene *s,MessiahTriggerActor *actor,
+    MessiahTriggerPass *pass,MessiahTriggerCameraControls *controls,float target[3],
+    size_t budget,MessiahTriggerSceneReport *report) {
+    return messiah_trigger_scene_check_objects(s,actor,pass,controls,target,budget,report,NULL);
 }
