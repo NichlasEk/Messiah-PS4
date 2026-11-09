@@ -1,7 +1,43 @@
 #include "messiah_animation.h"
+#include "messiah_action_animation.h"
 #include <assert.h>
 #include <string.h>
+static void test_action_resources(void) {
+    uint8_t data[32]={2,0,1,0,0,0,0,0,1,0,0,0,7,0,255,255,0,128,255,127,24,0,0,0};
+    uint8_t idx[128]={0}, cmp[142]={0};
+    idx[0]='A';idx[124]=32;
+    MessiahAnimationArchive archive;
+    assert(!messiah_animation_archive_open(&archive,idx,128,data,32));
+    cmp[3]=130;cmp[32]=3;
+    for(unsigned i=0;i<3;++i) {
+        uint8_t *p=cmp+52+i*30;
+        p[0]=2;p[4]=i==2?255:127;p[5]=(uint8_t)i;p[6]=100;
+        memset(p+12,255,12);p[28]='A';
+    }
+    MessiahCmpAction action={0};
+    MessiahActionAnimations out={0};
+    assert(messiah_action_animations_build(cmp,sizeof(cmp),&action,&archive,&out)==-2);
+    assert(out.part_count==3 && out.group_count==2);
+    MessiahAnimation parts[3];MessiahActionAnimationGroup groups[2];
+    out.parts=parts;out.groups=groups;out.part_capacity=3;out.group_capacity=2;
+    assert(!messiah_action_animations_build(cmp,sizeof(cmp),&action,&archive,&out));
+    assert(groups[0].part_count==2 && groups[0].sequence.field0==4);
+    assert(groups[0].range_start==1 && groups[0].range_end==6);
+    assert(groups[0].speed==65536 && groups[0].sound_id==-1 && groups[0].flags==130);
+    assert(groups[1].first_part==2 && groups[1].sequence.field0==2);
+    assert(groups[1].range_start==0 && groups[1].range_end==2);
+    for(size_t n=0;n<sizeof(cmp);++n)
+        assert(messiah_action_animations_build(cmp,n,&action,&archive,&out)==-1);
+    cmp[80]='B';
+    assert(messiah_action_animations_build(cmp,sizeof(cmp),&action,&archive,&out)==-1);
+    cmp[80]='A';cmp[81]='X';
+    assert(messiah_action_animations_build(cmp,sizeof(cmp),&action,&archive,&out)==-1);
+    cmp[32]=0;
+    assert(!messiah_action_animations_build(cmp,52,&action,&archive,&out));
+    assert(!out.part_count && !out.group_count);
+}
 int main(void) {
+    test_action_resources();
     uint8_t data[32]={2,0,1,0,0,0,0,0,1,0,0,0,7,0,255,255,0,128,255,127,24,0,0,0,0,64,0,192,255,127,0,128};
     uint8_t idx[128]={0};
     MessiahAnimation a, before; MessiahAnimationArchive archive;

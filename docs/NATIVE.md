@@ -208,3 +208,40 @@ All 139,050 rows and 3,342,150 sample vectors matched bitwise. Report is local:
 ```sh
 .tools/vm-oracle/bin/python tools/check_animation_sequence.py media/extracted/app/MessiahD3D.exe media/extracted/app/pc build/native-host/libanimation.so
 ```
+
+### CMP action resource preparation
+
+`messiah_action_animations_build` connects validated `MessiahCmpAction` entries
+with the animation archive. Call with zero capacities to get part/group counts
+(-2), supply caller-owned arrays, then build. Empty actions return 0 and zero
+counts. Discard arrays on failure. Keep CMP/archive bytes, part arrays and group
+arrays alive and unchanged while using the groups. No original bytes are copied
+into the repository. The size query validates serialized child spans but does
+not resolve archive resources; the build resolves every referenced asset.
+
+Consecutive children with equal threshold byte and class/flag filters share a
+sequence. Each group retains the first child's fixed-point speed
+`(percentage << 16) / 100`, sound ID, and filters, plus action flags. Interval
+bytes follow 440a70 exactly, including its unusual accumulation of the entire
+merged field0 after each part. A nonzero child byte5 writes the low accumulator
+byte to range_end; zero writes accumulator minus one to range_start. This is
+stored behavior, not yet an interpretation of the animation timing contract.
+Sound IDs remain unresolved; no audio service is implied by resource loading.
+
+`tools/check_action_animations.py` compares original 440a70 grouping and 440700
+merging, replacing allocator/free, supplying independently expanded resources,
+and substituting deterministic sound-lookup handles. All 1,165 CMP actions
+passed (1,759 parts, 1,675 groups), with no missing archive resources. Group
+metadata and merged headers match; payload composition is independently tested
+by the sequence oracle. BobIdle 534 has three separate groups; BobDeposses 586
+has one. The local report is `artifacts/action-animation-oracle.json`.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c native/src/cmp.c native/src/program.c -o build/native-host/libactionanimation.so
+.tools/vm-oracle/bin/python tools/check_action_animations.py media/extracted/app/MessiahD3D.exe media/extracted/app/Messiah.cmp media/extracted/app/pc build/native-host/libactionanimation.so
+```
+
+Malformed/truncated child records, missing resources, capacity queries, merged
+intervals and empty actions are covered by the sanitizer tests. The PS4 static
+library builds. This stage does not execute SpawnAction, group selection,
+transition state, interpolation, skinning, sound, or rendered actor animation.

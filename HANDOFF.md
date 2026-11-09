@@ -729,3 +729,21 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   linked+230chain. Not yet implemented; mustincludePRNGstate/producers.
 - NextgroupbuilderfromCMP+sequence, selection, then446710phase/transition. No
   SpawnAction shortcut, actualrenderedactoranimation/PS4executable stillpending.
+
+- Added action_animation.c/messiah_action_animation.h +CMake: build validatedCMP
+  actionresources from archive into caller-owned Animation parts/Group arrays.
+  -2capacityquerysets counts,0success,-1invalid/missing. Countsonlypublish0/-2;
+  discardpartiallywrittenarraysonfailure. Retaininput/arraysimmutable. Noaudio.
+- Groupsequence combinesconsecutivechildrenequal+4/+0c/+10; preservesfirstchild
+  speed(child+6<<16)/100,signedsoundID+20,actionflags+3. Exactoriginalinterval
+  accumulatoraddsmergedfield0, wrapsrangebytes. Noexternalfilefallback needed
+  forcurrentcorpus(allreferencedresourcesfound); missingassetexplicitfails.
+- check_action_animations.py full440a70/440700 withallocator/free/resourceprovider/
+  soundlookuphooks:1165actions,1759parts,1675groupsPASS;none missing. Payload
+  providerindependentPythonexpansion(previousdecoderoracleverified); grouped
+  header/metadata/soundlookupcallschecked. Notactualaudioorplayback. Bob534
+  3parts/3groups;5861part/1group. artifacts/action-animation-oracle.json local.
+- SevenASan/UBSantestsPASSincludingbuildertruncation/missingasset/empty/capacity/
+  intervaltests;PS4staticarchivePASS. NoSpawnActiondispatchyet. Next440910selection
+  +439d30PRNGand446710transition; thenplayback/skinning/rendering. Needrealruntime
+  wiring; do not callresourcepreparation alone a workingport.
