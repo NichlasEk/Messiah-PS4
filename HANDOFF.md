@@ -989,3 +989,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next implement4b9850 with group/world relationships; 4b8530 averageshealth
   throughAI+182linkedactors;4b8660 invokes4b8590 and worldlist5d25b4, notno-op.
   Originalgroup fields initiallyzero. Keep realtarget/world referencesowned.
+
+- AddedAIWorldActor(ai*,flags,type,attached_next,group_next), SIZE_MAXends;
+  group_statistics(world,count,leader,budget,out{health,strength,balance}) implements
+  4b8530+4b8660 inclreal4b8590 attachmentstrength, pure/atomic. AllAIworldentries
+  validrequired; explicitlinks,boundedvisits,invalidindices/cycles/divfaultfail.
+  Healthsum+a8, strengthfrom+98 withstrictdistance(+9c,+a0), zerostrengthtype10
+  specialrule, divisorleader.group0+1. Worldclassmaskffff9fff, flags100, nonzero
+  strength; alliesintersectclass, enemiesdon'tintersectclassorrecord168; balance
+  wrappedallies*100/enemies or10000. Preserve32bitwrap/signeddivision.
+- check_ai_group.py nohooks original4b8530/4b8660/4b8590 2048worldsnapshotsPASS,
+  1426nondefaultbalances. artifacts/ai-group-oracle.json. Testsatomicbudgetcycle,
+  Cfixturezeroattachmenttype10/invalidindex/divzero. SevenASan/UBSantests and
+  PS4archivePASS. Full208 stillpending; probeunchanged.
+- Next compose208healthpercent,groupstats,targetposition/distance/targetAIreset,
+  scalar0.95decay/counters/class-dependentreset. Nativeworldindices nowavailable;
+  needactualworldregistry/links and sharedgroupownership for fullruntime.

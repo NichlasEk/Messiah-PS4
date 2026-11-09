@@ -583,3 +583,27 @@ increment separately. All 2133 cases pass, including 85 real AI-bearing headers.
 Local report: artifacts/ai-init-oracle.json. Native sanitizer tests and PS4 static
 archive build pass. The isolated actor probe initializes this state with explicit
 serial zero; it still stops at unimplemented AIupdateAIvars (208).
+
+### AI group calculations
+
+`messiah_ai_group_statistics` implements original 4b8530 and 4b8660, including
+the attachment-strength helper 4b8590. A caller-owned world list uses bounded
+indices for attachment and group chains. It produces health, strength and
+ally/enemy balance without modifying the world; outputs commit together.
+Every entry in this AI world list requires valid AI. Traversal budget bounds
+cycles and repeated attachment visits; invalid indices, nonfinite distance,
+zero divisors and signed division overflow fail without output changes.
+
+The arithmetic retains original uint32 wrapping and signed division, strict
+attachment-distance comparisons, the zero-strength type-0x10 rule, class masking
+with 0xffff9fff, and balance 10000 when no enemies qualify. The group divisor
+comes from its stored count+1, rather than silently recalculating membership.
+The caller remains responsible for constructing the original world/group links.
+
+`tools/check_ai_group.py` executes both original functions and their real
+attachment helper without hooks. All 2048 generated world snapshots pass,
+including 1426 non-default balances. Invalid-index, cyclic-chain, budget and
+zero-divisor checks preserve output; native fixtures also run under sanitizers.
+Local report: artifacts/ai-group-oracle.json. This verifies these calculations,
+not the full AIupdateAIvars call or target lifecycle. The Bob probe still stops
+at call 208 pending the remaining update and runtime wiring.

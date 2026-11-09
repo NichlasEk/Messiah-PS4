@@ -89,6 +89,28 @@ static void test_global_variables(void) {
 }
 int main(int argc,char **argv) {
     {
+        MessiahAIState ai[2]={0};ai[0].valid=ai[1].valid=1;
+        ai[0].record[0xa8]=100;ai[1].record[0xa8]=60;
+        ai[0].record[0x98]=10;ai[1].record[0x98]=20;
+        ai[0].record[0x160]=1;ai[1].record[0x160]=2;
+        ai[1].record[0xa0]=100;
+        ai[0].group[0]=1;ai[0].group[0x1a]=0x48;ai[0].group[0x1b]=0x42; /* float50 */
+        MessiahAIWorldActor world[2]={{&ai[0],0x100,8,1,1},{&ai[1],0x100,8,SIZE_MAX,SIZE_MAX}};
+        MessiahAIGroupStats stats,before;
+        assert(!messiah_ai_group_statistics(world,2,0,100,&stats));
+        assert(stats.health==80 && stats.strength==17 && stats.balance==100);
+        ai[1].record[0x98]=0;world[1].type=16;
+        assert(!messiah_ai_group_statistics(world,2,0,100,&stats));
+        assert(stats.strength==0 && stats.balance==10000);
+        before=stats;world[1].attached_next=0;
+        assert(messiah_ai_group_statistics(world,2,0,20,&stats)==-2 && !memcmp(&stats,&before,sizeof stats));
+        world[1].attached_next=SIZE_MAX;world[0].group_next=2;
+        assert(messiah_ai_group_statistics(world,2,0,100,&stats)==-1 && !memcmp(&stats,&before,sizeof stats));
+        world[0].group_next=1;memset(ai[0].group,255,4);
+        assert(messiah_ai_group_statistics(world,2,0,100,&stats)==-1 && !memcmp(&stats,&before,sizeof stats));
+    }
+
+    {
         uint8_t h[542]={0};MessiahAIState ai,before;
         memset(&ai,0xa5,sizeof ai);before=ai;
         assert(messiah_ai_init(h,sizeof h,7,&ai)==1 && !memcmp(&ai,&before,sizeof ai));

@@ -15,4 +15,21 @@ typedef struct {
  * Returns 0 for an AI-bearing actor (header type bits 0x18), 1 for no AI,
  * -1 invalid. Both nonzero results preserve output. No global counter effects. */
 int messiah_ai_init(const void *header,size_t size,uint32_t serial,MessiahAIState *out);
+/* Caller-owned world list, in original traversal order. SIZE_MAX ends links.
+ * Every world-list entry must have valid AI, as in the original AI list.
+ * References are indices, never raw pointers. */
+typedef struct {
+    const MessiahAIState *ai;
+    uint32_t flags;
+    uint8_t type;
+    size_t attached_next,group_next;
+} MessiahAIWorldActor;
+typedef struct { int32_t health,strength,balance; } MessiahAIGroupStats;
+/* Original 4b8530/4b8660 group calculations, including 4b8590 attachments.
+ * leader's group+0 is the original divisor count; group+0x18 is distance.
+ * budget bounds all visited actors, including repeated attachment visits.
+ * 0 success; -1 invalid/divide fault/nonfinite; -2 exhausted budget.
+ * Outputs and the supplied world remain unchanged on failure. No AI tick. */
+int messiah_ai_group_statistics(const MessiahAIWorldActor *world,size_t count,
+    size_t leader,size_t budget,MessiahAIGroupStats *out);
 #endif
