@@ -1866,3 +1866,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   by scanning '.', creates24B material records atpart+32 and accessesoptions
   +0xf2 in0x80 branch; multi-part0x80 branch fatal inoriginal. Need fulltrace.
   Then468320/468870 and442510 instance allocation remain. Host VMstill201.
+
+- Implemented messiah_dcr_material_cache for4688d0 cached material path:
+  fileu16 texturecount, then14B per DCRpart (x,y,width,height,texture index,
+  source width/height), then24B pertexture descriptor. Texture width/height
+  fromdescriptor+0/+2; serialized pointers ignored. Pixel depth comes from
+  options+2, NOT descriptor+4 (realcache descriptors stillsay24!). For8-bit,
+  eachtexture has768B RGB palette thenwidth*height indices;16-bit haspacked
+  width*height*2 pixels. Reader borrowedimmutablefile, caller-owned descriptors,
+  fullvalidation beforeoutput, capacities/alias/index/span/exact-length checks.
+- check_dcr_material.py runs FULL4688d0 cached8-bit route with only alloc/free
+  andfilesystem services hooked; palettecallback5d31b8 disabled. All12 real
+  .000max/.000min files PASS,60part mappings,36textures,2359296pixel indices.
+  Compares generatedfilename (options+12 quality1max/2med/3min),14B part records,
+  actualpart+32 materialpointer mapping, width/height, palette/pixel bytes.
+  Localartifacts/dcr-material-oracle.json. Synthetic16bit/unit malformed/alias/
+  capacity/empty tests PASS. SevenASan/UBSan+PS4staticarchivePASS.
+- Material cache branch468fc4 requiresoptionsflags0x200 andfileexists callback;
+  reads count intooptions+8, partrects intooptions+14, alloc24B materialarray,
+  maps part+32=materialarray+24*part.texture. The RGB palette path freespalette
+  after optionalcallback; oracle free isnoop so can compare original bytes.
+  Native retains borrowedpalette bytes forfuture renderer. No GPUupload proof.
+- Uncached468a7a loads basename.001 onwards via465bc0->465af0. Numbered files
+  are image headers:widthu16+12,heightu16+14,depthbyte16. Bob.001=512x212x24,
+  actual325676B (=18+512*212*3+26footer). Original465af0 dispatch24->465880
+  (BGR->RGB and verticalreverse),8->465950 (palette conversion+indices).
+  Stillneed image decoder, atlas packing/resizing467eb0 andUV/math468320,
+  then468870/442510 modelinstances. Cache support doesnotcomplete4688d0.
+  No modelrendering/actoractivation/201/gameplay/PS4executable/PKG proof.

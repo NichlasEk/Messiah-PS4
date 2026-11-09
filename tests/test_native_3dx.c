@@ -130,6 +130,34 @@ static void dcr_vertex_boundaries(void) {
     assert(messiah_dcr_vertices(data,sizeof data,0,2,0x1p127f,out,2)==-1);
     assert(!memcmp(saved,out,sizeof out));
 }
+static void dcr_material_boundaries(void) {
+    uint8_t data[812]={0};put16(data,1);put16(data+2,1);put16(data+4,2);
+    put16(data+6,3);put16(data+8,4);put16(data+12,5);put16(data+14,6);
+    put16(data+16,2);put16(data+18,1);put16(data+20,24);
+    memset(data+24,0xff,16);data[40]=12;data[808]=1;data[809]=2;
+    MessiahDcrMaterialPart part={0},saved_part;
+    MessiahDcrMaterialTexture texture={0},saved_texture;
+    assert(messiah_dcr_material_cache(data,810,1,8,&part,1,&texture,1)==1);
+    assert(part.x==1 && part.y==2 && part.width==3 && part.height==4 &&
+        part.texture==0 && part.source_width==5 && part.source_height==6);
+    assert(texture.width==2 && texture.height==1 && texture.palette_offset==40 && texture.pixel_offset==808);
+    saved_part=part;saved_texture=texture;
+    assert(messiah_dcr_material_cache(data,809,1,8,&part,1,&texture,1)==-1);
+    assert(messiah_dcr_material_cache(data,811,1,8,&part,1,&texture,1)==-1);
+    assert(messiah_dcr_material_cache(data,810,1,24,&part,1,&texture,1)==-1);
+    assert(messiah_dcr_material_cache(data,810,1,8,&part,0,&texture,1)==-2);
+    put16(data+10,1);
+    assert(messiah_dcr_material_cache(data,810,1,8,&part,1,&texture,1)==-1);
+    put16(data+10,0);
+    assert(messiah_dcr_material_cache(data,810,1,8,(MessiahDcrMaterialPart *)(void *)data,1,&texture,1)==-1);
+    assert(!memcmp(&part,&saved_part,sizeof part) && !memcmp(&texture,&saved_texture,sizeof texture));
+    assert(messiah_dcr_material_cache(data,44,1,16,&part,1,&texture,1)==1);
+    assert(texture.palette_offset==SIZE_MAX && texture.pixel_offset==40);
+    put16(data+16,0);
+    assert(messiah_dcr_material_cache(data,44,1,16,&part,1,&texture,1)==-1);
+    put16(data,0);
+    assert(messiah_dcr_material_cache(data,2,0,8,NULL,0,NULL,0)==0);
+}
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
 }
@@ -612,6 +640,7 @@ int main(int argc,char **argv) {
     dcr_geometry_boundaries();
     dcr_geometry_prepare_boundaries();
     dcr_vertex_boundaries();
+    dcr_material_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

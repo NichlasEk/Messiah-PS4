@@ -54,4 +54,20 @@ typedef struct { float position[3],weight; int32_t node; float normal[3]; } Mess
  * failure (-2). Field names are provisional until pose/skin consumers verified. */
 int messiah_dcr_vertices(const void *prepared,size_t size,size_t offset,size_t count,
     float scale,MessiahDcrVertex *vertices,size_t capacity);
+typedef struct {
+    uint16_t x,y,width,height,texture,source_width,source_height;
+} MessiahDcrMaterialPart;
+typedef struct {
+    uint16_t width,height;
+    size_t palette_offset,pixel_offset;
+} MessiahDcrMaterialTexture;
+/* Read cached4688d0 material path (.000/max/med/min). Pixel depth is supplied by
+ * loader options, NOT stale on-disk descriptor+4. Eight-bit caches carry768B RGB
+ * palette then indices per texture;16-bit caches carry packed pixels only.
+ * Serialized pointers are ignored. Caller-owned arrays, borrowed immutable file.
+ * Returns texture count>=0, -1 invalid/alias, -2 insufficient capacity. All
+ * outputs unchanged on failure. Does not perform GPU upload or UV adjustment. */
+int messiah_dcr_material_cache(const void *data,size_t size,size_t part_count,
+    unsigned depth,MessiahDcrMaterialPart *parts,size_t part_capacity,
+    MessiahDcrMaterialTexture *textures,size_t texture_capacity);
 #endif

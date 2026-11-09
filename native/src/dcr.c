@@ -258,3 +258,40 @@ int messiah_dcr_vertices(const void *prepared,size_t size,size_t offset,size_t c
     for (size_t i=0;i<count;++i) {expand_vertex(p+i*16,scale,&next);vertices[i]=next;}
     return 0;
 }
+
+int messiah_dcr_material_cache(const void *data,size_t size,size_t part_count,
+    unsigned depth,MessiahDcrMaterialPart *parts,size_t part_capacity,
+    MessiahDcrMaterialTexture *textures,size_t texture_capacity) {
+    const uint8_t *p=data;
+    if (!p || size<2 || part_count>255 || (depth!=8 && depth!=16)) return -1;
+    size_t count=u16(p),table=2+part_count*14;
+    if (table>size || count>(size-table)/24) return -1;
+    if (part_capacity<part_count || texture_capacity<count) return -2;
+    size_t pb=part_count*sizeof(*parts),tb=count*sizeof(*textures);
+    if ((pb && !parts) || (tb && !textures) || overlap(parts,pb,p,size) ||
+        overlap(textures,tb,p,size) || overlap(parts,pb,textures,tb)) return -1;
+    for (size_t i=0;i<part_count;++i) if (u16(p+2+i*14+8)>=count) return -1;
+    size_t start=table+count*24;
+    /* Validate first; descriptor sizes and offset arithmetic remain file-bounded. */
+    for (size_t i=0,offset=start;i<count;++i) {
+        size_t w=u16(p+table+i*24),h=u16(p+table+i*24+2);
+        if (!w || !h) return -1;
+        if (depth==8) {if (size-offset<768) return -1;offset+=768;}
+        if (w*h>(size-offset)/(depth/8)) return -1;
+        offset+=w*h*(depth/8);
+        if (i+1==count && offset!=size) return -1;
+    }
+    if (!count && start!=size) return -1;
+    for (size_t i=0;i<part_count;++i) {
+        const uint8_t *r=p+2+i*14;
+        parts[i]=(MessiahDcrMaterialPart){u16(r),u16(r+2),u16(r+4),u16(r+6),u16(r+8),u16(r+10),u16(r+12)};
+    }
+    for (size_t i=0,offset=start;i<count;++i) {
+        uint16_t w=u16(p+table+i*24),h=u16(p+table+i*24+2);
+        size_t palette=depth==8?offset:SIZE_MAX;
+        if (depth==8) offset+=768;
+        textures[i]=(MessiahDcrMaterialTexture){w,h,palette,offset};
+        offset+=(size_t)w*h*(depth/8);
+    }
+    return (int)count;
+}
