@@ -2694,3 +2694,16 @@ releases temporary resources; full capacity rejects before file callbacks.
 and HALO resources coexist, the HALO parent-source link is established and
 child removal preserves Bob. This uses explicit origin/scene and performs no
 action binding, activation or scheduler tick.
+
+World script vector operations now default to the native vector helper with
+registry-owned actor variables/position and caller globals; an explicit
+external vector callback still overrides that default. This fixes the missing
+service exposed by running HALO in the loaded two-actor registry.
+
+The --spawn-pair diagnostic now binds Bob534/HALO294 from the actual animation
+archive, evaluates four Bob poses, verifies HALO frame queries follow Bob,
+and runs HALO program80 twice at frozen counter0 (4operations/1condition each).
+It then removes HALO and validates Bob remains alive. Models and animations
+use actual file data; origin, scene token and RNG are explicit probe inputs.
+This exercises initial action/resource/parent/script integration, not complete
+child lifecycle, original scheduler ordering or script-triggered creation.

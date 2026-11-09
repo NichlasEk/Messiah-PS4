@@ -174,10 +174,42 @@ static int check_poses(const MessiahModel *owned_model,const char *idx_path,
 done:
     free(poses);free(ib);free(db);return result;
 }
+static int check_child_script(MessiahWorldActors *world,uint64_t handle,const uint8_t *cmp,size_t size) {
+    MessiahWorldActor *actor=messiah_world_actor_get(world,handle);
+    MessiahCmpProgram program={0};MessiahCmpStats stats;MessiahActorVariables globals={0};int rc=-1;
+    if (!actor || messiah_cmp_scan(cmp,size,&stats,NULL,NULL) || !stats.programs) goto done;
+    int status=messiah_cmp_load_program(cmp,size,actor->actor.definition.program_ordinal,&program);
+    if (status && status!=-2) goto done;
+    program.command_capacity=program.command_count;program.operation_capacity=program.operation_count;
+    program.records=calloc(program.command_count?program.command_count:1,32);
+    program.links=calloc(program.command_count?program.command_count:1,sizeof *program.links);
+    program.commands=calloc(program.command_count?program.command_count:1,sizeof *program.commands);
+    program.operations=calloc(program.operation_count?program.operation_count:1,sizeof *program.operations);
+    if (!program.records || !program.links || !program.commands || !program.operations ||
+        messiah_cmp_load_program(cmp,size,actor->actor.definition.program_ordinal,&program)) goto done;
+    status=messiah_global_variables_from_cmp(cmp,size,stats.programs-1,&globals);
+    if (status && status!=-2) goto done;
+    globals.capacity=globals.size;globals.data=malloc(globals.size?globals.size:1);
+    if (!globals.data || messiah_global_variables_from_cmp(cmp,size,stats.programs-1,&globals) ||
+        messiah_world_counter_set(world,0)) goto done;
+    for (unsigned i=0;i<2;++i) {
+        size_t budget=10000;MessiahScalarRun report={0};
+        status=messiah_world_actor_run_script(world,handle,cmp,size,&program,&globals,NULL,&budget,&report);
+        printf("HALO world script invocation=%u status=%d operations=%zu conditions=%zu failure=%d command=%zu operation=%zu\n",
+            i+1,status,report.operations,report.conditions,report.failure,report.fault_command,report.fault_operation);
+        if (status) goto done;
+    }
+    rc=0;
+done:
+    free(globals.data);free(program.records);free(program.links);free(program.commands);free(program.operations);return rc;
+}
 int main(int argc,char **argv) {
     if (argc==4 && !strcmp(argv[1],"--spawn-pair")) {
         size_t size=0;uint8_t *cmp=read_blob(argv[2],&size);
         FileProvider provider={cmp,argv[3]};MessiahWorldActors *world=NULL;
+        uint8_t *index_bytes=NULL,*animation_bytes=NULL;MessiahCmpAction *actions=NULL;
+        char *index_path=NULL,*animation_path=NULL;
+
         uint64_t bob=0,halo=0;float point[3]={0,0,0};int rc=1;
         if (messiah_world_actors_create(2,1024*1024,&world)) goto pair_done;
         if (messiah_world_actor_load(world,cmp,size,1439,0,1,1,point,0,NULL,NULL,
@@ -189,6 +221,38 @@ int main(int argc,char **argv) {
         printf("owned world actors=%zu Bob=%llu HALO=%llu HALO_source=%llu action=%u\n",
             messiah_world_actor_count(world),(unsigned long long)bob,(unsigned long long)halo,
             (unsigned long long)child->animation_source,child->actor.current_action);
+        size_t index_size=0,animation_size=0,action_count=0;
+        index_path=resource_file(argv[3],"pc/anim.idx");
+        animation_path=resource_file(argv[3],"pc/anim.dta");
+        if (!index_path || !animation_path) goto pair_done;
+        index_bytes=read_blob(index_path,&index_size);animation_bytes=read_blob(animation_path,&animation_size);
+        MessiahAnimationArchive archive;
+        if (messiah_animation_archive_open(&archive,index_bytes,index_size,animation_bytes,animation_size)) goto pair_done;
+        if (messiah_cmp_actions(cmp,size,NULL,0,&action_count)!=-2 || !action_count) goto pair_done;
+        actions=calloc(action_count,sizeof *actions);if (!actions) goto pair_done;
+        if (messiah_cmp_actions(cmp,size,actions,action_count,&action_count)) goto pair_done;
+        MessiahAnimationRandom random={{1,2,3}};
+        uint64_t handles[2]={bob,halo};
+        for (unsigned i=0;i<2;++i) {
+            MessiahWorldActor *actor=messiah_world_actor_get(world,handles[i]);
+            const MessiahCmpAction *action=NULL;
+            for (size_t j=0;j<action_count;++j) if (actions[j].id==actor->actor.current_action) {action=actions+j;break;}
+            MessiahAnimationRandom before=random;
+            if (!action || messiah_world_actor_prepare_animation(world,handles[i],cmp,size,action,
+                &archive,&random,actor->actor.has_ai?actor->actor.ai_class:0,4*1024*1024)) goto pair_done;
+            if (i && (actor->playback.group || actor->animations.group_count || memcmp(&before,&random,sizeof before))) goto pair_done;
+            printf("initial action bound actor=%d action=%u groups=%zu nodes=%zu\n",actor->actor.definition.actor_id,
+                actor->actor.current_action,actor->animations.group_count,
+                messiah_model_get(messiah_model_instance_get(actor->model_instance)->model)->node_count);
+        }
+        for (unsigned i=0;i<4;++i) {
+            if (messiah_world_actor_update_pose(world,bob,16*1024*1024)) goto pair_done;
+            int32_t parent_frame,child_frame;
+            if (messiah_world_actor_frame_query(world,bob,&parent_frame) ||
+                messiah_world_actor_frame_query(world,halo,&child_frame) || parent_frame!=child_frame) goto pair_done;
+            printf("pose sample=%u Bob_frame=%d HALO_linked_frame=%d\n",i+1,parent_frame,child_frame);
+        }
+        if (check_child_script(world,halo,cmp,size)) goto pair_done;
         /* Source is an independently owned resource: deleting child must not
          * invalidate Bob's model, nor leave the child's model allocated. */
         if (messiah_world_actor_remove(world,halo)) goto pair_done;
@@ -196,10 +260,11 @@ int main(int argc,char **argv) {
         const MessiahModelInstanceView *instance=parent?messiah_model_instance_get(parent->model_instance):NULL;
         const MessiahModelView *model=instance?messiah_model_get(instance->model):NULL;
         if (!model || model->node_count!=25 || messiah_world_actor_count(world)!=1) goto pair_done;
-        printf("child removal passed; Bob model nodes=%zu. Constructor stages only: explicit origin/scene, no activation or tick.\n",model->node_count);
+        printf("child removal passed; Bob model nodes=%zu. Explicit origin/scene and four Bob pose stages; no activation, physics, child update or scheduler.\n",model->node_count);
         rc=0;
     pair_done:
-        messiah_world_actors_destroy(world);free(cmp);return rc;
+        messiah_world_actors_destroy(world);free(actions);free(index_bytes);free(animation_bytes);
+        free(index_path);free(animation_path);free(cmp);return rc;
     }
 
     if (argc==5 && !strcmp(argv[1],"--actor")) {

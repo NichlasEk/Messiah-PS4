@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int vector_override(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    (void)op;(void)size;(void)scope;++*(unsigned *)context;return -4;
+}
 static int offset_miss(void *context,const float start[3],const float end[3],float out[3],uint32_t *contacts) {
     unsigned *calls=context;++*calls;(void)start;memcpy(out,end,3*sizeof(float));*contacts=0;return 0;
 }
@@ -681,6 +684,24 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);
         assert(result==(float)a->contact.queries.angle && report.operations==1 && !context.queries);
+        {
+            uint8_t saved_op[32],vector_data[20]={0};memcpy(saved_op,bytes+104,32);
+            vector_data[2]=2;vector_data[4]=8;
+            MessiahActorVariables vectors={vector_data,20,1,20};
+            memset(bytes+104,0,32);bytes[104]=18;bytes[105]=0x11;bytes[114]=15;
+            budget=100;
+            assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&vectors,NULL,&budget,&report));
+            assert(report.operations==1 && !memcmp(vector_data+8,a->position.positions[0],12));
+            uint8_t saved_data[20];memcpy(saved_data,vector_data,20);
+            unsigned overridden=0;MessiahScriptCalls override={.context=&overridden,.max_call_depth=1,.vector_operation=vector_override};
+            budget=100;
+            assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&vectors,&override,&budget,&report)==-1);
+            assert(overridden==1 && !memcmp(saved_data,vector_data,20));
+            uint8_t valid=a->position.valid;a->position.valid=0;budget=100;
+            assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&vectors,NULL,&budget,&report)==-1);
+            assert(!memcmp(saved_data,vector_data,20));a->position.valid=valid;
+            memcpy(bytes+104,saved_op,32);
+        }
         query_id=28;memcpy(bytes+108,&query_id,4);budget=100;
         assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1);
         assert(!context.queries && !messiah_world_game(world)->valid);

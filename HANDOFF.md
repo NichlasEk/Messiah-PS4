@@ -4879,3 +4879,27 @@ All7 ASan/UBSan tests PASS and OpenOrbis archive builds. Next bind actual initia
 actions in loaded creation and supply type1 service only after its collision,
 activation/list and rigid child lifecycle prerequisites are represented.
 No PS4 executable/PKG or physical gameplay validation.
+
+### Loaded pair action/pose/script integration
+
+Extended --spawn-pair to load actual anim.idx/anim.dta and bind initial actions
+using shared RNG seed1,2,3: Bob534 has3groups/25nodes; HALO294 has0groups/0nodes
+and consumes no RNG. Four Bob pose stages succeed with CMP-scaled loaded model;
+HALO's linked frame query matches Bob at0,1,2,3. Archive buffers outlive world
+teardown. No child pose skip is presented as an implemented rigid update.
+
+The integrated HALO script initially failed operation0: world_script only
+forwarded vector callbacks externally, despite owning actor position/locals.
+Added native default vector dispatch using actual actor variables, globals,
+parameters and position. External override remains authoritative; scope/data
+mismatch rejects. Regression tests cover global-vector actor-position output,
+external override precedence and failure preserving data for invalid position.
+
+Actual --spawn-pair now runs HALO program80 twice against the same world/loaded
+actors and owned globals: both status0,4operations,1condition. Then removal of
+HALO preserves Bob's model. Log artifacts/loaded-pair-actions.log. Counter0 is
+explicitly frozen; no full lifecycle, original script order, physics or live
+Bob type1 creation implied. All7 ASan/UBSan tests PASS; OpenOrbis archive builds.
+Next connect constructor service only with its activation, parent collision,
+attachment/list and rigid child-update prerequisites. Bob script-motion still
+has no creation service. No PS4 executable/PKG or physical gameplay evidence.
