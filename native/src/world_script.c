@@ -6,6 +6,7 @@ typedef struct {
     uint64_t handle;
     const MessiahScriptCalls *external;
     MessiahActorVariables *globals;
+    const uint8_t *data;size_t size;const MessiahWorldCameraScript *camera;
 } WorldScript;
 static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     WorldScript *c=context;
@@ -128,7 +129,21 @@ static int forward_camera_ground_clearance(void *context,float value) {
 }
 static int forward_camera_sequence(void *context,const uint8_t *op,size_t size) {
     WorldScript *c=context;
-    return c->external->camera_sequence(c->external->context,op,size);
+    if (c->external && c->external->camera_sequence)
+        return c->external->camera_sequence(c->external->context,op,size);
+    const MessiahWorldCameraScript *camera=c->camera;
+    if (!camera || !camera->mode || !camera->controls || !camera->main_camera ||
+        (camera->controls->audio_available && !camera->sound6)) return -4;
+    uintptr_t base=(uintptr_t)c->data,address=(uintptr_t)op;
+    if (address<base || address-base>c->size || size>c->size-(size_t)(address-base)) return -1;
+    uint64_t token;
+    if (messiah_world_camera_command_token(camera->resource,(size_t)(address-base),&token)) return -1;
+    uint8_t sound;
+    int rc=messiah_world_camera_command_run(c->world,c->handle,token,camera->main_camera,
+        camera->mode,camera->controls,&sound,camera->camera_budget);
+    if (rc) return rc;
+    if (sound) camera->sound6(camera->sound_context);
+    return 0;
 }
 static int forward_camera_timeline(void *context,int32_t selector,int32_t mode,uint32_t value) {
     WorldScript *c=context;
@@ -185,17 +200,18 @@ static int forward_init_actor(void *context,const uint8_t *op,size_t size,const 
     WorldScript *c=context;
     return c->external->init_actor(c->external->context,op,size,scope);
 }
-int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
+int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpProgram *program,
     MessiahActorVariables *globals,const MessiahScriptCalls *external,
-    size_t *budget,MessiahScalarRun *report) {
+    const MessiahWorldCameraScript *camera,size_t *budget,MessiahScalarRun *report) {
     MessiahWorldActor *a=messiah_world_actor_get(world,handle);
     if (!a || (globals && (globals->size>globals->capacity || globals->count>globals->size/8 ||
         (globals->size && !globals->data)))) return -1;
-    WorldScript context={world,handle,external,globals};
+    WorldScript context={world,handle,external,globals,data,size,camera};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
         .camera_timeline=forward_camera_timeline,.camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
         .query=query,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+    if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
         calls.suppress_print=external->suppress_print;
         if (external->lookup) calls.lookup=forward_lookup;
@@ -218,4 +234,11 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
     MessiahMutableScalarScope scope={a->actor.variables.data,globals?globals->data:NULL,NULL,
         a->actor.variables.count,globals?globals->count:0,0};
     return messiah_run_script_calls(data,size,program,&scope,&a->actor.model,&calls,budget,report);
+}
+
+int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+    MessiahActorVariables *globals,const MessiahScriptCalls *external,
+    size_t *budget,MessiahScalarRun *report) {
+    return messiah_world_actor_run_script_camera(world,handle,data,size,program,globals,external,NULL,budget,report);
 }

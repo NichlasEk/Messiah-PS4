@@ -478,6 +478,27 @@ int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handl
  * Like the underlying VM, failure may follow committed earlier script writes;
  * this is not a transaction or complete tick. No counter advancement/physics/activation.
  * Caller selects the actual program and supplies all needed world services. */
+/* Per-run host state for default type60 service. Program's camera commands
+ * must already be registered for resource. Mode is updated in place and must
+ * drive subsequent source/advance. Main-camera snapshot is borrowed for run.
+ * When audio_available is set, sound6 sink is required; it accepts the verified
+ * sound6/volume100 request (no implicit playback). Sink must not mutate world.
+ * camera_budget bounds each command separately from VM instruction budget. */
+typedef struct {
+    uint32_t resource;
+    const MessiahCameraMotion *main_camera;
+    MessiahCameraModeState *mode;
+    const MessiahCameraModeControls *controls;
+    size_t camera_budget;
+    void (*sound6)(void *context);void *sound_context;
+} MessiahWorldCameraScript;
+/* Like run_script, with default owned type60 cache/activation. Explicit external
+ * camera_sequence callback takes precedence. Earlier successful script commands
+ * stay committed on later failure. NULL camera preserves legacy behavior. */
+int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+    MessiahActorVariables *globals,const MessiahScriptCalls *external,
+    const MessiahWorldCameraScript *camera,size_t *budget,MessiahScalarRun *report);
 int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpProgram *program,
     MessiahActorVariables *globals,const MessiahScriptCalls *external,

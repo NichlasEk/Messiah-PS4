@@ -6924,3 +6924,38 @@ Next normal world-script service/context must consume this resource+offset mappi
 and supply live main camera/mode/audio; current end-to-end test still provides an
 explicit adapter. Full scene/frame scheduler, remaining sources/particles/render
 remain incomplete. No playable executable/PKG or physical-console gameplay proof.
+
+
+### Default world-script type60 service (test adapter removed)
+
+Added messiah_world_actor_run_script_camera with explicit per-run
+MessiahWorldCameraScript context: CMP resource ID, MAIN camera snapshot pointer,
+mutable mode state, controls, per-camera-command traversal budget and sound6 sink.
+It derives resource+serialized-operation-offset tokens from the actual VM operand,
+executes production owned command cache/activation and sends any verified sound6
+request to the supplied sink. Existing run_script delegates with NULL camera,
+preserving its behavior and ABI. Explicit external camera_sequence overrides the
+default just like other world services. No ScriptCalls layout change this turn.
+
+Context pointers are borrowed only for run. Host must use updated mode for later
+source/advance calls; no implicit mode defaults. audio_available requires a sound
+sink (contract checked before mutation); sink is void and must not mutate world.
+This supplies the exact sound6/volume100 event, not platform audio playback.
+Missing resource/cache/context returns failure. Script failure preserves earlier
+successful commands, consistent with existing VM semantics. Operation-address
+range is checked against the current CMP buffer before deriving offset.
+
+Removed custom CameraActivationTest bridge. The integration test now calls the
+normal world runner with camera context, covering registered named type60 ->
+mode0 reset -> owned sequence playback -> Call94 speed -> expiry restore. Same
+program executes for second actor/scene with cached ordinal through this default
+service and returns to first scene. Sound delivered once, not again on cached
+negative-mode activation. Missing service/audio/resource and explicit external
+override are tested without camera mutation. All8 host ASan/UBSan tests pass;
+PS4 static archive builds. Original CMP stays unchanged.
+
+Host still needs to populate/update main camera, mode/controls and the actual
+audio sink as part of its frame loop. Camera sequence VM/ownership integration
+is now available without a bespoke test adapter. Remaining negative7fddb8 source,
+pre-collision overrides, scene/frame lifecycle, particle29 and rendering prevent
+playability. No executable/PKG or physical-console gameplay proof.

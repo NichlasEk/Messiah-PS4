@@ -10,22 +10,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-    MessiahWorldActors *world;uint64_t actor;
-    MessiahCameraModeState *mode;const MessiahCameraModeControls *controls;
-    const MessiahCameraMotion *main_camera;size_t index;uint8_t matched,sound;
-    const uint8_t *data;uint32_t resource;
-} CameraActivationTest;
-static int camera_activation_test(void *context,const uint8_t *op,size_t size) {
-    CameraActivationTest *c=context;(void)size;uint64_t token;
-    if (messiah_world_camera_command_token(c->resource,(size_t)(op-c->data),&token)) return -1;
-    uint8_t pending;
-    if (messiah_world_camera_command_state(c->world,token,&c->index,&pending,10)) return -1;
-    int rc=messiah_world_camera_command_run(c->world,c->actor,token,c->main_camera,c->mode,c->controls,&c->sound,10);
-    if (rc) return rc;
-    uint8_t after;
-    if (messiah_world_camera_command_state(c->world,token,&c->index,&after,10)) return -1;
-    c->matched=pending && !after;return 0;
+static void camera_sound_test(void *context) {++*(unsigned *)context;}
+static int camera_override_test(void *context,const uint8_t *op,size_t size) {
+    (void)op;(void)size;++*(unsigned *)context;return -4;
 }
 static int vector_override(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     (void)op;(void)size;(void)scope;++*(unsigned *)context;return -4;
@@ -501,16 +488,27 @@ static void actor_model_spec_boundaries(void) {
                     assert(!memcmp(&mode,&before_mode,sizeof mode) && unused_sound==99);
                     assert(!messiah_world_camera_command_state(selection,54,&cached,&pending,10) && cached==9 && pending==1);
                 }
-                CameraActivationTest context={selection,one,&mode,&gates,&main_snapshot,0,99,99,script,1};
-                MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.camera_sequence=camera_activation_test};
+                unsigned sounds=0,overrides=0;
+                MessiahWorldCameraScript camera_script={1,&main_snapshot,&mode,&gates,10,camera_sound_test,&sounds};
+                MessiahScriptCalls calls={.context=&overrides,.max_call_depth=1,.camera_sequence=camera_override_test};
                 MessiahScalarRun report;size_t budget=100;
                 MessiahWorldCamera unchanged=*owned;
                 assert(messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,NULL,&budget,&report)==-1);
                 assert(!memcmp(owned,&unchanged,sizeof unchanged) && mode.mode==0);
                 budget=100;
-                assert(!messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,&calls,&budget,&report));
+                assert(messiah_world_actor_run_script_camera(selection,one,script,sizeof script,&program,NULL,&calls,&camera_script,&budget,&report)==-1);
+                assert(overrides==1 && sounds==0 && !memcmp(owned,&unchanged,sizeof unchanged));
+                camera_script.sound6=NULL;budget=100;
+                assert(messiah_world_actor_run_script_camera(selection,one,script,sizeof script,&program,NULL,NULL,&camera_script,&budget,&report)==-1);
+                assert(sounds==0 && !memcmp(owned,&unchanged,sizeof unchanged));
+                camera_script.sound6=camera_sound_test;camera_script.resource=2;budget=100;
+                assert(messiah_world_actor_run_script_camera(selection,one,script,sizeof script,&program,NULL,NULL,&camera_script,&budget,&report)==-1);
+                assert(sounds==0 && !memcmp(owned,&unchanged,sizeof unchanged));
+                camera_script.resource=1;budget=100;
+                assert(!messiah_world_actor_run_script_camera(selection,one,script,sizeof script,&program,NULL,NULL,&camera_script,&budget,&report));
                 assert(report.operations==1 && script[105]==0x88 && !memcmp(script+136,"INTRO",6));
-                index=context.index;matched=context.matched;sound=context.sound;
+                assert(!messiah_world_camera_command_state(selection,token,&index,&pending,10));
+                matched=!pending;sound=(uint8_t)sounds;
                 {
                     uint8_t missing[38]={60,0x88};missing[12]=6;memcpy(missing+32,"WRONG",6);
                     assert(!messiah_world_camera_command_load(selection,55,missing,sizeof missing,10,10000));
@@ -523,12 +521,14 @@ static void actor_model_spec_boundaries(void) {
                     uint8_t second[288]={0};second[28]=2;memcpy(second+128,"other",6);memcpy(second+208,"intro",6);
                     Messiah3dx other_view;assert(!messiah_3dx_open(&other_view,second,sizeof second,NULL,0,NULL,0));
                     assert(!messiah_world_camera_sequences_load(selection,702,&other_view,2,100000));
-                    uint8_t other_sound=99;
-                    assert(!messiah_world_camera_command_run(selection,two,token,&main_snapshot,&mode,&gates,&other_sound,10));
+                    budget=100;
+                    assert(!messiah_world_actor_run_script_camera(selection,two,script,sizeof script,&program,NULL,NULL,&camera_script,&budget,&report));
                     uint32_t record_scene,player_scene;size_t bound;
                     assert(!messiah_world_camera_sequence_binding(selection,&record_scene,&player_scene,&bound));
                     assert(record_scene==702 && bound==0); /* Original shared cache uses ordinal, not a fresh INTRO lookup at1. */
-                    assert(!messiah_world_camera_command_run(selection,one,token,&main_snapshot,&mode,&gates,&other_sound,10));
+                    budget=100;
+                    assert(!messiah_world_actor_run_script_camera(selection,one,script,sizeof script,&program,NULL,NULL,&camera_script,&budget,&report));
+                    assert(sounds==sound);
                 }
                 MessiahScriptCameraSequence request={.index=99};script[141]='x';
                 assert(messiah_script_camera_sequence_decode(script+104,38,&request)==-1 && request.index==99);
