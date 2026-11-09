@@ -189,5 +189,13 @@ World query28 now reads an owned shared game state. Its counter starts unknown;
 `messiah_world_counter_advance` advances it once with32-bit wrap. Running actor
 scripts does not advance it. The optional diagnostic counter argument initializes
 this state once for the world; omitted means unknown and query28 still fails.
-With counter0, Bob reaches SpawnAction586, which still requires a world animation
-transition service. No complete scheduler or automatic tick rate is implied.
+With counter0, Bob now executes SpawnAction586 and reaches AI call208. No complete scheduler or automatic tick rate is implied.
+
+World SpawnAction now owns a bounded cache of action animation resources, keeps
+prior groups alive across blends and repeated transitions, and updates action
+history, body properties, rotation and pose flags together. First root displacement
+is suppressed after the transition as in the original pose state. Query61 reads
+the owned previous-action field. Negative action types, constraints and sound
+dispatch remain unsupported. The city1 diagnostic transitions534->586, evaluates
+all25pose nodes with blend3->2, then reports the missing AIupdateAIvars service.
+The extra pose evaluation is a diagnostic stage, not a complete game tick.

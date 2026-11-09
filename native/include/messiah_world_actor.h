@@ -29,6 +29,7 @@ typedef struct {
  * stages replace it, failed stages preserve it. External scene queries must
  * eventually use the same world context before full scheduler integration. */
 const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *world);
+typedef struct MessiahWorldActionResource MessiahWorldActionResource;
 typedef struct {
     MessiahActorInstance actor;
     MessiahActorPosition position;
@@ -38,7 +39,10 @@ typedef struct {
     float orientation[12],action_rotation[12],effective_orientation[12];
     float previous_orientation[12]; /* Original+a8; allocation-stage zero snapshot. */
     uint32_t previous_core_flags; /* Original+0c. */
-    MessiahActionAnimations animations; /* Owned arrays; archive bytes borrowed. */
+    MessiahWorldActionResource *action_resources; /* Owned resource cache. */
+    size_t action_resource_bytes;
+    uint16_t previous_action,header_radius;int16_t header_offset;
+    MessiahActionAnimations animations; /* Current cache view; archive bytes borrowed. */
     uint8_t action_record[52],animation_ordinal,animation_ready;
     size_t selected_group;
     float animation_scale;
@@ -85,6 +89,14 @@ int messiah_world_actor_spawn(MessiahWorldActors *world,const uint8_t *cmp,
  * replaced/freed. Keep animation resource metadata and archive bytes immutable. */
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *world,uint64_t handle);
 int messiah_world_actor_remove(MessiahWorldActors *world,uint64_t handle);
+/* Positive SpawnAction with owned cached resources retained for blend references.
+ * Uses the same immutable CMP/archive as preparation; limit bounds total cached
+ * resource storage when allocating a new entry. Errors preserve actor/RNG. No-op requests need no resources.
+ * Negative actions/constraints remain unsupported; no sounds/events dispatched. */
+int messiah_world_actor_spawn_action(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *cmp,size_t size,uint32_t requested,const MessiahCmpAction *action,
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,
+    uint32_t combined_class,size_t limit);
 /* Prepare current-action resources once, using a validated CMP action entry.
  * Copies the action record; archive bytes must outlive the actor. Consumes the
  * caller's RNG only on success. combined_class includes linked actors supplied

@@ -83,6 +83,8 @@ typedef struct ScriptProgram {
 } ScriptProgram;
 typedef struct {
     ScriptProgram *programs;
+    MessiahWorldActors *world;uint64_t handle;
+    const MessiahAnimationArchive *archive;MessiahAnimationRandom *random;
     MessiahActorVariables *globals;
     MessiahCameraState camera;
     MessiahCameraControls controls;
@@ -132,6 +134,15 @@ static int script_vector(void *context,const uint8_t *op,size_t size,
     return messiah_vector_operation(op,size,&c->actor->actor.variables,c->globals,
         scope->parameters,scope->parameter_count,&c->actor->position);
 }
+static int script_spawn_action(void *context,uint32_t id) {
+    ScriptServices *c=context;const MessiahCmpAction *action=NULL;
+    for (size_t i=0;i<c->action_count;++i) if (c->actions[i].id==id) {action=c->actions+i;break;}
+    int result=messiah_world_actor_spawn_action(c->world,c->handle,c->data,c->size,id,action,
+        c->archive,c->random,c->actor->actor.has_ai?c->actor->actor.ai_class:0,16*1024*1024);
+    fprintf(stderr,"world_spawn_action requested=%u status=%d current=%u previous=%u blend=%u\n",
+        id,result,c->actor->actor.current_action,c->actor->previous_action,c->actor->playback.blend_left);
+    return result;
+}
 static int script_camera_clearance(void *context,float value) {
     ScriptServices *c=context;
     return messiah_camera_ground_clearance(&c->camera,value);
@@ -154,7 +165,8 @@ static int script_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return -1;
 }
 static int original_script(MessiahWorldActors *world,uint64_t handle,
-    const uint8_t *data,size_t size,const MessiahCmpAction *actions,size_t action_count) {
+    const uint8_t *data,size_t size,const MessiahCmpAction *actions,size_t action_count,
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random) {
     MessiahWorldActor *a=messiah_world_actor_get(world,handle);
     MessiahCmpStats stats;MessiahCmpProgram p={0};MessiahActorVariables globals={0};
     ScriptServices services={0};
@@ -173,14 +185,20 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     if (status && status!=-2) goto done;
     globals.capacity=globals.size;globals.data=malloc(globals.size?globals.size:1);
     if (!globals.data || messiah_global_variables_from_cmp(data,size,stats.programs-1,&globals)) goto done;
-    services=(ScriptServices){.globals=&globals,.controls={1,0,0},.actor=a,.data=data,.size=size,
+    services=(ScriptServices){.world=world,.handle=handle,.archive=archive,.random=random,.globals=&globals,.controls={1,0,0},.actor=a,.data=data,.size=size,
         .actions=actions,.action_count=action_count};
     MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
-        .lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
+        .spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
         .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
         .camera_pair=script_camera_pair};
     MessiahScalarRun report={0};size_t budget=1000000;
     result=messiah_world_actor_run_script(world,handle,data,size,&p,&globals,&calls,&budget,&report);
+    if (a->actor.current_action!=a->actor.initial_action) {
+        int pose_status=messiah_world_actor_update_pose(world,handle,16*1024*1024);
+        fprintf(stderr,"post_script_action_pose status=%d action=%u nodes=%zu blend_left=%u; explicit diagnostic update after script stop\n",
+            pose_status,a->actor.current_action,a->pose_count,a->playback.blend_left);
+        if (pose_status) result=pose_status;
+    }
     fflush(stdout);
     fprintf(stderr,"original_world_script actor=%" PRIu64 " program=%zu status=%d operations=%zu conditions=%zu stage=%d command=%zu operation=%zu camera_valid=%u; constructor globals and explicit camera controls, no scheduler\n",
         handle,a->actor.definition.program_ordinal,result,report.operations,report.conditions,
@@ -436,7 +454,7 @@ int main(int argc,char **argv) {
                         if (pose_snapshot(actors,handle)) goto done;
                         if (argc>=13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,strcmp(argv[12],"--ground-probe")!=0)) goto done;
                         if (argc>=13 && !strcmp(argv[12],"--script-probe") &&
-                            original_script(actors,handle,cmp,cmp_size,actions,action_count)) goto done;
+                            original_script(actors,handle,cmp,cmp_size,actions,action_count,&archive,&random)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

@@ -2982,3 +2982,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   cadence or auto counter advance. Next implement world-owned action transition
   resources/playback/history/rotation so script SpawnAction can actually run;
   current prepare_animation is one-shot, cannot be used to fake a transition.
+
+- Added world_actor_spawn_action: prepared positive-action transition through
+  existing verified actor_spawn_action helper. Actor owns linked action-resource
+  cache (initial resource included), retained until removal for all current/old
+  blend and pose_binding references. Repeated record reuses arrays; new entry
+  allocation bounded by aggregate cache bytes. Immutable same CMP/archive contract.
+  Empty/same/state/class no-op gates preserve original behavior; failed resource
+  prep/selection/skeleton scale validation preserves actor/RNG. Header radius32
+  and signed offset34 retained at spawn. Current action52B still owned inline.
+- Commits previous_action, selectedgroup, resources, body fields, rotation and
+  model/poseflags together. Synchronizes playback.rotation with action_rotation
+  before transition and back afterward; playback.model_flags with pose.flags,
+  including first-delta suppression bit1 and clearing on pose evaluation.
+  world query61 reads owned unsigned previous_action (requires animation_ready).
+- Tests budget rollback including actor/RNG, transition0->1->2->1 during blend,
+  original previousgroup survival, cache reuse without growing, pointer repair,
+  three subsequent poses completingblend, zero first rootdelta, same-action no-op
+  retaining RNG. All7host sanitizer tests and PS4static library build PASS.
+- world_probe script SpawnAction adapter now uses actual world resources and
+  shared animation RNG. city1 Bob534->586 succeeds, previous534/blend3; original
+  program83 completes23ops/30conditions then fails command45/op58 type4 call208
+  AIupdateAIvars. Explicit post-stop diagnostic pose succeeds25nodes/blend2.
+  artifacts/world-original-script-action.log; exit1 remains expected unresolved
+  service, not fullscript pass. Negative action/constraint/sound dispatch missing.
+  Next AIupdateAIvars adapter against actual world snapshot/links, then201 search
+  scheduling. Still no full scheduler, PS4executable/PKG/hardwaregameplay proof.
+- Eight-level motion regression also PASS960steps/24synthetic query operations;
+  artifacts/world-motion-action-cache.json. Original script result remains separate.

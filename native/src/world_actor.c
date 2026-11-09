@@ -2,6 +2,11 @@
 #include "messiah_pose.h"
 #include <stdlib.h>
 #include <string.h>
+struct MessiahWorldActionResource {
+    MessiahActionAnimations resources;
+    uint8_t record[52];
+    struct MessiahWorldActionResource *next;
+};
 typedef struct { uint64_t handle;MessiahWorldActor state; } Slot;
 struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
@@ -36,7 +41,11 @@ static void carry_from(MessiahWorldCollisionCarry *carry,const MessiahCollisionM
 static void release(MessiahWorldActor *a) {
     messiah_model_instance_destroy(a->model_instance);
     free(a->poses);
-    free(a->animations.parts);free(a->animations.groups);
+    while (a->action_resources) {
+        MessiahWorldActionResource *next=a->action_resources->next;
+        free(a->action_resources->resources.parts);free(a->action_resources->resources.groups);
+        free(a->action_resources);a->action_resources=next;
+    }
     free(a->actor.variables.data);memset(a,0,sizeof *a);
 }
 int messiah_world_actors_create(size_t capacity,size_t limit,MessiahWorldActors **out) {
@@ -207,6 +216,9 @@ int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     if (a.actor.has_ai) {rc=messiah_ai_init(header,542,serial,&a.ai);if (rc) goto fail;}
     rc=messiah_model_instance_create_for_actor(model,&spec,&a.actor,quality,limit-locals,&a.model_instance);
     if (rc) goto fail;
+    a.header_radius=(uint16_t)(header[32]|(uint16_t)header[33]<<8);
+    unsigned offset=header[34]|(unsigned)header[35]<<8;
+    a.header_offset=(int16_t)(offset<32768?(int)offset:(int)offset-65536);
     a.scene=scene;a.serial=serial;
     a.orientation[0]=a.orientation[4]=a.orientation[8]=1;
     for (size_t i=0;i<w->capacity;++i) if (!w->slots[i].handle) {
@@ -250,16 +262,89 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *w,uint64_t handle,
     float height,scale;memcpy(&height,model->geometry+8,sizeof height);
     if (sequence->sample_count!=model->node_count ||
         messiah_pose_animation_scale(height,sequence,&scale)) {rc=-1;goto done;}
+    size_t resource_bytes=bytes+resources.group_count*sizeof(*resources.groups);
+    if (sizeof(MessiahWorldActionResource)>limit-resource_bytes) {rc=-2;goto done;}
+    MessiahWorldActionResource *cached=calloc(1,sizeof *cached);
+    if (!cached) {rc=-3;goto done;}
+    cached->resources=resources;memcpy(cached->record,record,52);
+    a->action_resources=cached;a->action_resource_bytes=resource_bytes+sizeof *cached;
     a->animations=resources;memcpy(a->action_record,record,52);
     a->selected_group=selected;a->animation_ordinal=ordinal;a->animation_scale=scale;
     a->playback=(MessiahAnimationPlayback){0};
     a->playback.action=a->action_record;a->playback.group=a->animations.groups+selected;
     a->playback.current_action=a->actor.current_action;
     a->playback.body_radius=a->actor.core.body_radius;a->playback.body_offset=a->actor.core.body_offset;
-    a->pose=(MessiahPoseState){0};a->pose.flags=1;
+    a->pose=(MessiahPoseState){0};a->pose.flags=1;a->playback.model_flags=1;
     a->animation_ready=1;*random=next;return 0;
 done:
     free(resources.parts);free(resources.groups);return rc;
+}
+
+int messiah_world_actor_spawn_action(MessiahWorldActors *w,uint64_t handle,
+    const uint8_t *cmp,size_t size,uint32_t requested,const MessiahCmpAction *action,
+    const MessiahAnimationArchive *archive,MessiahAnimationRandom *random,
+    uint32_t combined_class,size_t limit) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->animation_ready || !random) return -1;
+    if (!requested || requested==a->actor.current_action ||
+        ((a->actor.state&0x400000) && a->actor.core.health>0))
+        return messiah_actor_spawn_action(&a->actor,&a->playback,random,requested,NULL,NULL,
+            combined_class,a->header_radius,a->header_offset,&a->previous_action,&a->animation_ordinal);
+    if (!cmp || !action || !archive || requested!=action->id || action->record_offset>size ||
+        size-action->record_offset<52) return -1;
+    const uint8_t *record=cmp+action->record_offset;
+    if (requested!=(uint32_t)(record[0]|(uint32_t)record[1]<<8)) return -1;
+    MessiahActorInstance gate_actor=a->actor;uint16_t gate_previous=a->previous_action;
+    uint8_t gate_ordinal=a->animation_ordinal;
+    if (!messiah_actor_spawn_action(&gate_actor,NULL,NULL,requested,record,NULL,combined_class,
+        a->header_radius,a->header_offset,&gate_previous,&gate_ordinal)) {
+        a->previous_action=gate_previous;return 0;
+    }
+    MessiahWorldActionResource *cached=a->action_resources,*created=NULL;
+    while (cached && memcmp(cached->record,record,52)) cached=cached->next;
+    int rc=-1;size_t bytes=0;
+    if (!cached) {
+        if (a->action_resource_bytes>limit || sizeof *created>limit-a->action_resource_bytes) return -2;
+        created=calloc(1,sizeof *created);if (!created) return -3;
+        cached=created;MessiahActionAnimations *r=&cached->resources;
+        rc=messiah_action_animations_build(cmp,size,action,archive,r);
+        if (rc && rc!=-2) goto fail;
+        size_t available=limit-a->action_resource_bytes-sizeof *created;
+        if (r->part_count>available/sizeof *r->parts) {rc=-2;goto fail;}
+        bytes=r->part_count*sizeof *r->parts;
+        if (r->group_count>(available-bytes)/sizeof *r->groups) {rc=-2;goto fail;}
+        bytes+=r->group_count*sizeof *r->groups+sizeof *created;
+        r->parts=calloc(r->part_count?r->part_count:1,sizeof *r->parts);
+        r->groups=calloc(r->group_count?r->group_count:1,sizeof *r->groups);
+        if (!r->parts || !r->groups) {rc=-3;goto fail;}
+        r->part_capacity=r->part_count;r->group_capacity=r->group_count;
+        rc=messiah_action_animations_build(cmp,size,action,archive,r);if (rc) goto fail;
+        memcpy(cached->record,record,52);
+    }
+    MessiahWorldActor next=*a;MessiahAnimationRandom rng=*random;
+    next.playback.model_flags=next.pose.flags;
+    memcpy(next.playback.rotation,next.action_rotation,sizeof next.action_rotation);
+    rc=messiah_actor_spawn_action(&next.actor,&next.playback,&rng,requested,cached->record,
+        &cached->resources,combined_class,next.header_radius,next.header_offset,
+        &next.previous_action,&next.animation_ordinal);
+    if (rc) goto fail;
+    if (next.actor.current_action==a->actor.current_action) {
+        a->previous_action=next.previous_action;rc=0;goto fail;
+    }
+    const MessiahModelView *model=messiah_model_get(messiah_model_instance_get(a->model_instance)->model);
+    float height,scale;memcpy(&height,model->geometry+8,4);
+    if (!next.playback.group || next.playback.group->sequence.sample_count!=model->node_count ||
+        messiah_pose_animation_scale(height,&next.playback.group->sequence,&scale)) {rc=-1;goto fail;}
+    next.pose.flags=next.playback.model_flags;
+    next.animations=cached->resources;
+    next.selected_group=(size_t)(next.playback.group-cached->resources.groups);
+    next.animation_scale=scale;memcpy(next.action_record,cached->record,52);
+    memcpy(next.action_rotation,next.playback.rotation,sizeof next.action_rotation);
+    if (created) {created->next=next.action_resources;next.action_resources=created;next.action_resource_bytes+=bytes;}
+    *a=next;a->playback.action=a->action_record;*random=rng;return 0;
+fail:
+    if (created) {free(created->resources.parts);free(created->resources.groups);free(created);}
+    return rc;
 }
 
 int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
@@ -306,6 +391,7 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
         next.animation_velocity,next.effective_orientation,&movement)) {free(poses);return -1;}
     memcpy(next.pose.delta,movement.delta,sizeof movement.delta);
     memcpy(next.requested_position,movement.position,sizeof movement.position);
+    next.playback.model_flags=next.pose.flags;
     next.actor.state=clock.state;next.actor.core.flags=clock.core_flags;
     next.animation_events=clock.events;next.poses=poses;next.pose_count=model->node_count;
     ++next.pose_updates;free(a->poses);*a=next;return 0;

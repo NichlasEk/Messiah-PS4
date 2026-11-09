@@ -488,6 +488,33 @@ static void actor_model_spec_boundaries(void) {
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000)==-1);
     assert(!memcmp(&random,&saved,sizeof random));
 
+    {
+        action_bytes[0]=1;action_bytes[2]=2;action_bytes[3]=0;action.id=1;
+        before_pose=*a;saved=random;
+        assert(messiah_world_actor_spawn_action(world,first,action_bytes,sizeof action_bytes,1,&action,&archive,&random,0,0)==-2);
+        assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(&random,&saved,sizeof random));
+        const MessiahActionAnimationGroup *original=a->playback.group;
+        assert(!messiah_world_actor_spawn_action(world,first,action_bytes,sizeof action_bytes,1,&action,&archive,&random,0,10000));
+        assert(a->actor.current_action==1 && a->previous_action==0 && a->playback.previous_group==original);
+        assert(a->playback.blend_left==2 && a->playback.action==a->action_record);
+        const MessiahActionAnimationGroup *one=a->playback.group;
+        action_bytes[0]=2;action.id=2;
+        assert(!messiah_world_actor_spawn_action(world,first,action_bytes,sizeof action_bytes,2,&action,&archive,&random,0,10000));
+        assert(a->previous_action==1 && a->playback.previous_group==original && a->playback.blend_left==2);
+        size_t used=a->action_resource_bytes;action_bytes[0]=1;action.id=1;
+        assert(!messiah_world_actor_spawn_action(world,first,action_bytes,sizeof action_bytes,1,&action,&archive,&random,0,10000));
+        assert(a->playback.group==one && a->action_resource_bytes==used && a->previous_action==2);
+        a->actor.state&=~0x200u;
+        assert(a->pose.flags&1);
+        assert(!messiah_world_actor_update_pose(world,first,10000));
+        assert(!a->pose.delta[0] && !a->pose.delta[1] && !a->pose.delta[2] && !(a->pose.flags&1));
+        for (unsigned i=0;i<2;++i) assert(!messiah_world_actor_update_pose(world,first,10000));
+        assert(!a->playback.previous_group && !a->playback.blend_left);
+        saved=random;
+        assert(!messiah_world_actor_spawn_action(world,first,NULL,0,1,NULL,NULL,&random,0,0));
+        assert(a->previous_action==1 && !memcmp(&random,&saved,sizeof random));
+    }
+
     assert(messiah_world_actor_count(world)==2);
     assert(messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,25,point,100000,&third)==-2 && third==999);
     assert(!messiah_world_actor_remove(world,first));
