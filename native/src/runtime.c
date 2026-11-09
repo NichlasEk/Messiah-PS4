@@ -196,6 +196,11 @@ static int query_assignment(Runtime *r,const uint8_t *op) {
     return messiah_scalar_operation(assignment,32,r->scope);
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==135) {
+        unsigned bit=u16(op+10);
+        return r->calls && r->calls->script_flag?r->calls->script_flag(r->calls->context,u16(op+8),
+            (int16_t)(bit<32768?(int32_t)bit:(int32_t)bit-65536)):-1;
+    }
     if (op[0]==4 && u32(op+4)==0) {
         unsigned a=u16(op+8),b=u16(op+10);
         return r->calls && r->calls->interact?r->calls->interact(r->calls->context,

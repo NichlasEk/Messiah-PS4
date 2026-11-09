@@ -4,8 +4,8 @@
 #include <stdint.h>
 /* Shared game snapshot, not an actor or a full scheduler. Unknown fields fail
  * query instead of silently acting as zero. Hosts restore/set known snapshots. */
-typedef struct { uint32_t counter,valid;uint8_t ai_vision;uint32_t cheat_codes[3],cheat_keys; } MessiahGameState;
-enum { MESSIAH_GAME_COUNTER=1, MESSIAH_GAME_AI_VISION=2, MESSIAH_GAME_CHEAT_CODES=4, MESSIAH_GAME_CHEAT_KEYS=8 };
+typedef struct { uint32_t counter,valid;uint8_t ai_vision;uint32_t cheat_codes[3],cheat_keys,script_flags;int32_t last_script_flag; } MessiahGameState;
+enum { MESSIAH_GAME_COUNTER=1, MESSIAH_GAME_AI_VISION=2, MESSIAH_GAME_CHEAT_CODES=4, MESSIAH_GAME_CHEAT_KEYS=8, MESSIAH_GAME_SCRIPT_FLAGS=16, MESSIAH_GAME_LAST_SCRIPT_FLAG=32 };
 /* Explicit snapshot of original5d44cc/c8/c4; query consumes masked bits. */
 int messiah_game_cheats_set(MessiahGameState *game,const uint32_t codes[3]);
 int messiah_game_cheat_query(MessiahGameState *game,int16_t id,int32_t mask,int32_t *value);
@@ -17,6 +17,13 @@ int messiah_game_counter_set(MessiahGameState *game,uint32_t value);
 /* Isolated original463724 counter stage, modulo32 bits. Not a complete tick;
  * the host calls it after the eligible global-script/input stage, once only. */
 int messiah_game_counter_advance(MessiahGameState *game);
+/* Shared4fdb18 snapshot; distinct from camera override7fdb18. */
+int messiah_game_script_flags_set(MessiahGameState *game,uint32_t flags);
+/* Call135 raw mode8/36 set bit and last5ce310,38 clears bit only; others no-op.
+ * x86 shift count is masked to5 bits. Known flags required for mutations. */
+int messiah_game_script_flag(MessiahGameState *game,uint16_t mode,int16_t bit);
+/* Query103: mask-1 returns whole flags; otherwise tests1<<(mask&31) and
+ * returns original mask when set,0 otherwise. Non-consuming, known snapshot. */
 /* Queries28/77 ignore mask, read715390/4fdb50 without consuming state. */
 int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int32_t *value);
 #endif

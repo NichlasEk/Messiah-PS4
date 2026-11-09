@@ -7,7 +7,7 @@ from pathlib import Path
 import random
 import struct
 class Game(c.Structure):
-    _fields_=[('counter',c.c_uint32),('valid',c.c_uint32),('ai_vision',c.c_uint8),('cheat_codes',c.c_uint32*3),('cheat_keys',c.c_uint32)]
+    _fields_=[('counter',c.c_uint32),('valid',c.c_uint32),('ai_vision',c.c_uint8),('cheat_codes',c.c_uint32*3),('cheat_keys',c.c_uint32),('script_flags',c.c_uint32),('last_script_flag',c.c_int32)]
 
 def check(executable,library):
     import pefile

@@ -1919,3 +1919,49 @@ No clearing write. Investigate shared global ownership/writers before adding
 snapshot: camera controls already reference4fdb18, so avoid creating divergent
 copies or assuming its meaning from a name. Interaction effects, loaded-geometry
 integration test, population, scheduler and PS4 executable/package/gameplay remain.
+
+
+### Shared script flags query103 and Call135
+
+Corrected investigation ambiguity: query103 reads4fdb18; camera override distance
+is7fdb18, a different address. No camera-code change or shared alias needed.
+4fdb18 is initialized from1<<descriptor index at443789..4437a8, restored from
+save+30 at443824..443829, and changed by Call135 at456540. Other writers remain
+in startup/menu/load paths; no level/save initialization is inferred here.
+
+Added owned game.script_flags with validity and setter; query103 returns whole
+raw signed32 bits for mask-1, otherwise tests1<<(mask&31) and returns the original
+mask on hit,0 on miss. Index0 always returns0 even when bit0 is set. Reads do not
+consume state. Call135 raw word8 mode8/36 ORs bit(signedword10&31) and writes
+signedword10 to owned last_script_flag (original5ce310);mode38 clears only the
+bit and retains last value; other modes are no-ops. Actual mutations need known
+flag state. World query and script callback share this owned game object; no
+external-query fallback masks unknown snapshots. Last-index validity is separate.
+
+New optional final world_probe positional argument supplies explicit script-flags
+snapshot: --script-probe COUNTER AI_SEED SCRIPT_FLAGS. Omission keeps it unknown.
+Extended argument count must preserve AI initialization (argc>=15). This is a
+diagnostic snapshot, not proof of new-game defaults or save restoration.
+
+check_script_flags.py executes full original query103 and full456540..45ea56
+Call135 handler, no hooks:8,192 reads plus8,192 mutations PASS. Covers high bits,
+negative/masked indices, signed returns, unconsumed state, OR/clear/no-op and last
+index retention. Native tests include unknown-state errors and actual world VM
+read/write sharing between two actors, raw operand flags and last-index side
+effect. Seven sanitizer tests and PS4 static archive pass. Updated ctypes Game
+and Calls layouts;31 CallSub cases and32,768 cheat query regressions also pass.
+Reports remain local: script-flags-oracle.json, callsub-script-flags-oracle.json,
+cheat-script-flags-oracle.json under artifacts.
+
+Reran original City1/Bob1439 diagnostic with --script-probe 0 1 0 and0 1 2.
+Both pass CheckTriggers, Call0 and query103, now stopping query27 mask20 in
+nested2134 stage1 command132. Flags0:37operations128conditions;flags2:
+38operations128conditions, demonstrating different script path. Logs:
+artifacts/world-original-flags-0.log and world-original-flags-2.log. Exit1 expected.
+These snapshots are explicit test scenarios, not asserted original game state.
+
+Next query27 table80a3b0+27*4 ->44e527 directly returns shared4fdb1c, ignoring
+mask. It is the descriptor index that seeds4fdb18 on new-level initialization
+and is restored separately from save+28. Represent a known independent index;
+do not derive it from a mutable flags mask. Full interaction effects, population,
+object playback, scheduler and PS4 executable/package/hardware remain unfinished.

@@ -462,8 +462,8 @@ done:
     return result;
 }
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe [counter [ai-seed]]]]]\n",argv[0]);return 2;}
-    uint32_t counter_snapshot=0,ai_seed=0;
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15 && argc!=16) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe [counter [ai-seed [script-flags]]]]]]\n",argv[0]);return 2;}
+    uint32_t counter_snapshot=0,ai_seed=0,script_flags=0;
     if (argc>=14) {
         if (strcmp(argv[12],"--script-probe")) return 2;
         for (int i=13;i<argc;++i) {
@@ -471,7 +471,7 @@ int main(int argc,char **argv) {
             for (const char *p=text;*p;++p) if (*p<'0' || *p>'9') return 2;
             char *end;unsigned long long value=strtoull(text,&end,10);
             if (*end || value>UINT32_MAX) return 2;
-            if (i==13) counter_snapshot=(uint32_t)value;else ai_seed=(uint32_t)value;
+            if (i==13) counter_snapshot=(uint32_t)value;else if (i==14) ai_seed=(uint32_t)value;else script_flags=(uint32_t)value;
         }
     }
     int32_t actor_id=0;
@@ -519,6 +519,10 @@ int main(int argc,char **argv) {
         if (messiah_world_keyboard_prepare(actors,keys,-1) || messiah_world_keyboard_step(actors,keys)) goto done;
         fprintf(stderr,"Explicit released keyboard snapshot; no OS/controller polling\n");
         const uint32_t cheats[3]={0};
+        if (argc>=16) {
+            if (messiah_world_script_flags_set(actors,script_flags)) goto done;
+            fprintf(stderr,"Explicit script flags4fdb18=%08x; snapshot supplied by CLI, no inferred level/save state\n",script_flags);
+        }
         if (messiah_world_cheat_keys_set(actors,0)) goto done;
         fprintf(stderr,"Explicit cheat-key mode=0; no debug-key toggle processing\n");
         if (messiah_world_cheats_set(actors,cheats)) goto done;
@@ -526,7 +530,7 @@ int main(int argc,char **argv) {
         if (messiah_world_counter_set(actors,counter_snapshot)) goto done;
         fprintf(stderr,"Explicit shared world counter=%u; no automatic clock advancement\n",counter_snapshot);
     }
-    if (argc==15) {
+    if (argc>=15) {
         if (messiah_world_ai_prepare(actors,view.count?view.count:1,ai_seed,1024*1024)) goto done;
         fprintf(stderr,"Explicit world AI CRT seed=%u; separate from animation RNG\n",ai_seed);
     }

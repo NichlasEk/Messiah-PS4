@@ -726,3 +726,10 @@ int messiah_world_actor_interaction_probe(MessiahWorldActors *w,uint64_t observe
 done:
     free(items);return status;
 }
+
+int messiah_world_script_flags_set(MessiahWorldActors *w,uint32_t flags) {
+    return w?messiah_game_script_flags_set(&w->game,flags):-1;
+}
+int messiah_world_script_flag(MessiahWorldActors *w,uint16_t mode,int16_t bit) {
+    return w?messiah_game_script_flag(&w->game,mode,bit):-1;
+}

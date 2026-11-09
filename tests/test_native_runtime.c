@@ -670,7 +670,23 @@ static void test_interaction_selection(void) {
     assert(messiah_interaction_select(candidates,2,1,0,position,matrix,1,1,16,2,&result)==-1);
     assert(!memcmp(&before,&result,sizeof result));
 }
+static void test_script_flags(void) {
+    MessiahGameState game={0},before=game;int32_t value=77;
+    assert(messiah_game_query(&game,103,1,&value)==-1 && value==77);
+    assert(messiah_game_script_flag(&game,8,1)==-1 && !memcmp(&game,&before,sizeof game));
+    assert(!messiah_game_script_flag(&game,0,1) && !memcmp(&game,&before,sizeof game));
+    assert(!messiah_game_script_flags_set(&game,0x80000001u));
+    assert(!messiah_game_query(&game,103,-1,&value) && value==(-2147483647));
+    assert(!messiah_game_query(&game,103,0,&value) && value==0);
+    assert(!messiah_game_query(&game,103,32,&value) && value==32);
+    assert(!messiah_game_query(&game,103,63,&value) && value==63);
+    assert(!messiah_game_query(&game,103,1,&value) && value==0 && game.script_flags==0x80000001u);
+    assert(!messiah_game_script_flag(&game,8,-31) && game.last_script_flag==-31);
+    assert(!messiah_game_query(&game,103,1,&value) && value==1);
+    assert(!messiah_game_script_flag(&game,38,33) && game.script_flags==0x80000001u && game.last_script_flag==-31);
+}
 int main(void) {
+    test_script_flags();
     test_interaction_selection();
     test_interaction_probe();
     test_trigger_sphere();

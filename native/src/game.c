@@ -8,11 +8,14 @@ int messiah_game_counter_advance(MessiahGameState *game) {
     ++game->counter;return 0;
 }
 int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int32_t *value) {
-    (void)mask;
     if (!game || !value) return -1;
     uint32_t bits;
     if (id==28 && (game->valid&MESSIAH_GAME_COUNTER)) bits=game->counter;
     else if (id==77 && (game->valid&MESSIAH_GAME_CHEAT_KEYS)) bits=game->cheat_keys;
+    else if (id==103 && (game->valid&MESSIAH_GAME_SCRIPT_FLAGS)) {
+        if (mask==-1) bits=game->script_flags;
+        else { *value=(game->script_flags&(UINT32_C(1)<<((uint32_t)mask&31)))?mask:0;return 0; }
+    }
     else return -1;
     *value=bits<UINT32_C(0x80000000)?(int32_t)bits:
         (int32_t)((int64_t)bits-INT64_C(4294967296));
@@ -41,4 +44,18 @@ int messiah_game_cheat_query(MessiahGameState *game,int16_t id,int32_t mask,int3
 int messiah_game_cheat_keys_set(MessiahGameState *game,uint32_t value) {
     if (!game) return -1;
     game->cheat_keys=value;game->valid|=MESSIAH_GAME_CHEAT_KEYS;return 0;
+}
+
+int messiah_game_script_flags_set(MessiahGameState *game,uint32_t flags) {
+    if (!game) return -1;
+    game->script_flags=flags;game->valid|=MESSIAH_GAME_SCRIPT_FLAGS;return 0;
+}
+int messiah_game_script_flag(MessiahGameState *game,uint16_t mode,int16_t bit) {
+    if (!game) return -1;
+    if (mode!=8 && mode!=36 && mode!=38) return 0;
+    if (!(game->valid&MESSIAH_GAME_SCRIPT_FLAGS)) return -1;
+    uint32_t mask=UINT32_C(1)<<((uint32_t)bit&31);
+    if (mode==38) game->script_flags&=~mask;
+    else {game->script_flags|=mask;game->last_script_flag=bit;game->valid|=MESSIAH_GAME_LAST_SCRIPT_FLAG;}
+    return 0;
 }

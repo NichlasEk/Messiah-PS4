@@ -85,6 +85,7 @@ typedef struct {
     int (*vector_operation)(void *context,const uint8_t *op,size_t size,
                             const MessiahMutableScalarScope *active_scope);
     int (*nearby)(void *context,const MessiahScriptNearby *request);
+    int (*script_flag)(void *context,uint16_t mode,int16_t bit);
     int (*ai_vision)(void *context,uint8_t enabled);
     int (*ai_update)(void *context);
     /* Call35 uses current actor/scene; no operands are evaluated. */
