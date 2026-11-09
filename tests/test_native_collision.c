@@ -45,6 +45,20 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        float a[3]={0,0,0},b[3]={2,0,0},n[3]={0,0,-1};
+        float start[3]={1,-.2f,-2},end[3]={1,-.2f,2};
+        MessiahCollisionEdgeProjection p,before;
+        assert(!messiah_collision_edge_project(a,b,n,start,end,&p));
+        assert(p.length==2 && p.start[0]==-.2f && p.start[1]==2 && p.start[2]==1);
+        assert(p.end[0]==-.2f && p.end[1]==-2 && p.end[2]==1);
+        before=p;n[0]=NAN;
+        assert(messiah_collision_edge_project(a,b,n,start,end,&p)==-1);
+        assert(!memcmp(&p,&before,sizeof p));
+        n[0]=0;
+        assert(!messiah_collision_edge_project(a,a,n,start,end,&p));
+        assert(p.length==0 && p.start[0]==0 && p.start[1]==2 && p.start[2]==0);
+    }
+    {
         MessiahCollisionSweep sweep={{-.2f,-.2f,-2},{-.2f,-.2f,2},{0,0,1},.5f,4,.9f,1,9,{7,8,9}},before;
         MessiahCollisionFace face={0},old;
         float vertex[3]={0,0,0},center[3]={-.2f,-.2f,0};

@@ -123,4 +123,15 @@ int messiah_collision_vertex_time(double a,double b,double discriminant,
 int messiah_collision_vertex(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
     uint32_t object,int special,const float vertex[3],const float center[3],
     float sphere_radius,float response_scale);
+typedef struct {
+    double length;
+    float matrix[9],start[3],end[3];
+} MessiahCollisionEdgeProjection;
+/* Original edge-coordinate preparation: normalized edge, supplied normal and
+ * their unnormalized cross product. Float-stored relative endpoints projected
+ * with original arithmetic. Zero-length edges retained as original. Returns
+ * 0 or -1; output unchanged on invalid/unrepresentable input. */
+int messiah_collision_edge_project(const float a[3],const float b[3],
+    const float normal[3],const float start[3],const float end[3],
+    MessiahCollisionEdgeProjection *out);
 #endif

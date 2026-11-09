@@ -352,3 +352,12 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   archive pass. Coefficients documented in docs/COLLISION.md.
 - Next edge projection/root path 0x4286c3; then interleave vertices/edges in
   original polygon order and integrate scene. Current scene queries face-only.
+- Added messiah_collision_edge_project/MessiahCollisionEdgeProjection: original
+  float relative endpoints, normalize edge with double length, cross/normal/edge
+  basis and projected endpoints. Zero edge preserved, no invented axis.
+- Full original preparation including real helpers matches all output bytes in
+  6,000 cases, 300 zero edges. artifacts/collision-edge-projection-oracle.json.
+  Six sanitizer tests and PS4 archive pass.
+- Next 0x428817 onward: perpendicular motion normalize, roots/query-scale and
+  along-edge interpolation bounds, then contact normal. Edge contact itself
+  remains incomplete; scene queries still face-only, no playable PKG.

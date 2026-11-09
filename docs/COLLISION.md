@@ -701,3 +701,33 @@ This function handles one vertex, not the following edge or polygon iteration.
 Next translate edge projection/roots at 0x4286c3 and interleave vertex/edge tests
 in original order before connecting to scene queries. Existing scene API is
 still face-only; this milestone is not playable actor movement.
+
+### Native edge coordinate preparation
+
+`messiah_collision_edge_project` now implements 0x4286c3..0x428817 preparation
+with explicit endpoints, supplied polygon normal and sweep endpoints. It stores
+b-a, start-a and end-a as floats; normalizes the edge with original 0x420040
+arithmetic; retains the double length; computes edge cross normal with original
+float stores; and builds matrix rows `[cross[i],normal[i],edge[i]]`. Cross and
+supplied normal are not normalized. Both relative endpoints are transformed
+with the previously verified 0x467020 arithmetic. A zero edge remains zero,
+matching the original helper, rather than inventing a replacement axis.
+
+`MessiahCollisionEdgeProjection` exposes length, matrix and projected start/end
+for the subsequent root/contact stage. Invalid/nonrepresentable inputs return
+-1 without modifying output. This preparation alone does not report a hit.
+
+`tools/check_collision_edge_projection.py` executes original 0x428260 until
+0x428817 with vertex broad phase deliberately rejecting, and calls all original
+normalization/cross/transform helpers unchanged. It compares double length and
+all float matrix/endpoint bytes. All 6,000 cases pass, including 300 zero-length
+edges and arbitrary supplied normals/world positions. Evidence:
+`artifacts/collision-edge-projection-oracle.json`. Six sanitizer tests and PS4
+static library build pass.
+
+Next block 0x428817 computes perpendicular x/y motion and normalizes it;
+0x428898 onwards constructs roots using the perpendicular direction and query
+scale. Acceptance then checks interpolated along-edge coordinate against zero
+and saved double edge length (0x428a2a..0x428a77). Thus the contact cannot be
+replaced with a point root followed by a clamped edge coordinate. Preserve
+original projection, root choices and segment bounds before writing normal.

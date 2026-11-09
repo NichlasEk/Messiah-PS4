@@ -280,3 +280,36 @@ int messiah_collision_vertex(MessiahCollisionSweep *sweep,MessiahCollisionFace *
     if (special) face->special_object=object;
     return 1;
 }
+
+int messiah_collision_edge_project(const float a[3],const float b[3],
+    const float normal[3],const float start[3],const float end[3],
+    MessiahCollisionEdgeProjection *out) {
+    MessiahCollisionEdgeProjection result={0};
+    float edge[3],relative_start[3],relative_end[3],matrix[12]={0};
+    long double length,squared;
+    if (!a || !b || !normal || !start || !end || !out) return -1;
+    for (unsigned i=0;i<3;++i) {
+        long double e=(long double)b[i]-a[i],s=(long double)start[i]-a[i],t=(long double)end[i]-a[i];
+        if (!isfinite(e) || !isfinite(s) || !isfinite(t) || !isfinite(normal[i]) ||
+            fabsl(e)>FLT_MAX || fabsl(s)>FLT_MAX || fabsl(t)>FLT_MAX) return -1;
+        edge[i]=(float)e;relative_start[i]=(float)s;relative_end[i]=(float)t;
+    }
+    squared=(long double)edge[2]*edge[2]+(long double)edge[1]*edge[1];
+    squared+=(long double)edge[0]*edge[0];
+    length=sqrtl(squared);result.length=(double)length;
+    if (squared!=0) {
+        long double inverse=1.0L/length;
+        for (unsigned i=0;i<3;++i) edge[i]=(float)((long double)edge[i]*inverse);
+    }
+    for (unsigned i=0;i<3;++i) {
+        unsigned j=(i+1)%3,k=(i+2)%3;
+        long double cross=(long double)edge[j]*normal[k]-(long double)edge[k]*normal[j];
+        if (!isfinite(cross) || fabsl(cross)>FLT_MAX) return -1;
+        matrix[3*i]=(float)cross;matrix[3*i+1]=normal[i];matrix[3*i+2]=edge[i];
+    }
+    if (messiah_collision_transform(relative_start,matrix,0,result.start) ||
+        messiah_collision_transform(relative_end,matrix,0,result.end)) return -1;
+    for (unsigned i=0;i<9;++i) result.matrix[i]=matrix[i];
+    *out=result;
+    return 0;
+}
