@@ -77,6 +77,64 @@ static int depth(const uint8_t *node) {
     return node[0] < 128 ? node[0] : (int)node[0] - 256;
 }
 
+int messiah_program_run(const uint8_t *records, size_t bytes,
+                        const MessiahCommandLinks *links, size_t start,
+                        uint8_t level, size_t *budget, void *context,
+                        MessiahConditionFn condition, MessiahActionFn action,
+                        int *value, size_t *returned) {
+    size_t count = bytes / 32, current = start;
+    if (bytes % 32 || (count && (!records || !links)) || !budget ||
+        !value || !returned || level > 127) return -1;
+    while (current != SIZE_MAX) {
+        if (current >= count || !*budget) return -1;
+        --*budget;
+        const uint8_t *node = records + current * 32;
+        if (depth(node) < level) break;
+        size_t origin = current;
+        unsigned kind = node[1];
+        if (kind == 0) {
+            if (read32(node + 16) && (!action || action(context, current, value))) return -1;
+            current = links[current].next;
+        } else if (kind == 3 || kind == 6) {
+            int nested_value = 1, ignored;
+            if (read32(node + 16) && (!action || action(context, current, &ignored))) return -1;
+            if (messiah_program_run(records, bytes, links, links[current].next,
+                                    level + 1, budget, context, condition, action,
+                                    &nested_value, &current)) return -1;
+        } else if (kind == 1 || kind == 2) {
+            int truth;
+            if (!condition || condition(context, current, &truth)) return -1;
+            unsigned join = node[3];
+            if (join != 35 && join != 36 && join != 255) return -1;
+            if ((truth && join == 36) || (!truth && join == 35)) {
+                while (current != SIZE_MAX && records[current * 32 + 3] != 255) {
+                    if (!*budget) return -1;
+                    --*budget;
+                    current = links[current].next;
+                    if (current != SIZE_MAX && current >= count) return -1;
+                }
+                if (current == SIZE_MAX) break;
+                node = records + current * 32;
+                join = 255;
+            }
+            if (truth && join == 255) {
+                size_t ignored_return;
+                if (read32(node + 16) && (!action || action(context, current, value))) return -1;
+                if (messiah_program_run(records, bytes, links, links[current].next,
+                                        level + 1, budget, context, condition, action,
+                                        value, &ignored_return)) return -1;
+                current = links[origin].field24;
+            } else current = links[current].next;
+        } else return -1;
+        if (current != SIZE_MAX) {
+            if (current >= count) return -1;
+            if (depth(records + current * 32) > level) current = links[origin].field20;
+        }
+    }
+    *returned = current;
+    return 0;
+}
+
 int messiah_program_links(const uint8_t *records, size_t bytes,
                           MessiahCommandLinks *links, size_t capacity) {
     size_t count = bytes / 32;

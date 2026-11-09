@@ -3,7 +3,54 @@
 #include <string.h>
 #include <math.h>
 
+typedef struct { size_t events[16], count; int truth; } Trace;
+static int test_condition(void *context, size_t node, int *truth) {
+    Trace *trace = context;
+    assert(trace->count < 16);
+    trace->events[trace->count++] = node;
+    *truth = trace->truth;
+    return 0;
+}
+static int test_action(void *context, size_t node, int *value) {
+    Trace *trace = context;
+    assert(trace->count < 16);
+    trace->events[trace->count++] = node + 100;
+    *value = (int)node + 10;
+    return 0;
+}
+
+static void test_flow(void) {
+    uint8_t records[6 * 32] = {0};
+    MessiahCommandLinks links[6];
+    for (size_t i = 0; i < 6; ++i) { records[i*32+3] = 255; records[i*32+16] = 1; }
+    records[1] = 1; records[3] = 36;
+    records[33] = 1; records[64] = 1;
+    records[97] = 3; records[128] = 1;
+    assert(messiah_program_links(records, sizeof(records), links, 6) == 0);
+    Trace trace = {{0},0,1}; size_t budget = 100, returned; int value = -7;
+    assert(messiah_program_run(records, sizeof(records), links, 0, 0, &budget,
+                               &trace, test_condition, test_action, &value, &returned) == 0);
+    const size_t expected[] = {0,101,102,105};
+    assert(trace.count == 4 && memcmp(trace.events, expected, sizeof(expected)) == 0);
+    assert(returned == SIZE_MAX && value == 15);
+    trace.count = 0; trace.truth = 0; budget = 100;
+    assert(messiah_program_run(records, sizeof(records), links, 0, 0, &budget,
+                               &trace, test_condition, test_action, &value, &returned) == 0);
+    const size_t other[] = {0,1,103,104,105};
+    assert(trace.count == 5 && memcmp(trace.events, other, sizeof(other)) == 0);
+    budget = 0;
+    assert(messiah_program_run(records, sizeof(records), links, 0, 0, &budget,
+                               &trace, test_condition, test_action, &value, &returned) == -1);
+    records[1] = 99; budget = 100;
+    assert(messiah_program_run(records, sizeof(records), links, 0, 0, &budget,
+                               &trace, test_condition, test_action, &value, &returned) == -1);
+    records[1] = 0; links[0].next = 100; budget = 100; trace.count = 0;
+    assert(messiah_program_run(records, sizeof(records), links, 0, 0, &budget,
+                               &trace, test_condition, test_action, &value, &returned) == -1);
+}
+
 int main(void) {
+    test_flow();
     uint8_t locals[16] = {0,0,1,0,0,0,0xc0,0x3f, 0,0,3,0,0xff,0xff,0xff,0x7f};
     uint8_t globals[8] = {0,0,3,0,0,0,0,0x80};
     uint8_t parameters[12] = {0,0,0,0,0x20,0x40, 0x10,0,0,0,0,0};

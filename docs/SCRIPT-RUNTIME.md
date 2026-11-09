@@ -169,7 +169,36 @@ ASan/UBSan tests additionally check invalid references and error behavior.
   media/extracted/app/MessiahD3D.exe build/native-host/libprogram-compare.so
 ```
 
-Next trace condition-chain control flow and integrate decoded operands;
+### Native command traversal
+
+`messiah_program_run` reproduces the traversal at `0x461460`, using the verified
+index links and caller-provided condition/action callbacks. It handles node
+kinds 0, 1, 2, 3 and 6, nesting, marker 255 and short-circuit markers 35/36.
+Other kinds/markers fail explicitly. Callback errors propagate; completed
+actions are not rolled back. A shared step budget bounds recursion and chain
+scans; nesting beyond signed-positive depth 127 is rejected.
+
+The oracle `tools/check_program_flow.py` executes the actual original routine
+on 150 deterministic synthetic programs (7,009 serialized nodes). It compares
+1,591 visited condition/action events, final value and returned position with
+the native traversal. All match (`artifacts/program-flow-oracle.json`). Original
+scalar conditions and global lookup execute in Unicorn. Engine operations at
+`0x451270` are intercepted as explicit trace stubs returning deterministic values;
+native action callbacks implement the same stub contract. This is control-flow
+verification, not real engine-service execution or a playable script runtime.
+
+```sh
+.tools/vm-oracle/bin/python tools/check_program_flow.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libprogram-compare.so
+```
+
+Sanitized native tests cover a true OR chain, failed conditions falling through
+to a sibling block, skipped children, callback trace/result propagation, bad
+links, unsupported kinds and exhausted budget. The component also cross-builds
+in the OpenOrbis archive. A complete native CMP loader and condition evaluator
+(including engine queries in the no-variable-left path) remain necessary.
+
+Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor
 deformation, collision, audio and possession remain separate runtime work.

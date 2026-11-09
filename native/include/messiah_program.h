@@ -36,4 +36,18 @@ typedef struct {
  */
 int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
                            uint8_t selector, float value, double *result);
+
+typedef int (*MessiahConditionFn)(void *context, size_t node, int *truth);
+typedef int (*MessiahActionFn)(void *context, size_t node, int *value);
+/* Callback-driven original command traversal. Actions may have side effects;
+ * errors do not roll them back. Callbacks return 0 on success.
+ * Links must come from messiah_program_links for these immutable records.
+ * Start/returned SIZE_MAX means end. Budget bounds both execution and scans.
+ * Conditions and engine services are supplied by the caller, not fabricated.
+ */
+int messiah_program_run(const uint8_t *records, size_t bytes,
+                        const MessiahCommandLinks *links, size_t start,
+                        uint8_t level, size_t *budget, void *context,
+                        MessiahConditionFn condition, MessiahActionFn action,
+                        int *value, size_t *returned);
 #endif

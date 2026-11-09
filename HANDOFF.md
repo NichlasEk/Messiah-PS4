@@ -89,3 +89,10 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next: connect the condition-chain semantics around 0x46161a to these scalar
   primitives and reconstructed links; decode command operands without assuming
   that every command word +8 is an engine opcode.
+- Native callback-driven command traversal now matches original 0x461460:
+  150 synthetic programs / 7,009 nodes / 1,591 compared condition/action events,
+  including returned position and final value (`artifacts/program-flow-oracle.json`).
+  Engine actions are trace stubs in this verification, not gameplay services.
+- Native sanitizer tests and OpenOrbis archive build pass for traversal. Next
+  implement real operation dispatch and original command operand evaluation;
+  native CMP program loading still required for running supplied scripts.
