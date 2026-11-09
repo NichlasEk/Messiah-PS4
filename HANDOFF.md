@@ -2962,3 +2962,23 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   PASS before final subroutine/vector adapters (adapters are script-probe-only).
   Next provide explicit shared world game state/counter and then AI/action
   lifecycle services for this original-script path. No scheduler/PS4gameplay proof.
+
+- World actor registry now owns shared MessiahGameState. Starts unknown; explicit
+  world_counter_set initializes/restores and world_counter_advance performs the
+  already verified original counter stage once, modulo32. Read-only world_game
+  accessor. Query28 in world script binding uses this state exclusively, with
+  no external fallback. Actor invocation never advances the shared counter.
+- Tests: unknown counter fails despite external query service; advance unknown
+  fails; UINT32_MAX yields signed-1 through VM for two different actors; neither
+  invocation advances it. Explicit advance wraps to0; unavailable contact and
+  other external-query behavior preserved. All7sanitizer tests PASS; OpenOrbis
+  static library rebuild PASS (not executable/hardware proof).
+- world_probe --script-probe [counter] accepts optional decimal uint32 snapshot,
+  initializes it ONCE after world creation. Omission preserves unknown semantics.
+  Negative/overflow/junk inputs exit2 before asset reads. Counter0 and1 both reach
+  command30 operation35, type7 SpawnAction586, after19ops/25conditions; exit1
+  remains missing action service. Counter0 log includes decoded request586.
+  Reports artifacts/world-original-script-clock-{0,1}.log. No invented scheduler
+  cadence or auto counter advance. Next implement world-owned action transition
+  resources/playback/history/rotation so script SpawnAction can actually run;
+  current prepare_animation is one-shot, cannot be used to fake a transition.

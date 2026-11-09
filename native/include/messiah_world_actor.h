@@ -6,8 +6,16 @@
 #include "messiah_pose.h"
 #include "messiah_scene_collision.h"
 #include "messiah_runtime.h"
+#include "messiah_game.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
+/* Shared game state begins unknown. Explicit restore/set initializes counter;
+ * advance is one original counter stage, never automatic per actor/script.
+ * Read-only view lives until world destruction. Query28 uses this state only. */
+const MessiahGameState *messiah_world_game(const MessiahWorldActors *world);
+int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
+int messiah_world_counter_advance(MessiahWorldActors *world);
+
 typedef struct {
     float fraction,normal[3];
     uint32_t response_marker;
@@ -152,12 +160,12 @@ int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handl
  * supplied mutable globals and live actor/contact queries. Unknown queries and
  * other engine services delegate to external with its ORIGINAL context; missing
  * services fail. Linked Direction42..44/State44 also need external services.
- * Contact18/44/26 never fall back to stale external snapshots. ActorFlag and
+ * Contact18/44/26 and shared game query28 never fall back to external snapshots. ActorFlag and
  * unlinked Direction/State mutate this actor directly. CallSub inherits the same
  * binding and instruction budget. External callbacks must not remove this
  * actor or replace owned storage. Program/CMP/globals must remain alive.
  * Like the underlying VM, failure may follow committed earlier script writes;
- * this is not a transaction or complete tick. No counters/physics/activation.
+ * this is not a transaction or complete tick. No counter advancement/physics/activation.
  * Caller selects the actual program and supplies all needed world services. */
 int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpProgram *program,

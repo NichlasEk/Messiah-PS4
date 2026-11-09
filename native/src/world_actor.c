@@ -6,8 +6,18 @@ typedef struct { uint64_t handle;MessiahWorldActor state; } Slot;
 struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
     MessiahWorldCollisionCarry collision;
+    MessiahGameState game;
     Slot slots[];
 };
+const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
+    return w?&w->game:NULL;
+}
+int messiah_world_counter_set(MessiahWorldActors *w,uint32_t counter) {
+    return w?messiah_game_counter_set(&w->game,counter):-1;
+}
+int messiah_world_counter_advance(MessiahWorldActors *w) {
+    return w?messiah_game_counter_advance(&w->game):-1;
+}
 const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *w) {
     return w?&w->collision:NULL;
 }

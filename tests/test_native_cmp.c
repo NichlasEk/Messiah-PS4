@@ -11,7 +11,7 @@
 typedef struct { unsigned queries;float clearance;const MessiahCmpProgram *callee;unsigned lookups; } ScriptExternal;
 static int world_script_query(void *context,int16_t id,int32_t mask,int32_t *out) {
     ScriptExternal *external=context;(void)mask;++external->queries;
-    if (id!=28) return -1;
+    if (id!=999) return -1;
     *out=77;return 0;
 }
 static const MessiahCmpProgram *world_script_lookup(void *context,uint16_t id) {
@@ -446,6 +446,21 @@ static void actor_model_spec_boundaries(void) {
         memcpy(&result,global_data+4,4);
         assert(result==(float)a->contact.queries.angle && report.operations==1 && !context.queries);
         query_id=28;memcpy(bytes+108,&query_id,4);budget=100;
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1);
+        assert(!context.queries && !messiah_world_game(world)->valid);
+        assert(messiah_world_counter_advance(world)==-1);
+        assert(!messiah_world_counter_set(world,UINT32_MAX));budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-1 && !context.queries);
+        assert(messiah_world_game(world)->counter==UINT32_MAX);budget=100;
+        assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-1);
+        assert(messiah_world_game(world)->counter==UINT32_MAX);
+        assert(!messiah_world_counter_advance(world));budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==0 && !context.queries);
+        assert(messiah_world_counter_set(NULL,0)==-1 && messiah_world_counter_advance(NULL)==-1 && !messiah_world_game(NULL));
+        query_id=999;memcpy(bytes+108,&query_id,4);budget=100;
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==77 && context.queries==1);
         query_id=18;memcpy(bytes+108,&query_id,4);a->contact.queries.valid=0;budget=100;

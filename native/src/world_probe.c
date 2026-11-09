@@ -191,6 +191,12 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
             const uint8_t *op=data+span.offset;
             uint32_t call=(uint32_t)op[4]|(uint32_t)op[5]<<8|(uint32_t)op[6]<<16|(uint32_t)op[7]<<24;
             fprintf(stderr,"original_world_script_fault type=%u call=%u offset=%zu\n",op[0],call,span.offset);
+            if (op[0]==7) {
+                MessiahScalarScope scope={a->actor.variables.data,globals.data,NULL,
+                    a->actor.variables.count,globals.count,0};uint32_t id;
+                if (!messiah_script_spawn_action_decode(op,span.length,&scope,&id))
+                    fprintf(stderr,"original_world_script_spawn_action requested=%u\n",id);
+            }
         }
     }
 done:
@@ -327,7 +333,17 @@ done:
     return result;
 }
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13) || (argc==13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe]]]\n",argv[0]);return 2;}
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe [counter]]]]\n",argv[0]);return 2;}
+    uint32_t counter_snapshot=0;
+    if (argc==14) {
+        if (strcmp(argv[12],"--script-probe")) return 2;
+        const char *text=argv[13];
+        if (!*text) return 2;
+        for (const char *p=text;*p;++p) if (*p<'0' || *p>'9') return 2;
+        char *end;unsigned long long value=strtoull(text,&end,10);
+        if (*end || value>UINT32_MAX) return 2;
+        counter_snapshot=(uint32_t)value;
+    }
     int32_t actor_id=0;
     if (argc>=7) {
         char *end;long id=strtol(argv[4],&end,10);
@@ -367,6 +383,10 @@ int main(int argc,char **argv) {
         }
         if (messiah_model_create_cached(dcr,dcr_size,cache,cache_size,spec.resource_scale,8,0x40,spec.material_flags,1000000,&actor_model) ||
             messiah_world_actors_create(view.count?view.count:1,16*1024*1024,&actors)) goto done;
+    }
+    if (argc==14) {
+        if (messiah_world_counter_set(actors,counter_snapshot)) goto done;
+        fprintf(stderr,"Explicit shared world counter=%u; no automatic clock advancement\n",counter_snapshot);
     }
     if (argc>=12) {
         animation_index=read_blob(argv[7],&index_size);animation_data=read_blob(argv[8],&animation_size);
@@ -414,8 +434,8 @@ int main(int argc,char **argv) {
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
                         if (pose_snapshot(actors,handle)) goto done;
-                        if (argc==13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,strcmp(argv[12],"--ground-probe")!=0)) goto done;
-                        if (argc==13 && !strcmp(argv[12],"--script-probe") &&
+                        if (argc>=13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,strcmp(argv[12],"--ground-probe")!=0)) goto done;
+                        if (argc>=13 && !strcmp(argv[12],"--script-probe") &&
                             original_script(actors,handle,cmp,cmp_size,actions,action_count)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
