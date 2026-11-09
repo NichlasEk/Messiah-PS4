@@ -241,6 +241,9 @@ static int model_operation(Runtime *r,const uint8_t *op) {
             (int32_t)((int64_t)mask-INT64_C(4294967296));
         return r->calls->aim(r->calls->context,signed_mask,(float)unused);
     }
+    if (op[0]==4 && u32(op+4)==23)
+        return r->calls && r->calls->material_effect?
+            r->calls->material_effect(r->calls->context,op,32,r->scope):-1;
     if (op[0]==4 && u32(op+4)==135) {
         unsigned bit=u16(op+10);
         return r->calls && r->calls->script_flag?r->calls->script_flag(r->calls->context,u16(op+8),

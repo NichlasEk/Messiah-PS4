@@ -2727,3 +2727,15 @@ and state preservation. --spawn-pair accepts an optional CAMERA_OVERRIDE_BYTE
 after VIEW_MODE. With counter1,state10000,view-1,override0 the HALO diagnostic
 reaches Call23 (CMP4680508,mode40,value40), which remains unsupported. Snapshot
 support does not implement original camera/state transitions.
+
+Call23 now writes first material flags84d2 and resolves signedword8 (selector1)
+into model-instance88 as float. It ignores trailing float12. Material flag
+write precedes operand resolution and survives an invalid operand; the old
+instance value remains. Full-original handler/resolver oracle4096cases passes.
+World script has a default model-instance service and optional external
+material_effect override. Shared children now retain refcounted material flags
+aliasing source texture0, independent of geometry/cache storage lifetime.
+Read live flags through material_get; ModelView.material_flags is initial only.
+Dynamic renderer updates/global resource-cache sharing across independent
+loads are not implemented. HALO's explicit state/camera diagnostic proceeds
+to query6 after Call23; random-state semantics are the next missing service.

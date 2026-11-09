@@ -59,3 +59,13 @@ int messiah_model_instance_create_for_actor(const MessiahModel *model,
     return messiah_model_instance_create(model,(uint8_t)actor->actor_flags,
         spec->instance_capacity[quality],memory_limit,out);
 }
+
+int messiah_model_instance_effect23(MessiahModelInstance *instance,const uint8_t *op,
+    size_t size,const MessiahScalarScope *scope) {
+    if (!instance) return -1;
+    uint16_t flags;
+    if (messiah_model_material_get(instance->view.model,0,&flags)) return -1;
+    int rc=messiah_model_effect23(&flags,&instance->view.effect_value,op,size,scope);
+    if (messiah_model_material_set(instance->view.model,0,flags)) return -1;
+    return rc;
+}

@@ -284,6 +284,18 @@ static void loader_lifecycle(const uint8_t *geometry,size_t geometry_size,const 
         const MessiahModelInstanceView *instance=messiah_model_instance_get(actor->model_instance);
         const MessiahModelView *view=messiah_model_get(instance->model);
         assert(view->cache[808]==123 && view->vertices[0].position[0]==20);
+        {
+            uint16_t flags=0;uint8_t op[32]={4};op[4]=23;op[8]=40;
+            assert(!messiah_model_instance_effect23(actor->model_instance,op,sizeof op,NULL));
+            assert(messiah_model_instance_get(actor->model_instance)->effect_value==40);
+            assert(!messiah_model_material_get(instance->model,0,&flags) && flags==0x84d2);
+            assert(!messiah_model_material_set(instance->model,0,17));
+            op[1]=1;op[8]=255;op[9]=255;
+            assert(messiah_model_instance_effect23(actor->model_instance,op,sizeof op,NULL)==-1);
+            assert(!messiah_model_material_get(instance->model,0,&flags) && flags==0x84d2);
+            assert(messiah_model_instance_get(actor->model_instance)->effect_value==40);
+        }
+
         uint64_t unchanged=999;
         assert(messiah_world_actor_load(world,cmp,sizeof cmp,7,0,1,1,position,0,NULL,NULL,
             8,0x40,10000,100000,loader_read,loader_release,&files,&unchanged)==-2);
@@ -368,6 +380,21 @@ static void dcr_model_lifecycle(void) {
     MessiahModel *shared_before=shared;
     assert(messiah_model_create_shared(data,sizeof data,NULL,2,0x40,100,&shared)==-1 && shared==shared_before);
     assert(messiah_model_create_shared(data,sizeof data,model,2,0x40,0,&shared)==-2 && shared==shared_before);
+    {
+        uint16_t flags=999;
+        assert(!messiah_model_material_get(shared,0,&flags) && flags==17);
+        assert(!messiah_model_material_set(shared,0,0x84d2));
+        assert(!messiah_model_material_get(model,0,&flags) && flags==0x84d2);
+        MessiahModel *sibling=NULL;
+        assert(!messiah_model_create_shared(data,sizeof data,model,2,0x40,100,&sibling));
+        assert(!messiah_model_material_get(sibling,0,&flags) && flags==0x84d2);
+        assert(!messiah_model_material_set(model,0,17));
+        assert(!messiah_model_material_get(sibling,0,&flags) && flags==17);
+        flags=999;
+        assert(messiah_model_material_get(shared,1,&flags)==-1 && flags==999);
+        assert(messiah_model_material_set(shared,1,0)==-1);
+        messiah_model_destroy(sibling);
+    }
     messiah_model_destroy(shared);
     MessiahModel *second=NULL;
     assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,0.5f,8,0x400,0,100,&second));

@@ -32,6 +32,16 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return c->external && c->external->query?
         c->external->query(c->external->context,id,mask,value):-1;
 }
+static int material_effect(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;
+    if (c->external && c->external->material_effect)
+        return c->external->material_effect(c->external->context,op,size,scope);
+    MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a || !scope) return -1;
+    MessiahScalarScope input={scope->locals,scope->globals,scope->parameters,
+        scope->local_count,scope->global_count,scope->parameter_count};
+    return messiah_model_instance_effect23(a->model_instance,op,size,&input);
+}
 static int reset_offset(void *context) {
     WorldScript *c=context;
     if (c->external && c->external->reset_offset)
@@ -163,7 +173,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         (globals->size && !globals->data)))) return -1;
     WorldScript context={world,handle,external,globals};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
-        .query=query,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .query=query,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (external) {
         calls.suppress_print=external->suppress_print;
         if (external->lookup) calls.lookup=forward_lookup;

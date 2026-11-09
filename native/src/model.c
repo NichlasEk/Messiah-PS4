@@ -51,3 +51,13 @@ int messiah_model_rotations_scale(MessiahModelRotations *r,const uint8_t *op,
     }
     return 0;
 }
+
+int messiah_model_effect23(uint16_t *flags,float *value,const uint8_t *op,
+    size_t size,const MessiahScalarScope *scope) {
+    if (!flags || !value || !op || size!=32 || op[0]!=4 || op[4]!=23 || op[5] || op[6] || op[7]) return -1;
+    *flags=0x84d2;
+    unsigned raw=op[8]|(unsigned)op[9]<<8;
+    int32_t input=raw<32768?(int32_t)raw:(int32_t)raw-65536;double resolved;
+    if (messiah_scalar_resolve(scope,op[1],1,(float)input,&resolved)) return -1;
+    *value=(float)resolved;return 0;
+}

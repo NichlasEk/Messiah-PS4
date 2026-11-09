@@ -13,6 +13,7 @@ typedef struct {
     uint16_t record_limit,vector_limit,index_limit;
     void *records,*vectors,*indices,*pairs;
     const MessiahModel *model; /* Borrowed: must outlive this instance. */
+    float effect_value; /* Original instance88, Call23 parameter. */
     MessiahModelRotations rotations; /* Owned array, original instance+18 list; initially empty. */
 } MessiahModelInstanceView;
 /* Per-instance portion of442510, borrowing the resource. Actor flag0x20 with
@@ -32,5 +33,7 @@ int messiah_model_instance_create_for_actor(const MessiahModel *model,
     const MessiahActorModelSpec *spec,const MessiahActorInstance *actor,
     unsigned quality,size_t memory_limit,MessiahModelInstance **out);
 MessiahModelInstanceView *messiah_model_instance_get(MessiahModelInstance *instance);
+int messiah_model_instance_effect23(MessiahModelInstance *instance,const uint8_t *op,
+    size_t size,const MessiahScalarScope *scope);
 void messiah_model_instance_destroy(MessiahModelInstance *instance);
 #endif

@@ -1,7 +1,8 @@
 #include "messiah_dcr_model.h"
 #include <stdlib.h>
 #include <string.h>
-struct MessiahModel { MessiahModelView view; };
+typedef struct { size_t references,count;uint16_t flags[]; } MaterialState;
+struct MessiahModel { MessiahModelView view;MaterialState *materials; };
 static unsigned word(const uint8_t *p) {return p[0]|(unsigned)p[1]<<8;}
 static uint32_t dword(const uint8_t *p) {return word(p)|(uint32_t)word(p+2)<<16;}
 static void store_float(uint8_t *p,float value) {
@@ -17,11 +18,14 @@ void messiah_model_destroy(MessiahModel *model) {
     if (!model) return;
     free((void *)model->view.geometry);free((void *)model->view.cache);
     free((void *)model->view.groups);free((void *)model->view.parts);
-    free((void *)model->view.textures);free((void *)model->view.vertices);free(model);
+    free((void *)model->view.textures);free((void *)model->view.vertices);
+    if (model->materials && !--model->materials->references) free(model->materials);
+    free(model);
 }
-static int model_create(const MessiahModelView *shared,const void *dcr,size_t dcr_size,
+static int model_create(const MessiahModel *source,const void *dcr,size_t dcr_size,
     const void *cache,size_t cache_size,float scale,unsigned depth,unsigned flags,
     uint16_t material_flags,size_t budget,MessiahModel **out) {
+    const MessiahModelView *shared=messiah_model_get(source);
     MessiahDcr raw;MessiahDcrGeometry spans;
     if (!out || !cache || cache_size<2 || (!shared && (flags&0x80)) ||
         aliases(out,sizeof(*out),dcr,dcr_size) || aliases(out,sizeof(*out),cache,cache_size) ||
@@ -84,6 +88,17 @@ static int model_create(const MessiahModelView *shared,const void *dcr,size_t dc
         }
     }
     if (n!=spans.group_count) {result=-1;goto finish;}
+    if (source) {
+        if (!source->materials || !source->materials->count) {result=-1;goto finish;}
+        if (source->materials->references==SIZE_MAX) {result=-2;goto finish;}
+        model->materials=source->materials;++model->materials->references;
+    } else {
+        size_t bytes=sizeof(MaterialState)+v->texture_count*sizeof(uint16_t);
+        model->materials=malloc(bytes);
+        if (!model->materials) {result=-3;goto finish;}
+        model->materials->references=1;model->materials->count=v->texture_count;
+        for (size_t i=0;i<v->texture_count;++i) model->materials->flags[i]=material_flags;
+    }
 finish:
     free(nodes);free(scaled);free(prepared);
     if (result) messiah_model_destroy(model);else *out=model;
@@ -106,6 +121,17 @@ int messiah_model_create_shared(const void *dcr,size_t dcr_size,
     const MessiahModel *source,float scale,unsigned flags,size_t budget,MessiahModel **out) {
     const MessiahModelView *shared=messiah_model_get(source);
     if (!shared) return -1;
-    return model_create(shared,dcr,dcr_size,shared->cache,shared->cache_size,scale,
+    return model_create(source,dcr,dcr_size,shared->cache,shared->cache_size,scale,
         shared->depth,flags|0x80,shared->material_flags,budget,out);
+}
+
+int messiah_model_material_get(const MessiahModel *model,size_t texture,uint16_t *flags) {
+    if (!model || !flags || !model->materials || texture>=model->view.texture_count ||
+        texture>=model->materials->count) return -1;
+    *flags=model->materials->flags[texture];return 0;
+}
+int messiah_model_material_set(const MessiahModel *model,size_t texture,uint16_t flags) {
+    if (!model || !model->materials || texture>=model->view.texture_count ||
+        texture>=model->materials->count) return -1;
+    model->materials->flags[texture]=flags;return 0;
 }

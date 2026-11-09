@@ -4955,3 +4955,35 @@ and camera globals lifecycle remain unimplemented; these are supplied snapshots.
 Next inspect original Call23 and continue parent collision/activation/rigid
 actor lifecycle prerequisites for live type1 creation. No PS4 executable/PKG
 or physical gameplay verification.
+
+### Call23 shared material effect
+
+Original452760..4527b8 sets first part's material+6 to84d2, then resolves signed
+opword8 via44d990 selector1 and stores float into instance88. Trailing float12
+is ignored. Implemented messiah_model_effect23 and model-instance/world-script
+service, with a new appended ScriptCalls.material_effect callback. External
+service can override default. Unknown/invalid operand preserves old instance
+value but leaves material flag write committed, matching original order.
+
+Material flags are now a refcounted mutable per-texture state separate from
+immutable geometry/cache and initial ModelView.material_flags snapshot. Shared
+children alias source texture0 even after source resource destruction. APIs
+messiah_model_material_get/set expose live flags. Current host viewer still
+uses initial flags for its static upload; dynamic GPU/state updates and full
+original header resource-cache identity across separate loads remain work.
+Each actor_model_load still creates a private chain, not a global header cache.
+
+Oracle tools/check_material_effect.py:4096 full original handler+real44d990
+cases without hooks, bit-exact flags/float for literal/local/global/parameter
+operands, signed words and ignored fields. artifacts/material-effect-oracle.json.
+Native tests verify sibling/source flag propagation, invalid texture index,
+source-destroyed child material access via loader, instance value and partial
+flag write on operand failure. Seven ASan/UBSan tests and PS4 static archive
+pass. Updated CallSub ctypes callback layout;31CallSub oracle cases pass.
+
+Actual --spawn-pair ...1 0x10000 -1 0 now completes7operations and4conditions,
+past Call23. Next missing query6 with mask50, command12. Original query6 at
+44e286 calls4408d0, scales result by100 then signed divide256. Follow random
+state/source before implementing; do not replace with unrelated host RNG.
+Log artifacts/halo-call23.log. State/camera snapshots still explicit, not an
+implemented activation transition. No live type1 creation or PS4 gameplay.

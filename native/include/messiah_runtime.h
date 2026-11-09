@@ -110,6 +110,7 @@ typedef struct {
     int (*attached_actors)(void *context,uint8_t mode);
     /* Call126 ignores all operands. Host owns offset and collision/cache. */
     int (*reset_offset)(void *context);
+    int (*material_effect)(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.
