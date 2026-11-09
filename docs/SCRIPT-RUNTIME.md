@@ -2749,3 +2749,12 @@ output values. --spawn-pair can take RNG0 RNG1 RNG2 after the camera override
 snapshot. Using original PE initial words explicitly advances HALO to scalar
 operation31 at CMP4680636. No initialization/activation lifecycle is inferred
 from those diagnostic snapshots.
+
+Scalar type17/sub31 now consumes the same shared4408d0 RNG as query6. It resolves
+source op4 using selector2, rounds source tofloat, and stores source times
+(signed-high16(draw)-32768)/65536. This preserves original signed behavior and
+rounding. Invalid destinations/sources preserve RNG/output. World dispatch
+uses an explicit scalar_random service; generic scalar-only execution still
+rejects it. Full original handler/resolvers/RNG comparison passes4096cases;
+query6 and CallSub regression oracles also pass. HALO's explicit diagnostic
+now reaches vector33 at CMP4680668 after8completed operations.

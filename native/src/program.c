@@ -1,4 +1,5 @@
 #include "messiah_program.h"
+#include "messiah_game.h"
 #include <string.h>
 #ifdef __FAST_MATH__
 #error "Script conditions require IEEE unordered comparisons; disable fast-math"
@@ -90,11 +91,11 @@ int messiah_scalar_condition(uint8_t code, float left, float right, int *result)
     return 0;
 }
 
-int messiah_scalar_operation(const uint8_t *op, size_t size,
-                             const MessiahMutableScalarScope *scope) {
+static int scalar_operation(const uint8_t *op, size_t size,
+                             const MessiahMutableScalarScope *scope,uint32_t *random) {
     if (!op || size < 32 || !scope || op[0] != 17) return -1;
     unsigned code = op[10] | (unsigned)op[11] << 8;
-    if (code != 8 && (code < 10 || code > 13)) return -1;
+    if (code != 8 && (code < 10 || code > 13) && !(code==31 && random)) return -1;
     size_t index = op[8] | (size_t)op[9] << 8;
     int global = !!(op[1] & 0x10);
     if (!global && scope->parameters) {
@@ -115,6 +116,11 @@ int messiah_scalar_operation(const uint8_t *op, size_t size,
     if (messiah_scalar_resolve(&input,op[1],2,read_float(op + 4),&source)) return -1;
     long double left = read_float(destination + 4), right = source, value;
     switch (code) {
+        case 31: {
+            float rounded_source=(float)source;
+            int32_t draw=messiah_script_random_next(random)-32768;
+            value=(long double)rounded_source*((long double)draw*0x1p-16L);break;
+        }
         case 8: value = right; break;
         case 10: value = right + left; break;
         case 11: value = left - right; break;
@@ -126,6 +132,15 @@ int messiah_scalar_operation(const uint8_t *op, size_t size,
     memcpy(&bits,&rounded,sizeof(bits));
     for (unsigned i = 0; i < 4; ++i) destination[4+i] = (uint8_t)(bits >> (i*8));
     return 0;
+}
+
+int messiah_scalar_operation(const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    return scalar_operation(op,size,scope,NULL);
+}
+int messiah_scalar_random_operation(const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope,uint32_t random[3]) {
+    if (!random || !op || size!=32 || op[10]!=31 || op[11]) return -1;
+    return scalar_operation(op,size,scope,random);
 }
 
 static int depth(const uint8_t *node) {

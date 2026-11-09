@@ -5015,3 +5015,33 @@ operation13, CMP4680636 type17 flags1 sub31, with7completed operations and
 then vector33/type29/deletion/light paths as encountered. Original state10000
 activation, live type1 constructor and rigid update remain unimplemented.
 No executable/PKG or physical PS4 gameplay proof.
+
+### Scalar31 random amplitude using shared4408d0 state
+
+Implemented messiah_script_random_next raw signed-high16 output, reused by
+query6 and new messiah_scalar_random_operation. Full original459580 dispatch
+selects destination via44db10,459820 resolves float op4 selector2, rounds it to
+float in destination, draws4408d0, subtracts32768 from signed result, multiplies
+by exactfloat1/65536 at80b140, multiplies rounded source and stores float.
+This signed behavior is retained rather than substituting symmetric host RNG.
+
+World adapter uses the same known game.script_random words as query6. Added
+ScriptCalls.scalar_random callback before material_effect and updated CallSub
+ctypes layout. Generic scalar_operation still rejects RNG operations without
+an explicit random service. Invalid destination/source fails before consuming
+RNG or changing output; actual valid values preserve original bit results.
+
+New tools/check_scalar_random.py:4096 complete459580 dispatch cases with actual
+44db10,44d990,4408d0, no hooks; entire local/global tables and all3RNG words
+match, including parameter remapping and integer-source float rounding.
+artifacts/scalar-random-oracle.json. Rechecked query6 oracle8192 and CallSub31,
+allPASS. Native tests include known amplitude4096 result-2048 from seed1,2,3
+and invalid destination/source preserving RNG/output. All7 ASan/UBSan tests
+and OpenOrbis static archive pass.
+
+Same explicit HALO probe state/camera/seed snapshot now completes8operations,
+7conditions and stops at command14 operation14 CMP4680668 type18 sub33.
+Evidence artifacts/halo-scalar31.log. Next implement vector33 (angle fromlocal6,
+length20 tovector5), then actual downstream type29/deletion/light behavior.
+State10000 activation, live type1 creation and rigid updates remain missing.
+No PS4 executable/PKG or physical gameplay verification.

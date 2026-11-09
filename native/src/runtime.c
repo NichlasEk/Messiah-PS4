@@ -379,6 +379,10 @@ static int action(void *context,size_t node,int *value) {
         else if (op[0]==7) { if (spawn_action_operation(r,op,span.length)) return -1; }
         else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }
         else if (op[0]==4) { if (model_operation(r,op)) return -1; }
+        else if (op[0]==17 && u16(op+10)==31) {
+            if (!r->calls || !r->calls->scalar_random ||
+                r->calls->scalar_random(r->calls->context,op,span.length,r->scope)) return -1;
+        }
         else if (op[0]==17 && u16(op+10)==9) { if (query_assignment(r,op)) return -1; }
         else if (messiah_scalar_operation(op,span.length,r->scope)) return -1;
         ++r->report->operations;

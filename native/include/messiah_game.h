@@ -18,6 +18,8 @@ int messiah_game_cheat_keys_set(MessiahGameState *game,uint32_t value);
 /* Original4408d0 state in address order4f70f4/f8/fc, distinct from animation
  * and CRT AI generators. Query6 consumes one step, returns byte*100/256.
  * Unknown snapshot/invalid output fails without advancing. */
+/* Raw4408d0 return: arithmetic signed high16; address-ordered state. */
+int32_t messiah_script_random_next(uint32_t words[3]);
 int messiah_game_random_set(MessiahGameState *game,const uint32_t words[3]);
 int messiah_game_random_query(MessiahGameState *game,int32_t *value);
 int messiah_game_camera_override_set(MessiahGameState *game,uint8_t value);

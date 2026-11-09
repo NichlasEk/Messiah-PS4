@@ -48,6 +48,11 @@ typedef struct {
  * nonscalar destination or invalid reference returns -1 without a write.
  * Immediate call-parameter destinations are currently unsupported.
  */
+/* Type17/sub31 uses4408d0 state and source rounded to float before multiplying
+ * by (signed_high16-32768)/65536. Explicit RNG, disjoint from scope tables.
+ * Invalid scope/operand leaves destination and random state unchanged. */
+int messiah_scalar_random_operation(const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope,uint32_t random[3]);
 int messiah_scalar_operation(const uint8_t *operation, size_t size,
                              const MessiahMutableScalarScope *scope);
 

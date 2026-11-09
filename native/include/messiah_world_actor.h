@@ -28,6 +28,8 @@ int messiah_world_keyboard_prepare(MessiahWorldActors *world,const uint8_t mode[
 int messiah_world_keyboard_step(MessiahWorldActors *world,const uint8_t raw[256]);
 int messiah_world_key_query(const MessiahWorldActors *world,int32_t index,int32_t *value);
 int messiah_world_random_set(MessiahWorldActors *world,const uint32_t words[3]);
+int messiah_world_scalar_random(MessiahWorldActors *world,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope);
 int messiah_world_random_query(MessiahWorldActors *world,int32_t *value);
 int messiah_world_camera_override_set(MessiahWorldActors *world,uint8_t value);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);

@@ -695,6 +695,22 @@ static void test_script_random(void) {
     assert(!messiah_game_random_query(&game,&value) && value==0);
     assert(game.script_random[0]==2 && game.script_random[1]==1 && game.script_random[2]==6);
     assert(!messiah_game_random_set(&game,seed) && !memcmp(&game,&before,sizeof game));
+    {
+        uint8_t op[32]={17,1},local[8]={0};local[2]=1;op[10]=31;
+        float amplitude=4096;memcpy(op+4,&amplitude,4);
+        MessiahMutableScalarScope scope={local,NULL,NULL,1,0,0};
+        assert(!messiah_scalar_random_operation(op,32,&scope,game.script_random));
+        float result;memcpy(&result,local+4,4);assert(result==-2048);
+        assert(game.script_random[0]==2 && game.script_random[1]==1 && game.script_random[2]==6);
+        uint32_t saved_random[3];memcpy(saved_random,game.script_random,sizeof saved_random);
+        uint8_t saved_local[8];memcpy(saved_local,local,8);op[8]=1;
+        assert(messiah_scalar_random_operation(op,32,&scope,game.script_random)==-1);
+        assert(!memcmp(saved_random,game.script_random,sizeof saved_random) && !memcmp(saved_local,local,8));
+        op[8]=0;op[1]=3;amplitude=99;memcpy(op+4,&amplitude,4);
+        assert(messiah_scalar_random_operation(op,32,&scope,game.script_random)==-1);
+        assert(!memcmp(saved_random,game.script_random,sizeof saved_random) && !memcmp(saved_local,local,8));
+    }
+
 }
 static void test_camera_override(void) {
     MessiahGameState game={0};int32_t value=99;

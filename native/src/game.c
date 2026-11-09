@@ -86,9 +86,13 @@ int messiah_game_random_set(MessiahGameState *game,const uint32_t words[3]) {
 }
 int messiah_game_random_query(MessiahGameState *game,int32_t *value) {
     if (!game || !value || !(game->valid&MESSIAH_GAME_SCRIPT_RANDOM)) return -1;
-    uint32_t a=game->script_random[1],b=game->script_random[2];
-    uint32_t next=(a^b)+game->script_random[0];
+    int32_t raw=messiah_script_random_next(game->script_random);
+    *value=(int32_t)(((uint32_t)raw&255)*100/256);return 0;
+}
+
+int32_t messiah_script_random_next(uint32_t words[3]) {
+    uint32_t a=words[1],b=words[2],next=(a^b)+words[0];
     a-=b^next;b+=a+next;
-    game->script_random[0]=next;game->script_random[1]=a;game->script_random[2]=b;
-    *value=(int32_t)(((a>>16)&255)*100/256);return 0;
+    words[0]=next;words[1]=a;words[2]=b;
+    uint32_t high=a>>16;return high<32768?(int32_t)high:(int32_t)high-65536;
 }

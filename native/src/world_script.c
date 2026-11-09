@@ -33,6 +33,12 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return c->external && c->external->query?
         c->external->query(c->external->context,id,mask,value):-1;
 }
+static int scalar_random(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;
+    if (c->external && c->external->scalar_random)
+        return c->external->scalar_random(c->external->context,op,size,scope);
+    return messiah_world_scalar_random(c->world,op,size,scope);
+}
 static int material_effect(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     WorldScript *c=context;
     if (c->external && c->external->material_effect)
@@ -174,7 +180,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         (globals->size && !globals->data)))) return -1;
     WorldScript context={world,handle,external,globals};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
-        .query=query,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .query=query,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (external) {
         calls.suppress_print=external->suppress_print;
         if (external->lookup) calls.lookup=forward_lookup;

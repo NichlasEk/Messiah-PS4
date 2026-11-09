@@ -45,6 +45,11 @@ int messiah_world_key_query(const MessiahWorldActors *w,int32_t index,int32_t *v
 int messiah_world_random_set(MessiahWorldActors *w,const uint32_t words[3]) {
     return w?messiah_game_random_set(&w->game,words):-1;
 }
+int messiah_world_scalar_random(MessiahWorldActors *w,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope) {
+    if (!w || !(w->game.valid&MESSIAH_GAME_SCRIPT_RANDOM)) return -1;
+    return messiah_scalar_random_operation(op,size,scope,w->game.script_random);
+}
 int messiah_world_random_query(MessiahWorldActors *w,int32_t *value) {
     return w?messiah_game_random_query(&w->game,value):-1;
 }
