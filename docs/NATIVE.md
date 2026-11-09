@@ -107,3 +107,41 @@ These checks establish native/Python consistency for the tested initial pose,
 not parity with the original game. Original timing, transparency, lighting,
 world placement/visibility, characters and gameplay remain outstanding. The
 native executable runs on Linux; it is not a PS4 executable or package.
+
+## Collision movement probe in the native viewer
+
+The host viewer now exposes the verified initial-scene movement loop through a
+visible radius-2 sphere. Press **C** to enter/leave the collision probe,
+**WASD/QE** to move the sphere, **R** to reset its position, and drag/wheel to
+orbit/zoom the camera. It is a free-moving diagnostic sphere without gravity,
+actor animation or a game spawn point. Initialization searches at most 1,024
+sample polygons for a reproducible contact; failure leaves normal viewing
+available. Caller workspaces are allocated once, with a one-million-node cap.
+
+```sh
+build/viewer-host/messiah_viewer media/extracted/app/pc/3dxprj/Acs02.3dx
+```
+
+A finite reproducible demonstration performs one motion through a selected
+polygon, shows the adjusted sphere position and saves a screenshot:
+
+```sh
+xvfb-run -a env SDL_VIDEODRIVER=x11 LIBGL_ALWAYS_SOFTWARE=1 \
+  build/viewer-host/messiah_viewer media/extracted/app/pc/3dxprj/Acs02.3dx \
+  3 0 artifacts/collision-probe-new.ppm --collision-demo
+```
+
+Capture paths must be new (exclusive creation). Overlay colors: yellow sphere,
+blue initial point, red requested movement/endpoint, green actual movement.
+The overlay deliberately draws through geometry for inspection. This is a
+host diagnostic overlay, not intended game graphics or a PS4 backend.
+
+Verified locally: demo made one contact in two queries, changed its target
+position and passed all texture readbacks on llvmpipe. Capture
+`artifacts/collision-probe-1.png` was visually inspected. An isolated Xvfb/XTest
+keyboard run toggled C, moved with W, reset with R, exited probe mode and closed
+normally: 109 interactive motions, 316 frames, texture readback PASS. Those
+manual-direction motions made no contacts; the deterministic demo covers the
+contact itself. No unattended desktop session remains running. Normal-view
+capture remains byte-identical to `artifacts/native-c-static.ppm` after the
+change. Local logs/screenshots are ignored and not shipped with source.

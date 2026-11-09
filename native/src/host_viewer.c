@@ -1,6 +1,7 @@
 /* Native host bring-up; OpenGL/SDL here are a host backend, not PS4 graphics. */
 #include "messiah_3dx.h"
 #include "messiah_stm.h"
+#include "messiah_scene_collision.h"
 #include <SDL.h>
 #include <SDL_opengl.h>
 #include <dirent.h>
@@ -99,12 +100,109 @@ static int screenshot(const char *path,int w,int h) {
     for(int y=h-1;y>=0;--y)if(fwrite(pixels+(size_t)y*row,1,row,f)!=row)error=1;
     free(pixels);if(fclose(f))error=1;return error?-1:0;
 }
+typedef struct {
+    MessiahCollisionWorkspace scene,object;
+    MessiahSceneMoveConfig config;
+    float spawn[3],position[3],requested[3],previous[3];
+    unsigned moves,contacts;
+    int ready,active;
+} CollisionProbe;
+
+static void probe_free(CollisionProbe *p) {
+    free(p->scene.nodes);free(p->scene.stack);free(p->scene.candidates);
+    free(p->object.nodes);free(p->object.stack);free(p->object.candidates);
+    memset(p,0,sizeof(*p));
+}
+static int probe_move(CollisionProbe *p,const Messiah3dx *view,const float target[3]) {
+    MessiahCollisionMove move={0};
+    memcpy(move.sweep.start,p->position,sizeof(p->position));
+    memcpy(move.sweep.end,target,sizeof(p->position));move.sweep.radius=2;
+    int result=messiah_scene_move(view,&p->config,&p->scene,&p->object,&move);
+    if(result)return result;
+    memcpy(p->previous,p->position,sizeof(p->position));
+    memcpy(p->requested,target,sizeof(p->position));memcpy(p->position,move.position,sizeof(p->position));
+    ++p->moves;p->contacts+=move.contacts;
+    if(move.contacts)fprintf(stdout,"collision_probe move=%u contacts=%u queries=%u requested=%.6g,%.6g,%.6g actual=%.6g,%.6g,%.6g material=%u object=%u\n",
+        p->moves,move.contacts,move.queries,target[0],target[1],target[2],p->position[0],p->position[1],p->position[2],move.association.material,move.association.object);
+    return 0;
+}
+static int probe_init(CollisionProbe *p,const Messiah3dx *view) {
+    size_t maximum=0;
+    for(uint32_t i=0;i<=view->mesh_count;++i) {
+        const uint8_t *tree;size_t bytes,count,consumed;
+        if(messiah_3dx_collision_tree(view,i,&tree,&bytes))return -1;
+        int result=messiah_collision_tree_load(tree,bytes,NULL,0,&count,&consumed);
+        if(result!=0 && result!=-2)return -1;
+        if(count>maximum)maximum=count;
+    }
+    if(!maximum || maximum>1000000)return -1;
+    MessiahCollisionWorkspace *work[2]={&p->scene,&p->object};
+    for(unsigned i=0;i<2;++i) {
+        work[i]->nodes=calloc(maximum,sizeof(*work[i]->nodes));
+        work[i]->stack=calloc(maximum,sizeof(*work[i]->stack));
+        work[i]->candidates=calloc(maximum,sizeof(*work[i]->candidates));
+        work[i]->node_capacity=work[i]->stack_capacity=work[i]->candidate_capacity=maximum;
+        if(!work[i]->nodes || !work[i]->stack || !work[i]->candidates)goto fail;
+    }
+    p->config=(MessiahSceneMoveConfig){1,0,0,1,3,maximum,maximum,maximum};
+    /* Bounded search for an observable initial contact, not a guessed actor spawn. */
+    unsigned attempts=0;
+    for(uint32_t mesh=0;mesh<view->mesh_count && attempts<1024;++mesh) {
+        uint32_t count=view->meshes[mesh].triangles+view->meshes[mesh].quads;
+        for(uint32_t leaf=0;leaf<count && leaf<8 && attempts<1024;++leaf,++attempts) {
+            Messiah3dxCollisionPolygon poly;MessiahCollisionMove move={0};float center[3]={0};
+            if(messiah_3dx_collision_prepare(view,mesh,(uint16_t)leaf,&poly))goto fail;
+            double n=0;for(unsigned j=0;j<3;++j)n+=(double)poly.normal[j]*poly.normal[j];
+            if(n<.5 || n>2)continue;
+            n=sqrt(n);
+            for(unsigned j=0;j<3;++j) {
+                for(unsigned k=0;k<poly.corners;++k)center[j]+=poly.vertices[k][j]/poly.corners;
+                move.sweep.start[j]=center[j]+(float)(8*poly.normal[j]/n);
+                move.sweep.end[j]=center[j]-(float)(8*poly.normal[j]/n);
+            }
+            move.sweep.radius=2;
+            int result=messiah_scene_move(view,&p->config,&p->scene,&p->object,&move);
+            if(result)goto fail;
+            if(!move.contacts)continue;
+            /* move.sweep.start may be response-adjusted; reconstruct the input. */
+            for(unsigned j=0;j<3;++j) {
+                p->spawn[j]=p->position[j]=center[j]+(float)(8*poly.normal[j]/n);
+                p->requested[j]=center[j]-(float)(8*poly.normal[j]/n);
+            }
+            p->ready=1;return 0;
+        }
+    }
+fail:
+    probe_free(p);return -1;
+}
+static void probe_draw(const CollisionProbe *p) {
+    glDisable(GL_TEXTURE_2D);glDisable(GL_DEPTH_TEST);glLineWidth(2);
+    glBegin(GL_LINES);
+    glColor3f(1,.25f,.25f);glVertex3fv(p->previous);glVertex3fv(p->requested);
+    glColor3f(.2f,1,.3f);glVertex3fv(p->previous);glVertex3fv(p->position);
+    glEnd();glColor3f(1,.85f,.1f);
+    for(unsigned axis=0;axis<3;++axis) {
+        glBegin(GL_LINE_LOOP);
+        for(unsigned i=0;i<48;++i) {
+            float point[3];memcpy(point,p->position,sizeof point);
+            point[(axis+1)%3]+=2*(float)cos(2*PI*i/48);point[(axis+2)%3]+=2*(float)sin(2*PI*i/48);
+            glVertex3fv(point);
+        }
+        glEnd();
+    }
+    glPointSize(8);glBegin(GL_POINTS);glColor3f(.2f,.6f,1);glVertex3fv(p->spawn);
+    glColor3f(1,.25f,.25f);glVertex3fv(p->requested);glEnd();
+    glLineWidth(1);glColor3f(1,1,1);glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);
+}
 int main(int argc,char **argv) {
-    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm]\n",argv[0]);return 2;}
+    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm] [--collision-demo]\n",argv[0]);return 2;}
     unsigned limit=0;double fps=0;char *end;
     if(argc>2) {unsigned long n=strtoul(argv[2],&end,10);if(!argv[2][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
     if(argc>3) {fps=strtod(argv[3],&end);if(!argv[3][0]||*end||!isfinite(fps)||fps<0||fps>1000)return 2;}
     if(argc>4 && !limit)return 2;
+    int demo=argc>5 && !strcmp(argv[5],"--collision-demo");
+    if(argc>6 || (argc>5 && !demo))return 2;
+    CollisionProbe probe={0};
     int result=1,initialized=0;size_t size=0;unsigned frames=0,animated=0;
     uint8_t *data=read_file(argv[1],&size);char *directory=directory_of(argv[1]);
     MessiahMesh *meshes=NULL;MessiahTexture *descs=NULL;Texture *textures=NULL;Messiah3dx view={0};
@@ -128,7 +226,7 @@ int main(int argc,char **argv) {
     if(SDL_Init(SDL_INIT_VIDEO))goto cleanup;
     initialized=1;SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,2);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,1);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
-    window=SDL_CreateWindow("Messiah native C | drag: orbit | wheel: zoom | WASD/QE | Space: pause | arrows: step | Home: reset",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1100,800,SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
+    window=SDL_CreateWindow("Messiah native C | drag: orbit | wheel: zoom | WASD/QE | C: collision probe | Space: pause | arrows: step | Home: reset",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1100,800,SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
     if(!window || !(context=SDL_GL_CreateContext(window)))goto cleanup;
     SDL_GL_SetSwapInterval(1);glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glClearColor(.07f,.09f,.12f,1);
     GLint max_texture;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&max_texture);
@@ -161,6 +259,12 @@ int main(int argc,char **argv) {
     double yaw=35,pitch=20,distance=radius*2.8,position=0;
     double last=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency();
     int running=1,paused=0;
+    if(demo) {
+        if(probe_init(&probe,&view) || probe_move(&probe,&view,probe.requested))goto cleanup;
+        probe.active=1;distance=40;
+        for(unsigned j=0;j<3;++j)target[j]=probe.position[j];
+        SDL_SetWindowTitle(window,"Messiah collision probe | yellow: sphere | red: requested | green: actual | blue: start");
+    }
     while(running) {
         double now=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency(),dt=now-last;last=now;
         SDL_Event event;
@@ -170,19 +274,46 @@ int main(int argc,char **argv) {
             if(event.type==SDL_MOUSEWHEEL) {
                 double steps=event.wheel.preciseY?event.wheel.preciseY:event.wheel.y;
                 if(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED)steps=-steps;
-                distance=fmax(radius*.02,fmin(radius*100,distance*exp(-fmax(-100,fmin(100,steps))*.12)));
+                distance=fmax(probe.active?2:radius*.02,fmin(radius*100,distance*exp(-fmax(-100,fmin(100,steps))*.12)));
             }
             if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
                 if(event.key.keysym.sym==SDLK_ESCAPE)running=0;
+                if(event.key.keysym.sym==SDLK_c) {
+                    if(!probe.ready && probe_init(&probe,&view))fprintf(stderr,"No collision probe contact found in this scene\n");
+                    if(probe.ready) {
+                        probe.active=!probe.active;
+                        if(probe.active) {
+                            memcpy(probe.position,probe.spawn,sizeof probe.position);
+                            memcpy(probe.previous,probe.spawn,sizeof probe.previous);
+                            memcpy(probe.requested,probe.spawn,sizeof probe.requested);distance=40;
+                            for(unsigned j=0;j<3;++j)target[j]=probe.position[j];
+                        }
+                        SDL_SetWindowTitle(window,probe.active?"Messiah collision probe | WASD/QE: move | R: reset | C: exit | no gravity":"Messiah native viewer | C: collision probe");
+                    }
+                }
+                if(event.key.keysym.sym==SDLK_r && probe.active) {
+                    memcpy(probe.position,probe.spawn,sizeof probe.position);memcpy(probe.previous,probe.spawn,sizeof probe.previous);
+                    memcpy(probe.requested,probe.spawn,sizeof probe.requested);
+                }
                 if(event.key.keysym.sym==SDLK_SPACE)paused=!paused;
                 if(event.key.keysym.sym==SDLK_RIGHT){position=floor(position)+1;paused=1;}
                 if(event.key.keysym.sym==SDLK_LEFT){position=fmax(0,floor(position)-1);paused=1;}
-                if(event.key.keysym.sym==SDLK_HOME){memcpy(target,center,sizeof(target));yaw=35;pitch=20;distance=radius*2.8;}
+                if(event.key.keysym.sym==SDLK_HOME){memcpy(target,center,sizeof(target));yaw=35;pitch=20;distance=probe.active?40:radius*2.8;}
             }
         }
         const Uint8 *keys=SDL_GetKeyboardState(NULL);double matrix[16];
         camera(matrix,target,distance,yaw,pitch);
-        for(unsigned k=0;k<3;++k)target[k]+=radius*fmin(dt,.1)*(matrix[k*4]*(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A])-matrix[k*4+2]*(keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S])+(k==1?(keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q]):0));
+        float desired[3];int moving=0;
+        for(unsigned k=0;k<3;++k) {
+            double input=matrix[k*4]*(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A])-matrix[k*4+2]*(keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S])+(k==1?(keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q]):0);
+            if(input!=0)moving=1;
+            if(probe.active)desired[k]=probe.position[k]+(float)(16*fmin(dt,.1)*input);
+            else target[k]+=radius*fmin(dt,.1)*input;
+        }
+        if(probe.active) {
+            if(moving && probe_move(&probe,&view,desired))goto cleanup;
+            for(unsigned k=0;k<3;++k)target[k]=probe.position[k];
+        }
         if(!paused)position+=dt*fps;
         for(unsigned i=0;i<nt;++i)if(textures[i].animated) {
             Texture *t=&textures[i];unsigned frame=(unsigned)fmod(floor(position),t->stm.frames);
@@ -193,9 +324,10 @@ int main(int argc,char **argv) {
         }
         int w,h;SDL_GL_GetDrawableSize(window,&w,&h);if(w<1)w=1;if(h<1)h=1;
         glViewport(0,0,w,h);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-        glMatrixMode(GL_PROJECTION);glLoadIdentity();double near=radius*.001,top=near*tan(25*PI/180),right=top*w/h;
+        glMatrixMode(GL_PROJECTION);glLoadIdentity();double near=probe.active?.05:radius*.001,top=near*tan(25*PI/180),right=top*w/h;
         glFrustum(-right,right,-top,top,near,radius*220);
         camera(matrix,target,distance,yaw,pitch);glMatrixMode(GL_MODELVIEW);glLoadMatrixd(matrix);glCallList(list);
+        if(probe.active)probe_draw(&probe);
         ++frames;
         if(limit&&frames>=limit) {if(argc>4&&screenshot(argv[4],w,h))goto cleanup;running=0;}
         SDL_GL_SwapWindow(window);SDL_Delay(1);
@@ -211,8 +343,10 @@ int main(int argc,char **argv) {
     }
     if(glGetError()!=GL_NO_ERROR)goto cleanup;
     printf("native_C meshes=%u vertices=%llu triangles=%llu textures=%u animated=%u frames=%u readback=PASS renderer=%s diagnostic_fps=%g\n",nm,(unsigned long long)vertices,(unsigned long long)triangles,nt,animated,frames,glGetString(GL_RENDERER),fps);
+    if(probe.ready)printf("collision_probe moves=%u contacts=%u mode=%s\n",probe.moves,probe.contacts,demo?"demo":"interactive");
     result=0;
 cleanup:
+    probe_free(&probe);
     if(result)fprintf(stderr,"Native viewer failed%s%s\n",initialized?": ":"",initialized?SDL_GetError():"");
     if(context)SDL_GL_DeleteContext(context);
     if(window)SDL_DestroyWindow(window);

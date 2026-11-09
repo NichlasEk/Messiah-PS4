@@ -427,3 +427,17 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next observable host movement harness + inspect actor callers' auxiliary-state
   needs, actual actor init/script query/animation. No playable game/PKG/console
   verification yet; full original scene queries not oracle-tested end-to-end.
+- Native host viewer now has C collision-probe mode: bounded automatic test
+  position selection, radius2 sphere, WASD/QE movement through scene_move, R
+  reset, orbit/zoom, visible requested/actual path. No gravity/actor gameplay.
+- --collision-demo with finite frame limit/capture executes one known crossing.
+  Acs02 demo:1contact/2queries, adjusted endpoint, llvmpipe readback PASS;
+  artifacts/collision-probe-1.png visually inspected. Overlay intentionally
+  draws through geometry. docs/NATIVE.md includes exact controls/commands.
+- Isolated Xvfb/XTest C/W/R/C/Escape test:109motions,316frames,readback PASS;
+  those key-driven motions were contact-free. Demo proves a contact separately.
+  Normal viewer capture byte-identical to old native-c-static.ppm. No sessions
+  left running. Viewer rebuilt; runtime/PS4 library unchanged this turn.
+- Next inspect actor callers/auxiliary-state requirements and connect actual
+  actor initialization/script queries/animation; diagnostic sphere is not player
+  gameplay and no playable PS4 executable/PKG/physical test exists.
