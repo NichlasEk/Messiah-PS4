@@ -10,6 +10,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {unsigned calls,fail;float start[2][3],end[2][3];} CameraGroundTest;
+static int camera_ground_test(void *opaque,const float start[3],const float end[3],uint32_t *flags,float normal[3]) {
+    CameraGroundTest *c=opaque;assert(c->calls<2);unsigned i=c->calls++;
+    memcpy(c->start[i],start,12);memcpy(c->end[i],end,12);
+    if (c->calls==c->fail) return -2;
+    if (i) {*flags|=4;normal[0]=normal[2]=0;normal[1]=1;}
+    return 0;
+}
 static void camera_sound_test(void *context) {++*(unsigned *)context;}
 static int camera_override_test(void *context,const uint8_t *op,size_t size) {
     (void)op;(void)size;++*(unsigned *)context;return -4;
@@ -401,6 +409,25 @@ static void actor_model_spec_boundaries(void) {
             locked.player_header_flags=0x400000;
             assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-4);
             assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
+            CameraGroundTest ground_test={0};locked.ground_ray=camera_ground_test;locked.ground_context=&ground_test;locked.player_height=17;
+            memcpy(old_orientation,y->orientation,sizeof old_orientation);
+            memset(y->orientation,0,sizeof y->orientation);y->orientation[0]=y->orientation[4]=y->orientation[8]=1;
+            assert(!messiah_world_player_select(selection,two,10));
+            assert(!messiah_world_camera_source(selection,one,&locked_controls,10));
+            assert(ground_test.calls==2 && ground_test.start[0][1]==locked_camera.update.motion.position[1]+50);
+            assert(ground_test.end[0][1]==locked_camera.update.motion.position[1]-50);
+            assert(ground_test.start[1][1]==y->position.positions[0][1]+17);
+            assert(ground_test.end[1][1]==ground_test.start[1][1]-100);
+            assert(!memcmp(owned->update.reference,x->position.positions[4],12));
+            assert(!memcmp(owned->update.desired_position,y->position.positions[4],12));
+            assert(owned->update.desired_target[2]==y->position.positions[4][2]-10 && owned->update.properties.angle==20);
+            locked_camera=*owned;ground_test.calls=0;ground_test.fail=2;
+            assert(!messiah_world_player_select(selection,two,10));
+            assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-2);
+            assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
+            assert(messiah_world_player(selection)->player==two);
+            memcpy(y->orientation,old_orientation,sizeof old_orientation);
+            assert(!messiah_world_player_select(selection,one,10));
             assert(!messiah_world_camera_restore(selection,&saved_camera));
         }
         /* Holding source preserves pre-debug target values; finish still runs. */

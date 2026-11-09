@@ -370,7 +370,7 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     if (!a || !controls || !w->camera_valid) return -1;
     if (controls->mode<0 && controls->fixed_smoothing &&
         (!controls->locked_source ||
-         (controls->locked_source->player_header_flags&0x400000))) return -4;
+         ((controls->locked_source->player_header_flags&0x400000) && !controls->locked_source->ground_ray))) return -4;
     if (controls->mode<0 && controls->fixed_smoothing &&
         !messiah_world_actor_get(w,w->player.player)) return -1;
     uint32_t special=w->camera.timeline_known?w->camera.timeline.active:controls->special_mode;
@@ -416,7 +416,18 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
             if (messiah_camera_align_player(player->orientation,next.euler,&next.source_yaw)) return -1;
             next.source_yaw_known=1;
         }
-        if (messiah_camera_locked_source(a->position.positions[0],next.euler,
+        if (controls->locked_source->player_header_flags&0x400000) {
+            MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
+            MessiahCameraGroundSource ground={.player_height=controls->locked_source->player_height};
+            memcpy(ground.camera_position,next.update.motion.position,sizeof ground.camera_position);
+            memcpy(ground.player_position,player->position.positions[0],sizeof ground.player_position);
+            memcpy(ground.player_reference,player->position.positions[4],sizeof ground.player_reference);
+            memcpy(ground.reference,a->position.positions[4],sizeof ground.reference);
+            memcpy(ground.orientation,player->orientation,sizeof ground.orientation);
+            int rc=messiah_camera_ground_source(&ground,controls->locked_source->ground_ray,
+                controls->locked_source->ground_context,&follow,&next.update.properties.angle);
+            if (rc) return rc;
+        } else if (messiah_camera_locked_source(a->position.positions[0],next.euler,
             next.source_yaw_known?next.source_yaw:controls->locked_source->yaw,&follow,&next.update.properties.angle)) return -1;
         memcpy(next.update.reference,follow.reference,sizeof follow.reference);
         memcpy(next.update.desired_position,follow.position,sizeof follow.position);

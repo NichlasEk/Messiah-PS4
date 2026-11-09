@@ -64,6 +64,21 @@ int messiah_camera_locked_source(const float position[3],const float euler[3],fl
  * engine units after float rounding; EulerX/Z=0 and yaw717c70=0. Only matrix
  * fields0/6/8 affect used result. Finite used inputs, atomic outputs. */
 int messiah_camera_align_player(const float matrix[12],float euler[3],float *yaw);
+/* Player-scene ray42b0d0: radius0/mode0/iterations1. Flags in/out; normal
+ * is original post-query5b1994. Callback owns collision carry/side effects. */
+typedef int (*MessiahCameraGroundRay)(void *context,const float start[3],const float end[3],
+    uint32_t *flags,float normal[3]);
+typedef struct {
+    float camera_position[3],player_position[3],player_height;
+    float player_reference[3],reference[3],orientation[12];
+} MessiahCameraGroundSource;
+/*4c00cf..4c0451: probe current camera +/-50Y; on miss probe player18+1b0
+ * down100. Hit builds unnormalized frame, miss uses player matrix. Desired
+ * position=player48; target=position-10*frameZ; reference=caller48, angle20.
+ * Atomic outputs; external ray side effects cannot be rolled back here. */
+int messiah_camera_ground_source(const MessiahCameraGroundSource *source,
+    MessiahCameraGroundRay ray,void *context,MessiahCameraFollow *out,float *desired_angle);
+
 
 
 typedef struct { float angles[3],factor; } MessiahCameraOrbit;

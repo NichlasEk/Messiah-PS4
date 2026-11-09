@@ -7024,3 +7024,37 @@ Next implement locked terrain branch4c00b2..4c0457 with two possible42b0d0 probe
 normal-derived frame and sticky collision carry. Then remaining pre-collision
 source overrides/frame/particle/render work. Original assets remain local; no
 playable executable/PKG or physical-console gameplay proof.
+
+
+### Locked terrain camera source and world orchestration
+
+Added messiah_camera_ground_source for4c00cf..4c0451. First ray uses camera40
+with startY+50/endY-50; on zero flags, second ray uses old player's18 with
+Y=float(player1b0+playerY), endY=float(startY-100). Flags begin0 and carry to
+second call. Callback supplies original post-query normal5b1994. Both miss:
+copy player orientation's9 floats and zero translation. Hit: row0=cross(player
+row2,normal), row2=cross(normal,row0), NO normalization. Original surprisingly
+copies normal.X into ALL three row1 slots; reproduced. Transform(0,0,1) as point,
+desired position=PLAYER positions48, desired target=position-10*direction,
+reference=CALLER positions48, desired angle20, clearance0. Finite used data and
+atomic outputs; external ray side effects remain callback responsibility.
+
+World locked source supports header160 bit400000 via explicit ground_ray/context
+and actual player_height (player1b0). Uses live OLD selected player orientation,
+current position and previous position, plus caller previous position and owned
+camera current position. Optional alignment runs first. Missing service returns-4;
+query errors propagate before source_finish, preserving world camera/player.
+Actual collision carry/scene resolution still belongs to supplied service.
+
+check_camera_ground.py executes4096 original4c00cf..4c0451 cases with real cross/
+transform helpers; ONLY42b0d0 scripted. Exact6826 ray start/end/incoming-flag
+records and whole512 camera bytes match: first hit, second hit, both miss,
+nonunit/zero normals and distinct caller/player coordinates. This is not real
+scene-collision proof. Native world tests exercise second hit and query failure,
+verify actor/player reference distinction and untouched camera/player on error.
+All8 ASan/UBSan tests pass; PS4 static archive builds.
+
+Next provide real player-scene collision adapter with owned sticky fraction,
+normal, response marker, scale/start/contacts and transaction around source_finish.
+Then remaining pre-collision overrides/frame/particle/render work. No playable
+executable/PKG or physical-console gameplay proof. Original data remain local.

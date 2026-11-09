@@ -73,8 +73,13 @@ typedef struct { uint64_t actor,target; } MessiahWorldCameraLink;
 /* Actual resolved7fddc8+9c,7fddbc and4f89c0[mode], supplied by host. */
 typedef struct { float matrix[12],offset[3],angle; } MessiahWorldFixedCamera;
 /* Explicit current player's original header160 and7fddac/yaw717c70 snapshot.
- * Terrain-oriented branch currently returns-4; alignment uses live player matrix. */
-typedef struct {uint32_t player_header_flags;float yaw;uint8_t align_player;} MessiahWorldLockedCamera;
+ * Alignment uses live player matrix. Terrain branch requires player_height
+ * (actual player1b0) and ray service scoped to selected player's scene. Service
+ * owns sticky collision state; callback side effects cannot be rolled back here. */
+typedef struct {
+    uint32_t player_header_flags;float yaw;uint8_t align_player;
+    float player_height;MessiahCameraGroundRay ground_ray;void *ground_context;
+} MessiahWorldLockedCamera;
 typedef struct {
     int32_t mode;
     uint8_t fixed_smoothing,special_mode,alternative_bypass,hold_source,linked_lookup;
@@ -94,7 +99,7 @@ typedef struct {
  * before orbit/finish. A known timeline supplies active/flags for source and
  * advance, overriding caller special-mode snapshots. Selected registry tracks are owned; otherwise caller tracks are borrowed.
  * Negative fixed_smoothing requires locked_source and live player. Player
- * terrain-oriented locked branch and linked-source lookup without a known ordered link snapshot return-4.
+ * terrain-oriented locked branch without ray service and linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
  * No collision, view recomputation or frame scheduling here. */
 const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);

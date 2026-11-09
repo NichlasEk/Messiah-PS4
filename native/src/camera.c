@@ -513,3 +513,46 @@ int messiah_camera_align_player(const float matrix[12],float euler[3],float *yaw
     if (!isfinite(next[1])) return -1;
     memcpy(euler,next,sizeof next);*yaw=0;return 0;
 }
+
+int messiah_camera_ground_source(const MessiahCameraGroundSource *source,
+    MessiahCameraGroundRay ray,void *context,MessiahCameraFollow *out,float *desired_angle) {
+    if (!source || !ray || !out || !desired_angle) return -1;
+    float start[3],end[3],normal[3]={0};uint32_t flags=0;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(source->camera_position[i]) || !isfinite(source->player_reference[i]) ||
+            !isfinite(source->reference[i])) return -1;
+        start[i]=end[i]=source->camera_position[i];
+    }
+    start[1]=(float)((long double)start[1]+50);end[1]=(float)((long double)end[1]-50);
+    if (!isfinite(start[1]) || !isfinite(end[1])) return -1;
+    int rc=ray(context,start,end,&flags,normal);if (rc) return rc;
+    if (!flags) {
+        if (!isfinite(source->player_height)) return -1;
+        for (unsigned i=0;i<3;++i) {
+            if (!isfinite(source->player_position[i])) return -1;
+            start[i]=end[i]=source->player_position[i];
+        }
+        start[1]=(float)((long double)source->player_height+start[1]);
+        end[1]=(float)((long double)start[1]-100);
+        if (!isfinite(start[1]) || !isfinite(end[1])) return -1;
+        rc=ray(context,start,end,&flags,normal);if (rc) return rc;
+    }
+    float matrix[12]={0};
+    if (flags) {
+        for (unsigned i=0;i<3;++i) {
+            if (!isfinite(normal[i]) || !isfinite(source->orientation[6+i])) return -1;
+            matrix[3+i]=normal[0]; /* Original copies5b1994 into all three slots. */
+        }
+        camera_cross(source->orientation+6,normal,matrix);
+        camera_cross(normal,matrix,matrix+6);
+    } else memcpy(matrix,source->orientation,9*sizeof(float));
+    const float local[3]={0,0,1};float direction[3];
+    if (messiah_collision_transform(local,matrix,1,direction)) return -1;
+    MessiahCameraFollow next={0};
+    for (unsigned i=0;i<3;++i) {
+        next.reference[i]=source->reference[i];next.position[i]=source->player_reference[i];
+        next.target[i]=(float)((long double)next.position[i]-10*(long double)direction[i]);
+        if (!isfinite(next.target[i])) return -1;
+    }
+    *out=next;*desired_angle=20;return 0;
+}
