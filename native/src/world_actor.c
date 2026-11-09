@@ -186,7 +186,9 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     const MessiahWorldCameraSourceControls *controls,size_t budget) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !controls || !w->camera_valid) return -1;
-    if (controls->mode<0 && (controls->fixed_smoothing || controls->special_mode)) return -4;
+    if (controls->mode<0 && controls->fixed_smoothing) return -4;
+    uint32_t special=w->camera.timeline_known?w->camera.timeline.active:controls->special_mode;
+    if (controls->mode<0 && special && !w->camera.timeline_known) return -4;
     if (controls->mode>=0 && !controls->fixed_source && !controls->detached_known) return -4;
     MessiahWorldCamera next=w->camera;
     if (controls->mode>=0) {
@@ -221,6 +223,14 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
         memcpy(next.update.desired_position,follow.position,sizeof follow.position);
         memcpy(next.update.desired_target,follow.target,sizeof follow.target);
         messiah_camera_ground_clearance(&next.update.properties,0);
+    } else if (special) {
+        MessiahCameraMotion desired;
+        memcpy(desired.position,next.update.desired_position,sizeof desired.position);
+        memcpy(desired.target,next.update.desired_target,sizeof desired.target);
+        if (messiah_camera_timeline_step(&next.timeline,controls->tracks,&next.update.motion,&desired)) return -1;
+        memcpy(next.update.desired_position,desired.position,sizeof desired.position);
+        memcpy(next.update.desired_target,desired.target,sizeof desired.target);
+        special=next.timeline.active;
     } else if (!controls->alternative_bypass && !controls->hold_source) {
         MessiahWorldActor *linked=NULL;
         if (controls->linked_lookup && (a->actor.actor_flags&0x200)) {
@@ -249,7 +259,7 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
             messiah_camera_ground_clearance(&next.update.properties,follow.ground_clearance);
     }
     uint32_t flags=0;
-    uint8_t orbit_bypass=controls->fixed_smoothing || controls->special_mode || controls->alternative_bypass;
+    uint8_t orbit_bypass=controls->fixed_smoothing || special || controls->alternative_bypass;
     if (!orbit_bypass &&
         (next.orbit.angles[0]!=0 || next.orbit.angles[1]!=0 || next.orbit.angles[2]!=0)) {
         MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
@@ -271,6 +281,10 @@ int messiah_world_camera_advance(MessiahWorldActors *w,
     if (!w || !w->camera_valid || !controls || !flags || !snapped) return -1;
     MessiahCameraUpdateControls selected=*controls;
     selected.motion.interpolate=w->camera.script_controls.interpolate;
+    if (w->camera.timeline_known) {
+        selected.motion.special_mode=w->camera.timeline.active;
+        selected.motion.special_flags=w->camera.timeline.flags;
+    }
     MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
     if (w->player.player && !player) return -1;
     selected.motion.actor_present=player!=NULL;

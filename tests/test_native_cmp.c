@@ -415,6 +415,28 @@ static void actor_model_spec_boundaries(void) {
         assert(owned->update.desired_target[2]==x->position.positions[4][2]-100);
         assert(owned->update.properties.ground_clearance==0);
         x->attached_next=0;
+        source=*owned;source.timeline_known=1;
+        source.timeline=(MessiahCameraTimeline){.time=10,.end=10,.step=1,.active=1,.saved={{222,0,0},{0,0,444}}};
+        assert(!messiah_world_camera_restore(selection,&source));
+        MessiahCameraTracks tracks={.fixed={{16,17,18},{20,21,22}}};
+        source_controls.mode=-1;source_controls.hold_source=1;source_controls.tracks=&tracks;
+        assert(!messiah_world_camera_source(selection,one,&source_controls,2));
+        assert(owned->timeline.active && owned->timeline.time==11 && owned->timeline.previous_time==10);
+        assert(owned->update.desired_position[0]==16 && owned->update.motion.position[2]==33);
+        assert(!messiah_world_camera_source(selection,one,&source_controls,2));
+        assert(!owned->timeline.active && owned->timeline.time==12 && owned->timeline.previous_time==11);
+        assert(owned->update.motion.position[0]==222 && owned->update.motion.target[2]==444);
+        source=*owned;source_controls.special_mode=1;
+        assert(!messiah_world_camera_source(selection,one,&source_controls,2));
+        assert(!memcmp(owned,&source,sizeof source)); /* Owned inactive beats stale caller flag. */
+        source.timeline.active=1;source.timeline.flags=1;
+        assert(!messiah_world_camera_restore(selection,&source));
+        tracks.position_count=1;tracks.position_keys=NULL;
+        assert(messiah_world_camera_source(selection,one,&source_controls,2)==-1);
+        assert(!memcmp(owned,&source,sizeof source));
+        tracks.position_count=0;
+        assert(!messiah_world_camera_source(selection,one,&source_controls,2));
+        assert(owned->update.motion.position[0]==16 && owned->update.motion.target[2]==22);
         /* The owned motion stage uses live selected actor flags, ignoring
          * a caller snapshot claiming no actor and flag20000. */
         memset(&source,0,sizeof source);source.script_controls.interpolate=1;source.update.properties.valid=31;source.update.property_speed=1;

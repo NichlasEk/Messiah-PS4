@@ -4290,3 +4290,36 @@ time to7fdd50. Speedcamera1a0 is only printed here, not used as time increment.
 Reference and clearance unchanged. Need ownership, original-vs-native timeline
 oracle and world source integration. Negative7fddb8 path also remains. No
 playable PS4 executable/PKG, complete frame or physical gameplay proof.
+
+
+### Timed special camera lifecycle and world integration
+
+Implemented messiah_camera_timeline_step for4c0648..4c0771: inactive no-op;
+missing track record clears active only. Present tracks use fixed vectors when
+count0, otherwise prepared4783a0 keys. Strict time>end clears active and restores
+saved current position/target unless flags bit2. STILL evaluates desired tracks
+that call; flags bit1 copies desired to current even after restoring. Stores
+old time to previous then float(time+step). No clamping or camera-speed-derived
+step. Reference/clearance untouched. Only diagnostic4248f0 omitted. Finite used
+math policy; stage all mutable outputs until success.
+
+WorldCamera owns timeline values/known state; prepared track arrays are borrowed
+for the source call, not retained pointers. Known timeline active/flags override
+caller special-mode snapshots in source and camera_advance. Expiry or missing
+record therefore affects residual orbit immediately and subsequent collision/
+motion mode selection. Source doesn't fall through to ordinary follow on the
+same call that clears special mode. Unknown active special state returns-4;
+negative7fddb8 still takes precedence and remains unsupported.
+
+New check_camera_timeline.py executes4096 original branch cases, stubbing ONLY
+4248f0 diagnostic. Real4783a0 sampling/helpers. Current/desired vectors, time,
+previous time and active flag match exactly for static/keyed/mixed tracks,
+absent record, all four flag combinations, expiry and time==end. Native world
+tests verify end boundary, restore despite continued desired/time evaluation,
+snap overriding restore, owned inactive beating stale caller flag, and rollback
+on missing key storage. All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Prepared track parsing/tangent construction and original sequence activation
+still need wiring. Remaining negative7fddb8 source, pre-collision overrides,
+frame lifecycle, particle29 and rendering remain. No playable executable/PKG
+or physical PS4 gameplay proof.

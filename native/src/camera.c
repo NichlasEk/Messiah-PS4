@@ -415,3 +415,28 @@ int messiah_camera_path_sample(const MessiahCameraKey *keys,size_t count,float t
     for (unsigned i=0;i<3;++i) if (!isfinite(next[i])) return -1;
     memcpy(out,next,sizeof next);return 0;
 }
+
+int messiah_camera_timeline_step(MessiahCameraTimeline *timeline,const MessiahCameraTracks *tracks,
+    MessiahCameraMotion *current,MessiahCameraMotion *desired) {
+    if (!timeline || !current || !desired) return -1;
+    if (!timeline->active) return 0;
+    if (!tracks) {timeline->active=0;return 0;}
+    if (!isfinite(timeline->time) || !isfinite(timeline->end) || !isfinite(timeline->step)) return -1;
+    MessiahCameraTimeline next=*timeline;MessiahCameraMotion motion=*current,target;
+    if (next.time>next.end) {
+        next.active=0;
+        if (!(next.flags&2)) motion=next.saved;
+    }
+    if (tracks->position_count) {
+        if (messiah_camera_path_sample(tracks->position_keys,tracks->position_count,next.time,target.position)) return -1;
+    } else memcpy(target.position,tracks->fixed.position,sizeof target.position);
+    if (tracks->target_count) {
+        if (messiah_camera_path_sample(tracks->target_keys,tracks->target_count,next.time,target.target)) return -1;
+    } else memcpy(target.target,tracks->fixed.target,sizeof target.target);
+    if (next.flags&1) motion=target;
+    for (unsigned i=0;i<3;++i) if (!isfinite(target.position[i]) || !isfinite(target.target[i]) ||
+        !isfinite(motion.position[i]) || !isfinite(motion.target[i])) return -1;
+    next.previous_time=next.time;next.time=(float)((long double)next.step+next.time);
+    if (!isfinite(next.time)) return -1;
+    *timeline=next;*current=motion;*desired=target;return 0;
+}

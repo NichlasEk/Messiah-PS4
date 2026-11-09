@@ -102,6 +102,22 @@ int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
 int messiah_camera_interpolate_properties(MessiahCameraState *camera,float speed);
 typedef struct { float position[3],target[3]; } MessiahCameraMotion;
 typedef struct {
+    float time,previous_time,end,step;uint32_t flags,active;
+    MessiahCameraMotion saved;
+} MessiahCameraTimeline;
+typedef struct {
+    const MessiahCameraKey *position_keys,*target_keys;size_t position_count,target_count;
+    MessiahCameraMotion fixed;
+} MessiahCameraTracks;
+/*4c0648..4c0771: NULL tracks clears active only; zero counts use fixed
+ * vectors. Expiry time>end clears active, optionally restores saved motion,
+ * but STILL samples desired values and advances time. Flag1 snaps current;
+ * flag2 suppresses expiry restore. Omits diagnostic print only. Prepared keys
+ * borrowed for this call. Mutable outputs disjoint, all atomic on errors. */
+int messiah_camera_timeline_step(MessiahCameraTimeline *timeline,const MessiahCameraTracks *tracks,
+    MessiahCameraMotion *current,MessiahCameraMotion *desired);
+
+typedef struct {
     uint32_t interpolate,fixed_source,special_mode,special_flags,fixed_smoothing;
     uint32_t actor_present,actor_flags;
     float threshold_scale,threshold_time;

@@ -60,6 +60,7 @@ int messiah_world_camera_source_finish(MessiahWorldActors *world,uint64_t actor,
 typedef struct {
     MessiahCameraUpdate update;
     MessiahCameraOrbit orbit;
+    MessiahCameraTimeline timeline;uint8_t timeline_known;
     MessiahCameraControls script_controls; /* Owned4f89d8/7fdd80/7fdb18. */
     float euler[3];
     float view[12],planes[5][4];MessiahCameraProjection projection;
@@ -76,6 +77,7 @@ typedef struct {
     uint8_t debug_enabled,debug_up,debug_down;
     float orbit_response;
     float detached_yaw,detached_angle;uint8_t detached_known; /*717c70,4f89c0[mode]*/
+    const MessiahCameraTracks *tracks; /* Borrowed only during source call. */
     const MessiahWorldFixedCamera *fixed_source;
     const MessiahWorldCameraLink *links;size_t link_count;uint8_t links_known;
 } MessiahWorldCameraSourceControls;
@@ -84,10 +86,12 @@ typedef struct {
  * Supports negative ordinary/held source and nonnegative fixed/detached source.
  * Detached state requires explicit yaw/angle and searches owned attached links. Fixed
  * source projection/planes consume previous known view and current position,
- * before orbit/finish. Other modes and
+ * before orbit/finish. A known timeline supplies active/flags for source and
+ * advance, overriding caller special-mode snapshots. Its track data is borrowed.
+ * Negative fixed_smoothing and
  * linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
- * No collision, view/projection, scheduling, or script-property wiring here. */
+ * No collision, view recomputation or frame scheduling here. */
 const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);
 int messiah_world_camera_restore(MessiahWorldActors *world,const MessiahWorldCamera *camera);
 /* Script15/16 and38 setters require restored camera state; no per-actor copy.
