@@ -396,3 +396,20 @@ int messiah_particle_script_vector(MessiahParticleScriptState *state,size_t inde
 MessiahParticleScriptState *messiah_particle_script(const MessiahParticle *particle) {
     return particle?particle->script:NULL;
 }
+
+int messiah_particle_entry_gate(const uint8_t *record,size_t size,uint8_t mode,
+    float value4f7124,float value5bce18) {
+    if (!record || size!=516) return -1;
+    unsigned raw=word(record+0x15c);
+    int field=raw<32768?(int)raw:(int)raw-65536;
+    /* Original jb after fcomp also takes the unordered path. */
+    if (!mode && field<=2 && value4f7124>=2.0f) return 2;
+    /* Original je after fcomp accepts both zero and unordered. */
+    if (value5bce18==value5bce18 && value5bce18!=0 && record[0x18c]) return 1;
+    return 0;
+}
+
+int messiah_particle_scene_gate(uint8_t present,uint8_t enabled,uint8_t loaded,uint8_t mode) {
+    if (!present || !enabled || !loaded) return 2;
+    return mode?0:3;
+}

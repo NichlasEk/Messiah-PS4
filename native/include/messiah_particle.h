@@ -3,6 +3,18 @@
 #include "messiah_action_animation.h"
 #include "messiah_pik.h"
 #include "messiah_cmp.h"
+/* Original43af10 entry filters, BEFORE image/script resource lookup. Values
+ * are explicit runtime globals4f7124 and5bce18, whose wider meaning remains
+ * unassigned. Returns0 continue,1 silent reject,2 counted reject,-1 invalid.
+ * No mutation/allocation/RNG. Caller increments reject counter only for2.
+ * Original unordered floating comparisons (NaN) are preserved. */
+int messiah_particle_entry_gate(const uint8_t *record,size_t size,uint8_t mode,
+    float value4f7124,float value5bce18);
+/* AFTER resource binding and owner/fallback scene selection. 2 counted reject
+ * if no selected scene or disabled/unloaded;0 proceed without visibility when
+ * mode!=0;3 requires actual visibility service before allocation. No inferred
+ * visibility result or fallback scene lookup is performed here. */
+int messiah_particle_scene_gate(uint8_t present,uint8_t enabled,uint8_t loaded,uint8_t mode);
 /* Original43b9e8..43baa3 final numeric initialization stage on a516-byte
  * particle record. Legacy pointer slots are opaque and never dereferenced.
  * Caller passes resolved image frame count; required only for random frame

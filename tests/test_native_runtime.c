@@ -959,6 +959,23 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_entry_gate(void) {
+    assert(messiah_particle_scene_gate(0,1,1,1)==2);
+    assert(messiah_particle_scene_gate(1,0,1,1)==2);
+    assert(messiah_particle_scene_gate(1,1,0,1)==2);
+    assert(messiah_particle_scene_gate(1,1,1,0)==3);
+    assert(!messiah_particle_scene_gate(1,255,255,255));
+    uint8_t record[516]={0};record[0x15c]=2;record[0x18c]=1;
+    assert(messiah_particle_entry_gate(record,516,0,2,1)==2);
+    assert(messiah_particle_entry_gate(record,516,1,2,1)==1);
+    assert(!messiah_particle_entry_gate(record,516,1,2,0));
+    assert(!messiah_particle_entry_gate(record,516,0,NAN,NAN));
+    record[0x15c]=3;
+    assert(!messiah_particle_entry_gate(record,516,0,INFINITY,-0.0f));
+    record[0x15c]=record[0x15d]=255;
+    assert(messiah_particle_entry_gate(record,516,0,2,0)==2);
+    assert(messiah_particle_entry_gate(record,515,0,0,0)==-1);
+}
 static void test_particle_vectors(void) {
     uint8_t record[516]={0};
     float p[3]={1,2,3},d[3]={4,5,6};
@@ -1088,6 +1105,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_entry_gate();
     test_particle_vectors();
     test_particle_ownership();
     test_particle_numeric();

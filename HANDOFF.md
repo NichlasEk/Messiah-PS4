@@ -5643,3 +5643,39 @@ Next integrate resource identity, program ownership and remaining constructor
 fields/eligibility into particle world service/type29. Actual activation,
 particle update/render, PS4 executable/package and physical gameplay remain
 incomplete. This adds a VM service, not an automatically scheduled particle.
+
+
+### Original particle entry and selected-scene gates
+
+Added messiah_particle_entry_gate, to run BEFORE any resource lookup. For mode0
+and signedword15c<=2, global4f7124>=2 rejects and increments the original reject
+counter. Nonzero mode skips this first gate. Then ordered nonzero global5bce18
+with template byte18c!=0 rejects silently, without counter increment. Zero and
+unordered(NaN)5bce18 pass; unordered4f7124 also passes the first gate. Numeric
+constant809978 is float2;809980 is double0. Wider meanings of both globals are
+not assigned by the native API. Returns0 continue,1 silent reject,2 counted
+reject,-1 invalid; caller owns the counter and later resources/RNG.
+
+Added messiah_particle_scene_gate AFTER resource binding and scene selection:
+missing, disabled or unloaded selected scene returns2 counted reject; valid
+scene+nonzero mode returns0 (visibility bypass); valid scene+mode0 returns3
+requiring real visibility service before allocation. It neither chooses the
+owner/fallback scene nor fabricates a visibility result. Owner scene path checks
+loaded then enabled; fallback-selected path checks enabled then loaded; neither
+has intervening callbacks or mutations.
+
+New tools/check_particle_entry_gate.py executes original43af10 until resource
+lookup or rejection epilogues, no substitutions:4096 cases include signed-word
+boundaries, mode0/1/255, byte18c, float threshold neighbors, signed zeros, NaNs
+and infinities.1973 continue,1619 silent rejects,504 counted rejects. Also54
+selected-scene cases execute43bdc7..allocation/rejection/visibility branches.
+All pass and records remain unchanged. Report:
+artifacts/particle-entry-gate-oracle.json. Native tests exercise gate precedence,
+NaNs, signed negative fields, absent/disabled/unloaded scenes and visibility
+requirement. All8 host ASan/UBSan tests and PS4 static archive pass.
+
+Next compose these gates in constructor order with resource caches, actual
+scene lookup/visibility services, owner fields and owned instances. Do not move
+scene checks before resource binding, or treat visibility-required as allowed.
+Full type29/world integration, particle update/render and executable/PKG/physical
+PS4 gameplay remain incomplete.
