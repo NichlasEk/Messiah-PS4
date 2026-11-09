@@ -217,6 +217,10 @@ int messiah_world_actor_publish_contact(MessiahWorldActors *w,uint64_t handle) {
 int messiah_world_actor_collision_query(MessiahWorldActors *w,uint64_t handle,
     int16_t query,int32_t mask,int32_t *value) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (a && query==23) {
+        if (!value) return -1;
+        *value=a->ground_distance;return 0;
+    }
     return a?messiah_collision_query(&a->contact.queries,query,mask,value):-1;
 }
 int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,

@@ -3,7 +3,7 @@
 #include <math.h>
 #include <string.h>
 static uint16_t word(const uint8_t *p) { return (uint16_t)(p[0]|(unsigned)p[1]<<8); }
-static int16_t ground_integer(double value) {
+static uint32_t actor_integer_bits(double value) {
     uint64_t bits;memcpy(&bits,&value,8);
     uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
     unsigned exponent=(high>>20)&0x7ff;
@@ -11,7 +11,10 @@ static int16_t ground_integer(double value) {
         result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
         if (high&UINT32_C(0x80000000)) result=0-result;
     }
-    unsigned short_value=result&65535;
+    return result;
+}
+static int16_t ground_integer(double value) {
+    unsigned short_value=actor_integer_bits(value)&65535;
     return (int16_t)(short_value<32768?(int)short_value:(int)short_value-65536);
 }
 int messiah_actor_ground_response(uint8_t action_flags,float gravity,float terminal,
@@ -234,6 +237,8 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     case 31: bits=actor->core.type;break;
     case 45: *value=actor->definition.actor_id;return 0;
     case 46: bits=actor->core.feet_radius?actor->core.feet_radius:actor->core.body_radius;break;
+    case 47: bits=actor->core.feet_radius?actor_integer_bits((double)((long double)actor->core.feet_offset-actor->core.feet_radius)):
+        0u-(uint32_t)actor->core.body_radius;break;
     case 50: *value=actor->core.health;return 0;
     case 52: bits=actor->field214;break;
     case 66: bits=actor->header_class&(uint32_t)mask;break;

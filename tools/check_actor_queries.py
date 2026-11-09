@@ -32,6 +32,9 @@ def check(executable,library):
         state=Instance();state.core.flags=rng.getrandbits(32);state.state=rng.getrandbits(32);state.actor_flags=rng.getrandbits(32)
         state.core.header_flags=rng.getrandbits(16);state.core.type=case%256
         state.core.body_radius=rng.getrandbits(16);state.core.feet_radius=0 if case%2 else rng.getrandbits(16)
+        float_bits=rng.getrandbits(32)
+        if float_bits&0x7f800000==0x7f800000:float_bits^=0x00800000
+        state.core.feet_offset=struct.unpack('<f',struct.pack('<I',float_bits))[0]
         state.core.health=(-32768,-1,0,32767)[case%4];state.definition.actor_id=rng.randrange(-32768,32768)
         state.active_time=(0,0x7fffffff,0x80000000,0xffffffff)[case%4];state.field214=case*65%65536
         state.current_action=(0,1,32768,65535)[case%4] if case<16 else rng.getrandbits(16)
@@ -41,9 +44,9 @@ def check(executable,library):
         mask=(0,-1,-2147483648,rng.randrange(-2147483648,2147483648))[case%4]
         for offset,fmt,value in ((0x182,'H',state.current_action),(0x190,'I',state.active_time),(0x214,'H',state.field214),(8,'I',state.core.flags),(0x194,'I',state.state),(0x188,'I',state.actor_flags),
             (0x180,'H',state.core.header_flags),(0x18d,'B',state.core.type),(0x19c,'H',state.core.body_radius),
-            (0x19e,'H',state.core.feet_radius),(0x1dc,'h',state.core.health),(0x17e,'h',state.definition.actor_id)):
+            (0x1b0,'f',state.core.feet_offset),(0x19e,'H',state.core.feet_radius),(0x1dc,'h',state.core.health),(0x17e,'h',state.definition.actor_id)):
             uc.mem_write(actor+offset,struct.pack('<'+fmt,value))
-        for query in (1,2,3,4,7,16,22,31,45,46,50,52,66,67):
+        for query in (1,2,3,4,7,16,22,31,45,46,47,50,52,66,67):
             uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,query,mask,output));uc.reg_write(UC_X86_REG_ESP,stack)
             uc.emu_start(0x44e1f0,stop,timeout=100000,count=1000)
             if uc.reg_read(UC_X86_REG_EIP)!=stop:raise ValueError('Original bound')
@@ -59,7 +62,7 @@ def check(executable,library):
         uc.emu_start(0x44e1f0,stop,timeout=100000,count=1000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop or uc.reg_read(UC_X86_REG_EAX)!=previous:
             raise ValueError(f'Original previous-action read mismatch {case}')
-    return dict(result='PASS',comparisons=count,queries=14,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
+    return dict(result='PASS',comparisons=count,queries=15,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)

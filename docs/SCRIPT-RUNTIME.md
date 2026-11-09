@@ -2084,3 +2084,41 @@ nested2777 stage2command25operation18, type17 query23 mask-1 at CMP6292230.
 Root CallSub2777 command60operation72. Expected exit1; world-original-type22.log.
 Next inspect query23 ownership and original getter. Scheduler/population,
 interaction effects, object playback, PS4 executable/package/gameplay unfinished.
+
+
+### Ground and history queries23/47/42
+
+Query23 dispatch44e49d sign-extends actor176 and ignores mask. World already
+owns this as ground_distance, written by apply_ground_motion from verified ground
+response and initialized zero at allocation. Routed query23 through world contact
+query service to this same field, no new snapshot/default. Native test covers all
+65,536 signed16 values, actual ground-response result990, and VM assignment of
+negative value without external fallback. Synthetic landing script now includes
+query23 alongside18/44/26 (four operations, checker updated).
+
+Query47 dispatch44e96f: when unsigned actor19e feet_radius nonzero, converts
+(float actor1b0 feet_offset - radius) via double-spilled original x86 masked-shift
+integer conversion. Otherwise returns negative unsigned body_radius19c. Mask is
+ignored. Reads live actor.core (including SpawnAction changes). Refactored the
+existing ground integer conversion to share full32 bits and preserve its16-bit
+wrapper; no arithmetic change to ground response. Extended check_actor_queries.py
+passes15,360 comparisons across15queries, including1,024 query47 cases with finite
+raw-float bits; original previous-action reads remain1,024. Ground response8,192
+cases still PASS (fallback ray is the pre-existing supplied-result hook).
+
+Query42 dispatch44e923 reads actor0c & mask. World already owns previous_core_flags,
+updated by finish_motion; VM now reads that history, not current core flags.
+Native VM high-bit regression checks signed output and no external fallback.
+No full scheduler/tick timing is implied by making these owned fields readable.
+
+Eight actual SCNs:960 diagnostic movement steps and32 VM contact-query operations
+PASS (world-motion-query23.json). Seven sanitizer host tests and PS4 static archive
+PASS. Reports also actor-queries-height-oracle.json and ground-response-height-
+oracle.json. No executable/package/hardware gameplay verification.
+
+City1/Bob1439 --script-probe 0 1 0 0 progresses through nested2777/2760 to root
+program83 command137operation152,64operations177conditions. Next query17 mask-1
+in type17 assignment at CMP4859955. Expected exit1; local log
+world-original-ground-history-queries.log. Earlier interim query23/query47 logs
+preserved. Next inspect query17 ownership/writers. Scheduler, population, node
+rotation composition, interaction/object playback and PS4 runtime remain pending.

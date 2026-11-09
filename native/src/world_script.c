@@ -10,10 +10,16 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     if (id==5 || id==10 || id==11) return messiah_world_cheat_query(c->world,id,mask,value);
     if (id==21) return messiah_world_key_query(c->world,mask,value);
     if (id==27 || id==28 || id==77 || id==103) return messiah_game_query(messiah_world_game(c->world),id,mask,value);
-    if (id==18 || id==44 || id==26)
+    if (id==18 || id==44 || id==26 || id==23)
         return messiah_world_actor_collision_query(c->world,c->handle,id,mask,value);
     MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     if (!a) return -1;
+    if (id==42) {
+        if (!value) return -1;
+        uint32_t bits=a->previous_core_flags&(uint32_t)mask;
+        *value=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
+        return 0;
+    }
     if (id==95) return messiah_ai_aim_query(&a->aim,value);
     if (id==61) {
         if (!a->animation_ready || !value) return -1;

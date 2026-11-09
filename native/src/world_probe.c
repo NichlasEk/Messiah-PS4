@@ -375,27 +375,27 @@ done:
 /* Synthetic query program executes through the VM against live contact data;
  * it is deliberately separate from the unintegrated original actor program. */
 static int contact_script(MessiahWorldActors *actors,uint64_t handle) {
-    uint8_t data[200]={0},records[32],global_data[24]={0};
-    MessiahCommandLinks link;MessiahCmpCommand command;MessiahCmpSpan operations[3];
-    MessiahCmpProgram program={records,&link,&command,operations,1,3,0,0,{0,0}};
-    int16_t ids[3]={18,44,26};data[56]=1;data[75]=255;data[88]=3;
-    for (unsigned i=0;i<3;++i) {
+    uint8_t data[232]={0},records[32],global_data[32]={0};
+    MessiahCommandLinks link;MessiahCmpCommand command;MessiahCmpSpan operations[4];
+    MessiahCmpProgram program={records,&link,&command,operations,1,4,0,0,{0,0}};
+    int16_t ids[4]={18,44,26,23};data[56]=1;data[75]=255;data[88]=4;
+    for (unsigned i=0;i<4;++i) {
         uint8_t *op=data+104+32*i;float id=ids[i];
         op[0]=17;op[1]=0x10;op[8]=(uint8_t)i;op[10]=9;
         memcpy(op+4,&id,4);global_data[8*i+2]=1;
     }
     if (messiah_cmp_load_program(data,sizeof data,0,&program)) return -1;
-    MessiahActorVariables globals={global_data,sizeof global_data,3,sizeof global_data};
+    MessiahActorVariables globals={global_data,sizeof global_data,4,sizeof global_data};
     size_t budget=100;MessiahScalarRun report;
     if (messiah_world_actor_run_script(actors,handle,data,sizeof data,&program,&globals,NULL,&budget,&report)) return -1;
-    for (unsigned i=0;i<3;++i) {
+    for (unsigned i=0;i<4;++i) {
         int32_t expected;float actual;
         if (messiah_world_actor_collision_query(actors,handle,ids[i],-1,&expected)) return -1;
         memcpy(&actual,global_data+8*i+4,4);
         if (actual!=(float)expected) return -1;
     }
-    printf("diagnostic_contact_script actor=%" PRIu64 " operations=%zu; synthetic query18/44/26 assignments through VM, not original Bob script\n",handle,report.operations);
-    return report.operations==3?0:-1;
+    printf("diagnostic_contact_script actor=%" PRIu64 " operations=%zu; synthetic query18/44/26/23 assignments through VM, not original Bob script\n",handle,report.operations);
+    return report.operations==4?0:-1;
 }
 
 /* Explicit diagnostic registry, NOT original scene activation. */

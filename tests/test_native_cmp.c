@@ -408,6 +408,8 @@ static void actor_model_spec_boundaries(void) {
         assert(a->ground_ray_used && a->ground_movement.queries==1 && a->ground_ray.queries==1);
         assert(a->ground_movement.sweep.start[1]==60 && a->ground_ray.position[1]==-940);
         assert(a->ground_distance==990 && a->ground_plane[3]==938);
+        int32_t ground_value=-1;
+        assert(!messiah_world_actor_collision_query(world,first,23,0,&ground_value) && ground_value==990);
         assert(!memcmp(a->position.positions[0],before_pose.position.positions[0],3*sizeof(float)));
         assert(!memcmp(a->poses,previous_pose,sizeof previous_pose));
     }
@@ -567,6 +569,27 @@ static void actor_model_spec_boundaries(void) {
         float saved_aim=a->aim.angle;a->aim.angle=-123.75f;
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==-123 && !context.queries);a->aim.angle=saved_aim;
+        query_id=23;memcpy(bytes+108,&query_id,4);budget=100;
+        int16_t saved_distance=a->ground_distance;a->ground_distance=-32768;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-32768 && !context.queries);
+        for (int32_t distance=-32768;distance<=32767;++distance) {
+            a->ground_distance=(int16_t)distance;int32_t output=123;
+            assert(!messiah_world_actor_collision_query(world,first,23,distance^0x5555,&output) && output==distance);
+        }
+        a->ground_distance=saved_distance;
+        query_id=47;memcpy(bytes+108,&query_id,4);budget=100;
+        MessiahActorCore saved_core=a->actor.core;a->actor.core.feet_radius=10;a->actor.core.feet_offset=7.75f;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-2 && !context.queries);
+        a->actor.core.feet_radius=0;a->actor.core.body_radius=65535;budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-65535 && !context.queries);a->actor.core=saved_core;
+        query_id=42;memcpy(bytes+108,&query_id,4);budget=100;
+        uint32_t saved_previous=a->previous_core_flags;a->previous_core_flags=0x80008000u;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==(float)(-2147450880) && !context.queries);
+        a->previous_core_flags=saved_previous;
         query_id=103;memcpy(bytes+108,&query_id,4);budget=100;
         assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
         assert(!messiah_world_script_flags_set(world,2));budget=100;

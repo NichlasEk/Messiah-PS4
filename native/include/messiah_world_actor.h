@@ -278,6 +278,7 @@ int messiah_world_actor_finish_motion(MessiahWorldActors *world,uint64_t handle)
  * No cache association, type20 world-object flag mutation or4cd1e0 callback.
  * Atomic actor update; shared collision state stays unchanged. */
 int messiah_world_actor_publish_contact(MessiahWorldActors *world,uint64_t handle);
+/* Query23 ignores mask, sign-extends live ground_distance176 (allocation zero). */
 int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handle,
     int16_t query,int32_t mask,int32_t *value);
 /* Execute a caller-loaded program against this actor's owned locals/model,
