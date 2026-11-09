@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Export a 3DX set's initial pose to OBJ/MTL/PNG and a diagnostic preview.
 
-Uses embedded 8-bit textures. External/animated textures are explicit magenta
-placeholders. Ignores engine lighting, transparency, culling and animation.
+Uses embedded 8-bit textures and a selected frame of external STM sequences.
+Unresolved textures are explicit magenta placeholders. Ignores engine lighting, transparency, culling and animation.
 """
 import argparse
 import json
@@ -10,8 +10,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 try:
+    from .stm import Stm, resolve_external
     from .mesh3dx import read_meshes, read_textures, world_vertices
 except ImportError:
+    from stm import Stm, resolve_external
     from mesh3dx import read_meshes, read_textures, world_vertices
 
 
@@ -64,14 +66,31 @@ def render(vertices, triangles, images, path, azimuth=35, elevation=25, size=900
     return int(np.isfinite(depth).sum())
 
 
-def load_set(source):
+def load_set(source, texture_frame=0):
+    if texture_frame < 0:
+        raise ValueError('negative texture frame')
     data = source.read_bytes()
     model = read_meshes(data)
     resources = read_textures(data, model['geometry_end'])
     if any(m['shared'] for m in model['meshes']):
         raise ValueError('shared meshes not supported')
     images, placeholders = [], []
+    model['external_textures'] = []
     for i, texture in enumerate(resources['textures']):
+        if texture['external']:
+            record = {'material': i}
+            model['external_textures'].append(record)
+            try:
+                path = resolve_external(source, texture['external_data'])
+                sequence = Stm(path.read_bytes())
+                frame = texture_frame % sequence.count
+                pixels = np.frombuffer(sequence.frame(frame), dtype=np.uint8).reshape(sequence.height, sequence.width)
+                palette = np.frombuffer(sequence.palette, dtype=np.uint8).reshape(256, 3)
+                images.append(palette[pixels])
+                record.update(file=path.name, frames=sequence.count, selected_frame=frame)
+                continue
+            except (OSError, ValueError) as error:
+                record['error'] = str(error)
         if texture['external'] or texture['bits'] != 8:
             images.append(np.full((8, 8, 3), (255, 0, 255), dtype=np.uint8))
             placeholders.append(i)
@@ -117,7 +136,7 @@ def export(source, destination, azimuth=35, elevation=25):
     filled = render(vertices, triangles, images, destination / 'preview.png', azimuth, elevation)
     report = {'source': source.name, 'objects': len(model['meshes']), 'vertices': len(vertices),
               'triangles': len(triangles), 'textures': len(images), 'placeholder_materials': placeholders,
-              'rendered_pixels': filled, 'limitations': 'Initial pose, unlit, opaque, two-sided; UV orientation and colors not compared to original game.'}
+              'external_textures': model['external_textures'], 'rendered_pixels': filled, 'limitations': 'Initial pose, unlit, opaque, two-sided; UV orientation and colors not compared to original game.'}
     (destination / 'report.json').write_text(json.dumps(report, indent=2)+'\n')
     return report
 

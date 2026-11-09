@@ -27,8 +27,8 @@ resources and carry a variable name block whose size is at +48.
 Palette records are 8 bytes each, followed by 768 bytes per palette.
 The pixel block size comes from file header +0x30. Static texture storage is
 sequential; 0x41e290–0x41e2f2 advances according to dimensions and bit depth.
-Only 8-bit embedded textures are decoded for rendering; other depths and external
-resources use magenta placeholders. All textures in this corpus specify 8 bits.
+8-bit embedded textures and selected static frames from [STM sequences](STM.md)
+are decoded for rendering; unsupported resources use magenta placeholders. All textures in this corpus specify 8 bits.
 
 319/319 files pass parsing to exact EOF, pixel bounds, palette bounds, geometry
 counts and material references. There are 8,330 texture records, including 112

@@ -16,7 +16,8 @@ Drag the left mouse button to orbit; scroll to zoom; WASD pans relative to the
 camera; Q/E moves vertically; Home resets; Escape exits. The window resizes.
 `--up z` switches diagnostic up-axis (default Y); neither establishes original
 camera conventions. Textures repeat with nearest sampling, without lighting,
-alpha blending, or backface culling. Missing external materials use placeholders.
+alpha blending, or backface culling. External STM sequences use a static frame (default zero; choose with
+`--texture-frame N`). Unresolved materials use placeholders. See [STM](STM.md).
 
 ## Reproducible host check
 

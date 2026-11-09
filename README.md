@@ -40,3 +40,6 @@ python3 tools/interactive_viewer.py media/extracted/app/pc/3dxprj/Acs02.3dx
 ```
 
 Requires NumPy, Pillow, PyOpenGL, SDL2 (2.0.18+), and desktop OpenGL 2.1.
+
+[STM external sequences](docs/STM.md) now supply static texture frames; all
+67 files (26,485 frames) pass bounded decoding. Playback timing remains unknown.

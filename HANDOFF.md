@@ -11,7 +11,7 @@ Initial research scaffold, 2026-11-08. No engine or PS4 build yet.
   original installer SHA-256: `artifacts/installer.sha256`. All remain local.
 - IDX/DTA and SCN readers now validate all supplied files; see `docs/FORMATS.md`.
 - Local evidence: `artifacts/formats.json`, `artifacts/pe-imports.txt`.
-- Twenty-four synthetic tests pass. All 122 TGA images decode with local Pillow.
+- Twenty-nine synthetic tests pass. All 122 TGA images decode with local Pillow.
 - 3DX local-space geometry reader and PC preview/OBJ exporter implemented.
   All 319 files pass structural checks; see `docs/3DX.md`.
 - Preview: `artifacts/duct03x.png`; mesh: `artifacts/duct03x.obj`.
@@ -28,9 +28,13 @@ Initial research scaffold, 2026-11-08. No engine or PS4 build yet.
   under `artifacts/original-probe/`; all temporary test processes were stopped.
   Evidence: `screen-after-launch.png`, `status-after-launch.json` in that folder.
   This proves menu startup only, not gameplay or visual parity.
+- User confirmed the interactive viewer works on the desktop (2026-11-09).
+- STM reader decodes all 26,485 frames in 67 files; all 112 external references
+  resolve with matching dimensions. Viewer/exporter now render a selected static
+  frame; Acs02 has zero placeholders. See `docs/STM.md`.
 - Next: capture original gameplay, compare camera/up axis and UV orientation,
-  decode transparency and external textures. No PS4 integration yet.
-  DCR actors, animation payloads, external texture resolution and script VM remain undecoded.
+  determine texture playback timing and transparency. No PS4 integration yet.
+  DCR actors, animation payloads, script VM and animation playback remain undecoded.
 - Keep original assets/scripts/executables local. Stage explicit project files.
 - Use the public ScummVM checkout as a reference, not its private history.
 - No console connection or package installation was attempted.

@@ -135,13 +135,16 @@ def read_textures(data, geometry_end):
         start = descriptors + i * 56
         kind = data[start + 54]
         external = kind in (1, 17, 21, 25)
+        external_data = b''
         if external:
-            take(u32(start + 48))
+            size = u32(start + 48)
+            block = take(size)
+            external_data = data[block:block + size]
         width, height, bits = struct.unpack_from('<3H', data, start + 20)
         textures.append({'name': data[start:start + 20].split(b'\0', 1)[0].decode('latin1'),
                          'width': width, 'height': height, 'bits': bits,
                          'palette': struct.unpack_from('<h', data, start + 34)[0],
-                         'external': external, 'kind': kind})
+                         'external': external, 'kind': kind, 'external_data': external_data})
     palettes_count = u16(0x12) + u16(0x20)
     take(palettes_count * 8)
     palettes = [data[(start := take(768)):start + 768] for _ in range(palettes_count)]

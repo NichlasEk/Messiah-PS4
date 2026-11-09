@@ -35,6 +35,16 @@ class SetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read_textures(data[:end], 128)
 
+    def test_external_name_block(self):
+        raw = b'PC\\3DXPRJ\\TEST.STM\0'
+        data = bytearray(128 + 56)
+        struct.pack_into('<H', data, 16, 1)
+        data[128+54] = 1
+        struct.pack_into('<I', data, 128+48, len(raw))
+        data.extend(raw)
+        self.assertEqual(read_textures(data, 128)['textures'][0]['external_data'], raw)
+        with self.assertRaises(ValueError):read_textures(data[:-1], 128)
+
     def test_palette_bounds(self):
         data = resource_fixture()
         struct.pack_into('<h', data, 128+34, 1)

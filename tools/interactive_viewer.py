@@ -92,7 +92,7 @@ def sdl_api():
 
 
 def run(args):
-    model, vertices, triangles, images, missing = load_set(args.model)
+    model, vertices, triangles, images, missing = load_set(args.model, args.texture_frame)
     camera = Camera(vertices,args.up)
     sdl=sdl_api();window=context=None
     if sdl.SDL_Init(0x20):
@@ -186,7 +186,7 @@ def run(args):
         if error:raise RuntimeError(f'OpenGL error {error}')
         report={'model':args.model.name,'objects':len(model['meshes']),'triangles':len(triangles),
                 'frames':frames,'seconds':time.monotonic()-start,'renderer':renderer,
-                'placeholder_materials':missing,'up_axis':args.up,'final_yaw':camera.yaw,'input_events':input_counts,
+                'external_textures':model['external_textures'], 'placeholder_materials':missing,'up_axis':args.up,'final_yaw':camera.yaw,'input_events':input_counts,
                 'final_pitch':camera.pitch,'distance_ratio':camera.distance/camera.radius,
                 'evidence':'Host OpenGL only; original visual fidelity and PS4 not verified.'}
         if args.report:
@@ -201,6 +201,7 @@ def run(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model',type=Path)
+    parser.add_argument('--texture-frame',type=int,default=0,help='Static STM frame index, wrapped per sequence; no playback timing implied')
     parser.add_argument('--up',choices=['y','z'],default='y')
     parser.add_argument('--frames',type=int,default=0)
     parser.add_argument('--orbit-step',type=float,default=0,help='Deterministic orbit increment per frame for smoke tests')
