@@ -1158,3 +1158,32 @@ AI queue still drains and post-script pose is valid. Evidence:
 artifacts/world-original-cheats.log (expected exit1). This advances70 conditions,
 not extra operations, and remains a diagnostic single actor, not a full game
 scheduler, PS4 executable, package or physical-console test.
+
+### VCheatKeys mode snapshot
+
+Query77 at44ee67 returns full global4fdb50, ignoring the mask and leaving state
+unchanged. Implemented as a separately valid world-owned game field and explicit
+setter; unknown state fails without external fallback. Values are not boolean
+normalized. Two-actor VM regression verifies full signed value and repeated reads.
+The debug-key mode is distinct from consumed VCheatCode bits and physical keys.
+
+Original writers:488e47 saves the mode to5d3d90 and clears4fdb50 at488e4c;
+48918b restores it at489198. Keyboard-controlled paths clear at48937b and set1
+at4893dd. Full key combinations/input scheduling remain unimplemented. The word
+lies in the zero-filled tail of .data (RVA sectionea000, rawsize13000, offset13b50).
+The diagnostic supplies explicit mode0; it does not claim those writer paths ran.
+
+Extended check_cheat_queries.py passes8,192 full original query77 comparisons
+with zero/random masks, signed boundaries, repeated reads and unchanged game
+fields, alongside24,576 consuming query regressions. Counter reads/increments
+remain4,096 each with three reset blocks. Seven sanitizer tests and PS4 static
+archive pass. Local reports: artifacts/cheat-keys-oracle.json and
+artifacts/game-counter-cheat-keys-regression.json.
+
+Real Bob probe now reaches33 operations/106 conditions; next missing query21
+mask54 (VKey), subroutine2134 stage1 command102. Original44e47a indexes byte table
+4fe1a4 by the query mask and returns that index when the byte is nonzero, otherwise0.
+Next establish input-table extent/lifecycle and native ownership/input bindings;
+do not replace the query with unconditional0. AI queue drains and action586
+post-script pose remains valid. Evidence: artifacts/world-original-cheat-keys.log
+(expected exit1). Still no full scene scheduler, PS4 executable or hardware test.

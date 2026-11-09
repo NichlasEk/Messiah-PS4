@@ -7,7 +7,7 @@ from pathlib import Path
 import random
 import struct
 class Game(c.Structure):
-    _fields_=[('counter',c.c_uint32),('valid',c.c_uint32),('ai_vision',c.c_uint8),('cheat_codes',c.c_uint32*3)]
+    _fields_=[('counter',c.c_uint32),('valid',c.c_uint32),('ai_vision',c.c_uint8),('cheat_codes',c.c_uint32*3),('cheat_keys',c.c_uint32)]
 
 def check(executable,library):
     import pefile
@@ -47,7 +47,25 @@ def check(executable,library):
     assert take(c.byref(state),999,-1,c.byref(out))==-1 and bytes(state)==before and out.value==77
     state.valid=3;before=bytes(state)
     assert take(c.byref(state),5,-1,c.byref(out))==-1 and bytes(state)==before and out.value==77
-    return dict(result='PASS',comparisons=count,scope='Full original44e1f0 queries5/10/11; return and all three consumed cheat-code words, repeated reads and independent game fields. No keyboard sequence parser or controller integration proof.')
+    keys=lib.messiah_game_cheat_keys_set;keys.argtypes=[c.POINTER(Game),c.c_uint32]
+    key_count=0
+    for case in range(4096):
+        value=(0,1,2,0x7fffffff,0x80000000,0xffffffff,rng.getrandbits(32))[case%7]
+        state=Game(71,7,1,(c.c_uint32*3)(3,5,9),0)
+        assert not keys(c.byref(state),value)
+        before=bytes(state);uc.mem_write(0x4fdb50,struct.pack('<I',value))
+        for mask in (0,rng.randrange(-2147483648,2147483648)):
+            uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,77,mask,output))
+            uc.reg_write(UC_X86_REG_ESP,stack);uc.emu_start(0x44e1f0,stop,count=1000)
+            assert uc.reg_read(UC_X86_REG_EIP)==stop
+            actual=c.c_int32(77)
+            assert not query(c.byref(state),77,mask,c.byref(actual))
+            assert actual.value==c.c_int32(uc.reg_read(UC_X86_REG_EAX)).value
+            assert bytes(state)==before and struct.unpack('<I',uc.mem_read(0x4fdb50,4))[0]==value
+            key_count+=1
+    state.valid=7;before=bytes(state);out=c.c_int32(77)
+    assert query(c.byref(state),77,1,c.byref(out))==-1 and out.value==77 and bytes(state)==before
+    return dict(result='PASS',comparisons=count,cheat_key_comparisons=key_count,scope='Full original44e1f0 queries5/10/11; return and all three consumed cheat-code words, repeated reads and independent game fields. Also full original query77 ignores masks and preserves full cheat-key mode over repeated reads. No keyboard sequence parser or controller integration proof.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)

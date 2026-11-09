@@ -465,6 +465,8 @@ int main(int argc,char **argv) {
     }
     if (argc>=14) {
         const uint32_t cheats[3]={0};
+        if (messiah_world_cheat_keys_set(actors,0)) goto done;
+        fprintf(stderr,"Explicit cheat-key mode=0; no debug-key toggle processing\n");
         if (messiah_world_cheats_set(actors,cheats)) goto done;
         fprintf(stderr,"Explicit empty cheat-code snapshot; no keyboard sequence processing\n");
         if (messiah_world_counter_set(actors,counter_snapshot)) goto done;

@@ -29,6 +29,9 @@ int messiah_world_cheat_query(MessiahWorldActors *w,int16_t id,int32_t mask,int3
 int messiah_world_ai_vision_set(MessiahWorldActors *w,uint8_t enabled) {
     return w?messiah_game_ai_vision_set(&w->game,enabled):-1;
 }
+int messiah_world_cheat_keys_set(MessiahWorldActors *w,uint32_t value) {
+    return w?messiah_game_cheat_keys_set(&w->game,value):-1;
+}
 int messiah_world_counter_set(MessiahWorldActors *w,uint32_t counter) {
     return w?messiah_game_counter_set(&w->game,counter):-1;
 }
