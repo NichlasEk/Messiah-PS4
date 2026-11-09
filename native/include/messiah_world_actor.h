@@ -14,6 +14,8 @@ typedef struct MessiahWorldActors MessiahWorldActors;
  * Read-only view lives until world destruction. Query28 uses this state only. */
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *world);
 int messiah_world_ai_vision_set(MessiahWorldActors *world,uint8_t enabled);
+int messiah_world_cheats_set(MessiahWorldActors *world,const uint32_t codes[3]);
+int messiah_world_cheat_query(MessiahWorldActors *world,int16_t id,int32_t mask,int32_t *value);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
 int messiah_world_counter_advance(MessiahWorldActors *world);
 

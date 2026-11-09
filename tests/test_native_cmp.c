@@ -469,6 +469,15 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==0 && !context.queries);
         assert(messiah_world_counter_set(NULL,0)==-1 && messiah_world_counter_advance(NULL)==-1 && !messiah_world_game(NULL));
+        query_id=5;memcpy(bytes+108,&query_id,4);budget=100;
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
+        const uint32_t cheats[3]={9,17,33};
+        assert(!messiah_world_cheats_set(world,cheats));budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==9 && !messiah_world_game(world)->cheat_codes[0]);
+        budget=100;
+        assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==0 && messiah_world_game(world)->cheat_codes[1]==17 && messiah_world_game(world)->cheat_codes[2]==33);
         query_id=999;memcpy(bytes+108,&query_id,4);budget=100;
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==77 && context.queries==1);

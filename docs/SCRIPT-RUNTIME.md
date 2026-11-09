@@ -1128,3 +1128,33 @@ This supersedes the earlier nearby diagnostic that printed188 flags02010000.
 Next: resolve query5 from original code; establish actor+54 lifecycle for eligible
 nearby candidates, complete scene population and scheduling. No PS4 executable,
 package or physical-console gameplay has been established.
+
+### Shared consuming cheat-code queries
+
+Queries5/10/11 are VCheatCode/2/3 in the supplied Defines.h. Original44e26d,
+44e32d and44e346 return global5d44cc/c8/c4 AND mask, then clear precisely those
+masked bits. Added a separate mutable game query, world-owned three-word snapshot,
+and explicit validity. Unknown state fails without external fallback or mutation.
+The ordinary counter query remains read-only. Tests run the same VM query through
+two actors, proving shared consumption and preservation of the other two words.
+The diagnostic world probe explicitly supplies an empty cheat snapshot alongside
+its existing explicit counter snapshot; no keyboard-sequence processing is claimed.
+
+The producer4799b0 ORs recognized sequence values at479a53/479a67/479a77;
+timeout path479cc8 clears all three words. These producer/timing paths remain
+unimplemented. Query77 is VCheatKeys, original44ee67 reads global4fdb50 unmasked;
+its writer/lifecycle is the next investigation, not an assumed zero value.
+
+check_cheat_queries.py passes24,576 comparisons through full original44e1f0,
+checking return values, all three globals, repeated consumption, signed masks,
+and independent counter/AIVision fields. Game-counter regression passes4,096
+reads and4,096 increments plus reset blocks. Seven sanitizer tests and PS4 static
+archive build pass. Reports: artifacts/cheat-queries-oracle.json and
+artifacts/game-counter-cheat-regression.json.
+
+Real city1 Bob probe now reaches33 operations/105 conditions, stopping query77
+mask1 in subroutine2134 stage1 command80. Root CallSub is command55/op65;
+AI queue still drains and post-script pose is valid. Evidence:
+artifacts/world-original-cheats.log (expected exit1). This advances70 conditions,
+not extra operations, and remains a diagnostic single actor, not a full game
+scheduler, PS4 executable, package or physical-console test.

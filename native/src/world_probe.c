@@ -464,6 +464,9 @@ int main(int argc,char **argv) {
             messiah_world_actors_create(view.count?view.count:1,16*1024*1024,&actors)) goto done;
     }
     if (argc>=14) {
+        const uint32_t cheats[3]={0};
+        if (messiah_world_cheats_set(actors,cheats)) goto done;
+        fprintf(stderr,"Explicit empty cheat-code snapshot; no keyboard sequence processing\n");
         if (messiah_world_counter_set(actors,counter_snapshot)) goto done;
         fprintf(stderr,"Explicit shared world counter=%u; no automatic clock advancement\n",counter_snapshot);
     }

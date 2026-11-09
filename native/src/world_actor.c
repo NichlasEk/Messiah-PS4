@@ -20,6 +20,12 @@ struct MessiahWorldActors {
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
     return w?&w->game:NULL;
 }
+int messiah_world_cheats_set(MessiahWorldActors *w,const uint32_t codes[3]) {
+    return w?messiah_game_cheats_set(&w->game,codes):-1;
+}
+int messiah_world_cheat_query(MessiahWorldActors *w,int16_t id,int32_t mask,int32_t *value) {
+    return w?messiah_game_cheat_query(&w->game,id,mask,value):-1;
+}
 int messiah_world_ai_vision_set(MessiahWorldActors *w,uint8_t enabled) {
     return w?messiah_game_ai_vision_set(&w->game,enabled):-1;
 }
