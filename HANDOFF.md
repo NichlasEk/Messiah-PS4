@@ -7184,3 +7184,37 @@ actor/scene scheduling. Debug vertical motion4bf0ba remains separate. Dynamic
 collision poses, particle activation, renderer/audio/input and a playable PS4
 executable/PKG remain outstanding. No physical-console gameplay proof; original
 assets remain local.
+
+
+### Transactional camera source/advance/view orchestration
+
+Added messiah_world_camera_frame for original444051 ->44405e ->44406b ordering:
+source (including player-scene terrain probes), advance, then view. Shared
+mode/fixed_smoothing/special/alternative/debug flags come from the source
+snapshot; stale conflicting advance copies are ignored. Advance still takes
+interpolation and known timeline state from the world. Terrain uses the real
+scene service, never a supplied external callback; config must be mode0 there
+(advance itself selects its required query modes).
+
+Frame caller supplies rollback_flags with at least world SLOT CAPACITY uint16
+entries, disjoint from world/inputs/outputs. No per-frame allocation. Journals
+all actor header flags plus caller current position, player selection, owned
+camera and shared carry. Source/finish can select another player, modify old/new
+attached-chain flags and debug position; any later motion/view failure restores
+all these, including timeline time and pending lock-consumption state. Scratch
+is expendable. Capacity shortage returns-2 before mutation; stage errors retain
+their original code. Scene/actor budgets remain separate as in component APIs.
+
+Host tests force failure at the final view after source_finish changes player,
+chain flags and debug Y; verify complete rollback and untouched result flags.
+Then success publishes correct old-position camera target, selected player,
+chain flags, motion and view. A scripted camera frame also rolls timeline back
+on view failure and advances exactly one time step on retry. All8 ASan/UBSan
+host tests pass; PS4 static archive builds. This is component integration tested
+with fixtures, not comparison of an entire original game frame.
+
+Next integrate this camera entrypoint with real scene/actor activation and a
+bounded host frame driver. Actor simulation, dynamic pose collision, particle
+activation, renderer/audio/input and a playable native PS4 executable/PKG remain
+unfinished. Debug vertical camera motion4bf0ba remains separate. No physical
+console gameplay proof. Original data remain local.

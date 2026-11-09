@@ -724,6 +724,65 @@ static void actor_model_spec_boundaries(void) {
             assert(!memcmp(&carry,messiah_world_collision_carry(selection),sizeof carry));
             assert(camera_flags==77 && camera_snap==99);
         }
+        {
+            /* A late view failure must undo source_finish's player/chain and
+             * debug-position changes, not just the later motion stage. */
+            uint16_t rollback[3];float up[3]={0,1,0};
+            MessiahWorldLockedCamera locked={0};
+            MessiahWorldCameraFrame frame={
+                .source={.mode=-1,.fixed_smoothing=1,.debug_enabled=1,.debug_up=1,.locked_source=&locked},
+                .update={.skip_zero_clearance=1},.up=up,.actor_budget=10,
+                .rollback_flags=rollback,.rollback_capacity=3};
+            x->attached_next=three;y->attached_next=0;z->attached_next=0;
+            y->actor.header_class=0;x->actor.runtime_id=0;
+            assert(!messiah_world_player_select(selection,two,10));
+            x->actor.core.header_flags=0x82;y->actor.core.header_flags=0x40;z->actor.core.header_flags=0x22;
+            source=*messiah_world_camera(selection);source.script_controls.interpolate=0;
+            source.update.translation_mode=0;source.timeline_known=0;
+            assert(!messiah_world_camera_restore(selection,&source));
+            MessiahWorldPlayer before_player=*player;
+            MessiahWorldCollisionCarry before_carry=*messiah_world_collision_carry(selection);
+            float before_position[3];memcpy(before_position,x->position.positions[0],12);
+            camera_flags=77;camera_snap=99;up[1]=NAN;
+            assert(messiah_world_camera_frame(selection,one,NULL,0,0,&camera_config,NULL,NULL,
+                &frame,&camera_flags,&camera_snap)==-1);
+            assert(!memcmp(&source,messiah_world_camera(selection),sizeof source));
+            assert(!memcmp(&before_player,player,sizeof before_player));
+            assert(!memcmp(&before_carry,messiah_world_collision_carry(selection),sizeof before_carry));
+            assert(!memcmp(before_position,x->position.positions[0],12));
+            assert(x->actor.core.header_flags==0x82 && y->actor.core.header_flags==0x40 && z->actor.core.header_flags==0x22);
+            assert(camera_flags==77 && camera_snap==99);
+            up[1]=1;frame.rollback_capacity=2;
+            assert(messiah_world_camera_frame(selection,one,NULL,0,0,&camera_config,NULL,NULL,
+                &frame,&camera_flags,&camera_snap)==-2);
+            assert(!memcmp(&source,messiah_world_camera(selection),sizeof source));
+            frame.rollback_capacity=3;
+            assert(!messiah_world_camera_frame(selection,one,NULL,0,0,&camera_config,NULL,NULL,
+                &frame,&camera_flags,&camera_snap));
+            const MessiahWorldCamera *after=messiah_world_camera(selection);
+            assert(after->view_known && camera_snap && !camera_flags);
+            assert(player->player==one && player->selected==one);
+            assert(x->position.positions[0][1]==before_position[1]+69);
+            assert(x->actor.core.header_flags==0x80 && y->actor.core.header_flags==0x42 && z->actor.core.header_flags==0x20);
+            assert(after->update.desired_position[1]==before_position[1]+10);
+            assert(!memcmp(after->update.motion.position,after->update.desired_position,12));
+            /* A failed frame must not consume a scripted camera time step. */
+            MessiahCameraTracks frame_tracks={.fixed={{1,2,3},{4,5,6}}};
+            const float bounds[2]={0,10};MessiahCameraMotion main_camera=after->update.motion;
+            assert(!messiah_world_camera_timeline_begin(selection,bounds,bounds,&main_camera));
+            frame.source.fixed_smoothing=0;frame.source.debug_enabled=0;
+            frame.source.tracks=&frame_tracks;
+            source=*messiah_world_camera(selection);up[1]=NAN;
+            assert(messiah_world_camera_frame(selection,one,NULL,0,0,&camera_config,NULL,NULL,
+                &frame,&camera_flags,&camera_snap)==-1);
+            assert(!memcmp(&source,messiah_world_camera(selection),sizeof source));
+            up[1]=1;
+            assert(!messiah_world_camera_frame(selection,one,NULL,0,0,&camera_config,NULL,NULL,
+                &frame,&camera_flags,&camera_snap));
+            after=messiah_world_camera(selection);
+            assert(after->timeline.time==1 && after->timeline.previous_time==0);
+            assert(!memcmp(&after->update.motion,&frame_tracks.fixed,sizeof frame_tracks.fixed));
+        }
         assert(!messiah_world_actor_remove(selection,one));
         assert(!player->player && !player->selected);
         assert(messiah_world_player_select(selection,one,100)==-1);

@@ -556,6 +556,39 @@ int messiah_world_camera_advance_view(MessiahWorldActors *w,
     return camera_advance(w,scenes,count,scene_budget,config,scene_workspace,object_workspace,
         controls,up,flags,snapped);
 }
+int messiah_world_camera_frame(MessiahWorldActors *w,uint64_t actor,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace,const MessiahWorldCameraFrame *frame,
+    uint32_t *flags,uint8_t *snapped) {
+    if (!w || !frame || !frame->up || !flags || !snapped || !w->camera_valid) return -1;
+    MessiahWorldActor *a=messiah_world_actor_get(w,actor);
+    if (!a || !frame->rollback_flags) return -1;
+    if (frame->rollback_capacity<w->capacity) return -2;
+    MessiahWorldCamera camera=w->camera;MessiahWorldPlayer player=w->player;
+    MessiahWorldCollisionCarry carry=w->collision;float position[3];
+    memcpy(position,a->position.positions[0],sizeof position);
+    for (size_t i=0;i<w->capacity;++i)
+        frame->rollback_flags[i]=w->slots[i].state.actor.core.header_flags;
+    MessiahCameraUpdateControls update=frame->update;
+    update.mode=frame->source.mode;update.motion.fixed_smoothing=frame->source.fixed_smoothing;
+    update.motion.special_mode=frame->source.special_mode;
+    update.alternative_bypass=frame->source.alternative_bypass;
+    update.debug_enabled=frame->source.debug_enabled;
+    int rc=messiah_world_camera_source_collision(w,actor,&frame->source,frame->actor_budget,
+        scenes,count,scene_budget,config,scene_workspace,object_workspace);
+    uint32_t bits;uint8_t snap;
+    if (!rc) rc=messiah_world_camera_advance_view(w,scenes,count,scene_budget,config,
+        scene_workspace,object_workspace,&update,frame->up,&bits,&snap);
+    if (rc) {
+        w->camera=camera;w->player=player;w->collision=carry;
+        memcpy(a->position.positions[0],position,sizeof position);
+        for (size_t i=0;i<w->capacity;++i)
+            w->slots[i].state.actor.core.header_flags=frame->rollback_flags[i];
+        return rc;
+    }
+    *flags=bits;*snapped=snap;return 0;
+}
 int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
     for (size_t i=0;i<w->capacity;++i) if (&w->slots[i].state==a) {

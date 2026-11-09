@@ -215,6 +215,27 @@ int messiah_world_camera_advance_view(MessiahWorldActors *world,
     const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
     MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
     const float up[3],uint32_t *flags,uint8_t *snapped);
+typedef struct {
+    MessiahWorldCameraSourceControls source;
+    MessiahCameraUpdateControls update;
+    const float *up; /* Actual camera88, three floats. */
+    size_t actor_budget;
+    uint16_t *rollback_flags;size_t rollback_capacity;
+} MessiahWorldCameraFrame;
+/* Source -> collision/motion -> view in original444051/44405e/44406b order.
+ * rollback_flags needs world slot capacity entries; caller-owned scratch must
+ * not overlap world, inputs or outputs. No per-frame allocation. Real terrain
+ * queries replace any supplied ground callback; external callbacks never run.
+ * Source owns shared mode/fixed_smoothing/special/alternative/debug controls;
+ * conflicting update copies are ignored. Script interpolation remains owned.
+ * Restores camera, player selection, caller position, all actor header flags,
+ * and collision carry on ANY failure. Scratch is expendable. This is camera
+ * orchestration only, not actor simulation, scene activation or rendering. */
+int messiah_world_camera_frame(MessiahWorldActors *world,uint64_t actor,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace,const MessiahWorldCameraFrame *frame,
+    uint32_t *flags,uint8_t *snapped);
 typedef struct MessiahWorldActionResource MessiahWorldActionResource;
 typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {
