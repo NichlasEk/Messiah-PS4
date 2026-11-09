@@ -4475,3 +4475,38 @@ assume these actors/scenes identical in world integration. Existing main-camera
 snapshot and original mode transitions must remain explicit.
 
 No playable executable/PKG or physical-console gameplay. Original data local.
+
+
+### World-owned scene camera sequence storage and playback binding
+
+Added immutable camera resources keyed by nonzero scene token. Loader copies
+all decoded sequence/key data from3DX into world-owned allocations; aggregate
+registry memory is explicitly capped, duplicate tokens rejected, failed parsing
+or allocation leaves registry unchanged. World teardown frees every allocation.
+No scene unload/replacement API yet: registry lifetime currently equals world.
+This ownership boundary does not retain original file buffers.
+
+messiah_world_camera_sequence_begin selects from caller actor's registered scene,
+requires a live selected player and restored camera, stores player.scene separately
+from the record's scene, applies verified timeline_begin with explicit MAIN camera
+snapshot and binds selected owned tracks. Selection/begin failures preserve camera,
+binding and caller outputs. Source uses bound tracks ahead of caller's borrowed
+tracks. Expiry retains binding; camera_restore and raw timeline_begin detach it,
+so external snapshots cannot accidentally reuse an old selection. Binding accessor
+exposes record scene/player scene/ordinal without exposing storage pointers.
+
+This API is explicitly AFTER original449c70 mode transition, which remains caller
+work. It does not implement type60 VM dispatch or mutate/cache its name operand.
+No inferred scene population, camera defaults or frame scheduler.
+
+World integration test now loads a two-key3DX sequence, overwrites ALL source
+bytes, uses caller.scene701/player.scene702, selects INTRO case-insensitively,
+checks failed reselection atomicity and then runs source WITHOUT borrowed tracks.
+Call94 sets step2 and owned playback yields expected position/target, advances
+10 ->12 ->14 and restores saved main-camera state on expiry. Restore detaches
+binding and existing invalid borrowed-key rollback test still passes. Memory
+limit/duplicate-token paths also covered. All8 host ASan/UBSan tests pass and
+PS4 static archive builds. No playable executable/PKG or physical-console proof.
+
+Next integrate type60 cache and mode transition with this ownership, then continue
+remaining source/frame/particle/render work. Original assets remain local.

@@ -8,6 +8,11 @@ struct MessiahWorldActionResource {
     uint8_t record[52];
     struct MessiahWorldActionResource *next;
 };
+typedef struct CameraResource {
+    uint32_t scene;size_t count,key_count;
+    MessiahCameraSequence *sequences;MessiahCameraKey *keys;
+    struct CameraResource *next;
+} CameraResource;
 typedef struct { uint64_t handle;MessiahWorldActor state;MessiahModel *owned_model; } Slot;
 struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
@@ -15,6 +20,9 @@ struct MessiahWorldActors {
     MessiahGameState game;
     MessiahWorldPlayer player;
     MessiahWorldCamera camera;uint8_t camera_valid;
+    CameraResource *camera_resources,*camera_selected;
+    size_t camera_resource_bytes,camera_sequence;
+    uint32_t camera_player_scene;
     MessiahKeyboard keyboard;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
@@ -103,6 +111,10 @@ void messiah_world_actors_destroy(MessiahWorldActors *w) {
     for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle) {
         release(&w->slots[i].state);messiah_model_destroy(w->slots[i].owned_model);
     }
+    while (w->camera_resources) {
+        CameraResource *r=w->camera_resources;w->camera_resources=r->next;
+        free(r->sequences);free(r->keys);free(r);
+    }
     free(w->ai.queue.entries);free(w);
 }
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *w,uint64_t handle) {
@@ -172,14 +184,56 @@ const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *w) {
 }
 int messiah_world_camera_restore(MessiahWorldActors *w,const MessiahWorldCamera *camera) {
     if (!w || !camera) return -1;
-    w->camera=*camera;w->camera_valid=1;return 0;
+    w->camera=*camera;w->camera_valid=1;w->camera_selected=NULL;return 0;
 }
 int messiah_world_camera_timeline_begin(MessiahWorldActors *w,
     const float position_bounds[2],const float target_bounds[2],const MessiahCameraMotion *main_camera) {
     if (!w || !w->camera_valid) return -1;
     MessiahCameraTimeline timeline;
     if (messiah_camera_timeline_begin(position_bounds,target_bounds,main_camera,&timeline)) return -1;
-    w->camera.timeline=timeline;w->camera.timeline_known=1;return 0;
+    w->camera.timeline=timeline;w->camera.timeline_known=1;w->camera_selected=NULL;return 0;
+}
+int messiah_world_camera_sequences_load(MessiahWorldActors *w,uint32_t scene,
+    const Messiah3dx *view,size_t budget,size_t memory_limit) {
+    if (!w || !scene || !view || !view->data || view->size<128) return -1;
+    for (CameraResource *r=w->camera_resources;r;r=r->next) if (r->scene==scene) return -1;
+    size_t count=view->data[28]+((size_t)view->data[29]<<8);
+    size_t keys=count?(view->data[30]+((size_t)view->data[31]<<8)):0;
+    size_t bytes=sizeof(CameraResource)+count*sizeof(MessiahCameraSequence)+keys*sizeof(MessiahCameraKey);
+    if (w->camera_resource_bytes>memory_limit || bytes>memory_limit-w->camera_resource_bytes) return -2;
+    CameraResource *r=calloc(1,sizeof *r);if (!r) return -3;
+    r->sequences=count?calloc(count,sizeof *r->sequences):NULL;
+    r->keys=keys?calloc(keys,sizeof *r->keys):NULL;
+    int rc=-3;
+    if ((count && !r->sequences) || (keys && !r->keys)) goto fail;
+    rc=messiah_3dx_camera_sequences(view,r->sequences,count,r->keys,keys,&r->count,&r->key_count,budget);
+    if (rc) goto fail;
+    r->scene=scene;r->next=w->camera_resources;w->camera_resources=r;w->camera_resource_bytes+=bytes;return 0;
+fail:
+    free(r->sequences);free(r->keys);free(r);return rc;
+}
+int messiah_world_camera_sequence_begin(MessiahWorldActors *w,uint64_t actor,
+    const uint8_t *name,size_t name_size,size_t *index,uint8_t *matched,
+    const MessiahCameraMotion *main_camera,size_t budget) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,actor);
+    MessiahWorldActor *player=w?messiah_world_actor_get(w,w->player.player):NULL;
+    if (!a || !player || !w->camera_valid || !index || !matched) return -1;
+    CameraResource *r=w->camera_resources;
+    for (;r && r->scene!=a->scene;r=r->next) {if (!budget) return -2;--budget;}
+    if (!r) return -4;
+    size_t selected=*index;uint8_t found;MessiahCameraTimeline timeline;
+    int rc=messiah_camera_sequence_select(r->sequences,r->count,name,name_size,budget,&selected,&found);
+    if (rc) return rc;
+    MessiahCameraSequence *sequence=&r->sequences[selected];
+    if (messiah_camera_timeline_begin(sequence->position_bounds,sequence->target_bounds,main_camera,&timeline)) return -1;
+    w->camera.timeline=timeline;w->camera.timeline_known=1;
+    w->camera_selected=r;w->camera_sequence=selected;w->camera_player_scene=player->scene;
+    *index=selected;*matched=found;return 0;
+}
+int messiah_world_camera_sequence_binding(const MessiahWorldActors *w,
+    uint32_t *record_scene,uint32_t *player_scene,size_t *index) {
+    if (!w || !record_scene || !player_scene || !index || !w->camera_selected) return -1;
+    *record_scene=w->camera_selected->scene;*player_scene=w->camera_player_scene;*index=w->camera_sequence;return 0;
 }
 int messiah_world_camera_timeline_control(MessiahWorldActors *w,
     int32_t selector,int32_t mode,uint32_t value) {
@@ -239,7 +293,8 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
         MessiahCameraMotion desired;
         memcpy(desired.position,next.update.desired_position,sizeof desired.position);
         memcpy(desired.target,next.update.desired_target,sizeof desired.target);
-        if (messiah_camera_timeline_step(&next.timeline,controls->tracks,&next.update.motion,&desired)) return -1;
+        if (messiah_camera_timeline_step(&next.timeline,w->camera_selected?
+            &w->camera_selected->sequences[w->camera_sequence].tracks:controls->tracks,&next.update.motion,&desired)) return -1;
         memcpy(next.update.desired_position,desired.position,sizeof desired.position);
         memcpy(next.update.desired_target,desired.target,sizeof desired.target);
         special=next.timeline.active;

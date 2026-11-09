@@ -87,7 +87,7 @@ typedef struct {
  * Detached state requires explicit yaw/angle and searches owned attached links. Fixed
  * source projection/planes consume previous known view and current position,
  * before orbit/finish. A known timeline supplies active/flags for source and
- * advance, overriding caller special-mode snapshots. Its track data is borrowed.
+ * advance, overriding caller special-mode snapshots. Selected registry tracks are owned; otherwise caller tracks are borrowed.
  * Negative fixed_smoothing and
  * linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
@@ -102,6 +102,21 @@ int messiah_world_camera_restore(MessiahWorldActors *world,const MessiahWorldCam
  * Track registry/name lookup and449c70 mode transition remain caller work. */
 int messiah_world_camera_timeline_begin(MessiahWorldActors *world,
     const float position_bounds[2],const float target_bounds[2],const MessiahCameraMotion *main_camera);
+/* Immutable per-scene sequences copied from validated view. Unique nonzero
+ * scene token required. Aggregate registry memory capped; freed with world.
+ * Input bytes can be released after success. Atomic0/-1/-2 budget/-3 allocation. */
+int messiah_world_camera_sequences_load(MessiahWorldActors *world,uint32_t scene,
+    const Messiah3dx *view,size_t budget,size_t memory_limit);
+/* AFTER caller applies original mode transition: selects from actor's scene,
+ * saves current player's scene separately and begins owned playback. Requires
+ * restored camera and selected player. Original script cache remains caller work.
+ * Bound tracks override source.controls.tracks. Restore or raw timeline_begin
+ * detaches binding; expiry retains it. Errors preserve binding/state/outputs. */
+int messiah_world_camera_sequence_begin(MessiahWorldActors *world,uint64_t actor,
+    const uint8_t *name,size_t name_size,size_t *index,uint8_t *matched,
+    const MessiahCameraMotion *main_camera,size_t budget);
+int messiah_world_camera_sequence_binding(const MessiahWorldActors *world,
+    uint32_t *record_scene,uint32_t *player_scene,size_t *index);
 /* Requires known timeline; preserves all state except selected flags/step. */
 int messiah_world_camera_timeline_control(MessiahWorldActors *world,
     int32_t selector,int32_t mode,uint32_t value);

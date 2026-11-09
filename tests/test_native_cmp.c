@@ -423,6 +423,29 @@ static void actor_model_spec_boundaries(void) {
         assert(owned->timeline.active && owned->timeline.time==10 && owned->timeline.previous_time==10);
         assert(owned->timeline.end==10 && owned->timeline.step==1 && !owned->timeline.flags);
         assert(!memcmp(&owned->timeline.saved,&main_snapshot,sizeof main_snapshot));
+        {
+            uint8_t bytes[304]={0};bytes[28]=1;bytes[30]=2;
+            memcpy(bytes+128,"intro",6);bytes[144]=2;bytes[148]=1;
+            memcpy(bytes+152,position_bounds,8);memcpy(bytes+184,target_bounds,8);
+            const float target[3]={20,21,22},position[3]={16,17,18};
+            memcpy(bytes+196,target,12);memcpy(bytes+220,position,12);memcpy(bytes+268,position,12);bytes[256]=20;
+            Messiah3dx view;assert(!messiah_3dx_open(&view,bytes,sizeof bytes,NULL,0,NULL,0));
+            uint32_t old_x=x->scene,old_y=y->scene;x->scene=701;y->scene=702;
+            assert(messiah_world_camera_sequences_load(selection,701,&view,3,1)==-2);
+            assert(!messiah_world_camera_sequences_load(selection,701,&view,3,100000));
+            assert(messiah_world_camera_sequences_load(selection,701,&view,3,100000)==-1);
+            memset(bytes,0xff,sizeof bytes); /* Registry retains neither file bytes nor their pointers. */
+            assert(!messiah_world_player_select(selection,two,10));
+            size_t index=0;uint8_t matched=99;
+            assert(!messiah_world_camera_sequence_begin(selection,one,(const uint8_t *)"INTRO",6,&index,&matched,&main_snapshot,3));
+            uint32_t record_scene,player_scene;size_t bound;
+            assert(!messiah_world_camera_sequence_binding(selection,&record_scene,&player_scene,&bound));
+            assert(record_scene==701 && player_scene==702 && bound==0 && matched==1);
+            index=9;matched=99;MessiahWorldCamera before=*owned;
+            assert(messiah_world_camera_sequence_begin(selection,one,NULL,0,&index,&matched,&main_snapshot,3)==-1);
+            assert(index==9 && matched==99 && !memcmp(&before,owned,sizeof before));
+            x->scene=old_x;y->scene=old_y;
+        }
         assert(!messiah_world_camera_timeline_control(selection,1,8,3));
         assert(!messiah_world_camera_timeline_control(selection,1,0x26,1));
         assert(owned->timeline.flags==2);
@@ -442,7 +465,7 @@ static void actor_model_spec_boundaries(void) {
         }
         assert(owned->timeline.step==2);
         MessiahCameraTracks tracks={.fixed={{16,17,18},{20,21,22}}};
-        source_controls.mode=-1;source_controls.hold_source=1;source_controls.tracks=&tracks;
+        source_controls.mode=-1;source_controls.hold_source=1;source_controls.tracks=NULL;
         assert(!messiah_world_camera_source(selection,one,&source_controls,2));
         assert(owned->timeline.active && owned->timeline.time==12 && owned->timeline.previous_time==10);
         assert(owned->update.desired_position[0]==16 && owned->update.motion.position[2]==33);
@@ -454,7 +477,7 @@ static void actor_model_spec_boundaries(void) {
         assert(!memcmp(owned,&source,sizeof source)); /* Owned inactive beats stale caller flag. */
         source.timeline.active=1;source.timeline.flags=1;
         assert(!messiah_world_camera_restore(selection,&source));
-        tracks.position_count=1;tracks.position_keys=NULL;
+        source_controls.tracks=&tracks;tracks.position_count=1;tracks.position_keys=NULL;
         assert(messiah_world_camera_source(selection,one,&source_controls,2)==-1);
         assert(!memcmp(owned,&source,sizeof source));
         tracks.position_count=0;
