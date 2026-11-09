@@ -13,8 +13,9 @@ typedef struct {
  * with groupheader+2 U, and optional end fans (part+20 bits1/2). Explicit
  * triangle parts use their index tables. Packed join winding is converted to
  * the explicit triangle callback order (0,2,1). Part indexes identify material.
- * Shared-part seam overrides, LOD, normals, lighting and GPU upload remain
- * separate; this function does not claim complete original renderer behavior.
+ * Full-selected shared seams include owner endpoint overrides and closing UV.
+ * LOD, normals, lighting and GPU upload remain separate; this function does
+ * not claim complete original renderer behavior.
  * memory_limit bounds all live allocation requests including temporary data.
  * Return0/-1, *out unchanged on failure. Destroy successful result explicitly.
  * Model and poses may be released after construction. */

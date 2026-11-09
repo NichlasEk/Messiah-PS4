@@ -110,3 +110,36 @@ int messiah_topology_join(const void *previous,size_t previous_size,size_t na,
 done:
     free(tmp);return result;
 }
+
+int messiah_topology_seam(const void *entries,size_t bytes,size_t count,
+    uint16_t owner,uint16_t peer,MessiahSeamVertex *vertices,size_t vertex_capacity,
+    MessiahTriangle *triangles,size_t triangle_capacity,size_t *vertex_count,size_t *triangle_count) {
+    if (!entries || !count || count>UINT32_MAX-2 || count>bytes/8 || owner==peer ||
+        !vertices || !triangles || !vertex_count || !triangle_count) return -1;
+    const unsigned char *p=entries;size_t first[2]={count,count},number=0;
+    for (size_t i=0;i<count;++i) {
+        uint32_t part=index16(p+i*8);
+        if (part==owner || part==peer) {
+            unsigned side=part==peer;
+            if (first[side]==count) first[side]=i;
+            ++number;
+        }
+    }
+    if (first[0]==count || first[1]==count || vertex_capacity<number+2 || triangle_capacity<number) return -1;
+    /* No further failures: all scans have at least one matching entry. */
+    size_t cursor[2]={first[0],first[1]},v=2,t=0;uint32_t id[2]={0,1},last=UINT32_MAX;
+    int wrapped[2]={0,0};
+    vertices[0]=(MessiahSeamVertex){(uint32_t)cursor[0],(uint32_t)cursor[0],0};
+    vertices[1]=(MessiahSeamVertex){(uint32_t)cursor[1],(uint32_t)cursor[0],0};
+    for (;;) {
+        if (last!=UINT32_MAX) triangles[t++]=(MessiahTriangle){{id[0],id[1],last}};
+        if (wrapped[0] && wrapped[1]) break;
+        unsigned side=((cursor[0]<cursor[1] && !wrapped[0]) || wrapped[1])?0:1;
+        last=id[side];uint16_t part=side?peer:owner;
+        do {if (++cursor[side]==count) {cursor[side]=0;wrapped[side]=1;}}
+        while (index16(p+cursor[side]*8)!=part);
+        id[side]=(uint32_t)v;
+        vertices[v++]=(MessiahSeamVertex){(uint32_t)cursor[side],(uint32_t)cursor[0],(uint8_t)wrapped[side]};
+    }
+    *vertex_count=v;*triangle_count=t;return 0;
+}

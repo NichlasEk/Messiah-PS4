@@ -242,8 +242,15 @@ static void dcr_model_lifecycle(void) {
     float value;memcpy(&value,v->geometry+160,4);assert(value==14);
     memcpy(&value,v->geometry+8,4);assert(value==60);
     float pose[12]={1,0,0,0,1,0,0,0,1,3,0,0};
+    /* This reference-only fixture has a self-peer table, not a valid seam.
+     * Verify rejection, then use a separate seam-free model for mesh checks. */
     MessiahModelMesh *mesh=NULL;
-    assert(!messiah_model_mesh_create(model,pose,1,0,10000,&mesh));
+    assert(messiah_model_mesh_create(model,pose,1,0,10000,&mesh)==-1 && !mesh);
+    put32(data+72,0);MessiahModel *meshmodel=NULL;
+    assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,100,&meshmodel));
+    put32(data+72,124);
+    assert(!messiah_model_mesh_create(meshmodel,pose,1,0,10000,&mesh));
+    messiah_model_destroy(meshmodel);
     assert(mesh->point_count==2 && mesh->triangle_count==1);
     assert(mesh->points[0].position[0]==23 && mesh->points[0].uv[0]==67);
     assert(mesh->triangles[0].index[1]==1 && mesh->triangles[0].part==0);
@@ -274,7 +281,7 @@ static void dcr_model_lifecycle(void) {
     assert(other->geometry[102]==131 && other->geometry[103]==132);
     messiah_model_destroy(second);
     /* One cyclic row with both cap flags exercises closing UV and winding. */
-    put16(data+46,0);put16(data+64,3);
+    put16(data+46,0);put16(data+64,3);put32(data+72,0);
     MessiahModel *capped=NULL;MessiahModelMesh *capmesh=NULL;
     assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,1,8,0x40,0,100,&capped));
     assert(!messiah_model_mesh_create(capped,pose,1,0,10000,&capmesh));
@@ -991,6 +998,24 @@ static void test_spawn_point(void) {
     memset(header+112,0,4);memcpy(header+116,&nan_bits,4);
     assert(messiah_3dx_spawn_point(header,sizeof header,out)==-1 && out[0]==9);
 }
+static void topology_seam_boundaries(void) {
+    uint8_t entries[32]={0};put16(entries,1);put16(entries+8,9);
+    put16(entries+16,0);put16(entries+24,1);
+    MessiahSeamVertex vertices[5];MessiahTriangle triangles[3];
+    size_t nv=99,nt=99;memset(vertices,0xa5,sizeof vertices);memset(triangles,0xa5,sizeof triangles);
+    uint8_t oldv[sizeof vertices],oldt[sizeof triangles];
+    memcpy(oldv,vertices,sizeof vertices);memcpy(oldt,triangles,sizeof triangles);
+    assert(messiah_topology_seam(entries,32,4,1,0,vertices,4,triangles,3,&nv,&nt)==-1);
+    assert(messiah_topology_seam(entries,31,4,1,0,vertices,5,triangles,3,&nv,&nt)==-1);
+    assert(messiah_topology_seam(entries,32,4,1,2,vertices,5,triangles,3,&nv,&nt)==-1);
+    assert(nv==99 && nt==99 && !memcmp(oldv,vertices,sizeof vertices) && !memcmp(oldt,triangles,sizeof triangles));
+    assert(!messiah_topology_seam(entries,32,4,1,0,vertices,5,triangles,3,&nv,&nt));
+    assert(nv==5 && nt==3);
+    assert(vertices[0].entry==0 && vertices[1].entry==2 && vertices[2].entry==3);
+    assert(vertices[3].entry==2 && vertices[3].closing && vertices[3].owner_entry==3);
+    assert(vertices[4].entry==0 && vertices[4].closing);
+    assert(triangles[0].index[0]==2 && triangles[0].index[1]==1 && triangles[0].index[2]==0);
+}
 int main(int argc,char **argv) {
     dcr_boundaries();
     dcr_geometry_boundaries();
@@ -1001,6 +1026,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    topology_seam_boundaries();
     topology_join_boundaries();
     topology_row_boundaries();
     topology_boundaries();

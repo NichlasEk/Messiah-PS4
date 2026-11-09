@@ -16,7 +16,7 @@ int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
     size_t pose_count,int weighted,size_t budget,MessiahModelMesh **out) {
     const MessiahModelView *v=messiah_model_get(model);
     if (!v || !poses || !out || !v->vertices || pose_count!=v->node_count) return -1;
-    size_t points=0,triangles=0,maxrow=0,maxjoin=0;
+    size_t points=0,triangles=0,maxrow=0,maxjoin=0,maxseam=0;
     for (size_t g=0;g<v->spans.group_count;++g) {
         const MessiahDcrGroup *r=v->groups+g;size_t n=r->record_count;
         if (!n || n>32767 || points>UINT32_MAX-n-1) return -1;
@@ -34,14 +34,26 @@ int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
         }
         if (triangles>UINT32_MAX) return -1;
     }
+    for (size_t part=0;part<v->part_count;++part) {
+        size_t off=u32(v->geometry+40+part*4),shared=u32(v->geometry+off+28);
+        if (!shared) continue;
+        if (shared>v->geometry_size || v->geometry_size-shared<8) return -1;
+        size_t n=u16(v->geometry+shared+2),table=u32(v->geometry+shared+4);
+        if (!n || table>v->geometry_size || n>(v->geometry_size-table)/8 ||
+            points>UINT32_MAX-n-2 || triangles>UINT32_MAX-n) return -1;
+        points+=n+2;triangles+=n;if (n>maxseam) maxseam=n;
+    }
     MessiahModelMesh *m=allocate(1,sizeof *m,&budget);if (!m) return -1;
     size_t *bases=NULL;uint8_t *a=NULL,*b=NULL;MessiahPackedTriangle *joined=NULL;
+    MessiahSeamVertex *seam_vertices=NULL;MessiahTriangle *seam_triangles=NULL;
     m->points=allocate(points,sizeof *m->points,&budget);
     m->triangles=allocate(triangles,sizeof *m->triangles,&budget);
     bases=allocate(v->spans.group_count,sizeof *bases,&budget);
     a=allocate(maxrow+1,10,&budget);b=allocate(maxrow+1,10,&budget);
     joined=allocate(maxjoin,sizeof *joined,&budget);
-    if (!m->points || !m->triangles || !bases || !a || !b || !joined) goto fail;
+    seam_vertices=allocate(maxseam+2,sizeof *seam_vertices,&budget);
+    seam_triangles=allocate(maxseam,sizeof *seam_triangles,&budget);
+    if (!seam_vertices || !seam_triangles || !m->points || !m->triangles || !bases || !a || !b || !joined) goto fail;
     for (size_t g=0;g<v->spans.group_count;++g) {
         const MessiahDcrGroup *r=v->groups+g;size_t base=m->point_count,n=r->record_count;bases[g]=base;
         for (size_t i=0;i<n;++i) {
@@ -101,9 +113,42 @@ int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
             }
         }
     }
-    free(bases);free(a);free(b);free(joined);*out=m;return 0;
+    for (size_t part=0;part<v->part_count;++part) {
+        size_t off=u32(v->geometry+40+part*4),shared=u32(v->geometry+off+28);
+        if (!shared) continue;
+        size_t n=u16(v->geometry+shared+2),table=u32(v->geometry+shared+4),nv=0,nt=0;
+        uint16_t flags=u16(v->geometry+off+20);int override=-1;
+        if (flags&0x80) override=(flags&0x100)?0:v->geometry[off]-1;
+        if (messiah_topology_seam(v->geometry+table,v->geometry_size-table,n,
+            (uint16_t)part,v->geometry[shared],seam_vertices,maxseam+2,
+            seam_triangles,maxseam,&nv,&nt)) goto fail;
+        size_t base=m->point_count;
+        for (size_t i=0;i<nv;++i) {
+            MessiahModelSeamReference ref;
+            if (messiah_model_seam_reference(model,part,seam_vertices[i].entry,override,&ref)) goto fail;
+            MessiahSkinPoint *point=m->points+m->point_count;
+            if (messiah_skin_record(v->geometry+ref.record_offset,v->geometry_size-ref.record_offset,
+                v->vertices,v->spans.vertex_count,poses,pose_count,weighted,point)) goto fail;
+            if (ref.part!=part) {
+                point->uv[0]=ref.u;point->uv[1]=ref.v;
+                if (flags&0x80) {
+                    MessiahModelSeamReference owner;
+                    if (messiah_model_seam_reference(model,part,seam_vertices[i].owner_entry,-1,&owner)) goto fail;
+                    point->uv[1]=v->geometry[owner.record_offset+7];
+                }
+            }
+            if (seam_vertices[i].closing) point->uv[0]=v->geometry[shared+1];
+            ++m->point_count;
+        }
+        for (size_t i=0;i<nt;++i) {
+            MessiahModelTriangle t={{0},(uint32_t)part};
+            for (unsigned j=0;j<3;++j) t.index[j]=(uint32_t)(base+seam_triangles[i].index[j]);
+            m->triangles[m->triangle_count++]=t;
+        }
+    }
+    free(bases);free(a);free(b);free(joined);free(seam_vertices);free(seam_triangles);*out=m;return 0;
 fail:
-    free(bases);free(a);free(b);free(joined);messiah_model_mesh_destroy(m);return -1;
+    free(bases);free(a);free(b);free(joined);free(seam_vertices);free(seam_triangles);messiah_model_mesh_destroy(m);return -1;
 }
 
 int messiah_model_seam_reference(const MessiahModel *model,size_t owner,

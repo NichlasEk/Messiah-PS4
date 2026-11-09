@@ -32,9 +32,10 @@ advances half a row per rendered frame with a minimum 16 ms frame interval;
 this is not the original game's timing or root-motion integration.
 
 This is a PC OpenGL preview, not a PS4 executable or gameplay implementation.
-Shared-part seam overrides, original transparency rules, normals, lighting,
-LOD, and one-row animations remain incomplete. Visible body seams and dark
-wing edges in the initial Bob captures are outstanding defects. The bounded
+Full-detail shared-part seams include endpoint overrides and closing UV.
+Original transparency rules, normals, lighting, LOD, and one-row animations
+remain incomplete. The open abdomen seam in the initial Bob capture is now
+closed; dark wing edges and other visual differences still need investigation. The bounded
 300-frame run establishes rendering and changing poses, not visual parity.
 
 Keep screenshots, caches and game data under the ignored local artifact/media

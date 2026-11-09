@@ -39,7 +39,7 @@ static int check_joins(const MessiahModelView *model) {
         if (rc) {fprintf(stderr,"topology join failed at group %zu\n",g);return -1;}
         ++pairs;total+=written;
     }
-    printf("prepared row joins: pairs=%zu triangles=%zu (full detail, actual lookahead; no seam overrides/draw)\n",pairs,total);
+    printf("prepared row joins: pairs=%zu triangles=%zu (full detail, actual lookahead; row-join-only check; no draw)\n",pairs,total);
     return 0;
 }
 static int check_poses(const MessiahModel *owned_model,const char *idx_path,
@@ -124,8 +124,8 @@ static int check_poses(const MessiahModel *owned_model,const char *idx_path,
     printf("pose corpus: matched=%zu evaluated=%zu single-row-unsupported=%zu frames=%zu matrix-hash=%016llx (runtime flags0, scale1; no draw)\n",
         matched,evaluated,single_row,frames,(unsigned long long)hash);
     printf("weighted skin corpus: points=%zu (first pose per animation; no normals/topology/draw)\n",skin_points);
-    printf("assembled meshes: count=%zu points=%zu triangles=%zu per mesh (material parts retained; seam overrides/draw pending)\n",meshes,mesh_points,mesh_triangles);
-    printf("seam references: resolved and skinned=%zu (seam triangle emission pending)\n",seam_points);
+    printf("assembled meshes: count=%zu points=%zu triangles=%zu per mesh (material parts retained; full-selected seams included; draw separate)\n",meshes,mesh_points,mesh_triangles);
+    printf("seam references: resolved and skinned=%zu (mesh seam emission checked separately)\n",seam_points);
     result=(!matched || !evaluated);
 done:
     free(poses);free(ib);free(db);return result;

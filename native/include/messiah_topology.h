@@ -33,4 +33,14 @@ typedef struct {uint16_t index[3],flags;uint32_t material;} MessiahPackedTriangl
 int messiah_topology_join(const void *previous,size_t previous_size,size_t previous_count,
     const void *current,size_t current_size,size_t current_count,uint32_t material,
     size_t memory_limit,MessiahPackedTriangle *out,size_t capacity,size_t *written);
+typedef struct {uint32_t entry,owner_entry;uint8_t closing;} MessiahSeamVertex;
+/* Full-selected two-part seam ordering from46c6b0. Input8B table entries use
+ * u16part at0. Emits duplicated closing vertices and callback-order triangles.
+ * owner_entry identifies the current owner reference for peer V selection.
+ * All referenced rows/points must already be selected; LOD skipping is absent.
+ * Output capacities at least matching_entries+2 vertices/matching_entries
+ * triangles. Disjoint storage required; failure leaves outputs unchanged. */
+int messiah_topology_seam(const void *entries,size_t bytes,size_t count,
+    uint16_t owner,uint16_t peer,MessiahSeamVertex *vertices,size_t vertex_capacity,
+    MessiahTriangle *triangles,size_t triangle_capacity,size_t *vertex_count,size_t *triangle_count);
 #endif

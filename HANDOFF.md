@@ -2274,3 +2274,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   equivalenceclaim fornewhelper, no visualfix yet. Next trace46c6b0 emission/
   endpointmerge andaddseamtriangles toownedmesh, thenrepeat same300tickcapture.
   NoPS4executable/PKG/gameplayproof; goalremainsactive.
+
+- Full-selected seam generation now integrated in owned model_mesh. New
+  messiah_topology_seam orders two-part shared entries, duplicate closing points,
+  callback-winding triangles, and current owner references for peer V. Mesh
+  applies owner flags0x80/0x100 first/last-row overrides, peer seam UV and
+  closing-header U; allocations remain budgeted and failed output atomic.
+- tools/check_topology_seam.py executes complete original46c6b0 with no hooks:
+  2048 cases / 133590 triangles PASS, emitted source vertices, winding/material,
+  UV and closing U; alternating owner override flag. Synthetic single-group,
+  all-selected fixtures: no LOD or multi-group override equivalence claim.
+  Native boundary tests cover skipped unrelated entries, missing side, short
+  buffer/capacity and unchanged failure output. Self-peer reference fixture now
+  explicitly rejected as mesh; mesh lifetime fixture uses seam-free model.
+- ASan/UBSan Bob corpus: 99 meshes now 9934 points / 18626 triangles each
+  (+383 points / +373 seam triangles); artifacts/bob-seam-mesh.log.
+  PC viewer bounded1/300tick runs exit0 with no GL error. Local screenshots
+  artifacts/bob-seams-0.png and bob-seams-300.png inspected: abdomen slit closed,
+  pose changes; dark wing edges and arm/hand appearance remain unresolved.
+  Seven native tests and PS4 static archive PASS. No PS4 executable/PKG or
+  physical gameplay proof. Next trace original transparency/material rules,
+  investigate remaining arm geometry, then world actor/model binding.
