@@ -70,4 +70,20 @@ typedef struct {
 int messiah_dcr_material_cache(const void *data,size_t size,size_t part_count,
     unsigned depth,MessiahDcrMaterialPart *parts,size_t part_capacity,
     MessiahDcrMaterialTexture *textures,size_t texture_capacity);
+typedef struct {
+    const uint8_t *data;
+    size_t size,pixel_offset,pixel_bytes;
+    uint16_t width,height;
+    uint8_t depth;
+} MessiahDcrImage;
+/* Numbered actor texture format as read by465af0. Fixed18B image header,
+ * width/height at12/14, depth at16. 24-bit BGR or8-bit indices preceded by
+ * 256 BGR palette triples. Trailing bytes allowed. Not a general TGA reader:
+ * original ignores ID/origin/compression flags and always reverses row order. */
+int messiah_dcr_image_open(const void *data,size_t size,MessiahDcrImage *out);
+/* Decode original465880/465950: RGB24 or8-bit indices, top row first; indexed
+ * images additionally produce256 host-endian RGB555 palette words. -1 invalid/
+ * overlapping buffers, -2 capacity. Both outputs unchanged on failure. */
+int messiah_dcr_image_decode(const MessiahDcrImage *view,uint8_t *pixels,
+    size_t capacity,uint16_t *palette,size_t palette_capacity);
 #endif

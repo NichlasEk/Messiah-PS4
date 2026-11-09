@@ -1894,3 +1894,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Stillneed image decoder, atlas packing/resizing467eb0 andUV/math468320,
   then468870/442510 modelinstances. Cache support doesnotcomplete4688d0.
   No modelrendering/actoractivation/201/gameplay/PS4executable/PKG proof.
+
+- Added messiah_dcr_image_open/decode fornumbered actor textures465af0:
+  fixed18Bheader widthu16+12,heightu16+14,depthbyte16;24bitBGR payload or
+  8bitindices after768B BGRpalette. OutputRGB24/indices vertically reversed,
+  palette converted256RGB555words for8bit. Mirrorsoriginalfixedlayout, NOT
+  generalTGA (originalignoresID/origin/compressionflags). Footerbytes allowed.
+  Borrowedimmutableinput, boundedspans/capacity/aliases, failureatomicoutputs.
+- check_dcr_image.py full465af0/465880/465950 withONLYallocationhook:
+  302realnumberedfiles(all24bit) +12synthetic8/24bit odd/even/thin images,
+  314PASS,44626735pixels,6syntheticpalettes. Allmetadata/pixels/palettebytes
+  exact. artifacts/dcr-image-oracle.json. Boundarytests truncation/nonfinite
+  viewmetadata/unsupporteddepth/zeroextent/capacity/outputalias PASS; seven
+  ASan/UBSan tests andPS4staticarchivePASS. NoGPUupload/modelrendering proof.
+- Local filename audit:340parts across90DCRs;302numberedtextures found,
+  38missing under naive basename.001 naming. Many singlepartweapon/halo files
+  likely useoptions0x80 materialreuse; domina/talk/talk2 has6missing, rat1.
+  Needtraceactualoptions/resources; doNOTsilentlysubstituteplaceholdertextures.
+  Next atlaspacking/resizing467eb0 +4688d0 fallback options/UVmapping,
+  then468320/468870 and442510 modelinstances. HostVMstill201, noPKG/gameplay.

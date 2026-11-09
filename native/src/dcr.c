@@ -295,3 +295,42 @@ int messiah_dcr_material_cache(const void *data,size_t size,size_t part_count,
     }
     return (int)count;
 }
+
+int messiah_dcr_image_open(const void *data,size_t size,MessiahDcrImage *out) {
+    const uint8_t *p=data;
+    if (!p || !out || size<18 || overlap(out,sizeof(*out),data,size)) return -1;
+    unsigned depth=p[16];
+    if (depth!=8 && depth!=24) return -1;
+    size_t offset=depth==8?786:18;
+    uint16_t w=u16(p+12),h=u16(p+14);
+    if (!w || !h || offset>size || (size_t)w*h>(size-offset)/(depth/8)) return -1;
+    *out=(MessiahDcrImage){p,size,offset,(size_t)w*h*(depth/8),w,h,(uint8_t)depth};
+    return 0;
+}
+int messiah_dcr_image_decode(const MessiahDcrImage *view,uint8_t *pixels,
+    size_t capacity,uint16_t *palette,size_t palette_capacity) {
+    MessiahDcrImage checked;
+    if (!view || messiah_dcr_image_open(view->data,view->size,&checked) ||
+        checked.width!=view->width || checked.height!=view->height ||
+        checked.depth!=view->depth || checked.pixel_offset!=view->pixel_offset ||
+        checked.pixel_bytes!=view->pixel_bytes || !pixels) return -1;
+    size_t pb=view->depth==8?512:0;
+    if (capacity<view->pixel_bytes || (pb && palette_capacity<256)) return -2;
+    if ((pb && !palette) || overlap(pixels,view->pixel_bytes,view->data,view->size) ||
+        overlap(palette,pb,view->data,view->size) || overlap(pixels,view->pixel_bytes,palette,pb) ||
+        overlap(pixels,view->pixel_bytes,view,sizeof(*view)) || overlap(palette,pb,view,sizeof(*view))) return -1;
+    if (pb) for (size_t i=0;i<256;++i) {
+        const uint8_t *p=view->data+18+i*3;
+        palette[i]=(uint16_t)((p[2]>>3)<<10 | (p[1]>>3)<<5 | (p[0]>>3));
+    }
+    size_t stride=(size_t)view->width*(view->depth/8);
+    for (size_t y=0;y<view->height;++y) {
+        const uint8_t *source=view->data+view->pixel_offset+(view->height-1-y)*stride;
+        uint8_t *target=pixels+y*stride;
+        if (view->depth==8) memcpy(target,source,stride);
+        else for (size_t x=0;x<view->width;++x) {
+            target[x*3]=source[x*3+2];target[x*3+1]=source[x*3+1];target[x*3+2]=source[x*3];
+        }
+    }
+    return 0;
+}
