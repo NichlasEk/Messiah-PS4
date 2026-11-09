@@ -598,6 +598,21 @@ static void actor_model_spec_boundaries(void) {
             budget=100;assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&capture,&budget,&report)==-1);
             assert(calls_count==1);memcpy(bytes+104,operation,32);
         }
+        {
+            uint8_t saved[32];memcpy(saved,bytes+104,32);memset(bytes+104,0,32);
+            bytes[104]=22;bytes[105]=255;
+            budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));
+            MessiahModelInstanceView *view=messiah_model_instance_get(a->model_instance);
+            assert(!view->rotations.entries && !view->rotations.count);
+            view->rotations.entries=calloc(1,sizeof *view->rotations.entries);assert(view->rotations.entries);
+            view->rotations.count=view->rotations.capacity=1;view->rotations.entries[0].node=22;
+            view->rotations.entries[0].angles[0]=10;
+            bytes[105]=0;bytes[106]=22;float factor=0.5f;memcpy(bytes+108,&factor,4);
+            budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));
+            assert(view->rotations.entries[0].angles[0]==5);
+            free(view->rotations.entries);view->rotations=(MessiahModelRotations){0};
+            memcpy(bytes+104,saved,32);
+        }
         uint8_t saved_op[32];memcpy(saved_op,bytes+104,32);memset(bytes+104,0,32);
         bytes[104]=4;bytes[105]=0x11;bytes[108]=135;bytes[112]=36;bytes[114]=255;bytes[115]=255;
         budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,NULL,&budget,&report));

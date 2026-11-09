@@ -609,6 +609,8 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
     next.playback.phase=clock.phase;
     if (messiah_animation_pose_bind(&next.playback,&next.pose_binding)) return -1;
     const MessiahModelInstanceView *instance=messiah_model_instance_get(next.model_instance);
+    /* Linked node overrides are not yet composed by the skeletal evaluator. */
+    if (!instance || instance->rotations.count) return -4;
     const MessiahModelView *model=messiah_model_get(instance->model);
     if (!model->node_count || model->node_count>SIZE_MAX/(24*sizeof(float))) return -1;
     size_t bytes=model->node_count*12*sizeof(float);

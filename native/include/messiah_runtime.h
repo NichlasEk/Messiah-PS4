@@ -98,6 +98,8 @@ typedef struct {
     int (*light_operation)(void *context,const uint8_t *op,size_t size,
                            const MessiahMutableScalarScope *active_scope);
     int (*aim)(void *context,int32_t mask,float unused);
+    int (*rotation_scale)(void *context,const uint8_t *op,size_t size,
+        const MessiahMutableScalarScope *active_scope);
     int (*init_actor)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
 } MessiahScriptCalls;

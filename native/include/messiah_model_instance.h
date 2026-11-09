@@ -13,6 +13,7 @@ typedef struct {
     uint16_t record_limit,vector_limit,index_limit;
     void *records,*vectors,*indices,*pairs;
     const MessiahModel *model; /* Borrowed: must outlive this instance. */
+    MessiahModelRotations rotations; /* Owned array, original instance+18 list; initially empty. */
 } MessiahModelInstanceView;
 /* Per-instance portion of442510, borrowing the resource. Actor flag0x20 with
  * zero model nodes skips work buffers. Header capacity is the quality-selected

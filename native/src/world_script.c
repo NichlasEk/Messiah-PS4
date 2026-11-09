@@ -1,4 +1,5 @@
 #include "messiah_world_actor.h"
+#include "messiah_model_instance.h"
 typedef struct {
     MessiahWorldActors *world;
     uint64_t handle;
@@ -21,6 +22,14 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     if (!messiah_actor_query(&a->actor,id,mask,value)) return 0;
     return c->external && c->external->query?
         c->external->query(c->external->context,id,mask,value):-1;
+}
+static int rotation_scale(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
+    WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    MessiahModelInstanceView *model=a?messiah_model_instance_get(a->model_instance):NULL;
+    if (!model || !scope) return -1;
+    MessiahScalarScope view={scope->locals,scope->globals,scope->parameters,
+        scope->local_count,scope->global_count,scope->parameter_count};
+    return messiah_model_rotations_scale(&model->rotations,op,size,&view,65536);
 }
 static int script_flag(void *context,uint16_t mode,int16_t bit) {
     WorldScript *c=context;return messiah_world_script_flag(c->world,mode,bit);
@@ -111,7 +120,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         (globals->size && !globals->data)))) return -1;
     WorldScript context={world,handle,external};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
-        .query=query,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .query=query,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (external) {
         calls.suppress_print=external->suppress_print;
         if (external->lookup) calls.lookup=forward_lookup;

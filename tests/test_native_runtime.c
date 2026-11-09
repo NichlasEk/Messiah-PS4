@@ -717,7 +717,26 @@ static void test_ai_aim(void) {
     assert(messiah_ai_aim(1,pos,matrix,NULL,0,contacts,3,3,3,&state)==-1);
     assert(!memcmp(&before,&state,sizeof state));
 }
+static void test_rotation_scale(void) {
+    MessiahModelRotation entries[3]={0};entries[0].node=22;entries[1].node=22;entries[2].node=1;
+    entries[0].angles[0]=2;entries[1].angles[0]=9;
+    MessiahModelRotations list={entries,3,3};uint8_t op[32]={22};op[2]=22;
+    float factor=0.5f;memcpy(op+4,&factor,4);
+    assert(!messiah_model_rotations_scale(&list,op,32,NULL,3));
+    assert(list.count==3 && entries[0].angles[0]==1 && entries[1].angles[0]==9);
+    assert(!messiah_model_rotations_scale(&list,op,32,NULL,3));
+    assert(list.count==2 && entries[0].angles[0]==9 && entries[1].node==1);
+    MessiahModelRotation before[3];memcpy(before,entries,sizeof before);
+    assert(messiah_model_rotations_scale(&list,op,32,NULL,0)==-2);
+    assert(!memcmp(before,entries,sizeof before));
+    op[1]=1; /* Invalid factor reference is not read when node is absent. */
+    op[2]=99;assert(!messiah_model_rotations_scale(&list,op,32,NULL,3));
+    op[2]=22;assert(messiah_model_rotations_scale(&list,op,32,NULL,3)==-1);
+    assert(!memcmp(before,entries,sizeof before));
+    list.count=0;op[1]=255;assert(!messiah_model_rotations_scale(&list,op,32,NULL,0));
+}
 int main(void) {
+    test_rotation_scale();
     test_ai_aim();
     test_level_index();
     test_script_flags();

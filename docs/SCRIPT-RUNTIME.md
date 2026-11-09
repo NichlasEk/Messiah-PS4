@@ -2042,3 +2042,45 @@ bits, NOT a Call ID for type22). Root CallSub2594 command59operation71. Expected
 exit1, artifacts/world-original-call9-query95.log. Investigate original type22
 handler and operands next. Full scheduler, actor population, interactions,
 object playback and PS4 executable/package/gameplay still pending.
+
+
+### Type22 model-node rotation decay
+
+Original dispatch80aedc+22*4 ->45b400, match branch45fa40. Instance actor10->18
+is an ordered list of68-byte overrides: modeword0,nodeword2,angles4/8/C,
+rotation matrix10..3f,next40. Empty list returns BEFORE resolving any operands.
+Otherwise signedword2 resolves selector2 and original masked-shift integer
+conversion, compares full result with unsigned nodeword2, first match only.
+No match skips factor. Match resolves float4 selector1, multiplies all angles,
+rebuilds matrix via420c40, then removes entry iff all stored angles strictly
+within(-1,+1). Equality at either limit retains entry. Duplicates retain order.
+
+Added bounded caller-owned MessiahModelRotations array, stable removal by
+compaction, shared helper with scalar scope. Model instance owns/free its array,
+starts empty as original instance constructor. World VM type22 routes to actual
+instance with active scalar scope; no guessed model/list snapshot. Native error
+checks are atomic and reject nonfinite rotation math; original unchecked writes
+are not claimed for errors. No allocator is called for removal in array form.
+Instance view fields appended to preserve existing ctypes field offsets.
+
+Skeletal application of nonempty overrides and operations creating them remain
+unfinished. World pose update now explicitly fails(-4) with nonempty overrides
+instead of silently dropping them. Actual Bob diagnostic currently has the
+constructor-empty list and passes this operation legitimately. This is not proof
+of animated joint-override playback. Later work must implement original override
+composition and type20/21 creation/removal before nonempty lists can render.
+
+check_rotation_scale.py:8,192 full original45b400..45ea56 executions, includes
+actual44d990 resolver and420c40 rotation, only free hooked; exact angles/matrices,
+local/global/immediate operands, empty/missing/duplicate and strict threshold
+cases PASS.612 removals,2110 changed arrays. Native tests cover budget/failure
+atomicity, lazy operand reads, threshold equality, stable order, and actual world
+VM mutation of an owned instance. CallSub31cases and model-instance allocation
+regressions PASS. Seven sanitizer tests and PS4 archive pass. Reports local:
+rotation-scale-oracle.json,callsub-type22-oracle.json,model-instance-type22-oracle.json.
+
+City1/Bob1439 --script-probe 0 1 0 0 now52operations143conditions, reaches
+nested2777 stage2command25operation18, type17 query23 mask-1 at CMP6292230.
+Root CallSub2777 command60operation72. Expected exit1; world-original-type22.log.
+Next inspect query23 ownership and original getter. Scheduler/population,
+interaction effects, object playback, PS4 executable/package/gameplay unfinished.

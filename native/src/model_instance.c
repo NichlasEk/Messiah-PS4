@@ -6,6 +6,7 @@ MessiahModelInstanceView *messiah_model_instance_get(MessiahModelInstance *insta
 }
 void messiah_model_instance_destroy(MessiahModelInstance *instance) {
     if (!instance) return;
+    free(instance->view.rotations.entries);
     free(instance->view.records);free(instance->view.vectors);
     free(instance->view.indices);free(instance->view.pairs);free(instance);
 }
