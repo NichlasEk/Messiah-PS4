@@ -925,3 +925,40 @@ site. Evidence: `artifacts/bob-after-active-time.log`, expectedexit1. Next is
 State/type8 handler458f00, which clears field214 before operand resolution.
 No full actor frame is simulated yet. Six sanitizer tests, scalar266 regression,
 viewer and PS4 static archive builds pass; no PS4 executable/PKG/hardware proof.
+
+### State mutation (type8)
+
+`messiah_script_state_decode` resolves the signedint+4 operand through the shared
+original integer conversion. Mode39 additionally resolves signedint+12 using
+selector4, so its replacement can independently use local/global scalar scope.
+Other modes do not evaluate the second operand. `MessiahScriptCalls.state` is an
+explicit service; missing callbacks fail. `messiah_actor_state` resets field214
+on each valid invocation and applies modes8=replacement,36=OR,38=clear,
+39=clear-then-OR-replacement,44=OR-linked-state. Unknown modes still reset field214
+without changing state. Unlike ActorFlag/Direction, State mode8 replaces bits.
+Active_time is unchanged. Mode44 requires the linked actor's state explicitly;
+the host probe does not yet have that object and fails if it is requested.
+
+Original458f0e resets field214 before operand evaluation, and mode39 clears the
+first mask before evaluating the second operand. Native validates the operands
+and required target before any mutation: for valid scalar operands (which do not
+read actor state) the final result is identical. Invalid references/payloads and
+missing linked targets fail atomically rather than reproducing a crash or partial
+mutation. This deliberate failure behavior is covered by runtime tests.
+
+`tools/check_state.py` executes original458f00 through45ea56 with no hooks.
+6,300 comparisons pass across all supported and no-op modes, independently
+scoped operands, integer/float descriptors, high-bit/large/nonfinite values,
+linked state and counter reset. Evidence: `artifacts/state-oracle.json`.
+Shared conversion regressions pass for5,000 ActorFlag and5,000 Direction cases;
+CallSub31 cases, scalar266100-invocation regression, six sanitizer tests, viewer
+and PS4 static archive builds also pass.
+
+Bob now executes12 operations and reaches CallSub2546/program503,
+Sub_SetCameraNormal, from Sub_ChangeStateToNormal. Its first operation is
+CameraGroundClearance/type38flags0, signedint value100, serialized6382886.
+Original45c0e0 resolves signedint+4->float->scalar selector1, then stores float at
+[global5ce300]+1c4. That global execution target must be identified and represented
+before wiring the service; it must not silently be assumed to be the script
+actor. Evidence: `artifacts/bob-after-state.log`, expectedexit1. No full frame,
+PS4 executable/PKG or physical-console gameplay is verified.

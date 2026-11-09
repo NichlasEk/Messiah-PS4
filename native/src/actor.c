@@ -170,3 +170,15 @@ int messiah_actor_advance_counters(MessiahActorInstance *actor) {
     actor->field214=(uint16_t)(actor->field214+1u);
     return 0;
 }
+
+int messiah_actor_state(MessiahActorInstance *actor,const uint32_t *linked_state,
+    uint16_t mode,uint32_t mask,uint32_t replacement) {
+    if (!actor || (mode==44 && !linked_state)) return -1;
+    actor->field214=0;
+    if (mode==8) actor->state=mask;
+    else if (mode==36) actor->state|=mask;
+    else if (mode==38) actor->state&=~mask;
+    else if (mode==39) actor->state=(actor->state&~mask)|replacement;
+    else if (mode==44) actor->state|=*linked_state;
+    return 0;
+}

@@ -617,3 +617,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   logsprintactualoperationoffset. bob-after-active-time.logexpectedexit1.
   NextState/type8handler458f00 resetsfield214 beforeoperanddecode; followbranch
   mutationsandaddexplicitservice,thencontinueBob. Counter advancementnotwired.
+
+- State/type8 implemented: sharedintegeroperanddecode; mode39hassecond+12
+  selector4. ExplicitScriptCalls.state callback, actorstate mutation8replace/
+  36OR/38clear/39clear-thenORsecond/44ORlinked. Everyvalidmodeevenunknownresets
+  field214,active_timeunchanged. Missinglinked44fails; probenolinkyet.
+- Nativeprevalidatesoperands/target atomically; original458f0e resetscounter
+  beforedecode and39clearsbeforeseconddecode. Valid scalar operandsidentical;
+  malformedinputfailswithoutoriginalpartialwrites/crash. Testscoverthisboundary.
+- check_state.py6300original458f00->45ea56comparisonsnohooksPASS. ActorFlag5000,
+  Direction5000,CallSub31regressionsPASS. Sixsanitizertests,scalar266100invocations,
+  viewer/PS4staticarchivebuildPASS. ScriptCallsctypesABIupdated.
+- Bobnow12completedops,Sub_ChangeStateToNormal2585=>Sub_SetCameraNormal2546/
+  program503,firstoptype38flags0value100offset6382886. bob-after-state.logexit1.
+  NextCameraGroundClearance handler45c0e0: signedint+4->float->44d990selector1,
+  fstpfloat[global5ce300]+1c4. Determineactualglobalexecutiontargetbeforewiring,
+  notautomaticallyscriptactor. SourceEnemies/shared.hxx464. NoPS4PKG/hardware.

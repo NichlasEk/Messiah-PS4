@@ -39,6 +39,10 @@ int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
 /* Type9 Direction has the same operand conversion but separate mutations. */
 int messiah_script_direction_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask);
+/* Type8 State: mode39 additionally resolves signedint+12 with selector4.
+ * Invalid operands leave outputs unchanged; mutation occurs via state callback. */
+int messiah_script_state_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask,uint32_t *replacement);
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -53,6 +57,7 @@ typedef struct {
     int suppress_print;
     int (*actor_flag)(void *context,uint16_t mode,uint32_t mask);
     int (*direction)(void *context,uint16_t mode,uint32_t mask);
+    int (*state)(void *context,uint16_t mode,uint32_t mask,uint32_t replacement);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

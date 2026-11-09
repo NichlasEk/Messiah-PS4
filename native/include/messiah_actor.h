@@ -73,4 +73,9 @@ int messiah_actor_direction(MessiahActorInstance *actor,uint32_t *linked_flags,
  * Call once after the appropriate actor update completes, not on script failure
  * or for skipped actors. Does not run scripts, physics or animation itself. */
 int messiah_actor_advance_counters(MessiahActorInstance *actor);
+/* Type8 State:8 replaces,36 ORs,38 clears,39 clears then ORs replacement,
+ * 44 ORs linked actor state. Every valid invocation resets field214, including
+ * unknown modes. Missing actor/required linked state fails without changes. */
+int messiah_actor_state(MessiahActorInstance *actor,const uint32_t *linked_state,
+    uint16_t mode,uint32_t mask,uint32_t replacement);
 #endif

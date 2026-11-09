@@ -40,13 +40,11 @@ static int print_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (messiah_script_print_decode(op,size,&scope,&output)) return -1;
     return r->calls->print(r->calls->context,&output);
 }
-static int flag_decode(const uint8_t *op,size_t size,unsigned type,
-    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
-    if (!op || size!=32 || op[0]!=type || op[1]==255 || !mode || !mask) return -1;
-    uint32_t raw=u32(op+4);
+static int integer_operand(const MessiahScalarScope *scope,uint8_t flags,uint8_t selector,
+    uint32_t raw,uint32_t *mask) {
     int32_t integer=raw<UINT32_C(0x80000000)?(int32_t)raw:(int32_t)((int64_t)raw-INT64_C(4294967296));
     double resolved;
-    if (messiah_scalar_resolve(scope,op[1],1,(float)integer,&resolved)) return -1;
+    if (messiah_scalar_resolve(scope,flags,selector,(float)integer,&resolved)) return -1;
     /* Original45cbf0..45cc42 uses SHLD and an x86 masked shift count. Avoid
      * C floating-to-integer overflow; this also preserves the original's
      * unusual results outside the conventional signed integer range. */
@@ -58,6 +56,13 @@ static int flag_decode(const uint8_t *op,size_t size,unsigned type,
         result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
         if (high&UINT32_C(0x80000000)) result=0-result;
     }
+    *mask=result;return 0;
+}
+static int flag_decode(const uint8_t *op,size_t size,unsigned type,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
+    if (!op || size!=32 || op[0]!=type || op[1]==255 || !mode || !mask) return -1;
+    uint32_t result;
+    if (integer_operand(scope,op[1],1,u32(op+4),&result)) return -1;
     *mode=(uint16_t)u16(op+2);*mask=result;return 0;
 }
 int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
@@ -67,6 +72,21 @@ int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
 int messiah_script_direction_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
     return flag_decode(op,size,9,scope,mode,mask);
+}
+int messiah_script_state_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask,uint32_t *replacement) {
+    uint16_t operation;uint32_t first,second=0;
+    if (!mode || !mask || !replacement || flag_decode(op,size,8,scope,&operation,&first)) return -1;
+    if (operation==39 && integer_operand(scope,op[1],4,u32(op+12),&second)) return -1;
+    *mode=operation;*mask=first;*replacement=second;return 0;
+}
+static int state_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || !r->calls->state) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    uint16_t mode;uint32_t mask,replacement;
+    if (messiah_script_state_decode(op,size,&scope,&mode,&mask,&replacement)) return -1;
+    return r->calls->state(r->calls->context,mode,mask,replacement);
 }
 static int direction_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (!r->calls || !r->calls->direction) return -1;
@@ -167,6 +187,7 @@ static int action(void *context,size_t node,int *value) {
             }
             chain_value=nested.value;
         } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        else if (op[0]==8) { if (state_operation(r,op,span.length)) return -1; }
         else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }
         else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }
         else if (op[0]==4) { if (model_operation(r,op)) return -1; }
