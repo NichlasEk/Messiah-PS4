@@ -68,4 +68,19 @@ int messiah_3dx_collision_local_sphere(const Messiah3dx *view,uint32_t mesh,
  * -1: truncated/nonfinite input. Does not validate full geometry or select a
  * scene entry. A zero X is a valid position. */
 int messiah_3dx_spawn_point(const void *header,size_t size,float point[3]);
+typedef struct {
+    size_t record_offset,mesh,auxiliary_offset,payload_offset,payload_size,next;
+    uint16_t flags;
+    int16_t object_id;
+    uint8_t active;
+} Messiah3dxTrigger;
+/* Original41d1e0 trigger loading/link resolution. Borrowed spans into immutable
+ * opened view; mesh and next use SIZE_MAX when absent. Active flags follow
+ * original0x40/0x2000/0x2bf gates; signed-negative object IDs have no mesh.
+ * First matching object+0xd0 ID wins. Missing required reference returns -1
+ * instead of the original null dereference. Budget bounds scans. Outputs are
+ * unchanged on failure: -1 invalid/missing reference, -2 exhausted budget.
+ * This exposes data, not execution of trigger scripts or animation records. */
+int messiah_3dx_trigger(const Messiah3dx *view,size_t index,size_t budget,
+    Messiah3dxTrigger *out);
 #endif

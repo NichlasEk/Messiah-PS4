@@ -1218,3 +1218,21 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   (+d0), thenotherstate. Freshworldempty5d25bc exitswithoutchanges. Needactual
   stageimplementation/validateexisting3DXparsercoverage +postprocess next,
   notanotherfakecompletioncallback. LiveSCNworld/201stillunwired,probe24ops.
+
+- Filled actual3DXloadergap stage10/41d1e0: previously mesh3dx_open skipped
+  68Btriggerrecords+extras, now messiah_3dx_trigger exposes ownedindices/spans
+  withoutmodifyingdata/ABI. Fixedrecordsstart geometry_end+header40+header44;
+  countheader20; records68B thenextrasinorder. Flagsu16+42, targeti16+44.
+  Activeiff !(flags&40)&&!(flags&2000)&&(flags&2bf). Inactive noextras/noresolve.
+  NegativeobjectID=>nomesh;otherwisefirstmatchingmesh object+208u16. Missing
+  requiredIDreturns-1 insteadoriginalnulltraversal. Auxifflags20andword+36:
+  152B; payloadifflags200andword+60: thatmanybytes. nextindexorSIZE_MAX.
+  Scanbudget/failureatomicoutputs; no originalpointerfields followed.
+- tools/check_3dx_triggers.py comparescomplete41d1e0 withONLYboundedfileread
+  hook.319files2053triggers2009active1166meshlinks266auxiliary0payloads PASS.
+  Compared linkedorder, references, allreadspans andunchangedsource. Local
+  artifacts/3dx-triggers-oracle.json. Syntheticnativepayload/negativeID/disabled/
+  missingref/truncation/budget testsPASS;7ASan/UBSantests+PS4archivePASS.
+- Triggerexecution/auxiliary152Brecordmeaningnotyetimplemented. Nextother3DX
+  skippedresourcegroups/postprocess reference linking; actualSCNloaderbackend
+  stillmissing. This is real loaderdata exposure, notcompletedscene/gameplay.

@@ -48,6 +48,27 @@ static void scn_boundaries(void) {
     assert(messiah_scn_open(data,sizeof data,&view)==-1 && !memcmp(&view,&saved,sizeof view));
     assert(messiah_scn_entry(&view,0,&entry)==-1);
 }
+static void trigger_boundaries(void) {
+    uint8_t data[1024]={0};MessiahMesh mesh={0};Messiah3dx view={0};
+    view.data=data;view.size=sizeof data;view.geometry_end=128;view.mesh_count=1;view.meshes=&mesh;
+    mesh.object_offset=700;put16(data+908,7);put16(data+20,2);
+    put16(data+128+42,0x220);put16(data+128+44,7);
+    put32(data+128+36,1);put32(data+128+60,3);
+    put16(data+196+42,0x40);put16(data+196+44,99);
+    Messiah3dxTrigger out;
+    assert(!messiah_3dx_trigger(&view,0,2,&out));
+    assert(out.active && out.mesh==0 && out.next==1);
+    assert(out.auxiliary_offset==264 && out.payload_offset==416 && out.payload_size==3);
+    Messiah3dxTrigger saved=out;
+    assert(messiah_3dx_trigger(&view,0,1,&out)==-2 && !memcmp(&out,&saved,sizeof out));
+    put16(data+128+44,8);
+    assert(messiah_3dx_trigger(&view,0,2,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+    put16(data+128+44,0xffff);
+    assert(!messiah_3dx_trigger(&view,0,1,&out) && out.mesh==SIZE_MAX);
+    assert(!messiah_3dx_trigger(&view,1,2,&out) && !out.active && out.mesh==SIZE_MAX && out.next==SIZE_MAX);
+    saved=out;view.size=418;
+    assert(messiah_3dx_trigger(&view,0,2,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+}
 static void corpus_file(const char *path) {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fseek(f,0,SEEK_END)==0);long n=ftell(f);assert(n>=128 && n<=1073741824);
@@ -128,6 +149,7 @@ static void test_spawn_point(void) {
 }
 int main(int argc,char **argv) {
     scn_boundaries();
+    trigger_boundaries();
     test_spawn_point();
     local_sphere_test();
     {

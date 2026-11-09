@@ -229,3 +229,42 @@ int messiah_3dx_spawn_point(const void *input,size_t size,float point[3]) {
     if (!isfinite(value[1]) || !isfinite(value[2])) return -1;
     memcpy(point,value,sizeof(value));return 0;
 }
+
+int messiah_3dx_trigger(const Messiah3dx *view,size_t index,size_t budget,
+    Messiah3dxTrigger *out) {
+    if (!view || !out || !view->data || view->size<128 ||
+        (view->mesh_count && !view->meshes)) return -1;
+    const uint8_t *data=view->data;size_t size=view->size,cursor=view->geometry_end,records;
+    size_t count=u16(data+20);
+    if (index>=count || take(&cursor,size,u32(data+40),1,NULL) ||
+        take(&cursor,size,u32(data+44),1,NULL) || take(&cursor,size,count,68,&records)) return -1;
+    Messiah3dxTrigger next={0};next.mesh=SIZE_MAX;
+    next.next=index+1<count?index+1:SIZE_MAX;
+    for (size_t i=0;i<=index;++i) {
+        if (!budget) return -2;
+        --budget;size_t offset=records+i*68;const uint8_t *p=data+offset;
+        uint16_t flags=u16(p+42);int active=!(flags&0x40) && !(flags&0x2000) && (flags&0x2bf);
+        size_t aux=0,payload=0,payload_size=0;
+        if (active) {
+            if ((flags&0x20) && u32(p+36) && take(&cursor,size,1,152,&aux)) return -1;
+            if ((flags&0x200) && u32(p+60)) {
+                payload_size=u32(p+60);
+                if (take(&cursor,size,payload_size,1,&payload)) return -1;
+            }
+        }
+        if (i==index) {
+            next.record_offset=offset;next.flags=flags;next.object_id=(int16_t)s16(p+44);
+            next.active=active!=0;next.auxiliary_offset=aux;next.payload_offset=payload;next.payload_size=payload_size;
+            if (active && next.object_id>=0) {
+                for (size_t m=0;m<view->mesh_count;++m) {
+                    if (!budget) return -2;
+                    --budget;size_t object=view->meshes[m].object_offset;
+                    if (object>size || size-object<248) return -1;
+                    if (u16(data+object+208)==(uint16_t)next.object_id) {next.mesh=m;break;}
+                }
+                if (next.mesh==SIZE_MAX) return -1;
+            }
+        }
+    }
+    *out=next;return 0;
+}
