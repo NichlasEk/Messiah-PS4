@@ -4510,3 +4510,33 @@ PS4 static archive builds. No playable executable/PKG or physical-console proof.
 
 Next integrate type60 cache and mode transition with this ownership, then continue
 remaining source/frame/particle/render work. Original assets remain local.
+
+
+### Original previous-camera mode transition for type60
+
+Added messiah_camera_mode_previous for COMPLETE449c70(actor,-1,request) path
+including real493a90 effects. Explicit state: mode4f89d0, request715f0c,
+selection4f74ec, opaque fixed-source identity7fddc8, camera Euler94/98/9c,
+desired-angle1b0 and still-unnamed field1c4. Controls supply four gates7fddb8,
+7fdd84,7fddb0,7fddb4, gate5d25e0, player presence/category18d, audio availability,
+and saved717c6c/717c68 floats. No defaults or host-pointer casts.
+
+Always publishes requested third argument; negative final mode forces request=-1.
+Four main gates prevent decrement. gate5d25e0 permits it only for positive mode;
+otherwise nonnegative mode plus live player decrements once. Mode0 first zeroes
+Euler, sets selection=-1 and copies both saved floats, then reaches-1 and clears
+fixed source. Positive1 reaches0 without resetting camera. A decrement requests
+sound6 iff player category is not8 and audio is available (including0 ->-1).
+Returns sound request explicitly; actual audio sink remains a later service.
+Type60 calls this only if pre-transition mode>=0; it must use OLD timeline active
+state before activating the new timeline. Other449c70 requested modes excluded.
+
+check_camera_mode.py executes4096 full original449c70 -1 paths with actual493a90,
+hooking ONLY audio48a630. All36 represented state bytes match, including raw
+prior float payloads and every gate;270 audio calls match exact arguments
+(6,0,0,100,0,0,0,0). Host tests cover1 ->0 ->-1, reset/copy and blocked/error
+behavior. All8 ASan/UBSan tests pass; PS4 static archive builds.
+
+Next compose this transition with owned sequence activation and type60 script
+cache, preserving explicit audio service and main-camera snapshot. Primitive is
+not yet world/VM-wired. No playable executable/PKG or physical-console proof.

@@ -438,6 +438,28 @@ static void test_state(void) {
     calls.state=NULL;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && actor.field214==9);
 }
+static void test_camera_mode_previous(void) {
+    MessiahCameraModeState state={.mode=1,.request=42,.selection=9,.fixed_source=77,
+        .euler={1,2,3},.desired_angle=4,.field1c4=5};
+    MessiahCameraModeControls controls={.player_present=1,.audio_available=1,
+        .restore_angle=123,.restore_field1c4=456};uint8_t sound=99;
+    assert(!messiah_camera_mode_previous(&state,&controls,0,&sound));
+    assert(state.mode==0 && state.request==0 && state.selection==9 && sound==1);
+    assert(state.euler[0]==1 && state.fixed_source==77);
+    assert(!messiah_camera_mode_previous(&state,&controls,0,&sound));
+    assert(state.mode==-1 && state.request==-1 && state.selection==-1 && !state.fixed_source);
+    assert(state.euler[0]==0 && state.euler[1]==0 && state.euler[2]==0);
+    assert(state.desired_angle==123 && state.field1c4==456 && sound==1);
+    MessiahCameraModeState before=state;
+    assert(!messiah_camera_mode_previous(&state,&controls,123,&sound));
+    assert(!memcmp(&state,&before,sizeof state) && sound==0);
+    state.mode=0;controls.gate5d25e0=1;
+    assert(!messiah_camera_mode_previous(&state,&controls,123,&sound));
+    assert(state.mode==0 && state.request==123 && sound==0);
+    before=state;sound=99;
+    assert(messiah_camera_mode_previous(&state,NULL,0,&sound)==-1);
+    assert(!memcmp(&state,&before,sizeof state) && sound==99);
+}
 static int timeline_control(void *context,int32_t selector,int32_t mode,uint32_t value) {
     return messiah_camera_timeline_control(context,selector,mode,value);
 }
@@ -1358,6 +1380,7 @@ int main(void) {
     test_camera_obstacle();
     test_camera_clearance();
     test_camera_timeline_call();
+    test_camera_mode_previous();
     test_state();
     test_direction();
     test_actor_flags();

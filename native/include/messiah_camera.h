@@ -100,6 +100,23 @@ int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
  * All desired/current pair validity bits required; 0 applied/no-op,-1 unknown.
  * Caller selects original non-snap branch. No motion/collision/VM scheduling. */
 int messiah_camera_interpolate_properties(MessiahCameraState *camera,float speed);
+/* Explicit globals used by449c70(actor,-1,request) and493a90. fixed_source
+ * is an opaque32-bit identity, never a host pointer. selection is4f74ec. */
+typedef struct {
+    int32_t mode,request,selection;uint32_t fixed_source;
+    float euler[3],desired_angle,field1c4;
+} MessiahCameraModeState;
+typedef struct {
+    uint8_t fixed_smoothing,hold,special,alternative,gate5d25e0;
+    uint8_t player_present,player_category,audio_available;
+    float restore_angle,restore_field1c4;
+} MessiahCameraModeControls;
+/* Type60 calls this only when current mode>=0. Models complete449c70 -1
+ * path and493a90, returning sound6 request for explicit audio service.
+ * Copies original raw float values; no inferred defaults. Other449c70 modes
+ * are not represented. Outputs atomic; 0 success,-1 invalid pointers. */
+int messiah_camera_mode_previous(MessiahCameraModeState *state,
+    const MessiahCameraModeControls *controls,int32_t request,uint8_t *sound6);
 typedef struct { float position[3],target[3]; } MessiahCameraMotion;
 typedef struct {
     float time,previous_time,end,step;uint32_t flags,active;

@@ -466,3 +466,22 @@ int messiah_camera_timeline_control(MessiahCameraTimeline *timeline,
     else if (selector==2) timeline->step=(float)((long double)mode*0x1.0624dep-10L);
     return 0;
 }
+
+int messiah_camera_mode_previous(MessiahCameraModeState *state,
+    const MessiahCameraModeControls *controls,int32_t request,uint8_t *sound6) {
+    if (!state || !controls || !sound6) return -1;
+    MessiahCameraModeState next=*state;uint8_t sound=0;next.request=request;
+    if (!controls->fixed_smoothing && !controls->hold && !controls->special &&
+        !controls->alternative && (!controls->gate5d25e0 || next.mode>0) &&
+        next.mode>=0 && controls->player_present) {
+        if (!next.mode) {
+            memset(next.euler,0,sizeof next.euler);next.selection=-1;
+            next.desired_angle=controls->restore_angle;next.field1c4=controls->restore_field1c4;
+        }
+        --next.mode;
+        if (next.mode<0) {next.mode=-1;next.fixed_source=0;}
+        sound=controls->player_category!=8 && controls->audio_available;
+    }
+    if (next.mode<0) next.request=-1;
+    *state=next;*sound6=sound;return 0;
+}
