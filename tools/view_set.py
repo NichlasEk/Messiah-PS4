@@ -64,7 +64,7 @@ def render(vertices, triangles, images, path, azimuth=35, elevation=25, size=900
     return int(np.isfinite(depth).sum())
 
 
-def export(source, destination, azimuth=35, elevation=25):
+def load_set(source):
     data = source.read_bytes()
     model = read_meshes(data)
     resources = read_textures(data, model['geometry_end'])
@@ -94,6 +94,11 @@ def export(source, destination, azimuth=35, elevation=25):
                     triangles.append((tuple(base+face[j] for j in piece), [uv[j] for j in piece], material))
     if not vertices or not triangles:
         raise ValueError('empty set')
+    return model, vertices, triangles, images, placeholders
+
+
+def export(source, destination, azimuth=35, elevation=25):
+    model, vertices, triangles, images, placeholders = load_set(source)
     destination.mkdir(parents=True, exist_ok=False)
     for i, pixels in enumerate(images):
         Image.fromarray(pixels).save(destination / f'texture_{i:03d}.png')

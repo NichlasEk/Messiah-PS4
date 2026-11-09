@@ -32,3 +32,11 @@ Run `python3 tools/probe.py media/extracted/app > artifacts/formats.json`.
 [3DX geometry reader and PC preview](docs/3DX.md) now cover the supplied
 319-file corpus structurally. Initial scene transforms and embedded textures are now supported by the
 [set exporter](docs/TEXTURED-SETS.md); gameplay remains unimplemented. Derived meshes and previews stay local.
+
+[Interactive PC viewer](docs/INTERACTIVE-VIEWER.md) supports orbit, zoom and pan:
+
+```sh
+python3 tools/interactive_viewer.py media/extracted/app/pc/3dxprj/Acs02.3dx
+```
+
+Requires NumPy, Pillow, PyOpenGL, SDL2 (2.0.18+), and desktop OpenGL 2.1.
