@@ -188,9 +188,8 @@ typedef struct {
 typedef int (*MessiahCollisionMoveQuery)(void *context,const float center[3],float radius,
     MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
     MessiahCollisionAssociation *association,uint32_t *material_flags);
-/* Original bounded static-world loop, no auxiliary motion record/cache/dynamic
- * object preprocessing. Input sweep start/end/radius/lower and flags; initializes
- * direction/scale and output counters. Positive radius and iteration limit.
+/* Original bounded static-world loop, no cache/dynamic object preprocessing. Input sweep start/end/radius/lower and flags; initializes
+ * direction/scale and output counters. Nonnegative radius, positive iteration limit.
  * 0 success, negative callback/input error; errors preserve entire state. */
 /* Actor auxiliary variant. Scratch is reset once per nonzero movement; the
  * supplied direction/scale record is retained and updated as in the original.

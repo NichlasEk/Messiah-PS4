@@ -452,3 +452,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Six sanitizer tests, viewer build, PS4 static archive pass. No executable/PKG.
 - Next radius-zero query path and initial-direction record, then actor setup/
   scene auxiliary integration. Auxiliary is not yet connected to actual actors.
+
+- Radius-zero movement now supported and checked against original:4000point
+  polygon cases/577hits and1000aux point moves/1950queries. Separate alternate
+  line-query flag is not radius zero and remains unsupported.
+- messiah_scene_move_motion integrates auxiliary state with scene contacts;
+  rejects radius0+boundarymode nonzero up front. Point/aux and sphere/aux tests
+  each cover319files/1270motions. Point1870queries616contacts; sphere1889/635.
+  artifacts/{collision-point-contact-oracle,collision-move-point-aux-oracle,
+  scene-movement-point-aux-integration,scene-movement-aux-integration}.json.
+- Six sanitizer tests, viewer and PS4 static archive pass. Actual actor system
+  not yet wired. Next optional initial direction/scale record at core42a270arg6
+  (copied directly at42a413..42a42e), then actor initialization/motion/queries.

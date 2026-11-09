@@ -75,9 +75,15 @@ typedef struct {
     unsigned iterations;
     size_t node_budget,object_budget,face_budget;
 } MessiahSceneMoveConfig;
-/* Initial-scene bounded movement using combined contacts and original no-aux
+/* Initial-scene bounded movement using combined contacts and original
  * response loop. Local material properties and supplied owner_flags accumulate
  * in result.material_flags. No dynamic poses/cache/actor initialization. */
+/* Optional actor auxiliary state (the plain variant passes none).
+ * Radius zero requires boundary mode zero.
+ * All output states are preserved on error, including traversal failures. */
+int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *state,MessiahCollisionMotion *motion);
 int messiah_scene_move(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     MessiahCollisionMove *state);

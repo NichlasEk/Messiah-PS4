@@ -16,7 +16,7 @@ class Move(c.Structure):
 Callback=c.CFUNCTYPE(c.c_int,c.c_void_p,c.POINTER(c.c_float),c.c_float,c.POINTER(Sweep),c.POINTER(Face),c.POINTER(Association),c.POINTER(c.c_uint32))
 
 
-def compare(executable,library,auxiliary=False):
+def compare(executable,library,auxiliary=False,point=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP
@@ -61,7 +61,7 @@ def compare(executable,library,auxiliary=False):
         for i in range(case%5):
             n=vector(*(rng.uniform(-1,1) for _ in range(3)))
             script.append((c.c_float(rng.uniform(0,.95)).value,n,1<<(i%8),i%2))
-        state=Move();state.sweep=Sweep(start,end,vector(),.5,0,0,0,9,vector(7,8,9));state.flags=5
+        state=Move();state.sweep=Sweep(start,end,vector(),0 if point else .5,0,0,0,9,vector(7,8,9));state.flags=5
         uc.emu_start(base+60000,base+60002,count=1)
         uc.mem_write(0x5b1930,bytes(256));uc.mem_write(0x5b193c,struct.pack('<I',9));uc.mem_write(0x5b1994,struct.pack('<3f',7,8,9))
         uc.mem_write(0x5b684c,bytes(4));uc.mem_write(0x5b19c0,bytes(4))
@@ -69,8 +69,8 @@ def compare(executable,library,auxiliary=False):
         uc.mem_write(owner+0x1c,struct.pack('<I',base+16384));uc.mem_write(base+512,bytes(start));uc.mem_write(base+528,bytes(end));uc.mem_write(base+768,struct.pack('<I',5))
         motion=Motion(vector(3,4,5),0 if case%3==0 else -1 if case%3==1 else rng.uniform(.001,4),(c.c_double*3)(7,8,9))
         uc.mem_write(base+800,bytes(motion)[:16])
-        radius_bits=struct.unpack('<I',struct.pack('<f',.5))[0]
-        uc.mem_write(stack,struct.pack('<14I',stop,base+256,owner,base+512,base+528,radius_bits,0,limit,base+800 if auxiliary else 0,1,base+768,0,0,0))
+        radius_bits=struct.unpack('<I',struct.pack('<f',state.sweep.radius))[0]
+        uc.mem_write(stack,struct.pack('<14I',stop,base+256,owner,base+512,base+528,radius_bits,0,limit,base+800 if auxiliary else 0,0 if point else 1,base+768,0,0,0))
         uc.reg_write(UC_X86_REG_ESP,stack);uc.emu_start(0x42a270,stop,timeout=1_000_000,count=50000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop:raise ValueError('Original exceeded bound')
         status=fn(c.byref(state),limit,callback,None,*([c.byref(motion)] if auxiliary else []))
@@ -83,10 +83,10 @@ def compare(executable,library,auxiliary=False):
         if state.queries!=len(original_queries) or state.contacts!=struct.unpack('<I',uc.mem_read(0x5b19a0,4))[0]:raise ValueError('Counter mismatch')
         total_queries+=state.queries;zero+=state.queries==0
     return dict(result='PASS',cases=1000,queries=total_queries,zero_motion_cases=zero,
-        auxiliary=auxiliary,scope='Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache or dynamic preprocessing; optional auxiliary record compared. Not end-to-end original scene collision.')
+        auxiliary=auxiliary,point=point,scope='Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache or dynamic preprocessing; optional auxiliary record compared. Not end-to-end original scene collision.')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)
-    p.add_argument('--auxiliary',action='store_true')
-    a=p.parse_args();print(json.dumps(compare(a.executable,a.library,a.auxiliary),indent=2))
+    p.add_argument('--auxiliary',action='store_true');p.add_argument('--point',action='store_true')
+    a=p.parse_args();print(json.dumps(compare(a.executable,a.library,a.auxiliary,a.point),indent=2))

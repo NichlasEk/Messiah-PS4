@@ -9,6 +9,7 @@ from check_collision_polygons import Polygon
 from check_collision_face import Sweep,Face
 from check_collision_polygon_contact import Association
 from check_collision_move import Move,Callback
+from check_collision_response import Motion
 from check_scene_contacts import Query
 from check_scene_object_faces import Workspace
 from check_scene_faces_integration import workspace
@@ -18,13 +19,17 @@ class Config(c.Structure):
               ('iterations',c.c_uint),('node_budget',c.c_size_t),('object_budget',c.c_size_t),('face_budget',c.c_size_t)]
 
 
-def check(root,library):
+def check(root,library,point=False,auxiliary=False):
     native=NativeAssets(library).lib;vector=c.c_float*3;vp=c.POINTER(View)
     native.messiah_3dx_collision_prepare.argtypes=[vp,c.c_uint32,c.c_uint16,c.POINTER(Polygon)]
     native.messiah_3dx_collision_tree.argtypes=[vp,c.c_uint32,c.POINTER(c.c_void_p),c.POINTER(c.c_size_t)]
     native.messiah_scene_contacts.argtypes=[vp,c.POINTER(Query),c.POINTER(Workspace),c.POINTER(Workspace),c.c_size_t,c.c_size_t,c.c_size_t,c.POINTER(Sweep),c.POINTER(Face),c.POINTER(Association)]
     native.messiah_scene_move.argtypes=[vp,c.POINTER(Config),c.POINTER(Workspace),c.POINTER(Workspace),c.POINTER(Move)]
     native.messiah_collision_move.argtypes=[c.POINTER(Move),c.c_uint,Callback,c.c_void_p]
+    scene_fn=native.messiah_scene_move_motion if auxiliary else native.messiah_scene_move
+    move_fn=native.messiah_collision_move_motion if auxiliary else native.messiah_collision_move
+    scene_fn.argtypes=native.messiah_scene_move.argtypes+([c.POINTER(Motion)] if auxiliary else [])
+    move_fn.argtypes=native.messiah_collision_move.argtypes+([c.POINTER(Motion)] if auxiliary else [])
     stats=dict(files=0,motions=0,queries=0,contacts=0,adjusted_positions=0)
     for path in sorted(root.iterdir()):
         if path.suffix.lower()!='.3dx':continue
@@ -36,10 +41,10 @@ def check(root,library):
             ptr=c.c_void_p();length=c.c_size_t()
             if native.messiah_3dx_collision_tree(c.byref(view),ordinal,c.byref(ptr),c.byref(length)):raise ValueError('Missing tree')
             maximum=max(maximum,struct.unpack('<I',c.string_at(ptr,4))[0])
-        a,b=workspace(maximum),workspace(maximum);config=Config(77,3,0,1,3,maximum,maximum,maximum)
+        a,b=workspace(maximum),workspace(maximum);config=Config(77,3,0,0 if point else 1,3,maximum,maximum,maximum)
         @Callback
         def reference(context,center,radius,sweep,face,association,mask):
-            q=Query(vector(*center[:3]),radius,sweep.contents.scale,77,0,1)
+            q=Query(vector(*center[:3]),radius,sweep.contents.scale,77,0,config.mode)
             status=native.messiah_scene_contacts(c.byref(view),c.byref(q),c.byref(a),c.byref(b),maximum,maximum,maximum,sweep,face,association)
             if status==1:
                 assoc=association.contents
@@ -54,18 +59,22 @@ def check(root,library):
             for sign in (1,-1):
                 start=vector(*(center[j]+3*sign*p.normal[j] for j in range(3)))
                 end=vector(*(center[j]-3*sign*p.normal[j] for j in range(3)))
-                actual=Move();actual.sweep=Sweep(start,end,vector(),.25,0,0,0,9,vector(7,8,9))
+                actual=Move();actual.sweep=Sweep(start,end,vector(),0 if point else .25,0,0,0,9,vector(7,8,9))
                 expected=Move.from_buffer_copy(actual)
-                r=native.messiah_scene_move(c.byref(view),c.byref(config),c.byref(a),c.byref(b),c.byref(actual))
-                s=native.messiah_collision_move(c.byref(expected),3,reference,None)
+                motion=Motion(vector(7,8,9),0 if sign==1 else 2,(c.c_double*3)(7,8,9))
+                expected_motion=Motion.from_buffer_copy(motion)
+                r=scene_fn(c.byref(view),c.byref(config),c.byref(a),c.byref(b),c.byref(actual),*([c.byref(motion)] if auxiliary else []))
+                s=move_fn(c.byref(expected),3,reference,None,*([c.byref(expected_motion)] if auxiliary else []))
+                if auxiliary and bytes(motion)!=bytes(expected_motion):raise ValueError("Auxiliary mismatch")
                 if r or s or bytes(actual)!=bytes(expected):raise ValueError(f'Movement mismatch/failure {path.name}/{i}/{sign}: {r}/{s}')
                 stats['motions']+=1;stats['queries']+=actual.queries;stats['contacts']+=actual.contacts
                 stats['adjusted_positions']+=bytes(actual.position)!=bytes(end)
         stats['files']+=1
     if not stats['motions']:raise ValueError('No movements')
-    return dict(result='PASS',**stats,scope='Native initial-scene movement vs independently wired contact/material callback on the verified generic loop. Not full original actor/gameplay comparison.')
+    return dict(result='PASS',**stats,point=point,auxiliary=auxiliary,scope='Native initial-scene movement vs independently wired contact/material callback on the verified generic loop. Not full original actor/gameplay comparison.')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('library',type=Path)
-    a=p.parse_args();print(json.dumps(check(a.root,a.library),indent=2))
+    p.add_argument('--point',action='store_true');p.add_argument('--auxiliary',action='store_true')
+    a=p.parse_args();print(json.dumps(check(a.root,a.library,a.point,a.auxiliary),indent=2))

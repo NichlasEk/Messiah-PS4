@@ -233,6 +233,23 @@ int main(int argc,char **argv) {
             movement=saved;config.iterations=2;
             assert(!messiah_scene_move(&scene,&config,&a,&b,&movement));
             assert(movement.contacts==1 && movement.queries==2 && movement.position[2]==1.5f);
+            {
+                MessiahCollisionMotion motion={{7,8,9},0,{7,8,9}},original=motion;
+                movement=saved;movement.sweep.radius=0;
+                MessiahCollisionMove point=movement;
+                /* A zero-radius sweep must not enter edge/vertex division. */
+                assert(messiah_scene_move_motion(&scene,&config,&a,&b,&movement,&motion)==-1);
+                assert(!memcmp(&movement,&point,sizeof point) && !memcmp(&motion,&original,sizeof motion));
+                config.mode=0;config.iterations=3;
+                assert(!messiah_scene_move_motion(&scene,&config,&a,&b,&movement,&motion));
+                assert(movement.contacts==1 && movement.queries==2);
+                assert(fabsf(movement.position[2]-.99f)<1e-6f);
+                assert(motion.direction[2]==1 && motion.scale==4 && motion.projected[2]==0);
+                movement=point;motion=original;config.object_budget=0;
+                assert(messiah_scene_move_motion(&scene,&config,&a,&b,&movement,&motion)==-2);
+                assert(!memcmp(&movement,&point,sizeof point) && !memcmp(&motion,&original,sizeof motion));
+                config.mode=1;
+            }
             movement=saved;config.object_budget=0;
             assert(messiah_scene_move(&scene,&config,&a,&b,&movement)==-2);
             assert(!memcmp(&movement,&saved,sizeof saved));

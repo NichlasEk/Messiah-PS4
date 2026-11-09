@@ -200,10 +200,17 @@ static int scene_move_query(void *opaque,const float center[3],float radius,
     return result;
 }
 
+int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *state,MessiahCollisionMotion *motion) {
+    SceneMoveContext context={view,config,scene_workspace,object_workspace};
+    if (!view || !config || !scene_workspace || !object_workspace || !state ||
+        (state->sweep.radius==0 && config->mode)) return -1;
+    return messiah_collision_move_motion(state,config->iterations,scene_move_query,&context,motion);
+}
+
 int messiah_scene_move(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     MessiahCollisionMove *state) {
-    SceneMoveContext context={view,config,scene_workspace,object_workspace};
-    if (!view || !config || !scene_workspace || !object_workspace) return -1;
-    return messiah_collision_move(state,config->iterations,scene_move_query,&context);
+    return messiah_scene_move_motion(view,config,scene_workspace,object_workspace,state,0);
 }

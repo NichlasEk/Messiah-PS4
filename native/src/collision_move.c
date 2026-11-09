@@ -8,7 +8,7 @@ int messiah_collision_move_motion(MessiahCollisionMove *state,unsigned iteration
     MessiahCollisionMove result;
     long double squared,length;
     if (!state || !query || !iterations || iterations>INT32_MAX ||
-        !isfinite(state->sweep.radius) || state->sweep.radius<=0 ||
+        !isfinite(state->sweep.radius) || state->sweep.radius<0 ||
         !isfinite(state->sweep.lower)) return -1;
     if (motion) {
         next_motion=*motion;

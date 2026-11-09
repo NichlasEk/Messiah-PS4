@@ -11,7 +11,7 @@ class Association(c.Structure):
     _fields_=[('material',c.c_uint32),('object',c.c_uint32),('owner',c.c_uint32)]
 
 
-def compare(executable,library):
+def compare(executable,library,point=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EBP,UC_X86_REG_EIP
@@ -29,7 +29,8 @@ def compare(executable,library):
     for case,(vertices,n,source,metadata,special) in enumerate(synthetic_cases()):
         corners=3 if metadata[6]==255 and metadata[7]==255 else 4
         for i in range(3):metadata[2*i]=i;metadata[2*i+1]=0
-        mode=0 if case%3==0 else 1
+        mode=0 if point or case%3==0 else 1
+        if point:source.radius=0
         start,end=source.start,source.end;delta=[end[i]-start[i] for i in range(3)]
         scale=sum(x*x for x in delta)**.5;direction=vector(*(x/scale for x in delta))
         center=vector(*((start[i]+end[i])/2 for i in range(3)));radius=c.c_float(scale/2+source.radius).value
@@ -64,9 +65,10 @@ def compare(executable,library):
         if contact!=bytes(uc.mem_read(0x5b67ec,96)):raise ValueError(f'Face state mismatch {case}')
         stats['cases']+=1;stats['hits']+=hit;stats['mode_zero']+=mode==0
         if hit:stats['boundary_final' if sweep.response_marker else 'face_final']+=1
-    return dict(result='PASS',**stats,scope='Original moving-sphere caller 0x42965b through association writes, real face/boundary routines and real material lookup. After material filtering, prepared polygons; no scene traversal or response.')
+    return dict(result='PASS',**stats,point=point,scope='Original contact caller 0x42965b through association writes, real face/boundary routines and real material lookup. After material filtering, prepared polygons; no scene traversal or response.')
 
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)
-    a=p.parse_args();print(json.dumps(compare(a.executable,a.library),indent=2))
+    p.add_argument('--point',action='store_true')
+    a=p.parse_args();print(json.dumps(compare(a.executable,a.library,a.point),indent=2))

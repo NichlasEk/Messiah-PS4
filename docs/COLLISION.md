@@ -1005,3 +1005,33 @@ and PS4 static archive pass; no-aux oracle regressions also pass.
 Next: radius-zero actor query path, initial direction record, actor setup and
 scene integration of auxiliary motion. Dynamic preprocessing/cache, full actor
 execution, gameplay and physical PS4 validation remain unimplemented/unverified.
+
+
+### Point motion and auxiliary scene integration
+
+The generic movement loop now accepts radius zero. Original actor wrapper
+42b0d0 uses radius/mode zero; this follows the existing 42965b face path with
+no edge/vertex stage. The alternate line query at 429568 is controlled by a
+separate caller flag, not simply by zero radius, and is still unsupported.
+
+`messiah_scene_move_motion` connects auxiliary response state to initial-scene
+contacts; the old scene API remains a wrapper. The scene adapter explicitly
+rejects zero radius with nonzero boundary mode to avoid entering positive-radius
+edge/vertex routines. All movement and auxiliary outputs remain atomic on error.
+
+Evidence: 4,000 prepared point/polygon cases match original contact/association
+bytes (577 hits), and 1,000 radius-zero auxiliary movement calls match original
+control/response with scripted scene queries (1,950 queries/50 zero motions).
+Artifacts: `collision-point-contact-oracle.json`,
+`collision-move-point-aux-oracle.json`. These do not constitute end-to-end
+original scene or actor execution.
+
+All 319 files pass independently wired scene adapter checks: 1,270 point motions,
+1,870 queries, 616 contacts, 615 adjusted positions; auxiliary sphere variant:
+1,270 motions, 1,889 queries, 635 contacts/adjusted positions. Artifacts:
+`scene-movement-point-aux-integration.json`, `scene-movement-aux-integration.json`.
+Synthetic scene tests exercise a known point contact and auxiliary output,
+invalid mode rejection and joint rollback on budget failure. Six sanitizer tests,
+viewer build and PS4 static archive pass. No actor initialization, playable
+executable/PKG or console test yet. Next optional initial direction/scale record
+and actor initialization/runtime connection.
