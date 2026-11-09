@@ -22,6 +22,10 @@ int messiah_cmp_scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
                      MessiahCmpVisitor visitor, void *context);
 
 typedef struct { size_t offset, length; } MessiahCmpSpan;
+/* First header record matching unsigned ID, including its 542-byte prefix
+ * and variable payload. Full CMP validation; unchanged output on error. */
+int messiah_cmp_find_header(const uint8_t *data,size_t size,uint16_t id,MessiahCmpSpan *header);
+
 /* Section2 light templates, original4b32e0: count packed103-byte records in
  * file order. Validates entire CMP; returns borrowed table span and count.
  * Serialized template ID+4 is preserved, not used to reorder the table.

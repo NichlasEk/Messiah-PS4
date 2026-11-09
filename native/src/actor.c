@@ -119,17 +119,17 @@ int messiah_actor_core_from_cmp(const uint8_t *data,size_t size,int32_t id,
 static uint32_t dword(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
 }
-int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
-    MessiahActorModelSpec *out) {
+int messiah_header_model_spec(const uint8_t *data,size_t size,uint16_t id,
+    MessiahHeaderModelSpec *out) {
     if (!out || !data) return -1;
     uintptr_t source=(uintptr_t)data,target=(uintptr_t)out;
     if (target>=source ? target-source<size : source-target<sizeof *out) return -1;
-    MessiahActorModelSpec next={0};
-    if (messiah_cmp_find_actor(data,size,id,&next.definition)) return -1;
-    const uint8_t *header=data+next.definition.header_offset;
-    next.model_path.offset=next.definition.header_offset+542;
+    MessiahHeaderModelSpec next={0};
+    if (messiah_cmp_find_header(data,size,id,&next.header)) return -1;
+    const uint8_t *header=data+next.header.offset;
+    next.header_id=id;next.model_path.offset=next.header.offset+542;
     const uint8_t *path=data+next.model_path.offset;
-    const uint8_t *end=memchr(path,0,next.definition.header_payload_size);
+    const uint8_t *end=memchr(path,0,next.header.length-542);
     if (!end || end==path) return -1;
     next.model_path.length=(size_t)(end-path);
     for (unsigned i=0;i<3;++i) next.instance_capacity[i]=word(header+0x3c+2*i);
@@ -137,6 +137,43 @@ int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
     next.resource_scale=real(header+0x30);
     if (!isfinite(next.resource_scale)) return -1;
     next.material_flags=messiah_model_material_flags_from_class(dword(header+0x104));
+    *out=next;return 0;
+}
+int messiah_actor_model_chain(const uint8_t *data,size_t size,int32_t actor_id,
+    MessiahHeaderModelSpec *chain,size_t capacity,size_t *count) {
+    MessiahCmpActor actor;MessiahCmpStats stats;
+    if (!count || (capacity && !chain) || messiah_cmp_scan(data,size,&stats,NULL,NULL) ||
+        messiah_cmp_find_actor(data,size,actor_id,&actor)) return -1;
+    /* At most header_count distinct nodes: exceeding it proves a cycle. */
+    size_t total=0;uint16_t id=actor.header_id;
+    MessiahHeaderModelSpec spec;
+    for (;;) {
+        if (total>=stats.header[3] || messiah_header_model_spec(data,size,id,&spec)) return -1;
+        ++total;
+        if (spec.shared_material_header<0) break;
+        id=(uint16_t)spec.shared_material_header;
+    }
+    if (capacity<total) { *count=total;return -2; }
+    id=actor.header_id;
+    for (size_t i=0;i<total;++i) {
+        if (messiah_header_model_spec(data,size,id,&spec)) return -1;
+        chain[i]=spec;id=(uint16_t)spec.shared_material_header;
+    }
+    *count=total;return 0;
+}
+int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
+    MessiahActorModelSpec *out) {
+    if (!out || !data) return -1;
+    uintptr_t source=(uintptr_t)data,target=(uintptr_t)out;
+    if (target>=source ? target-source<size : source-target<sizeof *out) return -1;
+    MessiahActorModelSpec next={0};
+    if (messiah_cmp_find_actor(data,size,id,&next.definition)) return -1;
+    MessiahHeaderModelSpec resource;
+    if (messiah_header_model_spec(data,size,next.definition.header_id,&resource)) return -1;
+    next.model_path=resource.model_path;next.resource_scale=resource.resource_scale;
+    next.material_flags=resource.material_flags;
+    memcpy(next.instance_capacity,resource.instance_capacity,sizeof next.instance_capacity);
+    next.shared_material_header=resource.shared_material_header;
     *out=next;return 0;
 }
 

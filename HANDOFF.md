@@ -4790,3 +4790,31 @@ resource resolution, parent collision prerequisites, activation/list semantics,
 and rigid actor update/deletion/light behavior. The new API is a constructor
 stage, not full4450e0. Bob script-motion still stops at creation iteration2.
 No executable/PKG or physical PS4 gameplay verified.
+
+### Native resource dependency plan from actor ID
+
+Added messiah_cmp_find_header (full CMP validation, first matching unsigned
+header ID, borrowed prefix+payload span), messiah_header_model_spec (path,
+scale/material flags/capacities/shared-header without requiring an actor
+record), and messiah_actor_model_chain (child-to-source dependency plan).
+The chain validates every dependency/path before writing outputs, reports
+required count with -2, and rejects missing/cyclic chains with -1. No files
+are opened by the runtime APIs. Actor model spec shares the same decoding.
+Tests cover a dependency without an actor descriptor, every truncated length,
+cycle, missing dependency, unterminated path and output preservation. Seven
+host sanitizer tests PASS; PS4 static archive builds.
+
+Actual --resources probe output:
+HALO1442: header191 ->235 -> independent(-2), bothscale0.1, bothmaterialflags0;
+paths PC\ACTORS\HALO\DCR\HALO.DCR and PC\ACTORS\WEAPONS\MACHGUN\MACHGUN.DCR.
+Bob1439: header157, independent(-1),scale0.1, materialflags0x80,
+path PC\ACTORS\BOB\MOD\TEST\BOB.DCR.
+Logs artifacts/halo-resource-chain.log and artifacts/bob-resource-chain.log.
+Command: build/native-host/messiah_model_probe --resources media/extracted/app/Messiah.cmp 1442
+
+Next connect this dependency plan to platform file lookup/cache format and
+model ownership, loading source before child; use actual resource scale/flags
+rather than earlier manually chosen probe defaults. --resources is metadata
+validation only, not automatic file loading or a renderer. Live type1 creation,
+activation, rigid update and full HALO lifecycle remain outstanding. No PS4
+executable/PKG or physical gameplay evidence.

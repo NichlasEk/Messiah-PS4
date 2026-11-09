@@ -46,6 +46,23 @@ typedef struct {
     uint16_t instance_capacity[3]; /* Header+3c,+3e,+40 by quality index. */
     int16_t shared_material_header; /* Header+34; negative means independent, otherwise dependency ID. */
 } MessiahActorModelSpec;
+typedef struct {
+    MessiahCmpSpan header,model_path;
+    float resource_scale;
+    uint16_t material_flags,instance_capacity[3];
+    int16_t shared_material_header;
+    uint16_t header_id;
+} MessiahHeaderModelSpec;
+/* Resource metadata by header ID, including headers with no actor descriptor.
+ * Borrowed paths, no filesystem access. Full CMP validation; output atomic. */
+int messiah_header_model_spec(const uint8_t *data,size_t size,uint16_t id,
+    MessiahHeaderModelSpec *out);
+/* Child-to-source material dependency plan for an actor. Validates all paths
+ * and rejects missing headers/cycles. 0 success, -2 capacity query (count set,
+ * array untouched), -1 invalid (both outputs untouched). No allocation.
+ * CMP input, output array and count must be disjoint. */
+int messiah_actor_model_chain(const uint8_t *data,size_t size,int32_t actor_id,
+    MessiahHeaderModelSpec *chain,size_t capacity,size_t *count);
 /* Resolve actor -> header -> model path and resource options used by4421c0.
  * Whole CMP validated; missing/empty/unterminated path or nonfinite resource
  * scale rejected. No filesystem access, resource load or actor registration.

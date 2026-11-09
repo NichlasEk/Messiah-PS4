@@ -207,6 +207,18 @@ int messiah_cmp_lights(const uint8_t *data,size_t size,MessiahCmpSpan *table,
         (size_t)stats.header[2]*103};
     *table=next;*count=stats.header[2];return 0;
 }
+int messiah_cmp_find_header(const uint8_t *data,size_t size,uint16_t id,MessiahCmpSpan *header) {
+    MessiahCmpStats stats;
+    if (!header || messiah_cmp_scan(data,size,&stats,NULL,NULL)) return -1;
+    size_t offset=44+(size_t)stats.header[0]*264+(size_t)stats.header[1]*516+
+        (size_t)stats.header[2]*103;
+    for (uint32_t i=0;i<stats.header[3];++i) {
+        size_t length=542+(size_t)u32(data+offset);
+        if (u16(data+offset+4)==id) { *header=(MessiahCmpSpan){offset,length};return 0; }
+        offset+=length;
+    }
+    return -1;
+}
 int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmpActor *actor) {
     MessiahCmpStats stats;
     MessiahCmpActor found={.descriptor_offset=SIZE_MAX};

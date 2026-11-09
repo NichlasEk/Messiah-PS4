@@ -2662,3 +2662,12 @@ parent orientation or use identity without a parent. 1024 original segment
 comparisons (44531c..445556, no hooks) match native output exactly. This API
 still requires caller-side preallocation collision/player override and does
 not implement model lookup, action binding, attachments or full activation.
+
+Actor resource dependencies can now be resolved natively from CMP using
+`messiah_actor_model_chain`. Shared material references address header IDs,
+not actor IDs; `messiah_header_model_spec` therefore works without an actor
+descriptor. The returned child-to-source plan contains validated borrowed
+paths and resource metadata; missing records, invalid paths and cycles fail
+before output publication. HALO1442 resolves191->235 (MACHGUN), while Bob1439
+resolves only157. `messiah_model_probe --resources Messiah.cmp ACTOR_ID`
+prints this plan. File/cache lookup and model loading remain separate work.

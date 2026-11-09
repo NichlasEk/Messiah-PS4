@@ -192,6 +192,34 @@ static void test_global_variables(void) {
     assert(messiah_global_variables_from_cmp(data,sizeof data,0,&v)==-1);
     assert(!memcmp(data,saved,sizeof data));
 }
+static void model_dependency_chain(void) {
+    uint8_t data[44+2*546+56]={0};size_t a=44,b=a+546,program=b+546;
+    data[12]=2;data[20]=1;
+    data[a]=data[b]=4;data[a+4]=10;data[b+4]=20;
+    data[a+0x34]=20;data[b+0x34]=0xfe;data[b+0x35]=0xff;
+    memcpy(data+a+542,"A.X",4);memcpy(data+b+542,"B.X",4);
+    data[program+4]=10;data[program+6]=7;
+    MessiahHeaderModelSpec chain[2],saved[2];memset(chain,0xa5,sizeof chain);memcpy(saved,chain,sizeof chain);
+    size_t count=99;
+    assert(messiah_actor_model_chain(data,sizeof data,7,chain,1,&count)==-2 && count==2);
+    assert(!memcmp(chain,saved,sizeof chain));
+    assert(!messiah_actor_model_chain(data,sizeof data,7,chain,2,&count));
+    assert(count==2 && chain[0].header_id==10 && chain[1].header_id==20);
+    assert(chain[0].shared_material_header==20 && chain[1].shared_material_header==-2);
+    assert(chain[1].model_path.offset==b+542);
+    memcpy(saved,chain,sizeof chain);count=99;
+    for (size_t length=0;length<sizeof data;++length) {
+        assert(messiah_actor_model_chain(data,length,7,chain,2,&count)==-1);
+        assert(count==99 && !memcmp(chain,saved,sizeof chain));
+    }
+    data[b+0x34]=10;data[b+0x35]=0; /* cycle */
+    assert(messiah_actor_model_chain(data,sizeof data,7,chain,2,&count)==-1);
+    data[b+0x34]=30; /* missing dependency, no actor descriptor can hide it */
+    assert(messiah_actor_model_chain(data,sizeof data,7,chain,2,&count)==-1);
+    data[b+0x34]=0xff;data[b+0x35]=0xff;data[b+545]='x'; /* unterminated path */
+    assert(messiah_actor_model_chain(data,sizeof data,7,chain,2,&count)==-1);
+    assert(count==99 && !memcmp(chain,saved,sizeof chain));
+}
 static void actor_model_spec_boundaries(void) {
     static const char path[]="PC\\X.DCR";
     uint8_t data[44+542+sizeof path+28+28]={0};
@@ -1103,6 +1131,7 @@ static void ground_response(void) {
     assert(!memcmp(&state,&saved,sizeof state));
 }
 int main(int argc,char **argv) {
+    model_dependency_chain();
     ground_response();
     nearby_actor();
     actor_model_spec_boundaries();

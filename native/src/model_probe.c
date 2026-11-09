@@ -131,8 +131,24 @@ done:
     free(poses);free(ib);free(db);return result;
 }
 int main(int argc,char **argv) {
+    if (argc==4 && !strcmp(argv[1],"--resources")) {
+        char *end;long id=strtol(argv[3],&end,10);
+        if (!*argv[3] || *end || id<INT16_MIN || id>INT16_MAX) return 2;
+        size_t size=0,count=0;uint8_t *cmp=read_blob(argv[2],&size);
+        int rc=messiah_actor_model_chain(cmp,size,(int32_t)id,NULL,0,&count);
+        if (rc!=-2 || count>65536) {free(cmp);return 1;}
+        MessiahHeaderModelSpec *chain=calloc(count,sizeof *chain);
+        if (!chain) {free(cmp);return 1;}
+        rc=messiah_actor_model_chain(cmp,size,(int32_t)id,chain,count,&count);
+        if (!rc) for (size_t i=0;i<count;++i)
+            printf("resource[%zu] header=%u shared=%d scale=%g flags=0x%x path=%.*s\n",
+                i,chain[i].header_id,chain[i].shared_material_header,chain[i].resource_scale,
+                chain[i].material_flags,(int)chain[i].model_path.length,cmp+chain[i].model_path.offset);
+        free(chain);free(cmp);return rc?1:0;
+    }
+
     int shared=argc==5 && !strcmp(argv[1],"--shared");
-    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max\n",argv[0]);return 2;}
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;
     void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
     MessiahModel *model=NULL;int status;
