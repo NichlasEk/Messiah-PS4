@@ -84,6 +84,7 @@ typedef struct {
     uint32_t response_marker;
     float start[3];
     uint32_t contacts;
+    float scale; /* Shared5b1968, including previous actor query scale. */
 } MessiahWorldCollisionCarry;
 /* Original shared sticky query fields plus last-query start/contact count.
  * Shared by actors in this registry, not per-actor history. These are only
@@ -92,6 +93,16 @@ typedef struct {
  * stages replace it, failed stages preserve it. External scene queries must
  * eventually use the same world context before full scheduler integration. */
 const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *world);
+/* Owned collision/motion/property stage. Caller has applied actual source
+ * and pre-collision overrides. Uses shared world query carry and live player
+ * flags; controls.motion actor flags/presence are ignored. Atomically commits
+ * owned camera, carry, flags and snap; workspaces are expendable on error.
+ * No implicit source recomputation, frame scheduling or view/projection. */
+int messiah_world_camera_advance(MessiahWorldActors *world,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
+    uint32_t *flags,uint8_t *snapped);
 typedef struct MessiahWorldActionResource MessiahWorldActionResource;
 typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {

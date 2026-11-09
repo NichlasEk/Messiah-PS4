@@ -337,6 +337,16 @@ static void actor_model_spec_boundaries(void) {
         source=*owned;
         assert(!messiah_world_camera_source(selection,one,&source_controls,2));
         assert(!memcmp(owned,&source,sizeof source));
+        /* The owned motion stage uses live selected actor flags, ignoring
+         * a caller snapshot claiming no actor and flag20000. */
+        memset(&source,0,sizeof source);source.update.properties.valid=31;source.update.property_speed=1;
+        source.update.reference[0]=-100;source.update.desired_position[0]=65;source.update.desired_target[0]=65;
+        assert(!messiah_world_camera_restore(selection,&source));
+        x->actor.core.flags=0;
+        MessiahCameraUpdateControls advance={.motion={.interpolate=1,.actor_flags=0x20000},.skip_zero_clearance=1};
+        MessiahSceneMoveConfig camera_config={.iterations=1};uint32_t camera_flags;uint8_t camera_snap;
+        assert(!messiah_world_camera_advance(selection,NULL,0,0,&camera_config,NULL,NULL,&advance,&camera_flags,&camera_snap));
+        assert(!camera_snap && !camera_flags && messiah_world_camera(selection)->update.motion.position[0]==5);
         assert(!messiah_world_actor_remove(selection,one));
         assert(!player->player && !player->selected);
         assert(messiah_world_player_select(selection,one,100)==-1);
@@ -678,7 +688,16 @@ static void actor_model_spec_boundaries(void) {
     {
         /* Last successful actor ground query is shared with the next actor. */
         const MessiahWorldCollisionCarry *shared=messiah_world_collision_carry(world);
-        assert(shared->fraction==1);
+        assert(shared->fraction==1 && shared->scale==a->ground_ray.sweep.scale && shared->scale>10);
+        MessiahWorldCamera follow={0};follow.update.properties.valid=31;follow.update.property_speed=1;
+        follow.update.reference[0]=-10;follow.update.desired_position[0]=65;follow.update.desired_target[0]=65;
+        assert(!messiah_world_camera_restore(world,&follow));
+        MessiahCameraUpdateControls control={.motion={.interpolate=1},.skip_zero_clearance=1};
+        MessiahSceneMoveConfig camera_config={.iterations=1};uint32_t bits;uint8_t snap;
+        MessiahWorldCollisionCarry before_camera=*shared;
+        assert(!messiah_world_camera_advance(world,NULL,0,0,&camera_config,NULL,NULL,&control,&bits,&snap));
+        assert(!bits && !snap && messiah_world_camera(world)->update.motion.position[0]==5);
+        assert(!memcmp(shared,&before_camera,sizeof before_camera));
         MessiahWorldActor *b=messiah_world_actor_get(world,second);
         b->actor.core.feet_radius=2;
         memcpy(b->requested_position,b->position.positions[2],sizeof b->requested_position);

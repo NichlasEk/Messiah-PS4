@@ -1753,6 +1753,25 @@ int main(int argc,char **argv) {
                     assert(!messiah_world_camera_step(registry,1,0,&camera_config,&a,&b,
                         &camera,&control,&last,&flags,&snapped));
                     assert(snapped && !flags && !memcmp(camera.motion.position,obstacle_end,sizeof obstacle_end));
+                    MessiahWorldActors *owned_world=NULL;
+                    assert(!messiah_world_actors_create(1,100000,&owned_world));
+                    MessiahWorldCamera owned_camera={0};owned_camera.update=camera;
+                    assert(!messiah_world_camera_restore(owned_world,&owned_camera));
+                    control.alternative_bypass=0;
+                    assert(!messiah_world_camera_advance(owned_world,registry,1,3,&camera_config,&a,&b,&control,&flags,&snapped));
+                    assert(flags && snapped && messiah_world_camera(owned_world)->update.motion.position[1]>obstacle_end[1]);
+                    MessiahWorldCollisionCarry shared=*messiah_world_collision_carry(owned_world);
+                    assert(shared.scale>0 && shared.contacts>0);
+                    /* No-query frame must retain ALL shared query data. */
+                    control.alternative_bypass=1;
+                    assert(!messiah_world_camera_advance(owned_world,registry,1,0,&camera_config,&a,&b,&control,&flags,&snapped));
+                    assert(!flags && !memcmp(&shared,messiah_world_collision_carry(owned_world),sizeof shared));
+                    owned_camera=*messiah_world_camera(owned_world);control.alternative_bypass=0;
+                    flags=77;snapped=99;
+                    assert(messiah_world_camera_advance(owned_world,registry,1,0,&camera_config,&a,&b,&control,&flags,&snapped)==-2);
+                    assert(flags==77 && snapped==99 && !memcmp(&owned_camera,messiah_world_camera(owned_world),sizeof owned_camera));
+                    assert(!memcmp(&shared,messiah_world_collision_carry(owned_world),sizeof shared));
+                    messiah_world_actors_destroy(owned_world);
                 }
             }
             saved=movement;config.object_budget=0;blocked=99;

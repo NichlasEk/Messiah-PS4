@@ -6393,3 +6393,32 @@ Next connect owned camera collision/motion step to shared world collision carry
 (scale5b1968 must also be retained across actor queries), wire script camera
 services to this ownership and implement remaining source modes/overrides.
 Particle29 and frame lifecycle/render integration remain pending.
+
+
+### Owned camera motion shares actor collision carry
+
+Added messiah_world_camera_advance: seeds the composed scene-camera step from
+world collision carry, uses owned camera update and actual selected player's
+core flags/presence, and commits update/carry/flags/snap together on success.
+Caller actor-presence/flag snapshots are ignored. Source selection remains a
+separate explicit stage; pre-collision overrides must already be supplied.
+View/projection, input freeze state and frame scheduler are not implied.
+
+World carry now retains scale5b1968 in addition to fraction/normal/marker/start/
+contacts. Every existing actor query publishing carry now publishes scale too.
+Camera seeds start/contacts explicitly so a skipped query preserves all shared
+fields, including prior actor scale for motion thresholds. Query failures leave
+camera/carry/outputs untouched; traversal workspace remains expendable.
+
+Integration tests: actual spawned actor ground ray -> no-query camera smoothing
+uses that ray's scale and yields position5 (divisor13), preserves all carry;
+next actor zero-length sweep retains fraction. Live selected actor flags override
+caller flags and produce divisor13. Actual3DX floor camera sphere hits/publishes
+positive scale/contact count; subsequent bypass no-query step preserves carry;
+late scene budget error rolls back camera/carry/output flags/snap. All8 host
+ASan/UBSan tests pass. PS4 static archive builds.
+
+Next wire world script camera setters to owned state, implement source special
+modes/overrides, and advance frame lifecycle/particle29/render path. Source and
+advance remain separately atomic stages, not an atomic whole frame. No playable
+PS4 executable/PKG or physical console gameplay proof.
