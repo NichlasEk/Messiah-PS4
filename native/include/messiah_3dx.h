@@ -83,4 +83,19 @@ typedef struct {
  * This exposes data, not execution of trigger scripts or animation records. */
 int messiah_3dx_trigger(const Messiah3dx *view,size_t index,size_t budget,
     Messiah3dxTrigger *out);
+typedef struct {
+    size_t record_offset,mesh,next;
+    uint32_t serialized_reference;
+    uint16_t selector,object_id;
+    uint8_t lookup;
+} Messiah3dxBinding;
+/* Header+22 counts 152-byte records immediately after the 128-byte header.
+ * Original41d0e0 links these;41d160 resolves record+142 against object+208
+ * only when both word+140 and word+142 differ from65535. Missing match is a
+ * valid absent mesh, unlike trigger references. Skipped lookup preserves the
+ * opaque serialized word+144, never treated as a native pointer. Semantic
+ * meaning of the remainder of each record is not decoded. 0 success,
+ * -1 invalid, -2 budget; output unchanged on failure. */
+int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
+    Messiah3dxBinding *out);
 #endif

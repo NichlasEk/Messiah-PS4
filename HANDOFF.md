@@ -1236,3 +1236,17 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Triggerexecution/auxiliary152Brecordmeaningnotyetimplemented. Nextother3DX
   skippedresourcegroups/postprocess reference linking; actualSCNloaderbackend
   stillmissing. This is real loaderdata exposure, notcompletedscene/gameplay.
+
+- Exposed152Bmodelrecord binding via messiah_3dx_binding, correspondingto
+  41d0e0 load/nextlink and41d160 resolve. Header22count, arrayat128. Record
+  selectoru16+140,objectIDu16+142: lookupONLYifboth!=65535. Firstmatching
+  meshobject+208u16 wins; missingmatchVALIDSIZE_MAX (unliketriggerrequiredref).
+  Serializedword+144 preservedopaque, neverpointer; skippedlookupdoesnotresolve.
+  nextindexorSIZE_MAX; restrecordsemanticsnotdecoded. Budget/failureatomic.
+- check_3dx_bindings.py319files761records313lookups313matchesPASScomplete
+  original41d160 nohooks. artifacts/3dx-bindings-oracle.json. Synthetictests
+  missingmatch/firstduplicate/skip65535/opaque-pointer/budget/truncationPASS.
+  7ASan/UBSantests+PS4archivePASS. No modelrecordexecution/sceneactivation yet.
+- Nextremainingloaderresourcegroups andruntimebindings/postprocess47d080;
+  SCNservicesstillneedactualbackend, notstubsuccess. Probe24ops201unchanged,
+  noPS4PKGorhardwaregameplay. Currenttaskhasmadeparser/linkingprogress only.

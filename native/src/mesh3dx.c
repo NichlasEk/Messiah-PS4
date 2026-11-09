@@ -268,3 +268,25 @@ int messiah_3dx_trigger(const Messiah3dx *view,size_t index,size_t budget,
     }
     *out=next;return 0;
 }
+
+int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
+    Messiah3dxBinding *out) {
+    if (!view || !out || !view->data || view->size<128 ||
+        (view->mesh_count && !view->meshes)) return -1;
+    size_t count=u16(view->data+22),cursor=128,records;
+    if (index>=count || take(&cursor,view->size,count,152,&records)) return -1;
+    if (!budget) return -2;
+    --budget;const uint8_t *p=view->data+records+index*152;
+    Messiah3dxBinding next={0};next.record_offset=records+index*152;
+    next.mesh=SIZE_MAX;next.next=index+1<count?index+1:SIZE_MAX;
+    next.selector=u16(p+140);next.object_id=u16(p+142);
+    next.serialized_reference=u32(p+144);
+    next.lookup=next.selector!=65535 && next.object_id!=65535;
+    if (next.lookup) for (size_t i=0;i<view->mesh_count;++i) {
+        if (!budget) return -2;
+        --budget;size_t offset=view->meshes[i].object_offset;
+        if (offset>view->size || view->size-offset<248) return -1;
+        if (u16(view->data+offset+208)==next.object_id) {next.mesh=i;break;}
+    }
+    *out=next;return 0;
+}

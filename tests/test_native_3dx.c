@@ -69,6 +69,22 @@ static void trigger_boundaries(void) {
     saved=out;view.size=418;
     assert(messiah_3dx_trigger(&view,0,2,&out)==-1 && !memcmp(&out,&saved,sizeof out));
 }
+static void binding_boundaries(void) {
+    uint8_t data[1024]={0};MessiahMesh mesh[2]={{0}};Messiah3dx view={0};
+    view.data=data;view.size=sizeof data;view.mesh_count=2;view.meshes=mesh;
+    mesh[0].object_offset=500;mesh[1].object_offset=748;
+    put16(data+22,1);put16(data+268,1);put16(data+270,7);put32(data+272,0xdeadbeef);
+    put16(data+708,1);put16(data+956,7);Messiah3dxBinding out;
+    assert(!messiah_3dx_binding(&view,0,3,&out) && out.lookup && out.mesh==1 && out.next==SIZE_MAX);
+    Messiah3dxBinding saved=out;
+    assert(messiah_3dx_binding(&view,0,2,&out)==-2 && !memcmp(&out,&saved,sizeof out));
+    put16(data+708,7);assert(!messiah_3dx_binding(&view,0,3,&out) && out.mesh==0);
+    put16(data+270,8);assert(!messiah_3dx_binding(&view,0,3,&out) && out.lookup && out.mesh==SIZE_MAX);
+    put16(data+268,65535);assert(!messiah_3dx_binding(&view,0,1,&out) && !out.lookup);
+    assert(out.serialized_reference==0xdeadbeef && out.mesh==SIZE_MAX);
+    saved=out;view.size=279;
+    assert(messiah_3dx_binding(&view,0,3,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+}
 static void corpus_file(const char *path) {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fseek(f,0,SEEK_END)==0);long n=ftell(f);assert(n>=128 && n<=1073741824);
@@ -150,6 +166,7 @@ static void test_spawn_point(void) {
 int main(int argc,char **argv) {
     scn_boundaries();
     trigger_boundaries();
+    binding_boundaries();
     test_spawn_point();
     local_sphere_test();
     {
