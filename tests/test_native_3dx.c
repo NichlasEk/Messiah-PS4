@@ -1,5 +1,6 @@
 #include "messiah_3dx.h"
 #include "messiah_scn.h"
+#include "messiah_dcr.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -11,6 +12,35 @@
 static void put16(uint8_t *p,unsigned n) { p[0]=(uint8_t)n; p[1]=(uint8_t)(n>>8); }
 static void put32(uint8_t *p,uint32_t n) { for(unsigned i=0;i<4;++i)p[i]=(uint8_t)(n>>(i*8)); }
 static void putf(uint8_t *p,float f) { uint32_t n; memcpy(&n,&f,4); put32(p,n); }
+static void dcr_boundaries(void) {
+    uint8_t data[328]={2,127};put16(data+28,2);put32(data+32,48);putf(data+8,3);
+    for (unsigned i=0;i<2;++i) {
+        putf(data+48+i*140,5);put32(data+48+i*140+12,0x12345678);
+        putf(data+48+i*140+136,4);
+    }
+    MessiahDcr view={0};assert(!messiah_dcr_open(data,sizeof data,&view));
+    MessiahDcrNode nodes[2];float header=99;
+    memset(nodes,0xa5,sizeof nodes);
+    assert(!messiah_dcr_prepare(&view,2,nodes,2,&header) && header==60);
+    float value;memcpy(&value,nodes[0].record,4);assert(value==10);
+    memcpy(&value,nodes[0].record+136,4);assert(value==4);
+    assert(!memcmp(nodes[0].record+12,data+60,4));
+    MessiahDcrNode before[2];memcpy(before,nodes,sizeof nodes);header=99;
+    assert(messiah_dcr_prepare(&view,2,nodes,1,&header)==-2);
+    putf(data+48+140+136,-1);
+    assert(messiah_dcr_prepare(&view,2,nodes,2,&header)==-1);
+    assert(header==99 && !memcmp(nodes,before,sizeof nodes));
+    putf(data+48+140+136,4);putf(data+48+140+16,NAN);
+    assert(messiah_dcr_prepare(&view,2,nodes,2,&header)==-1);
+    assert(header==99 && !memcmp(nodes,before,sizeof nodes));
+    putf(data+48+140+16,0);
+    assert(messiah_dcr_prepare(&view,2,(MessiahDcrNode *)(void *)(data+48),2,&header)==-1);
+    assert(messiah_dcr_prepare(&view,2,nodes,2,(float *)(void *)nodes)==-1);
+    MessiahDcr saved=view;
+    assert(messiah_dcr_open(data,sizeof data-1,&view)==-1 && !memcmp(&saved,&view,sizeof view));
+    put32(data+32,40);
+    assert(messiah_dcr_open(data,sizeof data,&view)==-1 && !memcmp(&saved,&view,sizeof view));
+}
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
 }
@@ -489,6 +519,7 @@ static void test_spawn_point(void) {
     assert(messiah_3dx_spawn_point(header,sizeof header,out)==-1 && out[0]==9);
 }
 int main(int argc,char **argv) {
+    dcr_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

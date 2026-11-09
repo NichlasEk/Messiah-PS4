@@ -1787,3 +1787,32 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Newnativeentries havenosavedstate. Needactualactorconstruction/modelposes,
   notcallbackstubsuccess, and startupglobalplayer path remainsunimplemented.
   Hostscriptprobe stillstops201; noPS4executable/PKG/hardwareproof.
+
+- Actoractivation dependency audit: existingactor_instance_init deliberately
+  omitsmodelresources;442510 is model-instance/allocation setup, NOT merely
+  atransformroutine (oldwording misleading). It referencesheader+11c DCR model.
+  Header542B's variablepayload containsmodelpath: BobheaderID157 points to
+  PC/ACTORS/BOB/MOD/TEST/BOB.DCR (case-insensitivefilesystemresolutionneeded).
+  Bobfile302054B, DCRnodecountu16+28=25, nodeoffsetu32+32=68.
+- DCR load trace4421c0->442411/4424cc calls469640: file-readservice5d31c8,
+  4677c0 initialscale/offsetrelocation,4679b0 geometryrelocation/rewrites,
+  optional467da0 ifoptionsflags0x40,4688d0,468320,468870 unlessflags0x80.
+  4226d0 earlierconstructorcall issceneportal geometry, NOTmodelresource load.
+- Implemented messiah_dcr_open/prepare (dcr.c) forfirststage4677c0 only:
+  boundedborrowedfile/header+partoffsettable and140Bnodespan, nocopiedpointers.
+  Headerfloat+8=10*optionsscale*oldvalue, extendedintermediate->float.
+  Each140Bnode scalesfloat+0/4/8 and+16..108; +136=sqrt(old)*scale.
+  +12,+112..132 retainedopaque; doNOTinventbonehierarchyfieldsemantics.
+  Outputnodes ownedrawrecords, headerresultseparate, immutablefilepreserved.
+  Wholeoutputfailureatomic via validationpass; bounds/nonfinite/negative-square/
+  capacity/outputaliaschecks. NotfullDCRformatvalidation/modelready/poseproof.
+- check_dcr_prepare.py runsfull4677c0 NOhooks on90localDCRfiles1128nodes at
+  sixscales0,.01,.5,1,2,-1:540PASS; header/nodebytesexactandoriginalpointer
+  relocationcheckedseparately. artifacts/dcr-prepare-oracle.json. Unitlate-node
+  failureatomic,truncation,overlap PASS; sevenASan/UBSan+PS4staticarchivePASS.
+- Next4679b0: originalrebasesheader+24 (u32), loopsheaderbyte0 parts offsets
+  at+28+i*4, part+1type,+2flags,+1csharedreference, subgroupcountbyte0 and
+  subgroupoffsets+24+j*4. Subgroup+4 points torecordstream relativefilebase;
+  recordcount=partbyte1*256+subgroupbyte0. Followremaining467b30..467da0 before
+  nativegeometryimplementation. Actorregistrationneeds this realmodelbackend,
+  so nofakependingactivation callback hasbeeninstalled.201/gameplay/PKGopen.
