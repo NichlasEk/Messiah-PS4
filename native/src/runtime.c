@@ -1,0 +1,59 @@
+#include "messiah_runtime.h"
+#include <string.h>
+
+typedef struct {
+    const uint8_t *data; size_t size;
+    const MessiahCmpProgram *program; MessiahMutableScalarScope *scope;
+    size_t *budget; MessiahScalarRun *report;
+} Runtime;
+static unsigned u16(const uint8_t *p) { return p[0] | (unsigned)p[1]<<8; }
+static float f32(const uint8_t *p) {
+    uint32_t bits=(uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
+    float value; memcpy(&value,&bits,4); return value;
+}
+static int condition(void *context,size_t node,int *truth) {
+    Runtime *r=context; const uint8_t *n=r->program->records+node*32;
+    r->report->fault_command=node; r->report->failure=1;
+    /* Unflagged left operands are engine queries, not numeric literals. */
+    if (!(n[10]&0x11) || (n[10]&0x88)) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    double left,right;
+    if (messiah_scalar_resolve(&scope,n[10],1,(float)u16(n+8),&left) ||
+        messiah_scalar_resolve(&scope,n[10],2,f32(n+12),&right) ||
+        messiah_scalar_condition(n[2],(float)left,(float)right,truth)) return -1;
+    ++r->report->conditions; r->report->failure=0; r->report->fault_command=SIZE_MAX;
+    return 0;
+}
+static int action(void *context,size_t node,int *value) {
+    Runtime *r=context; const MessiahCmpCommand *command=r->program->commands+node;
+    r->report->fault_command=node; r->report->failure=2;
+    if (command->first_operation>r->program->operation_count ||
+        command->operation_count>r->program->operation_count-command->first_operation) return -1;
+    for (size_t i=0;i<command->operation_count;++i) {
+        size_t index=command->first_operation+i;
+        r->report->fault_operation=index;
+        MessiahCmpSpan span=r->program->operations[index];
+        if (!*r->budget || span.offset>r->size || span.length>r->size-span.offset || span.length<32) return -1;
+        --*r->budget;
+        if (messiah_scalar_operation(r->data+span.offset,span.length,r->scope)) return -1;
+        ++r->report->operations;
+    }
+    *value=1; r->report->failure=0;
+    r->report->fault_command=r->report->fault_operation=SIZE_MAX;
+    return 0;
+}
+int messiah_run_scalar(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+                       MessiahMutableScalarScope *scope,size_t *budget,MessiahScalarRun *report) {
+    if (!report) return -1;
+    *report=(MessiahScalarRun){0,0,SIZE_MAX,SIZE_MAX,1,3,SIZE_MAX};
+    if (!data || !scope || !budget || !program || program->command_count>SIZE_MAX/32 ||
+        program->command_count>program->command_capacity || program->operation_count>program->operation_capacity ||
+        (program->command_count && (!program->records || !program->links || !program->commands)) ||
+        (program->operation_count && !program->operations)) return -1;
+    Runtime runtime={data,size,program,scope,budget,report}; report->failure=0;
+    int status=messiah_program_run(program->records,program->command_count*32,program->links,
+        program->command_count?0:SIZE_MAX,0,budget,&runtime,condition,action,&report->value,&report->returned);
+    if (status && !report->failure) report->failure=3;
+    return status;
+}

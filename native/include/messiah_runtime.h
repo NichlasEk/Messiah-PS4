@@ -1,0 +1,16 @@
+#ifndef MESSIAH_RUNTIME_H
+#define MESSIAH_RUNTIME_H
+#include "messiah_cmp.h"
+typedef struct {
+    size_t conditions, operations, fault_command, fault_operation;
+    int value, failure; /* failure: 0 success, 1 condition, 2 operation, 3 traversal/input */
+    size_t returned;
+} MessiahScalarRun;
+/* Executes the supported scalar subset of a successfully loaded immutable
+ * program. Scope tables are mutable, payloads borrowed. Never skips unsupported
+ * behavior. Failure can follow earlier writes: use scope copies for probes.
+ * Budget covers command traversal and each executed operation.
+ */
+int messiah_run_scalar(const uint8_t *data, size_t size, const MessiahCmpProgram *program,
+                       MessiahMutableScalarScope *scope, size_t *budget, MessiahScalarRun *report);
+#endif

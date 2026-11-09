@@ -119,3 +119,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Static CMP inventory finds 10,486 occurrences of these subcodes, not proven
   runtime coverage. Next connect real operation execution to loaded programs,
   establish variable scope construction and complete command operand queries.
+- Integrated `messiah_run_scalar` connects loaded programs to real variable
+  predicates and scalar operations, with explicit unsupported-operation stops,
+  operation budgets and fault indices. Five native sanitizer tests pass.
+- Complete original/native execution comparison passes for 90 serialized
+  synthetic programs, with no engine stubs (`artifacts/scalar-runtime-oracle.json`).
+  Both variable tables and return states match. PS4 archive builds.
+- First original candidate: ordinal 266, offset 5,008,817, three commands/two
+  operations. Static filter finds only implemented scalar shapes. Next identify
+  its owning actor/variable table and compare execution with original routines;
+  it has not yet been run. Candidate inventory is local in
+  `artifacts/scalar-program-candidates.json`.

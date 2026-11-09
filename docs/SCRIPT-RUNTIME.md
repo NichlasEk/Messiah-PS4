@@ -290,6 +290,44 @@ subcodes. That is static occurrence coverage, not execution coverage: native
 condition/service integration, scope construction and many other operations
 remain necessary before original programs can run faithfully.
 
+### Integrated scalar runtime
+
+`native/src/runtime.c` connects loaded CMP programs to real scalar condition and
+operation implementations. `messiah_run_scalar` takes explicit mutable scopes,
+borrows the CMP payloads, and reports completed condition/operation counts,
+returned position/value and a failing command/operation index. It consumes a
+shared budget for traversal and operations. Unsupported engine queries,
+operations or references stop execution; preceding writes remain visible.
+Use copied scope tables for diagnostic runs. It does not silently skip services.
+
+The current condition path supports variable-left scalar comparisons and
+numeric/variable right operands. Unflagged left operands require engine queries
+and are rejected. String resolution and nonscalar operands remain unsupported.
+The action path iterates the command's real operation spans and returns the
+original default scalar-chain result 1 (original `0x45128b`, `0x45ea6d`).
+
+`tools/check_scalar_runtime.py` checks complete serialized test programs against
+original `0x461460`, operand resolution and actual `0x451270` arithmetic handlers
+without engine stubs. All 90 cases match both variable tables, return value and
+returned position (`artifacts/scalar-runtime-oracle.json`). These cover six
+predicates, three comparison inputs and five arithmetic subcodes. Native tests
+also check partial-state/error reporting and budget exhaustion. Five sanitized
+native tests and OpenOrbis archive compilation pass.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/program.c native/src/cmp.c native/src/runtime.c \
+  -o build/native-host/libruntime-compare.so
+.tools/vm-oracle/bin/python tools/check_scalar_runtime.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libruntime-compare.so
+```
+
+Static inventory identifies program ordinal 266 (three commands, two operations)
+as a candidate using only implemented operation/condition shapes. Its program
+offset is 5,008,817. This is not execution evidence: establish its owning actor
+and variable table before testing it. All other nonempty programs require more
+operation or condition support under this conservative whole-program filter.
+
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor
