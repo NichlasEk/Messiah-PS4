@@ -15,8 +15,12 @@ import time
 import numpy as np
 from PIL import Image
 try:
+    from .playback import Playback
+    from .stm import Stm
     from .view_set import load_set
 except ImportError:
+    from playback import Playback
+    from stm import Stm
     from view_set import load_set
 
 
@@ -93,6 +97,14 @@ def sdl_api():
 
 def run(args):
     model, vertices, triangles, images, missing = load_set(args.model, args.texture_frame)
+    clock = Playback(args.animation_fps, args.texture_frame)
+    animated = {}
+    for record in model['external_textures']:
+        if 'error' not in record:
+            material = record['material']
+            sequence = Stm((args.model.parent / record['file']).read_bytes())
+            animated[material] = {'sequence': sequence, 'frame': clock.frame(sequence.count),
+                                  'updates': 0, 'pixels': images[material]}
     camera = Camera(vertices,args.up)
     sdl=sdl_api();window=context=None
     if sdl.SDL_Init(0x20):
@@ -100,7 +112,7 @@ def run(args):
     try:
         sdl.SDL_GL_SetAttribute(17,2);sdl.SDL_GL_SetAttribute(18,1)
         sdl.SDL_GL_SetAttribute(5,1);sdl.SDL_GL_SetAttribute(6,24)
-        title=b'Messiah research | drag: orbit | wheel: zoom | WASD/QE: pan | Home: reset | Esc: quit'
+        title=b'Messiah research | drag: orbit | wheel: zoom | WASD/QE: pan | Space: pause | arrows: frame | Esc: quit'
         window=sdl.SDL_CreateWindow(title,0x2fff0000,0x2fff0000,1100,800,0x2|0x20)
         if not window:raise RuntimeError(sdl.SDL_GetError().decode())
         context=sdl.SDL_GL_CreateContext(window)
@@ -146,6 +158,11 @@ def run(args):
             while sdl.SDL_PollEvent(event):
                 kind=struct.unpack_from('<I',event.raw)[0]
                 if kind==0x100:running=False
+                elif kind==0x300 and event.raw[13]==0:
+                    key=struct.unpack_from('<i',event.raw,16)[0]
+                    if key==44:clock.paused=not clock.paused
+                    elif key==79:clock.step(1)
+                    elif key==80:clock.step(-1)
                 elif kind==0x400 and struct.unpack_from('<I',event.raw,16)[0]&1:
                     camera.orbit(*struct.unpack_from('<ii',event.raw,28));input_counts['orbit']+=1
                 elif kind==0x403:
@@ -155,6 +172,18 @@ def run(args):
             if keys[74]:camera.reset()
             camera.move(int(keys[7])-int(keys[4]),int(keys[26])-int(keys[22]),int(keys[8])-int(keys[20]),dt)
             if args.orbit_step:camera.orbit(args.orbit_step,0)
+            clock.advance(args.test_step if args.test_step is not None else dt)
+            for material, state in animated.items():
+                sequence = state['sequence']
+                frame = clock.frame(sequence.count)
+                if frame == state['frame']:
+                    continue
+                indices = np.frombuffer(sequence.frame(frame), dtype=np.uint8).reshape(sequence.height, sequence.width)
+                palette = np.frombuffer(sequence.palette, dtype=np.uint8).reshape(256, 3)
+                pixels = palette[indices]
+                gl.glBindTexture(gl.GL_TEXTURE_2D, int(texture_ids[material]))
+                gl.glTexSubImage2D(gl.GL_TEXTURE_2D, 0, 0, 0, sequence.width, sequence.height, gl.GL_RGB, gl.GL_UNSIGNED_BYTE, pixels)
+                state.update(frame=frame, pixels=pixels, updates=state['updates']+1)
             w,h=C.c_int(),C.c_int();sdl.SDL_GL_GetDrawableSize(window,C.byref(w),C.byref(h))
             width,height=max(w.value,1),max(h.value,1)
             gl.glViewport(0,0,width,height)
@@ -181,10 +210,20 @@ def run(args):
                     or not math.isclose(camera.yaw, (41 + frames * args.orbit_step * .3) % 360)
                     or not math.isclose(camera.pitch, 17)):
                 raise RuntimeError(f'smoke orbit/zoom failed: {input_counts}, ratio={camera.distance/camera.radius}, yaw={camera.yaw}, pitch={camera.pitch}')
+        if args.verify_textures:
+            gl.glPixelStorei(gl.GL_PACK_ALIGNMENT, 1)
+            for material, state in animated.items():
+                gl.glBindTexture(gl.GL_TEXTURE_2D, int(texture_ids[material]))
+                actual = gl.glGetTexImage(gl.GL_TEXTURE_2D, 0, gl.GL_RGB, gl.GL_UNSIGNED_BYTE)
+                if bytes(actual) != state['pixels'].tobytes():
+                    raise RuntimeError(f'texture readback mismatch: material {material}')
         gl.glFinish()
         error=gl.glGetError()
         if error:raise RuntimeError(f'OpenGL error {error}')
         report={'model':args.model.name,'objects':len(model['meshes']),'triangles':len(triangles),
+                'animation_fps':args.animation_fps, 'animation_rate_status':'User-selected diagnostic rate; original timing unverified',
+                'texture_playback':{str(m):{'frame':v['frame'],'uploads':v['updates']} for m,v in animated.items()},
+                'texture_readback_verified':args.verify_textures,
                 'frames':frames,'seconds':time.monotonic()-start,'renderer':renderer,
                 'external_textures':model['external_textures'], 'placeholder_materials':missing,'up_axis':args.up,'final_yaw':camera.yaw,'input_events':input_counts,
                 'final_pitch':camera.pitch,'distance_ratio':camera.distance/camera.radius,
@@ -201,7 +240,10 @@ def run(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('model',type=Path)
-    parser.add_argument('--texture-frame',type=int,default=0,help='Static STM frame index, wrapped per sequence; no playback timing implied')
+    parser.add_argument('--animation-fps',type=float,default=0,help='Explicit diagnostic texture rate; 0 keeps static frames')
+    parser.add_argument('--test-step',type=float,help='Deterministic seconds per rendered frame, bounded tests only')
+    parser.add_argument('--verify-textures',action='store_true',help='Read back final GL textures and compare decoded bytes')
+    parser.add_argument('--texture-frame',type=int,default=0,help='Starting STM frame index, wrapped per sequence')
     parser.add_argument('--up',choices=['y','z'],default='y')
     parser.add_argument('--frames',type=int,default=0)
     parser.add_argument('--orbit-step',type=float,default=0,help='Deterministic orbit increment per frame for smoke tests')
@@ -210,4 +252,6 @@ if __name__=='__main__':
     parser.add_argument('--smoke-input',action='store_true',help='Inject orbit/zoom events through SDL for a bounded test')
     args=parser.parse_args()
     if args.frames<0 or ((args.screenshot or args.smoke_input) and not args.frames):parser.error('screenshot and smoke input require positive --frames')
+    if (args.test_step is not None or args.verify_textures) and not args.frames:parser.error('test options require positive --frames')
+    if args.test_step is not None and (not math.isfinite(args.test_step) or args.test_step < 0):parser.error('invalid test step')
     run(args)

@@ -13,7 +13,9 @@ python3 tools/interactive_viewer.py media/extracted/app/pc/3dxprj/Acs02.3dx
 ```
 
 Drag the left mouse button to orbit; scroll to zoom; WASD pans relative to the
-camera; Q/E moves vertically; Home resets; Escape exits. The window resizes.
+camera; Q/E moves vertically; Home resets; Escape exits.
+`--animation-fps 16` enables diagnostic STM playback. Space pauses/resumes;
+left/right arrows step a frame and pause. See [playback research](TEXTURE-PLAYBACK.md). The window resizes.
 `--up z` switches diagnostic up-axis (default Y); neither establishes original
 camera conventions. Textures repeat with nearest sampling, without lighting,
 alpha blending, or backface culling. External STM sequences use a static frame (default zero; choose with

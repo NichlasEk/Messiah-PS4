@@ -5,14 +5,15 @@ to 67 local STM files. All reference dimensions agree with their STM headers.
 These are paletted frame sequences, not single images. The diagnostic viewer
 and set exporter now use frame zero by default, replacing magenta placeholders
 when a referenced sequence is available. Viewer option `--texture-frame 100`
-selects another frame, modulo each sequence's length. Playback and original
-frame timing are not implemented. Transparency and original visual parity
+selects another frame, modulo each sequence's length. Opt-in diagnostic playback is now available; see [playback research](TEXTURE-PLAYBACK.md).
+Original frame timing is not established. Transparency and original visual parity
 remain unverified.
 
 ## Observed format
 
 This layout is inferred from local file structure and exhaustive decoding,
-not yet independently confirmed against the original runtime decoder.
+now also supported by static inspection of the original runtime decoder; see
+[executable evidence](TEXTURE-PLAYBACK.md).
 All integers in the header/table are little-endian uint32:
 
 | Offset | Field |

@@ -43,3 +43,7 @@ Requires NumPy, Pillow, PyOpenGL, SDL2 (2.0.18+), and desktop OpenGL 2.1.
 
 [STM external sequences](docs/STM.md) now supply static texture frames; all
 67 files (26,485 frames) pass bounded decoding. Playback timing remains unknown.
+
+[Texture playback](docs/TEXTURE-PLAYBACK.md) is available with an explicit
+`--animation-fps` test rate, pause and frame stepping. Original timing and
+transparency remain under investigation.

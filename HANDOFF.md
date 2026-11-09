@@ -11,7 +11,7 @@ Initial research scaffold, 2026-11-08. No engine or PS4 build yet.
   original installer SHA-256: `artifacts/installer.sha256`. All remain local.
 - IDX/DTA and SCN readers now validate all supplied files; see `docs/FORMATS.md`.
 - Local evidence: `artifacts/formats.json`, `artifacts/pe-imports.txt`.
-- Twenty-nine synthetic tests pass. All 122 TGA images decode with local Pillow.
+- Thirty-two synthetic tests pass. All 122 TGA images decode with local Pillow.
 - 3DX local-space geometry reader and PC preview/OBJ exporter implemented.
   All 319 files pass structural checks; see `docs/3DX.md`.
 - Preview: `artifacts/duct03x.png`; mesh: `artifacts/duct03x.obj`.
@@ -32,9 +32,16 @@ Initial research scaffold, 2026-11-08. No engine or PS4 build yet.
 - STM reader decodes all 26,485 frames in 67 files; all 112 external references
   resolve with matching dimensions. Viewer/exporter now render a selected static
   frame; Acs02 has zero placeholders. See `docs/STM.md`.
-- Next: capture original gameplay, compare camera/up axis and UV orientation,
-  determine texture playback timing and transparency. No PS4 integration yet.
-  DCR actors, animation payloads, script VM and animation playback remain undecoded.
+- Opt-in diagnostic STM playback implemented with pause/step; 450-step GL test
+  verified both sequence wraps and byte-for-byte texture readback.
+  Evidence: `artifacts/animation-test.json`, `docs/TEXTURE-PLAYBACK.md`.
+  RTX 4090 real-time test also passed texture readback; 180 frames, 47 texture
+  advances in about 3 seconds (`artifacts/animation-desktop.json`). Window closed.
+- Static inspection found shared STM callback 0x4c0e70 and a 16.16-style frame
+  accumulator. Global 0x4fd94c time units remain unknown; no original FPS claim.
+- Next: trace that global's writer/units and actual material blend state; capture
+  original gameplay and compare camera/up axis, UVs, timing and transparency. No PS4 integration yet.
+  DCR actors, animation payloads, script VM and original animation scheduling remain undecoded.
 - Keep original assets/scripts/executables local. Stage explicit project files.
 - Use the public ScummVM checkout as a reference, not its private history.
 - No console connection or package installation was attempted.
