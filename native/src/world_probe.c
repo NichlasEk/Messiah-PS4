@@ -95,6 +95,9 @@ static int pose_snapshot(MessiahWorldActors *actors,uint64_t handle) {
     }
     printf("persistent_pose actor=%" PRIu64 " updates=%u phase=%u events=%u changed=%u nodes=%zu points=%zu triangles=%zu hash=%016" PRIx64 "; no movement/scheduler\n",
         handle,a->pose_updates,a->playback.phase,a->animation_events,changes,a->pose_count,points,triangles,hash);
+    printf("motion_target actor=%" PRIu64 " position=%.9g,%.9g,%.9g requested=%.9g,%.9g,%.9g; collision pending\n",
+        handle,a->position.positions[0][0],a->position.positions[0][1],a->position.positions[0][2],
+        a->requested_position[0],a->requested_position[1],a->requested_position[2]);
     result=0;
 done:
     free(previous);return result;

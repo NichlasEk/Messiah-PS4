@@ -24,6 +24,8 @@ typedef struct {
     size_t pose_count;
     uint32_t pose_updates;
     uint16_t animation_events;
+    float animation_velocity[3]; /* Original actor+150, initialized zero. */
+    float requested_position[3]; /* Post-pose target; collision not yet applied. */
 } MessiahWorldActor;
 /* Fixed capacity; registry_limit bounds its allocation. Each spawn separately
  * bounds locals + private model allocation with actor_limit. No total-world
@@ -61,7 +63,8 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
 /* Persistent unlinked clock->binding->pose stage for a prepared actor.
  * Commits phase, local state/core flags/events, orientation/rotation, pose and
  * matrices together. Constraint release needs world-link services and returns
- * -4 before commit. Position, scripts, collision and actor counters untouched.
+ * -4 before commit. Action-relative rotation(+6) also requires its transform
+ * service and returns-4. Position, scripts, collision and actor counters untouched.
  * Host chooses eligibility/cadence; this is NOT a complete game tick.
  * memory_limit bounds additional output + evaluator scratch, excluding previous
  * retained poses/assets. 0 success,-1 invalid,-2 budget,-3 allocation,-4 missing

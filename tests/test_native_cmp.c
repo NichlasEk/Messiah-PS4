@@ -225,6 +225,16 @@ static void actor_model_spec_boundaries(void) {
     a->pose.flags&=~0x10000u;
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->pose_updates==2 && a->animation_events==8 && a->actor.active_time==0);
+    assert(!memcmp(a->requested_position,a->position.positions[0],3*sizeof(float)));
+    a->animation_velocity[0]=5;
+    assert(!messiah_world_actor_update_pose(world,first,10000));
+    assert(a->requested_position[0]==6 && a->position.positions[0][0]==1);
+    a->animation_velocity[0]=NAN;before_pose=*a;memcpy(previous_pose,a->poses,sizeof previous_pose);
+    assert(messiah_world_actor_update_pose(world,first,10000)==-1);
+    assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
+    a->animation_velocity[0]=0;a->action_record[6]=1;before_pose=*a;
+    assert(messiah_world_actor_update_pose(world,first,10000)==-4);
+    assert(!memcmp(a,&before_pose,sizeof *a));a->action_record[6]=0;
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000)==-1);

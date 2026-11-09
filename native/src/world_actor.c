@@ -115,6 +115,9 @@ done:
 int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !a->animation_ready || !a->playback.group || !a->playback.action) return -1;
+    /* Original461abf selects an action-relative matrix when action+6 is nonzero.
+     * That transform is not yet represented by this standalone update path. */
+    if (a->playback.action[6] || a->playback.action[7]) return -4;
     MessiahWorldActor next=*a;
     MessiahAnimationClock clock={next.playback.phase,next.actor.state,next.actor.core.flags,next.animation_events};
     MessiahAnimationClockEffect effect;
@@ -142,6 +145,18 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
         model->node_count,&first->sequence,first->flags,first_scale,
         second?&second->sequence:NULL,second?second->flags:0,second_scale,NULL,
         limit-bytes,&next.pose,poses,model->node_count*12,NULL,0)) {free(poses);return -1;}
+    MessiahRootMotion movement;
+    memcpy(movement.delta,next.pose.delta,sizeof movement.delta);
+    memcpy(movement.position,next.position.positions[0],sizeof movement.position);
+    int16_t motion[3];
+    for (unsigned j=0;j<3;++j) {
+        unsigned v=next.playback.action[14+j*2]|(unsigned)next.playback.action[15+j*2]<<8;
+        motion[j]=(int16_t)(v<32768?(int32_t)v:(int32_t)v-65536);
+    }
+    if (messiah_pose_root_motion(first->flags,next.actor.core.header_flags,motion,
+        next.animation_velocity,next.orientation,&movement)) {free(poses);return -1;}
+    memcpy(next.pose.delta,movement.delta,sizeof movement.delta);
+    memcpy(next.requested_position,movement.position,sizeof movement.position);
     next.actor.state=clock.state;next.actor.core.flags=clock.core_flags;
     next.animation_events=clock.events;next.poses=poses;next.pose_count=model->node_count;
     ++next.pose_updates;free(a->poses);*a=next;return 0;

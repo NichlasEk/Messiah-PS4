@@ -421,6 +421,20 @@ static void skin_boundaries(void) {
     assert(!memcmp(&point,&saved,sizeof point));
 }
 static void pose_math_boundaries(void) {
+    const float basis[12]={1,0,0,0,1,0,0,0,1,100,200,300};
+    const int16_t motion[3]={10,20,-30};const float velocity[3]={1,2,3};
+    MessiahRootMotion movement={{4,5,6},{10,20,30}};
+    assert(!messiah_pose_root_motion(0,0,motion,velocity,basis,&movement));
+    assert(movement.delta[1]==0 && movement.position[0]==16 && movement.position[1]==24 && movement.position[2]==36);
+    movement=(MessiahRootMotion){{4,5,6},{10,20,30}};
+    assert(!messiah_pose_root_motion(0x80,0,motion,velocity,basis,&movement));
+    assert(movement.position[1]==29 && movement.delta[1]==5);
+    assert(!messiah_pose_root_motion(4,0x4000,motion,velocity,NULL,&movement));
+    assert(movement.delta[0]==0 && movement.delta[1]==0 && movement.delta[2]==0 && movement.position[1]==29);
+    MessiahRootMotion saved_motion=movement;float bad_velocity[3]={1,NAN,3};
+    assert(messiah_pose_root_motion(0,0,motion,bad_velocity,basis,&movement)==-1);
+    assert(!memcmp(&movement,&saved_motion,sizeof movement));
+
     float orientation[12]={1,0,0,0,1,0,0,0,1,10,20,30},rotation[12];
     for (unsigned i=0;i<12;++i) rotation[i]=(float)i;
     float old_rotation[12];memcpy(old_rotation,rotation,sizeof rotation);

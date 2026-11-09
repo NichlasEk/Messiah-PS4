@@ -119,3 +119,11 @@ Each update commits all pose-stage changes together; budget/evaluation errors
 retain the previous state and matrices. These stages do not move the actor,
 run scripts, advance actor counters or establish scheduler cadence.
 The clock and model-binding stages each match8192 original-code cases.
+
+The persistent pose stage also computes a requested position using original
+post-pose root-motion rules: animation delta filtering, signed action offsets,
+additional velocity and orientation. This target is retained separately from
+actual actor position until collision/movement integration is implemented.
+The arithmetic matches8192 original-code cases. Action-relative transforms
+(action+6) and linked constraint releases currently report missing service;
+they are not silently approximated.

@@ -2571,3 +2571,32 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   build PASS. Next integrate actual script services/constraint links/root motion
   and collision with eligible actor update ordering, then visible world rendering.
   No PS4 executable/PKG or physical-console gameplay proof yet.
+
+
+- Located post-pose motion46d793..46d87e within46d5f0 (called via46fc40 before
+  448a20 at461aed/461af5). animationheader+0a bit80 absent zeros deltaY;
+  bit4 zeros all delta. Each local = (delta + signed action+0e/+10/+12 *
+  original double0.1) + actor+150/+154/+158 velocity, thenfloat spill.
+  actor.headerflags186 bit4000 skips position update, retaining delta filtering.
+  Otherwise full467020 rotates using3x3 (Zterm+Yterm+Xterm extended, float spill)
+  and adds to instance+48 position pointer (constructor actor+18). Matrix
+  translation ignored. Outer renderer/model gates remain separate.
+- New messiah_pose_root_motion reproduces that stage, atomically stages filtered
+  delta and requested position. No gravity/collision. check_pose_root_motion.py
+  complete46d793..46d87e+467020 without hooks8192cases PASS,4078suppressed,
+  compares both delta and position byte-exact. artifacts/pose-root-motion-oracle.json.
+- World actor now owns animation_velocity (original150,zero initially) and
+  requested_position. Persistent pose stage calculates target after evaluation
+  and commits with rest; actual position untouched until collision integration.
+  Nonfinite motion rolls back state AND previous poses. Tests include+5X target
+  while actualX1 remains1, flag filtering/suppression and matrixtranslationignore.
+- Found461abf..461ae7 uses action-relative actor+d8 composed with orientation
+  when action+6 nonzero. Existing standalone pose path lacks this transform;
+  now returns-4 for such actions, preservingstate, rather than wrong target/pose.
+  Constraint release also remains-4. Need implement action rotation+6 separately
+  from end-rotation+12 in persistent actor service.
+- City1Bob534120steps PASS, sameposehash63e0536750ded5b2. Finalrequestedposition
+  equalsactual; no physical movement proof. artifacts/world-motion-city1.log.
+  All7ASan/UBSantests and PS4static build PASS. Next effective action transform,
+  collision response/gravity using target and original update ordering. No PS4
+  executable/PKG or hardware gameplay verification yet.
