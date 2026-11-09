@@ -152,10 +152,32 @@ int messiah_vector_operation(const uint8_t *op,size_t size,
     const uint8_t *parameters,size_t count,const MessiahActorPosition *position) {
     if (!op || size!=32 || op[0]!=18 || op[1]==255) return -1;
     unsigned code=word(op+10);
-    if (code!=10 && code!=32 && code!=15 && (code<25 || code>27)) return -1;
+    if (code!=10 && code!=32 && code!=33 && code!=15 && (code<25 || code>27)) return -1;
     MessiahActorVariables *source;size_t index;uint8_t *vector;
     if (resolve(locals,globals,parameters,count,op[1],1,word(op+8),&source,&index) ||
         messiah_actor_variable_vector(source,index,&vector)) return -1;
+    if (code==33) {
+        if ((locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
+            (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;
+        MessiahScalarScope scope={locals?locals->data:NULL,globals?globals->data:NULL,parameters,
+            locals?locals->count:0,globals?globals->count:0,count};
+        unsigned raw=word(op+2);int angle=raw<32768?(int)raw:(int)raw-65536;
+        double value,length;
+        if (messiah_scalar_resolve(&scope,op[1],2,(float)angle,&value)) return -1;
+        /* 45a6d4 rounds radians to double before resolving the magnitude. */
+        double radians=(double)((long double)value*0x1.921fb54442eeap-10);
+        if (messiah_scalar_resolve(&scope,op[1],4,real(op+4),&length)) return -1;
+        long double sine,cosine;
+#if defined(__i386__) || defined(__x86_64__)
+        __asm__("fsin" : "=t"(sine) : "0"((long double)radians));
+        __asm__("fcos" : "=t"(cosine) : "0"((long double)radians));
+#else
+        sine=sinl(radians);cosine=cosl(radians);
+#endif
+        float x=(float)(-sine*length),z=(float)(cosine*length),y=0;
+        memcpy(vector,&x,4);memcpy(vector+8,&z,4);memcpy(vector+4,&y,4);
+        return 0;
+    }
     if (code==10 || code==32) {
         MessiahActorVariables *other;size_t other_index;uint8_t *input;
         if (resolve(locals,globals,parameters,count,op[1],2,word(op+2),&other,&other_index) ||

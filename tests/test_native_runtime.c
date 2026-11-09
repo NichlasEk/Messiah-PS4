@@ -911,6 +911,20 @@ static void test_timed_create(void) {
     assert(!messiah_actor_timed_create(&timers,7,UINT32_C(0x80000000),&flags,NULL,NULL));
     assert(flags==0xfbffffff); /* Signed equality skips. */
 }
+static void test_vector_angle(void) {
+    uint8_t bytes[24]={0},op[32]={18,1};bytes[2]=2;bytes[4]=8;op[10]=33;
+    MessiahActorVariables vars={bytes,sizeof bytes,1,sizeof bytes};
+    setfloat(op+4,20);
+    assert(!messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL));
+    float v[3];memcpy(v,bytes+8,sizeof v);
+    assert(v[0]==0 && signbit(v[0]) && v[1]==0 && !signbit(v[1]) && v[2]==20);
+    op[2]=0;op[3]=4; /* Quarter turn in original4096-unit circle. */
+    assert(!messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL));
+    memcpy(v,bytes+8,sizeof v);assert(v[0]==-20 && v[1]==0 && fabsf(v[2])<1e-6f);
+    uint8_t before[24];memcpy(before,bytes,sizeof bytes);op[1]=3;op[2]=1;op[3]=0;
+    assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
+    assert(!memcmp(before,bytes,sizeof bytes));
+}
 static void test_vector_copy_add(void) {
     uint8_t bytes[32]={0},op[32]={18,3};bytes[2]=2;bytes[4]=16;bytes[10]=5;bytes[12]=20;
     MessiahActorVariables vars={bytes,sizeof bytes,2,sizeof bytes};op[8]=1;op[10]=32;
@@ -928,6 +942,7 @@ static void test_vector_copy_add(void) {
     assert(!memcmp(before,bytes,sizeof bytes));
 }
 int main(void) {
+    test_vector_angle();
     test_vector_copy_add();
     test_timed_create();
     test_spawn_request();

@@ -2758,3 +2758,30 @@ uses an explicit scalar_random service; generic scalar-only execution still
 rejects it. Full original handler/resolvers/RNG comparison passes4096cases;
 query6 and CallSub regression oracles also pass. HALO's explicit diagnostic
 now reaches vector33 at CMP4680668 after8completed operations.
+
+### Vector33 angle and magnitude
+
+Implemented original45a6a0 vector sub33 in the existing world vector service.
+Destination word8 selector1 uses normal vector resolution. Signedword2 angle
+selector2 is multiplied by the exact original double80b120
+(0x1.921fb54442eeap-10), rounded to double, then float4 magnitude selector4
+is resolved. Original x87 fsin/fcos produce X=-sin(angle)*length, Z=cos(angle)*
+length; Y is positive zero. x86/x64 use the same instructions; other hosts use
+long-double libm (not covered by the bit-exact oracle). Inputs are resolved
+before any destination write, including overlapping scalar/vector storage.
+
+New tools/check_vector_angle.py executes original45a100 dispatch and real
+operand resolvers without hooks:4096 immediate/local/global combinations,
+whole local/global buffers match exactly. artifacts/vector-angle-oracle.json.
+Existing copy/add/position oracle8192 cases still passes. Native regression
+checks zero/quarter-turn signs and invalid source preserving the destination.
+All7 host ASan/UBSan tests and OpenOrbis static archive build pass.
+
+Explicit HALO diagnostic (same state10000/camera/RNG snapshot as above) now
+completes10operations,7conditions and stops command14 operation16 at
+CMP4680732 type29 flags33 word2=26 arg4=41 word8=0 word10=5.
+Log artifacts/halo-vector33.log; exit1 is the expected unsupported operation,
+not a successful whole script. Next decode/type29 service integration, then
+actual downstream deletion/light behavior. Actual activation transition,
+live type1 constructor and rigid update remain missing. No playable PS4
+executable/PKG or physical-console verification.
