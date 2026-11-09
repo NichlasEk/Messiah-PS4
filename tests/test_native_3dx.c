@@ -3,6 +3,7 @@
 #include "messiah_dcr.h"
 #include "messiah_dcr_model.h"
 #include "messiah_model_instance.h"
+#include "messiah_pose.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -274,6 +275,28 @@ static void model_instance_lifecycle(void) {
     assert(((uint8_t *)v->vectors)[v->vector_capacity*12-1]==0x5a);
     messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
     messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
+}
+static void pose_math_boundaries(void) {
+    float identity[12]={1,0,0,0,1,0,0,0,1,0,0,0};
+    float q[4]={0,0,0,2},out[12],saved[12];
+    assert(!messiah_pose_quaternion(q,out) && !memcmp(out,identity,sizeof out));
+    q[2]=1;q[3]=1;assert(!messiah_pose_quaternion(q,out));
+    assert(out[0]==0 && out[1]==-1 && out[3]==1 && out[4]==0 && out[8]==1);
+    out[9]=10;out[10]=20;out[11]=30;identity[9]=1;
+    float result[12];assert(!messiah_pose_compose(identity,out,result));
+    assert(result[9]==10 && result[10]==19 && result[11]==30);
+    memcpy(saved,result,sizeof saved);
+    assert(!messiah_pose_compose(identity,out,identity) && !memcmp(identity,saved,sizeof saved));
+    q[0]=q[1]=q[2]=q[3]=0;
+    assert(messiah_pose_quaternion(q,result)==-1 && !memcmp(result,saved,sizeof saved));
+    q[3]=NAN;assert(messiah_pose_quaternion(q,result)==-1 && !memcmp(result,saved,sizeof saved));
+    q[3]=1;memcpy(result,q,sizeof q);
+    assert(!messiah_pose_quaternion(result,result));
+    assert(result[0]==1 && result[4]==1 && result[8]==1);
+    memcpy(saved,result,sizeof saved);out[11]=INFINITY;
+    assert(messiah_pose_compose(identity,out,result)==-1 && !memcmp(result,saved,sizeof saved));
+    out[11]=0;identity[0]=0x1p127f;out[0]=4;
+    assert(messiah_pose_compose(identity,out,result)==-1 && !memcmp(result,saved,sizeof saved));
 }
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
@@ -762,6 +785,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    pose_math_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

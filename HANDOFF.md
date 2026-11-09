@@ -1992,3 +1992,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Needactualrenderer context owningthese ortraceconsumer toreplace safely.
   Next modelconsumer/pose path, actor-transformbindings andcachedBobrendering;
   uncachedatlaspacking remains. HostVM201/noPS4executable/PKG/gameplay proof.
+
+- Added pose.c/messiah_pose.h mathprimitives467440 quaternion->48B matrix,
+  4670e0 local*parent affinecompose. Matrix3x3 row-major plusXYZ translation.
+  Quaternionnorm order((w*w+z*z)+x*x)+y*y; scale2/norm. Originalspills w*(x*scale)
+  todouble, otherproducts extended; reproducedexplicitly. Compose accumulates
+  z-product theny thenx, addsparenttranslation onlylastrow. Outputs staged,
+  allowinput/outputalias, rejectzeroquaternion/nonfinite/overflow atomically.
+- check_pose_math.py full467440/4670e0 NOhooks:8198cases eachPASS, all48bytes
+  exact. Randomquaternions, basisaxes, tiny/largefinite inputs; arbitraryaffine
+  matrices include translation. artifacts/pose-math-oracle.json. Unitknown
+  quarterturn/translation/order/alias/zeronorm/NAN/overflow PASS. SevenASan/
+  UBSan tests+PS4staticarchivePASS. Notcompletepose/blending/skinning.
+- Locatedactualskeletalconsumer4699e0. Modelinstance+8 DCR ->+32 nodes;
+  instance+0c/+10 animationresources, +34 packedframe/fraction (high16 frame,
+  low16 fraction), +5c posearray. Calls467220 quaternioninterpolation then
+  467440 rotationmatrix. Nonroot DCRnode+0/+4/+8 translation is inserted into
+  localmatrix, nodeu16+12 parentindex selects48B parentmatrix;4670e0 composes.
+  Extra linkedtransform branch changescompositionorder; root branch handles
+  animatedtranslation separately (46a1e0 onwards), so doNOT assume staticroot.
+- Nodeparent corpus audit:55node-bearingDCRs,1128nodes,55roots(index0xffff),
+  everyotherparent strictlyprecedesnode. Thus+12 isnowconfirmedparentindex,
+  earlieropaquehandling retainedbytescorrectly. Needfull4699e0 rootmotion,
+  interpolation/linkedtransforms andpostpose stages beforecallingposecomplete.
+  Next467220 interpolation, thenassembleactualframepose andskin/renderBob.
+  HostVMstill201, noPS4executable/PKG/gameplay proof.
