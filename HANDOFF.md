@@ -1040,3 +1040,18 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   deadline=integerbits(double(jitter+signedwrapped(active+interval))), writes
   via44d910. Force=>direct4b7ab0(actor,interval), else4b7870(actor,interval,
   callback4b7ab0) queue. Do notskip201asno-op. Probeunchanged24ops/201.
+
+- Added ownedAIWork{size_tactor,int32argument,uint32kind} +AIWorkQueue.
+  work_push mirrors4b7870: dedupactorONLY, preserveexistingkind/argument,
+  prependnew; fullcapacityfailureatomic (duplicateatcapacitystill0).
+  work_step mirrors4b7910: oldestFIFO, verifyactorinexplicitliveAIlist,
+  run callbackonlyiflive, dropdead;oneitempercall. Nativecallbackfailure preserves
+  queue;callbackcannotmutatequeue. Tokensnotoriginalpointers.0removed,1empty,
+  -1invalid/callbackfailure,-2budget. No actualtargetsearchcallbackyet.
+- check_ai_queue.py4096mixedops1337steps641callbacks1340allocations PASSvs
+  original4b7870/4b7910 withonlyalloc/free/callbackhooks; allqueuestates/callorder
+  compare. artifacts/ai-queue-oracle.json. Nativeboundary/failure testsPASS;
+  sevenASan/UBSantests+PS4archivePASS. Probeunchanged24ops/201.
+- Next4b79b0deadlinejitter4c8bd0 and4b7ab0targetselection/visibility, then201
+  callbackwiring. Do notdeclarequeueing alone AIsearchfinished or drop livejobs
+  withmissinghandler. Fullworldregistry/tick/actorpose/rendering/PS4stillpending.

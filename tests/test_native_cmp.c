@@ -6,6 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int ai_work_run(void *context,const MessiahAIWork *work) {
+    MessiahAIWork *seen=context;*seen=*work;return 0;
+}
+static int ai_work_fail(void *context,const MessiahAIWork *work) {
+    (void)context;(void)work;return -1;
+}
 static int events(void *context,unsigned kind,size_t offset,size_t length,uint32_t count) {
     size_t *seen=context;
     assert(kind>=1 && kind<=3); assert(offset>=72); assert(length>=32);
@@ -88,6 +94,20 @@ static void test_global_variables(void) {
     assert(!memcmp(data,saved,sizeof data));
 }
 int main(int argc,char **argv) {
+    {
+        MessiahAIWork entries[2]={{0}},first={1,10,201},second={2,20,202},duplicate={1,999,203},seen={0};
+        MessiahAIWorkQueue q={entries,0,2};size_t live[2]={2,1};
+        assert(!messiah_ai_work_push(&q,&first) && !messiah_ai_work_push(&q,&second));
+        assert(!messiah_ai_work_push(&q,&duplicate) && q.count==2);
+        assert(entries[1].argument==10 && entries[1].kind==201);
+        duplicate.actor=3;assert(messiah_ai_work_push(&q,&duplicate)==-2 && q.count==2);
+        assert(messiah_ai_work_step(&q,live,2,1,ai_work_run,&seen)==-2 && q.count==2);
+        assert(messiah_ai_work_step(&q,live,2,2,ai_work_fail,&seen)==-1 && q.count==2);
+        assert(!messiah_ai_work_step(&q,live,2,2,ai_work_run,&seen) && q.count==1 && seen.actor==1 && seen.argument==10);
+        assert(!messiah_ai_work_step(&q,NULL,0,0,NULL,NULL) && q.count==0);
+        assert(messiah_ai_work_step(&q,NULL,0,0,NULL,NULL)==1);
+    }
+
     {
         MessiahAITimer entries[2]={{0}};MessiahAITimers timers={entries,0,2};
         int32_t deadline;int due;

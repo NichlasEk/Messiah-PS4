@@ -214,3 +214,33 @@ int messiah_ai_target_check_due(const MessiahAITimers *timers,uint32_t key,
     if (!due || messiah_ai_timer_get(timers,key,&deadline)) return -1;
     *due=deadline<signed32(actor_time) || force!=0;return 0;
 }
+
+static int work_valid(const MessiahAIWorkQueue *queue) {
+    return queue && queue->count<=queue->capacity &&
+        queue->capacity<=SIZE_MAX/sizeof(*queue->entries) &&
+        (!queue->capacity || queue->entries);
+}
+int messiah_ai_work_push(MessiahAIWorkQueue *queue,const MessiahAIWork *work) {
+    if (!work_valid(queue) || !work) return -1;
+    MessiahAIWork next=*work;
+    for (size_t i=0;i<queue->count;++i)
+        if (queue->entries[i].actor==next.actor) return 0;
+    if (queue->count==queue->capacity) return -2;
+    if (queue->count) memmove(queue->entries+1,queue->entries,queue->count*sizeof(*queue->entries));
+    queue->entries[0]=next;++queue->count;return 0;
+}
+int messiah_ai_work_step(MessiahAIWorkQueue *queue,const size_t *live,size_t live_count,
+    size_t budget,MessiahAIWorkRun run,void *context) {
+    if (!work_valid(queue) || (live_count && !live)) return -1;
+    if (!queue->count) return 1;
+    MessiahAIWork oldest=queue->entries[queue->count-1];
+    for (size_t i=0;i<live_count;++i) {
+        if (!budget) return -2;
+        --budget;
+        if (live[i]==oldest.actor) {
+            if (!run || run(context,&oldest)) return -1;
+            break;
+        }
+    }
+    --queue->count;return 0;
+}

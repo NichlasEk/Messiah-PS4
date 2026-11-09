@@ -660,3 +660,25 @@ Call 201 is not yet enabled: after this gate, original 4b79b0 samples 4c8bd0,
 sets a new deadline, and either calls 4b7ab0 immediately or queues it through
 4b7870. A correct port still needs these scheduling and target-search stages;
 Bob remains at the previously reported operation 59.
+
+### Deferred AI work queue
+
+`MessiahAIWorkQueue` implements original 4b7870 insertion and 4b7910 single-item
+processing using owned actor/kind tokens. Jobs are unique by actor, regardless of
+callback kind: duplicate insertion preserves the old argument and kind. New jobs
+prepend, while processing removes the oldest item, giving FIFO execution. A job
+whose actor is absent from the explicit live AI list is dropped without running.
+A live job requires an implementation callback; missing/failed callbacks preserve
+the queue. Callbacks must not mutate the queue. No original code pointers are used.
+
+`tools/check_ai_queue.py` compares 4096 mixed operations with original queue code,
+including 1337 processing steps and 641 callback invocations. Allocation/free and
+job callbacks are substituted; list traversal, deduplication, FIFO selection and
+live-actor filtering run in the original. All states and callback sequences match.
+Local report: artifacts/ai-queue-oracle.json. Native sanitizer tests also cover
+capacity, duplicate insertion at capacity, budget exhaustion and callback failure.
+All seven tests and the PS4 static archive build pass.
+
+This provides queue mechanics, not target selection or a scheduler tick. Call 201
+still needs its jitter/deadline update and real 4b7ab0 search implementation before
+it can be exposed as a functioning engine service.

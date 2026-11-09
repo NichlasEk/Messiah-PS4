@@ -58,4 +58,18 @@ int messiah_ai_timer_get(const MessiahAITimers *timers,uint32_t key,int32_t *dea
 int messiah_ai_timer_set(MessiahAITimers *timers,uint32_t key,int32_t deadline);
 int messiah_ai_target_check_due(const MessiahAITimers *timers,uint32_t key,
     uint32_t actor_time,uint8_t force,int *due);
+typedef struct { size_t actor; int32_t argument; uint32_t kind; } MessiahAIWork;
+typedef struct { MessiahAIWork *entries; size_t count,capacity; } MessiahAIWorkQueue;
+/* Original 4b7870 queue: one pending item per actor, regardless of kind.
+ * A duplicate preserves the existing argument/kind. New items prepend.
+ * Actor/kind are caller-owned tokens, never original pointers. */
+int messiah_ai_work_push(MessiahAIWorkQueue *queue,const MessiahAIWork *work);
+typedef int (*MessiahAIWorkRun)(void *context,const MessiahAIWork *work);
+/* Original 4b7910 processes the oldest item, dropping it without executing
+ * when its actor is absent from the live AI list. Returns 0 for one removal,
+ * 1 for empty, -1 invalid/callback failure, -2 budget. Errors preserve queue.
+ * Callback must not mutate this queue; external effects remain caller-owned.
+ * A live item requires a callback even when its kind is not yet implemented. */
+int messiah_ai_work_step(MessiahAIWorkQueue *queue,const size_t *live,size_t live_count,
+    size_t budget,MessiahAIWorkRun run,void *context);
 #endif
