@@ -51,6 +51,55 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
 }
 int main(int argc,char **argv) {
     {
+        /* One action, optional record, child payload, terminated member list. */
+        uint8_t fixture[198]={0};fixture[16]=1;fixture[44]=7;fixture[46]=5;
+        fixture[52]=16;fixture[76]=1;fixture[84]=3;fixture[88]=1;
+        fixture[132]=4;fixture[164]=9;fixture[166]=255;fixture[167]=255;
+        MessiahCmpAction actions[2]={{0}};size_t count=99;
+        assert(messiah_cmp_actions(fixture,sizeof fixture,actions,0,&count)==-2 && count==1);
+        assert(!messiah_cmp_actions(fixture,sizeof fixture,actions,2,&count) && count==1);
+        assert(actions[0].record_offset==44 && actions[0].members_offset==164);
+        assert(actions[0].member_count==3 && actions[0].class_mask==16 && actions[0].id==7 && actions[0].type==5);
+        MessiahCmpAction saved=actions[0];
+        for (size_t n=0;n<sizeof fixture;++n) {
+            count=99;
+            assert(messiah_cmp_actions(fixture,n,actions,2,&count)==-1);
+            assert(count==99 && !memcmp(actions,&saved,sizeof saved));
+        }
+        int32_t value=-8;
+        assert(!messiah_cmp_action_match(fixture,sizeof fixture,actions,1,7,9,0,&value) && value==7);
+        assert(!messiah_cmp_action_match(fixture,sizeof fixture,actions,1,7,0,0,&value) && value==0);
+        value=-8;
+        assert(messiah_cmp_action_match(fixture,sizeof fixture,actions,1,8,9,0,&value)==-1 && value==-8);
+        actions[0].member_count=1;
+        assert(messiah_cmp_action_match(fixture,sizeof fixture,actions,1,7,9,0,&value)==-1 && value==-8);
+        actions[0].members_offset=SIZE_MAX;
+        assert(messiah_cmp_action_match(fixture,sizeof fixture,actions,1,7,9,0,&value)==-1 && value==-8);
+    }
+    {
+        /* Outer lists filter by actor class; direct actions do not. */
+        uint8_t data[]={7,0,255,255,9,0,0,128,255,255};
+        MessiahCmpAction a[]={{0,0,2,0,10,255},{0,4,3,16,7,5}};
+        int32_t value=-8;
+        assert(!messiah_cmp_action_match(data,sizeof data,a,2,10,9,16,&value) && value==10);
+        assert(!messiah_cmp_action_match(data,sizeof data,a,2,10,9,0,&value) && value==0);
+        assert(!messiah_cmp_action_match(data,sizeof data,a,2,7,9,0,&value) && value==7);
+        assert(!messiah_cmp_action_match(data,sizeof data,a,2,7,32768,16,&value) && value==0);
+        a[1].class_mask=0;
+        assert(!messiah_cmp_action_match(data,sizeof data,a,2,10,9,0,&value) && value==10);
+        a[0].member_count=0;value=-8;
+        assert(messiah_cmp_action_match(data,sizeof data,a,2,10,9,0,&value)==-1 && value==-8);
+        a[0].member_count=2;data[0]=8;
+        assert(messiah_cmp_action_match(data,sizeof data,a,2,10,9,0,&value)==-1 && value==-8);
+        assert(!messiah_cmp_action_match(data,sizeof data,a,2,0,9,0,&value) && value==0);
+        /* Only the first outer ID is sign-extended in the original loop. */
+        uint8_t high[]={7,0,0,128,255,255,9,0,255,255};
+        MessiahCmpAction list[]={{0,0,3,0,10,255},{0,6,0,0,7,5},{0,6,2,0,32768,255}};
+        assert(!messiah_cmp_action_match(high,sizeof high,list,3,10,9,0,&value) && value==10);
+        list[0].members_offset=2;list[0].member_count=2;value=-8;
+        assert(messiah_cmp_action_match(high,sizeof high,list,3,10,9,0,&value)==-1 && value==-8);
+    }
+    {
         uint8_t fixture[148]={0},first[48],second[48],saved[148];
         fixture[20]=1;fixture[58]=3;
         fixture[74]=1;fixture[82]=2;fixture[90]=5;

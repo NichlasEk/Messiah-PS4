@@ -760,3 +760,39 @@ and signed16 IDs at+28. Initial action534 alone is not a list-membership result.
 Next decode the compiled action/list records and their relation to the current
 actor action; do not fake query59 from a guessed comparison. Six sanitizer
 tests, scalar266 regression, viewer and PS4 static archive builds pass.
+
+### Action index and VActionList membership
+
+`messiah_cmp_actions` loads a caller-owned section4 index after validating the
+whole CMP. It preserves record/member offsets, count, ID, type and class mask;
+child animation payloads remain borrowed and unexecuted. Capacity queries return
+-2; malformed files leave the index/count unchanged. Arrays must be disjoint.
+
+`messiah_cmp_action_match` implements original44eb29..44ec3a membership with an
+explicit current action (actor+182) and AI class (actor+258 pointer, then+160).
+A direct action scans signed16 members against the unsigned current action,
+without filtering its class. Type255 outer lists look up referenced actions,
+filter their nonzero class masks against the actor class, then scan their member
+arrays. This expansion is one level, even if a referenced record has type255.
+The first outer reference is signed16; subsequent references are unsigned16 in
+the original loop. A match returns the queried ID, otherwise0. The terminator
+isffff; bytes after it are ignored. Missing references, empty outer lists and
+unterminated/bounds-invalid member spans fail without publishing a result.
+This deliberately rejects malformed spans even when an early member matched.
+
+`tools/check_action_lists.py` independently indexes the real CMP, relocates its
+records/member arrays into Unicorn memory and executes the original membership
+stage and440680 lookup without replacing those functions. All1165 index entries
+match;29,103 valid membership comparisons match, including7,889 hits. Record762
+is an empty outer list: original44eb38 dereferences its null member pointer in
+this test snapshot; native rejects it. That case is reported separately, not
+counted as a successful original membership comparison. Evidence stays local:
+`artifacts/action-list-oracle.json`. This is not an operand-resolution, complete
+constructor, animation playback or gameplay test.
+
+Constructor follow-up:440a70 returns the looked-up action record after preparing
+its animation resources;4456e1 reads its ID at+0 (not+6 or a child record), then
+4456e4 writes actor+182. Initial ID534 therefore is the current ID at that point
+for Bob. Query59 is not connected to the actor service yet: AI class initialization
+and subsequent constructor effects still need checking. Bob's existing probe
+continues to stop explicitly at query59 rather than assume an AI class.

@@ -539,3 +539,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   command4,2completedops. artifacts/bob-after-actor-queries.log expectedexit1.
   Nextaction/listrecords:44eaa2 resolvesrightoperand then440680 actionlookup;
   record+2==255 list, +28signed16IDs. Need actualcurrentaction/listsemantics.
+
+- Action/list index + membership API added in cmp.c/h. Full-file validation,
+  bounded members/terminators, atomic failures, one-level type255 expansion and
+  class filtering; direct members signed16 vs unsigned current action. Outer
+  first reference signed16, later references unsigned16 (original loop quirk).
+- check_action_lists.py indexes all1165 records independently and runs actual
+  44eb29 membership+440680 lookup. 29103 comparisons/7889 hits PASS; empty outer
+  record762 excluded from comparison and safely rejected natively (original
+  null dereference44eb38 in explicit snapshot). action-list-oracle.json local.
+- Important constructor clarification from actual disassembly:440a70 returns
+  the action record itself;4456e1 reads u16+0, NOT+6/child.4456e4->actor+182.
+  Bob initial534 is current ID at that stage. Need AI class producer:actor+258
+  pointer then+160, plus later constructoreffects before wiring query59.
+- API remains separate; actor query59 still unsupported and Bobstop unchanged.
+  No animation playback implemented by this step. Synthetic tests cover file
+  truncation, optional/child payload indexing, class filtering, signed IDs,
+  empty/missing/unterminated lists and unchanged outputs.
+- Six ASan/UBSan tests pass; viewer and OpenOrbis static archive builds pass.
+  No PS4 executable/PKG or physical-console verification from this step.

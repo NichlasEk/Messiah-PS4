@@ -66,4 +66,23 @@ typedef struct {
  * retain raw u16 values pending complete state/action initialization.
  * Whole CMP must validate; -1 missing/invalid, output unchanged on failure. */
 int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmpActor *actor);
+typedef struct {
+    size_t record_offset, members_offset;
+    uint32_t member_count, class_mask;
+    uint16_t id;
+    uint8_t type;
+} MessiahCmpAction;
+/* Section4 action/list index. Validates entire CMP before publishing records.
+ * Caller arrays/count must not overlap input or one another.
+ * -2 capacity query sets count, -1 leaves outputs unchanged, 0 success. */
+int messiah_cmp_actions(const uint8_t *data,size_t size,MessiahCmpAction *actions,
+    size_t capacity,size_t *count);
+/* Original VActionList matching stage after its right operand is resolved.
+ * Current action is runtime actor+182, not an inferred initial-action ID.
+ * Returns0 success with query ID on match/0 on miss; -1 malformed/missing data.
+ * Class mask is needed only for filtered members of type255 lists. Empty outer
+ * lists, missing references and unterminated spans are rejected; output unchanged.
+ * The index and borrowed input must remain valid and unmodified during use. */
+int messiah_cmp_action_match(const uint8_t *data,size_t size,const MessiahCmpAction *actions,
+    size_t count,uint16_t query_id,uint16_t current_action,uint32_t actor_class,int32_t *value);
 #endif

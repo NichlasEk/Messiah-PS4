@@ -217,3 +217,67 @@ int messiah_cmp_find_actor(const uint8_t *data,size_t size,int32_t id,MessiahCmp
     }
     return -1;
 }
+
+int messiah_cmp_actions(const uint8_t *data,size_t size,MessiahCmpAction *actions,
+    size_t capacity,size_t *count) {
+    MessiahCmpStats stats;
+    if (!count || (capacity && !actions) || messiah_cmp_scan(data,size,&stats,NULL,NULL)) return -1;
+    if (capacity<stats.header[4]) { *count=stats.header[4];return -2; }
+    size_t offset=44+(size_t)stats.header[0]*264+(size_t)stats.header[1]*516+(size_t)stats.header[2]*103;
+    for (uint32_t i=0;i<stats.header[3];++i) offset+=542+(size_t)u32(data+offset);
+    for (uint32_t i=0;i<stats.header[4];++i) {
+        const uint8_t *record=data+offset;
+        MessiahCmpAction action={offset,0,u32(record+40),u32(record+8),(uint16_t)u16(record),record[2]};
+        offset+=52+(u32(record+44)?36:0);
+        for (uint32_t j=0;j<u32(record+32);++j) offset+=28+(size_t)u32(data+offset);
+        action.members_offset=offset;offset+=(size_t)action.member_count*2;
+        actions[i]=action;
+    }
+    *count=stats.header[4];return 0;
+}
+static const MessiahCmpAction *find_action(const MessiahCmpAction *actions,size_t count,int32_t id) {
+    for (size_t i=0;i<count;++i) if (actions[i].id==id) return actions+i;
+    return NULL;
+}
+static int member_match(const uint8_t *data,size_t size,const MessiahCmpAction *action,
+    uint16_t current,int *match) {
+    if (action->members_offset>size || action->member_count>(size-action->members_offset)/2) return -1;
+    *match=0;
+    if (!action->member_count) return 0;
+    for (size_t i=0;i<action->member_count;++i) {
+        unsigned raw=u16(data+action->members_offset+i*2);
+        if (raw==65535) return 0;
+        int32_t id=raw<32768?(int32_t)raw:(int32_t)raw-65536;
+        if (id==current) *match=1;
+    }
+    return -1; /* Original relies on a terminator; never read beyond the span. */
+}
+int messiah_cmp_action_match(const uint8_t *data,size_t size,const MessiahCmpAction *actions,
+    size_t count,uint16_t query_id,uint16_t current_action,uint32_t actor_class,int32_t *value) {
+    if (!data || !value || (count && !actions)) return -1;
+    if (!query_id) { *value=0;return 0; }
+    const MessiahCmpAction *action=find_action(actions,count,query_id);
+    if (!action) return -1;
+    int hit=0;
+    if (action->type!=255) {
+        if (member_match(data,size,action,current_action,&hit)) return -1;
+    } else {
+        if (action->members_offset>size || action->member_count>(size-action->members_offset)/2 || !action->member_count) return -1;
+        int terminated=0;
+        for (size_t i=0;i<action->member_count;++i) {
+            unsigned raw=u16(data+action->members_offset+i*2);
+            if (raw==65535) { terminated=1;break; }
+            /* First list entry is sign-extended; the loop reload is unsigned. */
+            int32_t id=(i || raw<32768)?(int32_t)raw:(int32_t)raw-65536;
+            const MessiahCmpAction *member=find_action(actions,count,id);
+            if (!member) return -1;
+            if (!member->class_mask || (member->class_mask&actor_class)) {
+                int match;
+                if (member_match(data,size,member,current_action,&match)) return -1;
+                hit|=match;
+            }
+        }
+        if (!terminated) return -1;
+    }
+    *value=hit?query_id:0;return 0;
+}
