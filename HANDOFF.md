@@ -4418,3 +4418,39 @@ Do not hide absent linked actors, interaction effects, scene activation, object
 animation or full population behind successful empty diagnostics. Call1 mode0
 nonempty chain44afa0 propagates root flags/188 then invokes461460,447db0,
 447870,4492d0, increments214/190, and may delete a negative-ID actor.
+
+### Persistent original-script reentry diagnostic
+
+world_probe --script-probe accepts optional final script-repetitions (1..10000)
+after counter/ai-seed/script-flags/level-index. Default1 preserves the successful
+single invocation. Repeated runs keep the same actor/local/global storage,
+subroutine cache, AI timers/queue, camera, triggers and object queue. Each
+successful script dispatches the existing explicit AI work and pose stages;
+failed scripts stop immediately without subsequent AI/pose work. Reports show
+iteration, action, animation phase and active_time. This is script reentry,
+NOT a complete actor tick: clock counters are frozen, physical motion/history
+are not run between iterations, and original pre/postscript scheduler stages
+remain absent. Nonzero pending rotation still fails via the pose guard.
+
+Actual Bob with final arguments0 1 0 0 120: first invocation succeeds80ops192
+conditions, action586/phase0; second fails after2ops4conditions at rootprogram83
+command4 operation2, Call126 atCMP4850381. This is not120 successful frames.
+Single invocation still returns0. Invalid repetition0/10001 returns2 before
+loading resources. Seven sanitizer host tests PASS. Evidence:
+artifacts/world-original-single.log, world-original-reentry.log,
+script-reentry-validation.json. Only host diagnostic changed; no new PS4 proof.
+
+Next Call126 research (not implemented): handler4561e0 ignores all operands,
+calls450120(actor). It compares abs(float actor1b4) strictly greater than double
+0.0001 (80a7f8); unordered/less/equal skips. If greater, calls44c2d0(actor,0,0,
+-actor1b4). This helper rotates old offset1ac/1b0/1b4 with previous matrixa8
+via467020; adds supplied delta to offset with float stores; rotates new offset
+with current78. Start = position30 + old rotated offset, end = position18 +
+new rotated offset (float stores). Copies actor1d0 to shared5b19c0, invokes
+42a270 using actor234 scene, feet_radius19e, mode0/iterations3 and remaining
+flags per44c3cc..44c418. Copies shared5b19c0 back toactor1d0. On contacts only,
+subtracts new rotated offset from resolved point and writes position18 and30;
+no contacts leaves positions unchanged although offset already changed.
+World lacks owned feet-offset X/Z and full cache association1d0, so don't
+substitute body_offset_xz, assume zero or implement a successful stub. Need
+owned complete collision offset and shared query integration, then wire Call126.
