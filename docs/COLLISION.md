@@ -1088,3 +1088,32 @@ this field (`461dc3..461dc8`, `4628de..4628e3`); ground checks are not its only
 producer. A constructor zero alone does not establish a valid collision snapshot
 for an arbitrarily chosen later game-counter snapshot. No fabricated material
 state was added to the script probe.
+
+### Ground check to scene/material snapshot (2026-11-09)
+
+`messiah_scene_ground_check` now composes the verified ground-sweep input with
+static scene movement and the material assignment used by query 26. It requires
+kind 0, mode 1, one iteration and a positive foot radius. The scene, actor base
+and offset remain explicit inputs. On success it commits both the detailed move
+result and material flags; a real miss produces valid zero material. On any
+failure neither output changes. Existing angle fields/validity remain unchanged:
+this function does not perform the separate angle calculation or move the actor.
+Callers must apply the action flag gate before invoking the enabled check.
+
+The ASan/UBSan scene fixture verifies floor contact, material bit 8192, owner
+flags, query 26, a subsequent miss clearing the previous material, and atomic
+failure on exhausted traversal budget or invalid configuration. All seven tests
+pass, and the OpenOrbis static archive builds.
+
+`tools/check_ground_scene.py` exercises 319 original scene files with diagnostic
+coordinates at the header point and an upward-facing polygon when available.
+630 checks yielded 308 contacts and 322 misses. Results match separately prepared
+native scene movement, including query-26 material reads. This is integration
+coverage over real data, not an independent original-engine oracle. Local report:
+`artifacts/ground-scene-integration.json`.
+
+The script probe deliberately still lacks an authenticated live collision state.
+Actor+0x1ac is updated through transformed animation/pose vectors (for example
+`44c2dc..44c350`), so substituting a zero offset at an arbitrary counter snapshot
+would not establish correct gameplay. Next integrate those pose-derived inputs
+and the remaining ground response, or reproduce a complete initial actor tick.

@@ -221,3 +221,27 @@ int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfi
     MessiahCollisionMove *state,MessiahCollisionMotion *motion) {
     return messiah_scene_move_prepared(view,config,scene_workspace,object_workspace,state,motion,0);
 }
+
+int messiah_scene_ground_check(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float base[3],const float offset[3],uint16_t feet_radius,
+    MessiahCollisionMove *result,MessiahCollisionState *collision) {
+    MessiahCollisionGroundSweep ground;
+    MessiahCollisionMove next={0};
+    MessiahCollisionState snapshot;
+    int status;
+    if (!config || !result || !collision || !feet_radius || config->kind!=0 ||
+        config->mode!=1 || config->iterations!=1 ||
+        messiah_collision_ground_sweep(base,offset,feet_radius,&ground)) return -1;
+    memcpy(next.sweep.start,ground.start,sizeof ground.start);
+    memcpy(next.sweep.end,ground.end,sizeof ground.end);
+    next.sweep.radius=ground.radius;
+    status=messiah_scene_move(view,config,scene_workspace,object_workspace,&next);
+    if (status) return status;
+    snapshot=*collision;
+    snapshot.material_flags=next.material_flags;
+    snapshot.valid|=MESSIAH_COLLISION_MATERIAL;
+    *result=next;
+    *collision=snapshot;
+    return 0;
+}

@@ -91,4 +91,16 @@ int messiah_scene_move_motion(const Messiah3dx *view,const MessiahSceneMoveConfi
 int messiah_scene_move(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     MessiahCollisionMove *state);
+/* Execute an enabled actor ground check using explicit base/offset inputs.
+ * Requires kind=0, mode=1, iterations=1, positive feet radius. Caller selects
+ * the actor scene and applies the action flag gate before calling. Commits the
+ * movement result and query-26 material snapshot together, including a valid
+ * zero material on miss. Preserves angle fields/valid bits. Does not move the
+ * actor itself or perform the remaining original ground-response logic.
+ * Returns 0 on success, negative on error with both outputs unchanged.
+ * Output objects and scratch buffers must not overlap. */
+int messiah_scene_ground_check(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float base[3],const float offset[3],uint16_t feet_radius,
+    MessiahCollisionMove *result,MessiahCollisionState *collision);
 #endif

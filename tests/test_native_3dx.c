@@ -277,6 +277,35 @@ int main(int argc,char **argv) {
             assert(messiah_scene_move(&scene,&config,&a,&b,&movement)==-2);
             assert(!memcmp(&movement,&saved,sizeof saved));
         }
+        {
+            /* Turn the fixture into a floor and exercise query-26 production. */
+            float base[3]={1.2f,5,3.2f},offset[3]={0};
+            MessiahSceneMoveConfig config={77,3,0,1,1,1,1,1};
+            MessiahCollisionMove movement={0},saved;
+            MessiahCollisionState collision={17,-9,0xdeadbeef,3},prior;
+            int32_t value;
+            putf(scene_data+444,0);putf(scene_data+448,1);
+            putf(scene_data+499,1);putf(scene_data+503,0);
+            scene.textures[0].properties=8192;
+            assert(!messiah_scene_ground_check(&scene,&config,&a,&b,base,offset,1,&movement,&collision));
+            assert(movement.contacts==1 && movement.queries==1);
+            assert(collision.material_flags==0x32000 && collision.valid==7);
+            assert(collision.angle==17 && collision.face_angle==-9);
+            assert(!messiah_collision_query(&collision,26,8192,&value) && value==8192);
+            saved=movement;prior=collision;config.object_budget=0;
+            assert(messiah_scene_ground_check(&scene,&config,&a,&b,base,offset,1,&movement,&collision)==-2);
+            assert(!memcmp(&movement,&saved,sizeof saved) && !memcmp(&collision,&prior,sizeof prior));
+            config.object_budget=1;config.iterations=2;
+            assert(messiah_scene_ground_check(&scene,&config,&a,&b,base,offset,1,&movement,&collision)==-1);
+            assert(!memcmp(&movement,&saved,sizeof saved) && !memcmp(&collision,&prior,sizeof prior));
+            config.iterations=1;base[0]=100;
+            assert(!messiah_scene_ground_check(&scene,&config,&a,&b,base,offset,1,&movement,&collision));
+            assert(!movement.contacts && !collision.material_flags && collision.valid==7);
+            assert(!messiah_collision_query(&collision,26,8192,&value) && !value);
+            /* Restore geometry for the malformed-tree check below. */
+            putf(scene_data+444,1);putf(scene_data+448,0);
+            putf(scene_data+499,0);putf(scene_data+503,-1);
+        }
         put32(scene_data+511+20,1);
         assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==-1);
         assert(!memcmp(&before,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));

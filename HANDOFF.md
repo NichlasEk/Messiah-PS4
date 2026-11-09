@@ -925,3 +925,17 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   slots agree at construction only. Do not claim ground sweep alone moves Bob.
   Probe unchanged23ops/query26. Next run verifiedgroundinput throughscene solver
   and apply correctactor state; complete runtime/rendering/PS4 still pending.
+
+- Added messiah_scene_ground_check: explicit scene/base/offset/radius, requires
+  kind0/mode1/iterations1/positive radius; runs existing scene_move, atomically
+  commits Move and CollisionState material+validbit, preserves angles. A genuine
+  miss clears prior material. Caller applies action gate; no actorpos update.
+- ASan/UBSan fixture floor hit with8192+ownerflags, query26, subsequentmiss,
+  budget/config failure atomic PASS. Seven tests +PS4staticarchive PASS.
+- tools/check_ground_scene.py real319files630checks308contacts322misses PASS
+  vs independently prepared native scene_move; diagnostic header/floor points,
+  NOT independent original oracle. artifacts/ground-scene-integration.json.
+- Important remaining input: actor+1ac offset is transformed/updated through
+  pose path44c2dc..44c350. Do NOT set zero and call arbitrarycounter snapshot
+  authentic. Groundresponse beyond material copy still pending. Bobprobe remains
+  23ops/query26. Next attach pose-derived offset/scene to runtime, then renderer.
