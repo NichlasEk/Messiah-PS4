@@ -74,6 +74,62 @@ static void dcr_geometry_boundaries(void) {
     assert(messiah_dcr_geometry(&view,8,(MessiahDcrGeometry *)(void *)data)==-1);
     assert(messiah_dcr_group(&view,0,0,2,(MessiahDcrGroup *)(void *)data)==-1);
 }
+static void dcr_geometry_prepare_boundaries(void) {
+    uint8_t data[512]={1},out[512],saved[512];
+    put32(data+40,44);data[44]=1;put16(data+46,1);put16(data+64,0x80);
+    put32(data+72,96);put32(data+80,84);data[84]=3;put32(data+88,128);
+    put16(data+98,2);put16(data+104,1);put16(data+112,0);put16(data+114,1);
+    put16(data+28,1);put32(data+32,160);put32(data+36,320);
+    /* Three occurrences flip vertex0 three times, including signed16 minimum. */
+    put16(data+330,123);put16(data+332,0x8000);put16(data+334,0xfffb);
+    MessiahDcr view;assert(!messiah_dcr_open(data,sizeof data,&view));
+    assert(!messiah_dcr_geometry_prepare(&view,20,out,sizeof out));
+    assert(out[64]==0x80 && out[65]==2);
+    assert(!memcmp(out+104,data+112,8) && !memcmp(out+112,data+104,8));
+    assert(out[330]==0x85 && out[331]==0xff && out[332]==0 && out[333]==0x80);
+    assert(out[334]==5 && out[335]==0);
+    assert(data[330]==123 && data[104]==1);
+    memcpy(saved,out,sizeof out);
+    assert(messiah_dcr_geometry_prepare(&view,0,out,sizeof out)==-2);
+    assert(!memcmp(out,saved,sizeof out));
+    assert(messiah_dcr_geometry_prepare(&view,20,out,sizeof out-1)==-2);
+    assert(!memcmp(out,saved,sizeof out));
+    assert(messiah_dcr_geometry_prepare(&view,20,data,sizeof data)==-1);
+    /* Fail late after staged rotation and two flips; destination stays intact. */
+    put16(data+148,0xfffe);
+    assert(messiah_dcr_geometry_prepare(&view,20,out,sizeof out)==-1);
+    assert(!memcmp(out,saved,sizeof out));
+    put16(data+148,0xffff);
+    assert(!messiah_dcr_geometry_prepare(&view,20,out,sizeof out));
+    assert(!memcmp(out+330,data+330,6));
+    /* Missing shared match remains unchanged; do not follow original overread. */
+    put16(data+112,2);
+    assert(!messiah_dcr_geometry_prepare(&view,20,out,sizeof out));
+    assert(!memcmp(out+104,data+104,16) && out[65]==0);
+    put16(data+98,0);
+    assert(!messiah_dcr_geometry_prepare(&view,20,out,sizeof out));
+    assert(!out[72] && !out[73] && !out[74] && !out[75]);
+}
+static void dcr_vertex_boundaries(void) {
+    uint8_t data[32]={0};put16(data,2);put16(data+2,0xfffd);
+    put16(data+6,0xffff);put16(data+8,16384);put16(data+10,32767);
+    put16(data+12,0x8000);put16(data+14,0xffff);
+    MessiahDcrVertex out[2],saved[2];
+    assert(sizeof(MessiahDcrVertex)==32);
+    assert(!messiah_dcr_vertices(data,sizeof data,0,2,0.5f,out,2));
+    assert(out[0].position[0]==1 && out[0].position[1]==-1.5f);
+    assert(out[0].weight==1 && out[0].node==-1 && out[0].normal[0]==1);
+    assert(out[0].normal[1]==-1.000030517578125f && out[0].normal[2]==-0x1.0002p-15f);
+    memcpy(saved,out,sizeof out);
+    assert(messiah_dcr_vertices(data,sizeof data,0,2,NAN,out,2)==-1);
+    assert(messiah_dcr_vertices(data,sizeof data,1,2,1,out,2)==-1);
+    assert(messiah_dcr_vertices(data,sizeof data,0,2,1,out,1)==-2);
+    assert(messiah_dcr_vertices(data,sizeof data,0,2,1,(MessiahDcrVertex *)(void *)data,2)==-1);
+    assert(!memcmp(saved,out,sizeof out));
+    memset(data,0,16);put16(data+16,2);
+    assert(messiah_dcr_vertices(data,sizeof data,0,2,0x1p127f,out,2)==-1);
+    assert(!memcmp(saved,out,sizeof out));
+}
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
 }
@@ -554,6 +610,8 @@ static void test_spawn_point(void) {
 int main(int argc,char **argv) {
     dcr_boundaries();
     dcr_geometry_boundaries();
+    dcr_geometry_prepare_boundaries();
+    dcr_vertex_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

@@ -1,6 +1,7 @@
 #include "messiah_dcr.h"
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 static uint16_t u16(const uint8_t *p) {return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
 static uint32_t u32(const uint8_t *p) {return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static float real(const uint8_t *p) {uint32_t bits=u32(p);float value;memcpy(&value,&bits,4);return value;}
@@ -135,4 +136,125 @@ int messiah_dcr_geometry(const MessiahDcr *view,size_t budget,MessiahDcrGeometry
     next.vertex_count=view->node_count?maximum+1:0;
     if (!span(view,next.vertex_offset,next.vertex_count,16)) return -1;
     *out=next;return 0;
+}
+
+static void put16(uint8_t *p,uint16_t value) {
+    p[0]=(uint8_t)value;p[1]=(uint8_t)(value>>8);
+}
+static void reverse_records(uint8_t *p,size_t count) {
+    for (size_t i=0;i<count/2;++i) {
+        uint8_t tmp[8];memcpy(tmp,p+i*8,8);
+        memcpy(p+i*8,p+(count-1-i)*8,8);memcpy(p+(count-1-i)*8,tmp,8);
+    }
+}
+static int geometry_transform(MessiahDcr *v,size_t budget) {
+    uint8_t *p=(uint8_t *)v->data;
+    int swapped=0;
+    size_t vertex=u32(p+36);
+    if (!span(v,vertex,0,16)) return -1;
+    for (size_t i=0;i<p[0];++i) {
+        if (!budget--) return -2;
+        if (!span(v,40+i*4,1,4)) return -1;
+        size_t at=u32(p+40+i*4);
+        if (!span(v,at,1,36) || !span(v,at+36,p[at],4)) return -1;
+        size_t shared=u32(p+at+28);
+        if (shared) {
+            if (!span(v,shared,1,8)) return -1;
+            size_t count=u16(p+shared+2);
+            if (!span(v,shared+8,count,8)) return -1;
+            if (!count) memset(p+at+28,0,4);
+            else {
+                /* Original stores pointer to inline records; retain file offset. */
+                if (shared>UINT32_MAX-8) return -1;
+                uint32_t records=(uint32_t)(shared+8);
+                for (unsigned b=0;b<4;++b) p[shared+4+b]=(uint8_t)(records>>(8*b));
+                if (u16(p+at+20)&0x80) {
+                    size_t index=0;
+                    for (;index<count;++index) {
+                        if (!budget--) return -2;
+                        const uint8_t *r=p+shared+8+index*8;
+                        if (!r[6] && u16(r)==i) break;
+                    }
+                    if (index<count) {
+                        if (count>budget) return -2;
+                        budget-=count;
+                        uint8_t *r=p+shared+8;
+                        reverse_records(r,index);reverse_records(r+index*8,count-index);
+                        reverse_records(r,count);
+                        put16(p+at+20,(uint16_t)(u16(p+at+20)|(u16(r+2)?0x200:0x100)));
+                    }
+                }
+            }
+        }
+        unsigned high=p[at+1];
+        if (high>=3 && (!u16(p+at+2) || p[0]==1)) swapped=1;
+        for (size_t j=0;j<p[at];++j) {
+            if (!budget--) return -2;
+            if (!span(v,at+36+j*4,1,4)) return -1;
+            size_t sub=u32(p+at+36+j*4);
+            if (!span(v,sub,1,8)) return -1;
+            if (swapped) {p[at+1]=p[sub];p[sub]=(uint8_t)high;}
+            size_t count=(size_t)p[at+1]*256+p[sub],records=u32(p+sub+4);
+            if (!span(v,records,count,10)) return -1;
+            if (!v->node_count) continue;
+            for (size_t k=0;k<count;++k) {
+                if (!budget--) return -2;
+                const uint8_t *r=p+records+k*10;
+                for (unsigned c=0;c<3;++c) {
+                    unsigned index=u16(r+c*2);
+                    if (index<32768 && !span(v,vertex,(size_t)index+1,16)) return -1;
+                }
+                unsigned index=u16(r);
+                if (u16(p+at+2) && index!=65535) {
+                    if (index>=32768) return -1;
+                    for (unsigned c=10;c<=14;c+=2) {
+                        uint8_t *value=p+vertex+index*16+c;
+                        put16(value,(uint16_t)(0u-u16(value)));
+                    }
+                }
+            }
+        }
+        if (u16(p+at+2) && u32(p+at+24)>v->size) return -1;
+    }
+    return 0;
+}
+int messiah_dcr_geometry_prepare(const MessiahDcr *view,size_t budget,
+    void *destination,size_t capacity) {
+    if (!destination || !valid_view(view) ||
+        overlap(destination,view->size,view->data,view->size) ||
+        overlap(destination,view->size,view,sizeof(*view))) return -1;
+    if (capacity<view->size) return -2;
+    uint8_t *staged=malloc(view->size);
+    if (!staged) return -3;
+    memcpy(staged,view->data,view->size);
+    MessiahDcr owned=*view;owned.data=staged;
+    int result=geometry_transform(&owned,budget);
+    if (!result) memcpy(destination,staged,view->size);
+    free(staged);return result;
+}
+
+static int signed16(const uint8_t *p) {
+    unsigned value=u16(p);return value<32768?(int)value:(int)value-65536;
+}
+static int expand_vertex(const uint8_t *p,float scale,MessiahDcrVertex *out) {
+    MessiahDcrVertex next;
+    for (unsigned i=0;i<3;++i) {
+        next.position[i]=(float)((long double)signed16(p+i*2)*scale);
+        if (!isfinite(next.position[i])) return -1;
+        next.normal[i]=(float)((long double)signed16(p+10+i*2)*0x1.0002p-15f);
+    }
+    next.weight=(float)((long double)u16(p+8)*0x1p-14f);
+    next.node=signed16(p+6);*out=next;return 0;
+}
+int messiah_dcr_vertices(const void *prepared,size_t size,size_t offset,size_t count,
+    float scale,MessiahDcrVertex *vertices,size_t capacity) {
+    if (!prepared || !isfinite(scale) || offset>size || count>(size-offset)/16 ||
+        count>SIZE_MAX/sizeof(*vertices) || (count && !vertices) ||
+        overlap(vertices,count*sizeof(*vertices),prepared,size)) return -1;
+    if (capacity<count) return -2;
+    const uint8_t *p=(const uint8_t *)prepared+offset;
+    MessiahDcrVertex next;
+    for (size_t i=0;i<count;++i) if (expand_vertex(p+i*16,scale,&next)) return -1;
+    for (size_t i=0;i<count;++i) {expand_vertex(p+i*16,scale,&next);vertices[i]=next;}
+    return 0;
 }

@@ -1839,3 +1839,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   read one past end in original; native needs bounded behavior. Remaining
   stages467da0/4688d0/468320/468870 and actor instance442510 still required.
   Host script still blocked at201; no gameplay/PS4 executable/PKG proof.
+
+- Added messiah_dcr_geometry_prepare: transactional owned file copy of4679b0
+  content transformations. Preserves file-relative offsets instead of pointers;
+  swaps count bytes, initializes shared inline-record offset, clears empty shared
+  reference, rotates shared records and sets flags0x100/0x200, performs ordered
+  signed16 vertex+10/+12/+14 negations (repeated references flip repeatedly).
+  Missing shared match leaves table unchanged, avoiding original one-past read.
+  Reject negative first indices other than-1 when original would mutate a vertex.
+  Work/capacity/alias/span failures leave caller output intact; staging malloc
+  failure returns-3. Prepared bytes must NOT be passed as raw geometry input:
+  count bytes already transformed. Raw source remains immutable.
+- Added messiah_dcr_vertices, optional467da0 expansion: signed16 position*scale,
+  u16+8*2^-14 to float+12, signed16+6 to i32+16, signed16+10/12/14 times
+  original float0x38000100 (0x1.0002p-15f) to float+20/24/28. Struct32B.
+  Field names weight/node/normal provisional pending skin/pose consumer trace.
+- Extended geometry oracle compares ENTIRE transformed file after normalizing
+  original relocated pointers,90files PASS. Also full467da0 on55node-bearing
+  files at six scales:330 expansions PASS, all32B vertex bytes exact. Total554
+  allocation hooks (224geometry+330vertex expansion). Original source unchanged.
+  artifacts/dcr-geometry-oracle.json. Boundary tests cover late staged failure,
+  shared missing match/zero count, ordered flips incl-32768/-1, output alias,
+  capacity/budget, expansion overflow/nonfinite/span failures. SevenASan/UBSan
+  tests and PS4 staticarchive PASS. No actualmodel rendering/gameplay proof.
+- Next4688d0 model materials: accepts filename,DCR,options, builds basename
+  by scanning '.', creates24B material records atpart+32 and accessesoptions
+  +0xf2 in0x80 branch; multi-part0x80 branch fatal inoriginal. Need fulltrace.
+  Then468320/468870 and442510 instance allocation remain. Host VMstill201.

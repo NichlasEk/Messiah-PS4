@@ -38,4 +38,20 @@ typedef struct {
 int messiah_dcr_geometry(const MessiahDcr *view,size_t budget,MessiahDcrGeometry *out);
 int messiah_dcr_group(const MessiahDcr *view,size_t part,size_t group,
     size_t budget,MessiahDcrGroup *out);
+/* Produce an owned byte copy after stage4679b0 content transformations, keeping
+ * offsets instead of platform pointers. Includes count-byte swaps, shared-table
+ * rotations/flags and ordered vertex sign flips. Not a serialized input for the
+ * geometry APIs above: count bytes are already transformed. Run once on raw data.
+ * -1 malformed/alias, -2 capacity/work budget, -3 allocation failure. Output is
+ * unchanged on failure. Missing shared-table match leaves it unchanged, avoiding
+ * the original one-past-end read. Caller owns destination; source is immutable. */
+int messiah_dcr_geometry_prepare(const MessiahDcr *view,size_t budget,
+    void *destination,size_t capacity);
+typedef struct { float position[3],weight; int32_t node; float normal[3]; } MessiahDcrVertex;
+/* Optional original467da0 expansion from prepared16B vertices to32B records.
+ * Pass vertex span/count from geometry(raw) and bytes from geometry_prepare.
+ * No output on invalid span, nonfinite scale/result, alias (-1), or capacity
+ * failure (-2). Field names are provisional until pose/skin consumers verified. */
+int messiah_dcr_vertices(const void *prepared,size_t size,size_t offset,size_t count,
+    float scale,MessiahDcrVertex *vertices,size_t capacity);
 #endif

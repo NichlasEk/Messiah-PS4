@@ -4,6 +4,8 @@ from pathlib import Path
 from check_dcr_prepare import View
 class Group(c.Structure):
     _fields_=[(n,c.c_size_t) for n in ('part','group','part_offset','group_offset','records_offset','record_count')]+[('part_flags',c.c_uint16),('swapped_count',c.c_uint8)]
+class Vertex(c.Structure):
+    _fields_=[('position',c.c_float*3),('weight',c.c_float),('node',c.c_int32),('normal',c.c_float*3)]
 class Geometry(c.Structure):
     _fields_=[(n,c.c_size_t) for n in ('group_count','record_count','vertex_offset','vertex_count')]
 def check(root,exe,library):
@@ -35,7 +37,9 @@ def check(root,exe,library):
     lib.messiah_dcr_open.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(View)]
     lib.messiah_dcr_geometry.argtypes=[c.POINTER(View),c.c_size_t,c.POINTER(Geometry)]
     lib.messiah_dcr_group.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.c_size_t,c.POINTER(Group)]
-    groups=records=vertices=0
+    lib.messiah_dcr_geometry_prepare.argtypes=[c.POINTER(View),c.c_size_t,c.c_void_p,c.c_size_t]
+    lib.messiah_dcr_vertices.argtypes=[c.c_void_p,c.c_size_t,c.c_size_t,c.c_size_t,c.c_float,c.POINTER(Vertex),c.c_size_t]
+    groups=records=vertices=expansions=0
     for path in files:
         data=path.read_bytes();buf=c.create_string_buffer(data);view=View();geometry=Geometry()
         assert not lib.messiah_dcr_open(buf,len(data),c.byref(view)),path
@@ -57,9 +61,41 @@ def check(root,exe,library):
         assert geometry.group_count==len(observed) and geometry.record_count==sum(n for _,n in observed),path
         assert geometry.vertex_count==(u.reg_read(UC_X86_REG_EAX)+1 if view.node_count else 0),(path,'vertices')
         assert word(base+36)==base+geometry.vertex_offset,path
+        prepared=c.create_string_buffer(len(data))
+        assert not lib.messiah_dcr_geometry_prepare(c.byref(view),1000000,prepared,len(data)),path
+        original=bytearray(u.mem_read(base,len(data)))
+        def unbase(at):
+            value=struct.unpack_from('<I',original,at)[0]
+            assert value>=base,(path,at,value)
+            struct.pack_into('<I',original,at,value-base)
+        unbase(36)
+        for i in range(data[0]):
+            part=struct.unpack_from('<I',data,40+i*4)[0]
+            unbase(40+i*4)
+            if struct.unpack_from('<H',data,part+2)[0]:unbase(part+24)
+            shared=struct.unpack_from('<I',original,part+28)[0]
+            if shared:
+                unbase(part+28);unbase(shared-base+4)
+            for j in range(data[part]):
+                sub=struct.unpack_from('<I',data,part+36+j*4)[0]
+                unbase(part+36+j*4);unbase(sub+4)
+        assert prepared.raw==original,(path,'transformed bytes',next((i for i,(a,b) in enumerate(zip(prepared.raw,original)) if a!=b),None))
+        if view.node_count:
+            options=stop+256
+            for scale in (0,0.01,0.5,1,2,-1):
+                scale=c.c_float(scale).value
+                u.mem_write(base+36,struct.pack('<I',base+geometry.vertex_offset))
+                u.mem_write(options+0xee,struct.pack('<f',scale))
+                u.mem_write(stack,struct.pack('<4I',stop,base,options,geometry.vertex_count-1))
+                u.reg_write(UC_X86_REG_ESP,stack);u.emu_start(0x467da0,stop,count=2000000)
+                assert u.reg_read(UC_X86_REG_EIP)==stop,path
+                expanded=(Vertex*geometry.vertex_count)()
+                assert not lib.messiah_dcr_vertices(prepared,len(data),geometry.vertex_offset,geometry.vertex_count,scale,expanded,len(expanded)),(path,scale)
+                assert bytes(expanded)==bytes(u.mem_read(word(base+36),len(bytes(expanded)))),(path,scale,'expanded vertices')
+                expansions+=1
         assert buf.raw[:len(data)]==data
         groups+=geometry.group_count;records+=geometry.record_count;vertices+=geometry.vertex_count
-    return dict(result='PASS',files=len(files),groups=groups,records=records,vertices=vertices,allocation_calls=allocations,scope='Full original4679b0; only logging/allocation/free services replaced. Stream offsets/counts captured before vertex processing; maximum index and vertex relocation compared. Native input immutable. Shared-table rotations and vertex mutations are not implemented by this API.')
+    return dict(result='PASS',files=len(files),groups=groups,records=records,vertices=vertices,allocation_calls=allocations,vertex_expansions=expansions,scope='Full original4679b0; only logging/allocation/free services replaced. Stream offsets/counts captured before vertex processing; maximum index and vertex relocation compared. Native input immutable. Owned prepared bytes match entire original file after normalizing relocated pointers to offsets, including shared-table rotations, flags and vertex mutations. Optional467da0 expanded32B vertices compared at six scales.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('root','exe','library'):p.add_argument(name,type=Path)
