@@ -1,6 +1,7 @@
 """Compare light owner/range selection against original4ce2d0."""
 import argparse,ctypes as c,hashlib,json,random,struct
 from pathlib import Path
+from check_light_project import Projection
 class Light(c.Structure):
     _fields_=[('owner',c.c_uint32),('position',c.c_float*3),('radius',c.c_float)]
 def check(exe,library):
@@ -22,14 +23,20 @@ def check(exe,library):
             index=(b-records-12)//512
             assert b==records+index*512+12 and dest==records+index*512+0xa4
             prepared.append(index)
+            return # Observe the call; execute original421060 and467080 unchanged.
         if address==0x4cdf90:
             assert b==context+0xb0;spotlights.append((a-records)//512)
         uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,ret)
     u.hook_add(UC_HOOK_CODE,hook)
     fn=c.CDLL(str(library.resolve())).messiah_light_select
     fn.argtypes=[c.POINTER(Light),c.c_size_t,c.c_uint32,c.POINTER(c.c_float),c.c_float,c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t,c.POINTER(c.c_size_t)]
+    project=c.CDLL(str(library.resolve())).messiah_light_project
+    project.argtypes=[c.POINTER(c.c_float),c.POINTER(c.c_float),c.c_float,c.POINTER(Projection)]
     rng=random.Random(0x4ce2d0);total=0
     for case in range(4096):
+        matrix=(c.c_float*12)(*[rng.uniform(-5,5) for _ in range(12)])
+        projection=c.c_float(rng.uniform(1,1024)).value
+        u.mem_write(context+0xb0,bytes(matrix));u.mem_write(context+0xa8,struct.pack('<f',projection))
         count=rng.randrange(17);lights=(Light*count)();flags=[]
         owner=rng.randrange(4);radius=c.c_float(rng.choice([0,10,-10,rng.uniform(0,500)])).value
         xyz=(c.c_float*3)(*[rng.uniform(-1000,1000) for _ in range(3)])
@@ -54,7 +61,12 @@ def check(exe,library):
         assert not fn(lights,count,owner,xyz,radius,count,out,16,c.byref(selected))
         assert list(out[:selected.value])==expected,(case,list(out[:selected.value]),expected)
         assert prepared==expected and spotlights==[i for i in expected if flags[i]&16]
+        for i in expected:
+            native=Projection()
+            assert not project(lights[i].position,matrix,projection,c.byref(native))
+            result=bytes(u.mem_read(records+i*512+0xa4,56))
+            assert bytes(native)==result[:12]+result[40:48]+result[52:56],(case,i)
         total+=n
-    return dict(result='PASS',cases=4096,selected=total,scope='Original4ce2d0 owner/range/order and preparation dispatch. Projection421060, spotlight4cdf90 and log4248f0 hooked; no light accumulation tested.')
+    return dict(result='PASS',cases=4096,selected=total,scope='Original4ce2d0 owner/range/order and preparation dispatch. Real projection421060/467080 compared too. Only spotlight4cdf90 and log4248f0 stubbed; no light accumulation tested.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))

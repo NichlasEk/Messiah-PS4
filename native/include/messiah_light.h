@@ -16,4 +16,13 @@ typedef struct {
 int messiah_light_select(const MessiahLightBounds *lights,size_t count,
     uint32_t owner,const float position[3],float radius,size_t budget,
     size_t *indices,size_t capacity,size_t *selected);
+typedef struct {
+    float position[3],screen[2],scale;
+} MessiahLightProjection;
+/* Original421060 including467080 point transform. projection is camera+a8;
+ * matrix is camera+b0. If transformed Z is zero, preserve previous screen
+ * and scale. X uses extended scale, Y uses its stored float. 0 success,
+ * -1 invalid/nonrepresentable result; output unchanged on failure. */
+int messiah_light_project(const float position[3],const float matrix[12],
+    float projection,MessiahLightProjection *out);
 #endif

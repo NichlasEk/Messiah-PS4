@@ -1370,3 +1370,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   x/y at+cc/d0 and scale+d8. Flags0x10 calls4cdf90 spotlight preparation;
   otherwise0x8 accepted, otherwise log but still selects. After preparation,
   4ce500 actually accumulates. Full dynamic backend/world201 remain pending.
+
+- Added messiah_light_project (421060 with existing467080 transform), compact
+  Projection position3/screen2/scale. Camera scalar+a8, matrix+b0. Z!=0 uses
+  extended scalar/z for screenX=-X*scale, then storedfloat scale for screenY.
+  Z==0 retains old screen/scale bytes, including opaque old float bit patterns.
+  Output failure atomic; rejects nonfinite new arithmetic/overflow.
+- check_light_project.py PASS8192 no-hook full421060 including467080; allfields
+  byte-exact,1024zeroZcases retain prior values. Constant807378 verified0.
+  Enhanced check_light_select.py runs REAL421060/467080 during original4ce2d0,
+  compares projected fields for all3598selected across4096cases. Only4cdf90
+  spotlight and4248f0 log stubbed now. Shared lib needs light.c+collision_math.c
+  -lm. Native projection/zeroZ/invalidmatrix/overflow atomic tests PASS;
+  all7ASan/UBSan tests+OpenOrbis staticarchive PASS. Localoracle reports updated.
+- Next actual accumulation4ce500..4ce86a: array7feb7c countarg3, arg2unused.
+  Count0 returns without clearing accumulators; nonzero clears point+0c/10/14
+  and+1c/20/24. Iterates flags+4. Bit2 chooses latter vs former accumulator.
+  Bit1 branch uses screenXY distance, light+190 gate, radius+18c*scale+d8,
+  lightdepth+ac gates; exact factor/rounding needs implementation/oracle.
+  Otherwise squared camera-space distance (dz²+dy²)+dx² compared strict<+190,
+  store distance double. Bit8 factor=1-distanceDouble*float(+194). Elsebit10
+  spotlight plane tests +164/168/16c/170 and+174/178/17c/180; secondplane sum
+  double; factor=1-abs(float(+184)+sum)/float(+184). Verify constants814ac4,
+  814ac8/cc/ad8 before implementing. Accumulate float channel(+18/1c/20)*
+  extendedfactor + existingfloat accumulator, storingeachfloat. No clamping
+  until4ce3c0 adds two accumulators and clamps0..255. Need spotlightprep4cdf90
+  and actualruntime light registry before dynamic backend complete. World/
+  script201 still unfinished; no executable PKG or physical PS4 gameplay.

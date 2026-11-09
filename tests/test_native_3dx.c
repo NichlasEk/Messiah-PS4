@@ -110,6 +110,20 @@ static void group_boundaries(void) {
     assert(messiah_3dx_groups(&view,groups,1,nodes,3,12)==-2);
 }
 static void light_selection(void) {
+    {
+        float matrix[12]={1,0,0,0,1,0,0,0,1,0,0,0};
+        float point[3]={2,3,4};MessiahLightProjection out={{0},{17,19},23};
+        assert(!messiah_light_project(point,matrix,8,&out));
+        assert(out.position[0]==2 && out.position[1]==3 && out.position[2]==4);
+        assert(out.screen[0]==-4 && out.screen[1]==6 && out.scale==2);
+        point[2]=0;
+        assert(!messiah_light_project(point,matrix,8,&out));
+        assert(out.position[2]==0 && out.screen[0]==-4 && out.screen[1]==6 && out.scale==2);
+        MessiahLightProjection saved=out;matrix[5]=NAN;
+        assert(messiah_light_project(point,matrix,8,&out)==-1 && !memcmp(&saved,&out,sizeof out));
+        matrix[5]=0;point[2]=0x1p-149f;
+        assert(messiah_light_project(point,matrix,8,&out)==-1 && !memcmp(&saved,&out,sizeof out));
+    }
     MessiahLightBounds lights[4]={{1,{0,0,0},10},{2,{0,0,0},10},
         {0,{10,0,0},10},{0,{9,0,0},10}};
     float point[3]={0};size_t indices[4]={99,99,99,99},n=99;
