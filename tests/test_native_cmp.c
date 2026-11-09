@@ -6,6 +6,44 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int search_angle(void *context,size_t own,size_t other,uint8_t bone,int32_t *out) {
+    (void)context;assert(own==0 && other==1 && bone==0);*out=0;return 0;
+}
+static int search_visibility(void *context,size_t own,size_t other,int *out) {
+    assert(own==0 && other==1);*out=0;return *(int *)context;
+}
+static void search_boundaries(void) {
+    MessiahAIState ai[2]={0};ai[0].valid=ai[1].valid=1;
+    ai[1].record[0]=1;ai[0].record[0xac]=90;ai[0].record[0xb4]=100;
+    ai[0].record[0xb3]=77;ai[0].record[0x18]=123;
+    ai[1].record[0x18f]=9;
+    MessiahAISearchActor world[2]={0};world[0].ai=ai;world[1].ai=ai+1;
+    world[1].position[0]=1;
+    size_t order[2]={0,1};uint8_t scratch[2],seen[2]={42,43};
+    MessiahAISearchResult out,before;memset(&out,0xa5,sizeof out);before=out;
+    int failure=1;MessiahAISearchServices services={&failure,search_angle,search_visibility,NULL};
+    assert(messiah_ai_search(world,2,order,2,NULL,0,0,SIZE_MAX,SIZE_MAX,10,8,
+        &services,scratch,seen,&out)==-1);
+    assert(!memcmp(&out,&before,sizeof out) && seen[0]==42 && seen[1]==43);
+    assert(messiah_ai_search(world,2,order,2,NULL,0,0,SIZE_MAX,SIZE_MAX,10,3,
+        &services,scratch,seen,&out)==-2);
+    assert(!memcmp(&out,&before,sizeof out) && seen[1]==43);
+    failure=0;
+    assert(!messiah_ai_search(world,2,order,2,NULL,0,0,SIZE_MAX,SIZE_MAX,10,8,
+        &services,scratch,seen,&out));
+    assert(out.count==1 && out.contacts[0].actor==1 && out.contacts[0].kind==1);
+    assert(out.flags==2 && out.previous_flags==2 && out.elapsed==0 && seen[1]==1);
+    assert(ai[1].record[0x18f]==9 && ai[0].record[0x18]==123);
+    /* Missing services must fail, never silently accept a clear sightline. */
+    before=out;services.ai_blocked=NULL;seen[1]=43;
+    assert(messiah_ai_search(world,2,order,2,NULL,0,0,SIZE_MAX,SIZE_MAX,10,8,
+        &services,scratch,seen,&out)==-1);
+    assert(!memcmp(&out,&before,sizeof out) && seen[1]==43);
+    order[1]=0;
+    assert(messiah_ai_search(world,2,order,2,NULL,0,0,SIZE_MAX,SIZE_MAX,10,8,
+        &services,scratch,seen,&out)==-1);
+    assert(!memcmp(&out,&before,sizeof out) && seen[1]==43);
+}
 static int ai_work_run(void *context,const MessiahAIWork *work) {
     MessiahAIWork *seen=context;*seen=*work;return 0;
 }
@@ -94,6 +132,7 @@ static void test_global_variables(void) {
     assert(!memcmp(data,saved,sizeof data));
 }
 int main(int argc,char **argv) {
+    search_boundaries();
     {
         MessiahAITimer entry={7,10};MessiahAITimers timers={&entry,1,1};
         MessiahAITargetSchedule out,before;

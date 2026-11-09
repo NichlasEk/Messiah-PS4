@@ -263,3 +263,116 @@ int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t ke
     }
     *out=next;return 0;
 }
+
+static uint16_t get16(const uint8_t *p) {return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
+static int hostile(uint32_t mask,const MessiahAIState *ai) {
+    uint32_t cls=get32(ai->record+0x160);
+    return !(mask&cls) || ((cls&UINT32_C(0x80000000)) && (mask&get32(ai->record+0x164)));
+}
+static long double search_distance(const float a[3],const float b[3]) {
+    long double x=(long double)a[0]-b[0],y=(long double)a[1]-b[1],z=(long double)a[2]-b[2];
+    return (y*y+z*z)+x*x;
+}
+int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
+    const size_t *ai_order,size_t ai_count,const size_t *object_order,size_t object_count,
+    size_t observer,size_t parent,size_t target,int32_t interval,size_t budget,
+    const MessiahAISearchServices *services,uint8_t *scratch,uint8_t *seen,
+    MessiahAISearchResult *out) {
+    if (!world || !out || !scratch || !seen || scratch==seen || observer>=count ||
+        (parent!=SIZE_MAX && parent>=count) || (target!=SIZE_MAX && target>=count) ||
+        (ai_count && !ai_order) || (object_count && !object_order) ||
+        !world[observer].ai || !world[observer].ai->valid) return -1;
+    /* Bound validation as well as traversal. Lists are supplied by the world
+     * registry; duplicate detection is linear via scratch, not quadratic. */
+    if (count>budget) return -2;
+    budget-=count;
+    for (size_t i=0;i<count;++i) {
+        if (world[i].ai && !world[i].ai->valid) return -1;
+        for (unsigned j=0;j<3;++j)
+            if (!isfinite(world[i].position[j]) ||
+                (world[i].has_sight_point && !isfinite(world[i].sight_point[j]))) return -1;
+        scratch[i]=0;
+    }
+    for (unsigned list=0;list<2;++list) {
+        const size_t *order=list?object_order:ai_order;size_t n=list?object_count:ai_count;
+        for (size_t j=0;j<n;++j) {
+            if (!budget) return -2;
+            --budget;size_t i=order[j];uint8_t bit=(uint8_t)(1u<<list);
+            if (i>=count || (scratch[i]&bit) || (!list && !world[i].ai)) return -1;
+            scratch[i]|=bit;
+        }
+    }
+    for (size_t i=0;i<count;++i) scratch[i]=world[i].ai?world[i].ai->record[0x18f]:0;
+    const MessiahAISearchActor *own=world+observer;
+    const uint8_t *r=own->ai->record;
+    uint32_t mask=get32((parent!=SIZE_MAX && world[parent].ai?world[parent].ai:own->ai)->record+0x168);
+    double range=get16(r+0xb4);
+    if (own->flags&UINT32_C(0x10000000)) range*=7;
+    else if (own->flags&0x4000) range*=2;
+    long double squared=(long double)range*range;
+    double fourth=(double)(squared*squared);
+    int field=get16(r+0xac);if (field>=32768) field-=65536;
+    MessiahAISearchResult next={0};
+    next.previous_flags=r[0xb3];next.elapsed=get32(r+0x18);
+    for (unsigned list=0;list<2;++list) {
+        const size_t *order=list?object_order:ai_order;size_t n=list?object_count:ai_count;
+        for (size_t j=0;j<n && next.count<20;++j) {
+            if (!budget) return -2;
+            --budget;size_t i=order[j];const MessiahAISearchActor *candidate=world+i;
+            if (i==observer) continue;
+            if (!list) {
+                if (i==parent || get32(candidate->ai->record)==get32(r) ||
+                    (candidate->state&0x100) || (get32(candidate->ai->record+4)&0x100000)) continue;
+                scratch[i]=0;
+            } else if (candidate->category<18) continue;
+            long double dist=search_distance(candidate->position,own->position);
+            long double object_range=(long double)candidate->object_range*3;
+            double limit=list?(double)(object_range*object_range):fourth;
+            if (!((long double)limit>dist)) continue;
+            double distance=(double)dist;
+            double attenuation=(double)(1.0L-(long double)distance/limit);
+            int32_t angle;
+            if (!services || !services->angle ||
+                services->angle(services->context,observer,i,own->sight_bone,&angle)) return -1;
+            if (angle<0) angle=signed32(0u-(uint32_t)angle);
+            int visual=angle<field,blocked=0;uint8_t kind=1,flags=8;
+            unsigned noise=candidate->has_action?candidate->action_noise:100;
+            if (!list) {
+                visual=visual && squared>distance;
+                int enemy=hostile(mask,candidate->ai);kind=2;flags=enemy?2:1;
+                if (visual && enemy && (target==SIZE_MAX || target==i)) {
+                    if (!services->ai_blocked ||
+                        services->ai_blocked(services->context,observer,i,&blocked)) return -1;
+                    visual=!blocked;kind=1;
+                }
+                if (!visual) {
+                    long double radius=(own->body_radius+(uint32_t)candidate->body_radius)*
+                        (long double)0.699999988079071044921875;
+                    double near_squared=(double)(radius*radius);
+                    long double sound=(long double)0.0000999999974737875163555145263671875*
+                        attenuation*r[0xb1]*noise;
+                    if (!(sound>(long double)0.2 || distance<near_squared)) continue;
+                    kind=0;flags=((target==i && enemy) || noise>100)?2:4;
+                }
+                scratch[i]=1;
+            } else {
+                visual=visual && candidate->has_sight_point;
+                if (visual) {
+                    if (!services->object_blocked || services->object_blocked(services->context,
+                        own->scene==candidate->scene?own->scene:SIZE_MAX,
+                        candidate->sight_point,own->position,&blocked)) return -1;
+                    visual=!blocked;
+                }
+                if (!visual) {
+                    long double sound=(long double)0.0000999999974737875163555145263671875*
+                        attenuation*r[0xb1]*noise;
+                    if (!(sound>(long double)0.2)) continue;
+                }
+            }
+            next.contacts[next.count++]=(MessiahAIContact){i,kind};next.flags|=flags;
+        }
+    }
+    if (next.flags&6) {next.elapsed=0;next.previous_flags=next.flags;}
+    else next.elapsed+=(uint32_t)interval;
+    memcpy(seen,scratch,count);*out=next;return 0;
+}

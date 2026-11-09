@@ -1068,3 +1068,32 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   artifacts/ai-schedule-oracle.json.7ASan/UBSantests+PS4archivePASS.
 - Next implementactual4b7ab0 targetselection/visibility+worldregistry. Timer,
   deadline/RNGdecision andqueue nowready; operation201stillunsupported, Bob24ops.
+
+- Added messiah_ai_search: complete4b7ab0 perception policy over explicit owned
+  snapshots and separate AI/object index orders, max20 contacts. Angle4478f0,
+  AIvisibility4b8e60 and objectray42b0d0 remain required read-only services;
+  missing/failed services fail atomically, never assumed clear. No201 wiring yet.
+- AI filters self,parent,serial,state100,mode100000; resets visitedAI18f only
+  after filters. Header100/AIb4 range scales7 (flag10000000) or2 (flag4000),
+  initial gate uses RANGE^4 exactly; actual visual gate uses RANGE^2. Signed
+  absangle including INT_MINwrap < AIac. ParentAI168 overrides ownclassmask.
+  Enemy mask/class160+164 and currenttarget govern visibility call and kind1/2.
+  Sound fallback exactfloat1e-4*attenuation*sensitivity*actionnoise >double0.2,
+  or distance2 < double(((bodyradii sum)*float0.7)^2); kind0, flags2/4.
+- Objectlist category>=18, range=header100*3 squared; sightpoint from bone118
+  translation, same scene uses scene token else SIZE_MAXglobal. Sight or sound
+  ->kind1flags8. Finalflags&6 resetelapsedAI18 and updatepreviousflagsb3;
+  otherwise elapsed+=intervalwrap32. Search does NOT assign currenttarget.
+- Result owns20 index/kind contacts +flags/previousflags/elapsed; separate seen
+  buffer represents AI18f effects. Pointer bytes are never populated. Scratch
+  expendable; outputs+seen failureatomic. Traversal/validation budget, reject
+  duplicate listindices/nonfinitepositions/invalidAI. Caller commitsall effects.
+- check_ai_search.py 2048randomworlds7406contacts,3full lists,kind0/1/2 counts
+  3162/3231/1013 PASSvs entire4b7ab0 with ONLY angle/visibility/ray/logging hooks.
+  Exact callorder/arguments compared:11991angles771AIvisibility1419objectrays.
+  This verifiespolicy, NOT original geometricservices or liveworldintegration.
+  artifacts/ai-search-oracle.json. Atomicmissing/failedservice,budget,duplicate
+  testsPASS;7ASan/UBSantests andPS4staticarchivePASS. Still noPS4executable/PKG.
+- Next implement4478f0 angle and4b8e60 visibility using actual modelpose/world
+  scene state, then worldregistry/scheduler201 integration. Probe remains24ops
+  stopping201. Do not bypasssearch for isolatedBob or count policyoracle asAIplay.

@@ -85,4 +85,45 @@ typedef struct {
 int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t key,
     uint32_t actor_time,int32_t interval,uint8_t force,uint32_t random_state,
     MessiahAITargetSchedule *out);
+/* Snapshot for original 4b7ab0 perception. AI and object traversal orders are
+ * separate index arrays; objects may have no AI. No original pointer bytes. */
+typedef struct {
+    const MessiahAIState *ai;
+    float position[3], sight_point[3]; /* object bone translation, if present */
+    uint32_t flags,state;
+    size_t scene;
+    uint16_t body_radius,object_range;
+    uint8_t category,sight_bone,has_sight_point,has_action,action_noise;
+} MessiahAISearchActor;
+typedef struct { size_t actor; uint8_t kind; } MessiahAIContact;
+typedef struct {
+    MessiahAIContact contacts[20];
+    size_t count;
+    uint32_t elapsed;
+    uint8_t flags,previous_flags;
+} MessiahAISearchResult;
+/* Services return 0 on success. angle supplies original 4478f0 signed angle;
+ * ai_blocked supplies 4b8e60's nonzero result; object_blocked supplies the
+ * 42b0d0 ray hit flag. scene=SIZE_MAX requests global scene traversal.
+ * Services must be read-only: no world, queue or script state mutations. */
+typedef struct {
+    void *context;
+    int (*angle)(void *,size_t observer,size_t candidate,uint8_t bone,int32_t *angle);
+    int (*ai_blocked)(void *,size_t observer,size_t candidate,int *blocked);
+    int (*object_blocked)(void *,size_t scene,const float start[3],
+        const float end[3],int *blocked);
+} MessiahAISearchServices;
+/* Parent/target use SIZE_MAX for absent. The ordered lists must not contain
+ * duplicate indices. AI list entries require valid AI. Scratch and seen each
+ * hold count bytes and must not alias each other, inputs or result. Scratch is
+ * expendable; result/seen commit only on success. seen contains resulting
+ * AI+18f bytes (0 for actors without AI), including unchanged skipped actors.
+ * Caller commits result fields and seen atomically; contact indices stay owned
+ * references, never bytes in AI pointer slots. Does not assign current target.
+ * 0 success; -1 invalid/missing/failed service; -2 traversal budget exhausted. */
+int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
+    const size_t *ai_order,size_t ai_count,const size_t *object_order,size_t object_count,
+    size_t observer,size_t parent,size_t target,int32_t interval,size_t budget,
+    const MessiahAISearchServices *services,uint8_t *scratch,uint8_t *seen,
+    MessiahAISearchResult *out);
 #endif
