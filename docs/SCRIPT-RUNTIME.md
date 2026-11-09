@@ -1619,3 +1619,35 @@ Native tests cover chain validation failure, direct mismatch/match and wrapped
 frame65529. All seven sanitizer tests and PS4 static archive pass. Report:
 artifacts/trigger-scene-pass-oracle.json. World Call35 wiring, remaining interaction
 services and physical PS4 gameplay remain outstanding.
+
+
+### Shared object list required by use triggers
+
+Investigated full427870 called by flag4 matching-animation branch. It searches
+shared5b684c by object pointer alone, returns unchanged on duplicate, otherwise
+allocates28 bytes and appends owner(first argument), object, optional position,
+flags(fourth argument) and next pointer. Null position leaves original allocation
+bytes uninitialized.427920 frees every node and clears the shared head.
+This is not just an animation notification: code at42a314 iterates the list and
+filters owner16/17 and objectcc flags;42aa4c temporarily detaches the shared list,
+with restoration at42ac98. Its consumer remains to be integrated/researched.
+
+Added bounded caller-owned MessiahObjectQueue with ordered first-insertion-wins
+object identity, separate owner handle, flags and explicit position_known.
+Handles must remain globally unique for live objects across scenes. Copied float
+bits are not interpreted (NaN/inf preserved); absent position is unknown, not
+an origin. Capacity failure preserves state; duplicate at capacity succeeds.
+Clear resets count and retains caller backing storage. No dispatch or playback.
+
+check_object_queue.py executes full original427870 and427920 with only allocator
+and free hooks.4,096 insertions produce1,015 original allocations;43 clears
+verify complete frees and head reset. Compares list order, owner/object/flags,
+position bits, untouched absent-position bytes, duplicates and reinsertion.
+artifacts/object-queue-oracle.json PASS. Native tests add capacity rollback,
+copy ownership, duplicate preservation and clear/reuse. Seven sanitizer tests
+and PS4 static archive pass.
+
+Next attach this shared list using world object identities and implement flag4
+trigger evaluation, including core4000/facing gate, matching animation activation,
+core4000 consumption and linked activation. No flag4 success stub was added.
+World Call35 still stops explicitly; no PS4 executable/package/hardware proof.

@@ -1,4 +1,5 @@
 #include "messiah_trigger_scene.h"
+#include "messiah_object_queue.h"
 #include "messiah_3dx.h"
 #include "messiah_scn.h"
 #include "messiah_dcr.h"
@@ -645,6 +646,23 @@ static void scn_boundaries(void) {
     assert(messiah_scn_open(data,sizeof data,&view)==-1 && !memcmp(&view,&saved,sizeof view));
     assert(messiah_scn_entry(&view,0,&entry)==-1);
 }
+static void object_queue_ownership(void) {
+    MessiahObjectQueueEntry entries[2]={0};MessiahObjectQueue q={entries,0,2};
+    float position[3]={1,2,3};
+    assert(!messiah_object_queue_add(&q,7,8,NULL,9));
+    assert(!q.entries[0].position_known);
+    assert(!messiah_object_queue_add(&q,17,8,position,19) && q.count==1);
+    assert(q.entries[0].owner==7 && q.entries[0].flags==9 && !q.entries[0].position_known);
+    assert(!messiah_object_queue_add(&q,17,18,position,19));position[0]=44;
+    assert(q.entries[1].position_known && q.entries[1].position[0]==1);
+    MessiahObjectQueueEntry saved[2];memcpy(saved,entries,sizeof entries);
+    assert(messiah_object_queue_add(&q,0,28,NULL,0)==-2 && q.count==2);
+    assert(!memcmp(saved,entries,sizeof entries));
+    assert(!messiah_object_queue_add(&q,0,8,NULL,0) && q.count==2);
+    messiah_object_queue_clear(&q);assert(!q.count);
+    assert(!messiah_object_queue_add(&q,27,8,position,29) && q.count==1);
+    assert(q.entries[0].owner==27 && q.entries[0].position[0]==44);
+}
 static void trigger_scene_ownership(void) {
     uint8_t data[1024]={0},original[1024];MessiahMesh mesh={0};mesh.object_offset=512;
     Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;view.meshes=&mesh;view.mesh_count=1;
@@ -1240,6 +1258,7 @@ int main(int argc,char **argv) {
     trigger_boundaries();
     camera_points_boundaries();
     object_animation_boundaries();
+    object_queue_ownership();
     trigger_scene_ownership();
     binding_boundaries();
     group_boundaries();
