@@ -18,6 +18,28 @@ static float f32(const uint8_t *p) {
     uint32_t bits=(uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
     float value; memcpy(&value,&bits,4); return value;
 }
+int messiah_script_print_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,MessiahScriptPrint *output) {
+    if (!op || !output || size<32 || op[0]!=23 || op[1]==255 ||
+        (op[1]&0x88)!=0x88 || u32(op+12)!=size-32) return -1;
+    const uint8_t *end=memchr(op+32,0,size-32);
+    if (!end) return -1;
+    uint32_t raw=u32(op+4);
+    int32_t integer=raw<UINT32_C(0x80000000)?(int32_t)raw:(int32_t)((int64_t)raw-INT64_C(4294967296));
+    MessiahScriptPrint result={op+32,(size_t)(end-(op+32)),0,integer!=-1};
+    if (messiah_scalar_resolve(scope,op[1],1,(float)integer,&result.value)) return -1;
+    *output=result;return 0;
+}
+static int print_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls) return -1;
+    if (r->calls->suppress_print) return 0;
+    if (!r->calls->print) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    MessiahScriptPrint output;
+    if (messiah_script_print_decode(op,size,&scope,&output)) return -1;
+    return r->calls->print(r->calls->context,&output);
+}
 static int integer_query(Runtime *r,int16_t id,int32_t mask,int32_t *value) {
     if (!r->calls || !r->calls->query || r->calls->query(r->calls->context,id,mask,value)) return -1;
     /* Original uses this reserved result to select a separate float payload. */
@@ -100,7 +122,8 @@ static int action(void *context,size_t node,int *value) {
                 return -1;
             }
             chain_value=nested.value;
-        } else if (op[0]==4) { if (model_operation(r,op)) return -1; }
+        } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        else if (op[0]==4) { if (model_operation(r,op)) return -1; }
         else if (op[0]==17 && u16(op+10)==9) { if (query_assignment(r,op)) return -1; }
         else if (messiah_scalar_operation(op,span.length,r->scope)) return -1;
         ++r->report->operations;

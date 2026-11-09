@@ -690,3 +690,35 @@ no operation is skipped or assigned a guessed effect. Evidence:
 supplied yet. The old program266 probe still passes100 invocations/110 operations.
 Six sanitizer tests, host viewer and PS4 static archive build pass. Next implement
 this original instruction, then continue Bob execution into required services.
+
+
+## Type23 Print and next Bob service
+
+Dispatcher451270 maps type23 to45b4d0. After the debug actor filter,45fbb0
+converts the signed integer at operation+4 to float and resolves selector1 via
+44d990. It emits the text at relocated+12, then `%6.2f\n` for values other than
+sentinel-1 or just newline for-1. Operand resolution precedes that sentinel test.
+Native `messiah_script_print_decode` bounds-checks the inline string payload,
+resolves the same operand and emits a structured text/value event. Host sink
+writes text literally (never treating game text as a host format string).
+
+`MessiahScriptCalls` now has an explicit print sink and `suppress_print` flag.
+Suppression represents the host-evaluated original debug actor filter and runs
+before operand resolution. Otherwise an absent/failing sink fails execution;
+there is no implicit instruction skip. CallSub inherits these services. The
+original debug-selection globals themselves are not yet wired to game input.
+
+`tools/check_script_print.py` compares1,000 cases with actual45fbb0 and44d990,
+replacing only logging output. Text, optional-value decision, exact double value
+and original format selection agree for immediate/local/global inputs. Evidence
+`artifacts/script-print-oracle.json`. The oracle does not compare the host text
+formatter or debug filter. Unit tests cover literal-percent text, missing sink,
+suppression-before-invalid-local, missing NUL and immutable error outputs.
+
+Bob now prints HANGING:0.00, enters CallSub2822/program386, then stops at query4
+mask256 in its first condition. Source BobGen calls Sub_SqueezeCheck immediately
+after that print; declaration is Enemies/SharedPain.hxx:1315. Evidence
+`artifacts/bob-after-print.log` (expected exit1), one completed operation.
+Next establish query4's original actor field/mask semantics and connect it to
+actual initialized actor state. Six sanitizer tests, scalar266 regression and
+viewer/PS4 static archive builds pass. Full actor simulation/gameplay remains.

@@ -20,6 +20,17 @@ int messiah_run_scalar(const uint8_t *data, size_t size, const MessiahCmpProgram
 int messiah_run_script(const uint8_t *data, size_t size, const MessiahCmpProgram *program,
                        MessiahMutableScalarScope *scope, MessiahModelState *model,
                        size_t *budget, MessiahScalarRun *report);
+typedef struct {
+    const uint8_t *text;
+    size_t length;
+    double value;
+    int has_value;
+} MessiahScriptPrint;
+/* Type23 serialized Print, including its bounded inline NUL-terminated text.
+ * Resolves the integer-at+4 converted to float using original scalar rules.
+ * The sink writes text literally, then optional %6.2f and newline. */
+int messiah_script_print_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,MessiahScriptPrint *output);
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -28,6 +39,10 @@ typedef struct {
     void (*fault)(void *context,uint16_t id,const MessiahScalarRun *nested);
     /* Integer-valued engine queries only; nonzero means unavailable. */
     int (*query)(void *context,int16_t id,int32_t mask,int32_t *value);
+    int (*print)(void *context,const MessiahScriptPrint *output);
+    /* Host evaluates original debug actor filter; nonzero suppresses Print
+       before operand evaluation. Zero requires an explicit sink. */
+    int suppress_print;
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

@@ -27,7 +27,7 @@ static void test_callsub(void) {
     assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
     uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
     MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
-    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0}; MessiahScalarRun report; size_t budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
     float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
     assert(scope.parameters==prior && scope.parameter_count==1);
@@ -37,7 +37,37 @@ static void test_callsub(void) {
     calls.lookup=NULL; budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static int print_sink(void *context,const MessiahScriptPrint *output) {
+    unsigned *count=context;
+    assert(output->length==1 && output->text[0]=='%' && !output->has_value);
+    ++*count;return 0;
+}
+static void test_print(void) {
+    uint8_t data[138]={0};data[56]=1;data[75]=255;data[88]=1;
+    data[104]=23;data[105]=0x88;memset(data+108,255,4);data[116]=2;data[136]='%';
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    unsigned count=0;
+    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0};
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(count==1 && report.operations==1);
+    calls.print=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    calls.suppress_print=1;data[105]=0x89;budget=100; /* Filter precedes invalid local lookup. */
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    MessiahScriptPrint output={0},saved=output;
+    assert(messiah_script_print_decode(data+104,34,NULL,&output)==-1);
+    assert(!memcmp(&output,&saved,sizeof output));
+    data[105]=0x88;
+    assert(!messiah_script_print_decode(data+104,34,NULL,&output));
+    saved=output;data[137]='x';
+    assert(messiah_script_print_decode(data+104,34,NULL,&output)==-1);
+    assert(!memcmp(&output,&saved,sizeof output));
+}
 int main(void) {
+    test_print();
     test_callsub();
     uint8_t data[232]={0}, records[96], local[8]={0,0,1,0}, global[8]={0,0,1,0};
     data[56]=3;
@@ -83,7 +113,7 @@ int main(void) {
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.failure==2 && report.fault_operation==0);
     MessiahCollisionState collision={45,-90,UINT32_C(0x80000001),7};
-    MessiahScriptCalls services={NULL,&collision,1,NULL,query};
+    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0};
     int32_t answer=123;
     assert(messiah_collision_query(&collision,44,-1,&answer)==0 && answer==-90);
     assert(messiah_collision_query(&collision,26,-1,&answer)==0 && answer==INT32_MIN+1);

@@ -46,6 +46,13 @@ static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *valu
     return -1;
 }
 
+static int script_print(void *context,const MessiahScriptPrint *output) {
+    (void)context;
+    if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
+    if (output->has_value) return fprintf(stderr,"%6.2f\n",output->value)<0?-1:0;
+    return fputc('\n',stderr)==EOF?-1:0;
+}
+
 static int number(const char *text,size_t *out) {
     if (!*text || *text=='-') return -1;
     char *end; errno=0; unsigned long long value=strtoull(text,&end,10);
@@ -83,7 +90,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query};
+    ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {

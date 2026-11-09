@@ -518,3 +518,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   exit1expected. SourceBobGen beginsPrint; next inspect actualtype23handler.
 - Oldprogram266100invocations110operations regression passes. Sixsanitizertests,
   viewer/PS4archive build pass. No PS4executable/PKG/gameplay yet.
+
+- Type23Print implemented via bounded decode+explicit sink inScriptCalls;
+  suppress_print represents host-evaluated originaldebug actorfilter. Scalar
+  signedint+4->float->resolver, text+optional%6.2f newline, -1sentinel checkedafter
+  resolve. No sink=>fail. Hostwritesprefixliteral. Updatedctypescheck_callsub ABI.
+- Original45fbb0/44d990 vsnative1000immediate/local/globalcases PASS, logger-only
+  hook; artifacts/script-print-oracle.json. Filter/formatter notoracle-tested.
+- Bob now printsHANGING0 thenCallSub2822/program386 (Sub_SqueezeCheck source),
+  next query4mask256 unsupported,1operationcompleted. artifacts/bob-after-print.log.
+  Next inspect originalquery4 and wire initializedactorstate, thencontinue.
+- Sixsanitizertests,program266100invocations regression,viewer/PS4archivepass.
