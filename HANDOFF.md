@@ -2060,3 +2060,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Next full skeletal evaluator/root delta/actorheight/linked transforms and
   model rendering. World startup still incomplete; no PS4 executable/PKG or
   gameplay proof. Goal remains active.
+
+- Added messiah_pose_evaluate and MessiahPoseState, assembling unlinked4699e0
+  skeletal path: whole-row quaternion samples, optional stream blending,
+  actor height using each stream scale/runtime flags, first-frame delta
+  suppression, root history, frameheight, root world composition, child-parent
+  composition, optional viewposes. Preserves original rounded worldY add/sub
+  drift. Second row >=duration resets0. Input nodes are prepared140B DCR nodes.
+  Requires root at0 and parent-before-child; rejects boundsflag0x10000.
+  Linked overrides are not represented yet; no skinning/actor registration.
+  Staged state+pose outputs, allocation bounded by memory_limit; disjoint
+  input/output contract. Counts/spans/parents/nonfinite/results checked.
+- tools/check_pose_evaluate.py executes COMPLETE original4699e0 without hooks:
+  1024 synthetic cases PASS byte-for-byte on all world/view matrices, world
+  matrix side effects, delta/root history, actorheight/frameheight, flags and
+  both frame cursors. Random1..8nodes, parent trees, single/blended streams,
+  firsttick and viewflags independent, animationflags0x80, both scales,
+  clamped/fractional frames. Excludes linked overrides and bounds branches.
+  Local report artifacts/pose-evaluate-oracle.json.
+- Native tests verify two-node world/view output, firsttick suppression then
+  delta, memory budget, self-parent, invalid later quaternion, view/capacity,
+  unsupportedbounds and atomic failure. SevenASan/UBSan andPS4staticarchive
+  PASS. Next run realBob animation/model corpus, implement missing overrides
+  andbounds, trace vertex skinning andconnect renderer. Host world startup
+  remains incomplete; no PS4 executable/PKG or gameplay proof.

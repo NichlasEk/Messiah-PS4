@@ -27,4 +27,23 @@ typedef struct {
  * Output must not overlap the sequence, its parts, or their borrowed bytes. */
 int messiah_pose_frame(const MessiahAnimationSequence *sequence,uint32_t packed_frame,
     MessiahPoseFrame *out);
+/* Stateful skeletal path of4699e0 without linked node overrides or bounds.
+ * Nodes are prepared DCR records (140 bytes each); exactly one root at index0
+ * and parent-before-child ordering are required. Animation flags are runtime
+ * flags, not serialized field4. Optional second stream blends whole-row poses.
+ * flags bit0 suppresses first delta and clears; bit2 also evaluates viewposes.
+ * Other flags are preserved except bounds bit0x10000, which is unsupported.
+ * All input/output regions must be disjoint; state and outputs are unchanged
+ * on failure. memory_limit bounds temporary matrix storage. Return0/-1.
+ * This does not advance animation time, skin vertices, or register actors. */
+typedef struct {
+    uint32_t flags,packed_frame,second_frame;
+    float blend,previous_root[3],delta[3],world[12];
+    float actor_height,frame_height;
+} MessiahPoseState;
+int messiah_pose_evaluate(const void *nodes,size_t nodes_size,size_t node_count,
+    const MessiahAnimationSequence *first,uint16_t first_flags,float first_scale,
+    const MessiahAnimationSequence *second,uint16_t second_flags,float second_scale,
+    const float view[12],size_t memory_limit,MessiahPoseState *state,
+    float *poses,size_t pose_floats,float *viewposes,size_t viewpose_floats);
 #endif

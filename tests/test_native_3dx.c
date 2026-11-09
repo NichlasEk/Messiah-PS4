@@ -333,6 +333,46 @@ static void pose_frame_boundaries(void) {
     parts[1].size=12; /* Later row fails without partially replacing output. */
     assert(messiah_pose_frame(&seq,0x8000,&out)==-1 && !memcmp(&out,&saved,sizeof out));
 }
+static void pose_evaluation_boundaries(void) {
+    uint8_t animation[52]={0},nodes[280]={0};
+    put16(animation,2);put16(animation+2,2);put16(animation+8,2);
+    put32(animation+20,36);put32(animation+32,36);
+    put16(animation+42,16384);put16(animation+50,16384);
+    put16(animation+30,100); /* Row1 root z=10. */
+    put16(nodes+12,65535);putf(nodes+144,2);
+    MessiahAnimation part;MessiahAnimationSequence seq;
+    assert(!messiah_animation_open(&part,animation,sizeof animation));
+    assert(!messiah_animation_sequence_open(&seq,&part,1));
+    MessiahPoseState state={0};state.flags=1|4;
+    state.world[0]=state.world[4]=state.world[8]=1;state.world[9]=7;
+    state.delta[0]=123;state.packed_frame=0x8000;
+    float view[12]={1,0,0,0,1,0,0,0,1,0,0,3},poses[24],vp[24];
+    assert(!messiah_pose_evaluate(nodes,sizeof nodes,2,&seq,0,1,NULL,0,1,
+        view,192,&state,poses,24,vp,24));
+    assert(state.flags==4 && state.delta[0]==123 && state.previous_root[2]==5);
+    assert(poses[9]==7 && poses[22]==2 && vp[23]==3);
+    state.packed_frame=0x10000;
+    assert(!messiah_pose_evaluate(nodes,sizeof nodes,2,&seq,0,1,NULL,0,1,
+        view,192,&state,poses,24,vp,24));
+    assert(state.delta[2]==5);
+    MessiahPoseState saved=state;float before[24],beforeview[24];
+    memcpy(before,poses,sizeof poses);memcpy(beforeview,vp,sizeof vp);
+    for (unsigned failure=0;failure<6;++failure) {
+        size_t limit=192;const float *v=view;size_t capacity=24;
+        if (failure==0) limit=191;
+        if (failure==1) put16(nodes+152,1); /* Self-parent. */
+        if (failure==2) put16(animation+50,0); /* Invalid second node, after root. */
+        if (failure==3) v=NULL;
+        if (failure==4) capacity=23;
+        if (failure==5) state.flags|=0x10000;
+        MessiahPoseState input=state;
+        assert(messiah_pose_evaluate(nodes,sizeof nodes,2,&seq,0,1,NULL,0,1,
+            v,limit,&state,poses,capacity,vp,24)==-1);
+        assert(!memcmp(&state,&input,sizeof state));
+        assert(!memcmp(poses,before,sizeof poses) && !memcmp(vp,beforeview,sizeof vp));
+        state=saved;put16(nodes+152,0);put16(animation+50,16384);
+    }
+}
 static void pose_interpolation_boundaries(void) {
     float a[4]={0,0,0,1},b[4]={0,0,0,-1},out[4],saved[4];
     assert(!messiah_pose_interpolate(a,b,0.5f,out));
@@ -841,6 +881,7 @@ int main(int argc,char **argv) {
     pose_math_boundaries();
     pose_interpolation_boundaries();
     pose_frame_boundaries();
+    pose_evaluation_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();

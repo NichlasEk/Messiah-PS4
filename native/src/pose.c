@@ -1,6 +1,7 @@
 #include "messiah_pose.h"
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 #ifdef __FAST_MATH__
 #error "Pose math requires ordered extended-precision operations"
 #endif
@@ -97,4 +98,73 @@ int messiah_pose_frame(const MessiahAnimationSequence *seq,uint32_t packed,Messi
         if (!isfinite(next.root[i])) return -1;
     }
     *out=next;return 0;
+}
+
+static uint16_t pose_u16(const uint8_t *p) {return (uint16_t)(p[0]|(unsigned)p[1]<<8);}
+static float pose_float(const uint8_t *p) {float v;memcpy(&v,p,4);return v;}
+int messiah_pose_evaluate(const void *nodes,size_t nodes_size,size_t count,
+    const MessiahAnimationSequence *first,uint16_t first_flags,float scale,
+    const MessiahAnimationSequence *second,uint16_t second_flags,float second_scale,
+    const float view[12],size_t limit,MessiahPoseState *state,
+    float *poses,size_t pose_floats,float *viewposes,size_t viewpose_floats) {
+    if (!nodes || !first || !state || !poses || !count || count>UINT16_MAX ||
+        count>nodes_size/140 || first->sample_count!=count || pose_floats/12<count ||
+        !isfinite(scale) || (state->flags&0x10000)) return -1;
+    int viewed=(state->flags&4)!=0;
+    if (viewed && (!view || !viewposes || viewpose_floats/12<count)) return -1;
+    if (second && (!second->field0 || second->field0>second->track_count ||
+        second->sample_count!=count || !isfinite(second_scale) || !isfinite(state->blend))) return -1;
+    size_t bytes=count*12*sizeof(float),total=bytes*(viewed?2:1);
+    if (total>limit) return -1;
+    const uint8_t *ns=nodes;
+    for (size_t i=0;i<count;++i) {
+        uint16_t parent=pose_u16(ns+i*140+12);
+        if ((!i && parent!=UINT16_MAX) || (i && parent>=i)) return -1;
+        for (unsigned j=0;j<3;++j) if (!isfinite(pose_float(ns+i*140+j*4))) return -1;
+    }
+    MessiahPoseState next=*state;MessiahPoseFrame frame;MessiahAnimationTrack track,other;
+    if (messiah_pose_frame(first,next.packed_frame,&frame) ||
+        messiah_animation_sequence_track(first,frame.row,&track)) return -1;
+    next.packed_frame=frame.packed_frame;
+    long double height=(long double)track.values[1]*scale-pose_float(ns+4);
+    if (second) {
+        if (next.second_frame>=second->field0) next.second_frame=0;
+        if (messiah_animation_sequence_track(second,next.second_frame,&other)) return -1;
+        if (!(second_flags&0x80)) height=height*(1.0L-next.blend)+
+            ((long double)other.values[1]*second_scale-pose_float(ns+4))*next.blend;
+    }
+    next.actor_height=(first_flags&0x80)?0:(float)height;
+    next.frame_height=(float)((long double)track.values[1]*scale);
+    if (!isfinite(next.actor_height) || !isfinite(next.frame_height)) return -1;
+    if (next.flags&1) next.flags&=~1u;
+    else for (unsigned j=0;j<3;++j) {
+        float delta=(float)((long double)frame.root[j]-next.previous_root[j]);
+        next.delta[j]=(float)((long double)delta*scale);
+        if (!isfinite(next.delta[j])) return -1;
+    }
+    memcpy(next.previous_root,frame.root,sizeof frame.root);
+    float *scratch=malloc(total);if (!scratch) return -1;
+    int result=-1;
+    for (size_t i=0;i<count;++i) {
+        float q[4],b[4],local[12];
+        if (messiah_animation_sequence_sample(first,frame.row,(uint32_t)i,q)) goto done;
+        if (second && (messiah_animation_sequence_sample(second,next.second_frame,(uint32_t)i,b) ||
+            messiah_pose_interpolate(q,b,next.blend,q))) goto done;
+        if (messiah_pose_quaternion(q,local)) goto done;
+        if (!i) {
+            next.world[10]=(float)((long double)next.world[10]+next.actor_height);
+            if (messiah_pose_compose(local,next.world,scratch)) goto done;
+            next.world[10]=(float)((long double)next.world[10]-next.actor_height);
+            if (!isfinite(next.world[10])) goto done;
+        } else {
+            for (unsigned j=0;j<3;++j) local[9+j]=pose_float(ns+i*140+j*4);
+            if (messiah_pose_compose(local,scratch+12*pose_u16(ns+i*140+12),scratch+i*12)) goto done;
+        }
+    }
+    if (viewed) for (size_t i=0;i<count;++i)
+        if (messiah_pose_compose(scratch+i*12,view,scratch+count*12+i*12)) goto done;
+    memcpy(poses,scratch,bytes);if (viewed) memcpy(viewposes,scratch+count*12,bytes);
+    *state=next;result=0;
+done:
+    free(scratch);return result;
 }
