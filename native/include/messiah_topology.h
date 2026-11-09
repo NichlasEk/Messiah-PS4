@@ -21,4 +21,16 @@ int messiah_topology_indexed(const void *bytes,size_t byte_size,size_t triangles
  * out must not overlap row_flags. Return0/-1, failure leaves both unchanged. */
 int messiah_topology_next_row(uint32_t current,uint32_t step,uint32_t end,
     uint32_t instance_flags,uint8_t *row_flags,size_t count,uint32_t *out);
+typedef struct {uint16_t index[3],flags;uint32_t material;} MessiahPackedTriangle;
+/* Original46bf50 packed join of two cyclic10Brecord streams. Bit0x100 marks
+ * emitted points; each output row includes a duplicate closing point. Indices
+ * use previous points first (selected+1), then current points (selected+1).
+ * flags retain original triangle-run type/count, material is caller token.
+ * Record flags0x60 may inspect the following record: supply a trailing10B
+ * sentinel for each row, matching caller storage. All inputs immutable.
+ * capacity must cover previous_count+current_count+2 temporary triangles.
+ * memory_limit bounds temporary output. out/count unchanged on error. */
+int messiah_topology_join(const void *previous,size_t previous_size,size_t previous_count,
+    const void *current,size_t current_size,size_t current_count,uint32_t material,
+    size_t memory_limit,MessiahPackedTriangle *out,size_t capacity,size_t *written);
 #endif

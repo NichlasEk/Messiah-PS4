@@ -3,6 +3,7 @@
 #include "messiah_model_instance.h"
 #include "messiah_pose.h"
 #include "messiah_skin.h"
+#include "messiah_topology.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,31 @@ static void *read_blob(const char *path,size_t *size) {
     rewind(f);void *bytes=malloc((size_t)length);
     if (!bytes || fread(bytes,1,(size_t)length,f)!=(size_t)length) {free(bytes);fclose(f);return NULL;}
     fclose(f);*size=(size_t)length;return bytes;
+}
+static int check_joins(const MessiahModelView *model) {
+    size_t pairs=0,total=0;
+    for (size_t g=1;g<model->spans.group_count;++g) {
+        const MessiahDcrGroup *a=model->groups+g-1,*b=model->groups+g;
+        if (a->part!=b->part || a->part_flags || b->part_flags) continue;
+        size_t as=(a->record_count+1)*10,bs=(b->record_count+1)*10;
+        if (as>model->geometry_size-a->records_offset || bs>model->geometry_size-b->records_offset) return -1;
+        uint8_t *ar=malloc(as),*br=malloc(bs);size_t cap=a->record_count+b->record_count+2;
+        MessiahPackedTriangle *tri=malloc(cap*sizeof *tri);
+        if (!ar || !br || !tri) {free(ar);free(br);free(tri);return -1;}
+        memcpy(ar,model->geometry+a->records_offset,as);memcpy(br,model->geometry+b->records_offset,bs);
+        /* Full-detail selection; preserve actual following bytes for lookahead. */
+        for (size_t i=0;i<a->record_count;++i) ar[i*10+9]|=1;
+        for (size_t i=0;i<b->record_count;++i) br[i*10+9]|=1;
+        size_t written=0;int rc=messiah_topology_join(ar,as,a->record_count,br,bs,b->record_count,
+            (uint32_t)b->part,cap*sizeof *tri,tri,cap,&written);
+        if (!rc) for (size_t t=0;t<written;++t) for (unsigned j=0;j<3;++j)
+            if (tri[t].index[j]>=cap) rc=-1;
+        free(ar);free(br);free(tri);
+        if (rc) {fprintf(stderr,"topology join failed at group %zu\n",g);return -1;}
+        ++pairs;total+=written;
+    }
+    printf("prepared row joins: pairs=%zu triangles=%zu (full detail, actual lookahead; no seam overrides/draw)\n",pairs,total);
+    return 0;
 }
 static int check_poses(const MessiahModelView *model,const char *idx_path,
                        const char *data_path,const char *prefix) {
@@ -92,6 +118,8 @@ int main(int argc,char **argv) {
     MessiahModelInstanceView *state=messiah_model_instance_get(instance);
     printf("private instance: records=%zu vectors=%zu indices=%zu (default capacities; no pose or draw)\n",
         state->record_capacity,state->vector_capacity,state->index_capacity);
-    if (argc==6) status=check_poses(v,argv[3],argv[4],argv[5]);
+    if (argc==6) {status=check_poses(v,argv[3],argv[4],argv[5]);
+        if (!status) status=check_joins(v);
+    }
     messiah_model_instance_destroy(instance);messiah_model_destroy(model);return status;
 }

@@ -278,6 +278,26 @@ static void model_instance_lifecycle(void) {
     messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
     messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
 }
+static void topology_join_boundaries(void) {
+    uint8_t a[40]={0},b[50]={0};
+    for (unsigned i=0;i<3;++i) {a[i*10+6]=(uint8_t)(i*80);put16(a+i*10+8,256);}
+    for (unsigned i=0;i<4;++i) {b[i*10+6]=(uint8_t)(i*60);put16(b+i*10+8,256);}
+    MessiahPackedTriangle out[9],saved[9];memset(out,0xa5,sizeof out);
+    size_t written=99;
+    assert(!messiah_topology_join(a,sizeof a,3,b,sizeof b,4,123,sizeof out,out,9,&written));
+    assert(written==7);
+    for (size_t i=0;i<written;++i) {
+        assert(out[i].material==123 && (out[i].flags&0x4000));
+        for (unsigned j=0;j<3;++j) assert(out[i].index[j]<9);
+    }
+    memcpy(saved,out,sizeof out);size_t old=written;
+    assert(messiah_topology_join(a,30,3,b,sizeof b,4,123,sizeof out,out,9,&written)==-1);
+    assert(messiah_topology_join(a,sizeof a,3,b,sizeof b,4,123,sizeof out-1,out,9,&written)==-1);
+    assert(messiah_topology_join(a,sizeof a,3,b,sizeof b,4,123,sizeof out,out,8,&written)==-1);
+    for (unsigned i=0;i<3;++i) put16(a+i*10+8,0);
+    assert(messiah_topology_join(a,sizeof a,3,b,sizeof b,4,123,sizeof out,out,9,&written)==-1);
+    assert(written==old && !memcmp(out,saved,sizeof out));
+}
 static void topology_row_boundaries(void) {
     uint8_t flags[6]={2,2,3,2,2,2};uint32_t out=99;
     assert(!messiah_topology_next_row(0,0x48000,0x60000,0,flags,6,&out));
@@ -942,6 +962,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    topology_join_boundaries();
     topology_row_boundaries();
     topology_boundaries();
     skin_boundaries();

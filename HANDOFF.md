@@ -2186,3 +2186,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   previousrecords,current_count16.16,previous_count,previous_emittedcount).
   Next decode46bf50 streammerge andrecordmarking, realBob rendering stillpending.
   NoPS4executable/PKG/gameplayproof; goalremainsactive.
+
+- Added messiah_topology_join/MessiahPackedTriangle for46bf50 two cyclicrecord
+  streams. Preserves threeu16indices, runflags andmaterialtoken (12B). Selects
+  pointsmarked0x100, comparesUbyte+6, record0x60flags inspectnextrecord tochange
+  advancechoice. Reproduceswrap endpoints/duplicateclosingpoints andrunflags
+  0xc000 vs0x4000 plusremainingcount. No resamplingneeded inthispackedpath.
+  API previousselectedpoints(+closing) precedecurrentpoints(+closing), zero
+  indexbase. Bothstreamsrequire10Btrailinglookahead; caller suppliesactualbytes.
+  Boundediterations/storage, rejectsno-selectedrows, returnsatomicfailure.
+  Temp/outputcapacity previous_count+current_count+2, caller memorybudget.
+- tools/check_topology_join.py COMPLETE46bf50 NOhooks:2029terminating cases,
+  91056trianglesPASS all12Brecords, immutableinputs, originalcounter/baseupdates.
+  RandomsortedU, unequal1..64rows, sparse0x100,0x60markers, firstpointselected,
+  zero trailinglookahead. 19additionalrandomcases hit200000instructionbound in
+  ORIGINAL, excludedfromequivalence; nativeboundedfailure andunchangedoutputs
+  verifiedforthem. DoNOTcall these successfuloriginalruns or proveninfinite.
+  Localartifacts/topology-join-oracle.json. SevenASan/UBSan+PS4staticarchivePASS.
+- model_probe now joins actualpreparedBob adjacentrows withallpointsselected,
+  preservingactualfollowing10Blookahead:258pairs/18030triangles PASS ASan/UBSan,
+  allindices withinselectedrows+closingpoints. Explicit76trianglepart excluded
+  fromrowjoin (useindexedAPI). Pose11040 andskin919413 checksremainPASS.
+  Localartifacts/bob-model-pose-skin-join.log. No sharedseamoverride/caps/draw.
+- Next assemble ownedrenderablemesh fromposes,skinpoints,duplicateclosingUVs,
+  packedjoinindices/explicitindices andmaterials. Needconfirmpackedindexwinding
+  atconsumer, seamoverrides/caps frompartflags, andnormal/shadingintegration.
+  Single-rowanimation stillunsupported. NoPS4executable/PKG/gameplayproof;
+  goalremainsactive.
