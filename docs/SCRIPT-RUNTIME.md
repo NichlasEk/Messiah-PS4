@@ -2671,3 +2671,16 @@ paths and resource metadata; missing records, invalid paths and cycles fail
 before output publication. HALO1442 resolves191->235 (MACHGUN), while Bob1439
 resolves only157. `messiah_model_probe --resources Messiah.cmp ACTOR_ID`
 prints this plan. File/cache lookup and model loading remain separate work.
+
+`messiah_actor_model_load` now consumes the dependency plan using platform
+read/release callbacks. It loads the source DCR/cache before child DCRs,
+applies each header's resource scale and preserves inherited material flags.
+The result owns all geometry/material bytes independently of callback storage
+and temporary source models. Failure releases temporary storage and leaves
+the output pointer unchanged. Depth/options remain explicit caller settings;
+budgets apply separately to plan and model operations.
+
+Host example: `messiah_model_probe --actor Messiah.cmp 1442 INSTALL_ROOT`.
+Its component-wise case-insensitive provider loads .000max caches in explicit
+8-bit mode. Actual HALO and Bob models load under sanitizers directly from
+actor IDs. This is resource loading, not world activation or PS4 rendering.

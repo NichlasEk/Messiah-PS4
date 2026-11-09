@@ -4818,3 +4818,36 @@ rather than earlier manually chosen probe defaults. --resources is metadata
 validation only, not automatic file loading or a renderer. Live type1 creation,
 activation, rigid update and full HALO lifecycle remain outstanding. No PS4
 executable/PKG or physical gameplay evidence.
+
+### Automatic native actor model chain loading
+
+Added native/include/messiah_model_loader.h and native/src/model_loader.c.
+messiah_actor_model_load obtains the validated CMP dependency plan, loads its
+independent source DCR/cache first, then each child DCR using create_shared.
+Only current source/next child coexist; shared material bytes are copied, all
+provider buffers released, and the final model owns its resources. Caller
+chooses depth/options explicitly. Budget is per model operation plus plan,
+NOT a peak-memory cap including provider file buffers. Failure retains *out
+and destroys temporary models. Source material flags and each header's own
+scale are used; material_flags80 is distinct from loader options80 reuse.
+
+Host model_probe --actor adds component-wise case-insensitive file lookup,
+rejecting ambiguous names and dot/parent components. It uses explicit8-bit
+cache mode, options40 and same-directory .000max cache files. This provider
+is a host diagnostic; platform-specific/general cache selection remains work.
+Verified actual files through:
+build/native-host/messiah_model_probe --actor media/extracted/app/Messiah.cmp 1442 media/extracted/app
+HALO loads235 DCR(1532bytes), cache(66344bytes), then191 DCR(1964bytes):
+parts1,nodes0,groups1,vertices0,textures1,materialflags0.
+Same command with1439 loads Bob DCR(302054bytes),cache(464396bytes):
+parts7,nodes25,groups265,vertices12419,textures7,materialflags80.
+Both use CMP resource scale0.1 rather than the old manual probe scale1.
+
+Native tests exercise all three provider read failure positions, plan budget,
+invalid geometry, buffer release counts, inherited material flags, different
+source/child scales and data validity after provider buffers are freed.
+All7 host ASan/UBSan tests PASS and OpenOrbis static archive builds.
+Next integrate loader/resource lifetime with parented world creation, action
+binding and actual type1 service; do not prematurely free model borrowed by
+an actor. Activation/list ordering, preallocation collision and rigid actor
+update/lifecycle remain. No PS4 executable/PKG or physical gameplay proof.

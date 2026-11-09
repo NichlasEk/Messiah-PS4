@@ -1,3 +1,4 @@
+#include "messiah_model_loader.h"
 #include "messiah_trigger_scene.h"
 #include "messiah_object_queue.h"
 #include "messiah_3dx.h"
@@ -222,6 +223,54 @@ static void dcr_uv_boundaries(void) {
     assert(!messiah_dcr_uv_prepare(data,sizeof data,&part,1,0,5,out,sizeof out));
     assert(out[103]==104 && out[113]==104);
 }
+typedef struct {
+    const uint8_t *geometry,*cache;size_t geometry_size,cache_size;
+    unsigned calls,releases,active,fail;
+} LoaderFiles;
+static int loader_read(void *context,const MessiahHeaderModelSpec *spec,unsigned kind,
+    const uint8_t **bytes,size_t *size) {
+    LoaderFiles *f=context;++f->calls;
+    assert(spec->header_id==(f->calls==3?10:20));
+    assert(kind==(f->calls==2?1:0));
+    if (f->calls==f->fail) return -1;
+    *size=kind?f->cache_size:f->geometry_size;
+    uint8_t *copy=malloc(*size);assert(copy);
+    memcpy(copy,kind?f->cache:f->geometry,*size);*bytes=copy;++f->active;return 0;
+}
+static void loader_release(void *context,const uint8_t *bytes) {
+    LoaderFiles *f=context;assert(f->active);--f->active;++f->releases;free((void *)bytes);
+}
+static void loader_lifecycle(const uint8_t *geometry,size_t geometry_size,const uint8_t *cache,size_t cache_size) {
+    uint8_t cmp[44+2*546+56]={0};size_t a=44,b=a+546,program=b+546;
+    cmp[12]=2;cmp[20]=1;cmp[a]=cmp[b]=4;cmp[a+4]=10;cmp[b+4]=20;
+    cmp[a+0x34]=20;cmp[b+0x34]=cmp[b+0x35]=255;cmp[b+0x104]=0x10;
+    putf(cmp+a+0x30,2);putf(cmp+b+0x30,3);
+    memcpy(cmp+a+542,"A.X",4);memcpy(cmp+b+542,"B.X",4);
+    cmp[program+4]=10;cmp[program+6]=7;
+    for (unsigned fail=0;fail<4;++fail) {
+        LoaderFiles files={geometry,cache,geometry_size,cache_size,0,0,0,fail};
+        MessiahModel *out=NULL;
+        int rc=messiah_actor_model_load(cmp,sizeof cmp,7,8,0x40,10000,
+            loader_read,loader_release,&files,&out);
+        assert(!files.active && files.releases==files.calls-(fail?1:0));
+        if (fail) assert(rc==-1 && !out);
+        else {
+            assert(!rc && out && files.calls==3);
+            const MessiahModelView *v=messiah_model_get(out);
+            assert(v->material_flags==0x80 && v->texture_count==1 && v->flags==0xc0);
+            assert(v->vertices[0].position[0]==20); /* child's scale2, not source3 */
+            assert(v->cache[808]==123); /* all provider buffers already freed */
+            messiah_model_destroy(out);
+        }
+    }
+    LoaderFiles files={geometry,cache,geometry_size,cache_size,0};MessiahModel *out=NULL;
+    assert(messiah_actor_model_load(cmp,sizeof cmp,7,8,0x40,0,
+        loader_read,loader_release,&files,&out)==-2 && !files.calls && !out);
+    files.geometry_size=1;
+    assert(messiah_actor_model_load(cmp,sizeof cmp,7,8,0x40,10000,
+        loader_read,loader_release,&files,&out)==-1 && !out);
+    assert(files.calls==2 && files.releases==2 && !files.active);
+}
 static void dcr_model_lifecycle(void) {
     uint8_t data[400]={1},cache[810]={0};
     putf(data+8,3);put16(data+28,1);put32(data+32,160);put32(data+36,320);
@@ -234,6 +283,7 @@ static void dcr_model_lifecycle(void) {
     put16(cache,1);put16(cache+2,3);put16(cache+4,5);put16(cache+6,128);
     put16(cache+8,100);put16(cache+12,256);put16(cache+14,201);
     put16(cache+16,2);put16(cache+18,1);cache[808]=123;
+    loader_lifecycle(data,sizeof data,cache,sizeof cache);
     MessiahModel *model=NULL;
     assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,100,&model));
     const MessiahModelView *v=messiah_model_get(model);

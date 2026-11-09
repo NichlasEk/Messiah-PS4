@@ -1,5 +1,8 @@
 /* Host model/instance/pose/position skinning check; no rendering. */
 #include "messiah_dcr_model.h"
+#include "messiah_model_loader.h"
+#include <dirent.h>
+#include <strings.h>
 #include "messiah_model_instance.h"
 #include "messiah_pose.h"
 #include "messiah_skin.h"
@@ -17,6 +20,46 @@ static void *read_blob(const char *path,size_t *size) {
     if (!bytes || fread(bytes,1,(size_t)length,f)!=(size_t)length) {free(bytes);fclose(f);return NULL;}
     fclose(f);*size=(size_t)length;return bytes;
 }
+typedef struct { const uint8_t *cmp;const char *root; } FileProvider;
+static char *resource_file(const char *root,const char *relative) {
+    char *path=malloc(strlen(root)+1);if (!path) return NULL;
+    strcpy(path,root);
+    while (*relative) {
+        const char *end=strchr(relative,'/');size_t len=end?(size_t)(end-relative):strlen(relative);
+        if (!len || (len==1 && relative[0]=='.') || (len==2 && !memcmp(relative,"..",2))) {free(path);return NULL;}
+        DIR *dir=opendir(path);if (!dir) {free(path);return NULL;}
+        struct dirent *entry;char *next=NULL;int ambiguous=0;
+        while ((entry=readdir(dir))) if (strlen(entry->d_name)==len && !strncasecmp(entry->d_name,relative,len)) {
+            if (next) {ambiguous=1;break;}
+            size_t size=strlen(path)+len+2;next=malloc(size);
+            if (!next) break;
+            snprintf(next,size,"%s/%s",path,entry->d_name);
+        }
+        closedir(dir);free(path);
+        if (!next || ambiguous) {free(next);return NULL;}
+        path=next;if (!end) break;relative=end+1;
+    }
+    return path;
+}
+static int model_read(void *context,const MessiahHeaderModelSpec *spec,unsigned kind,
+    const uint8_t **bytes,size_t *size) {
+    FileProvider *provider=context;
+    char *relative=malloc(spec->model_path.length+8);if (!relative) return -1;
+    memcpy(relative,provider->cmp+spec->model_path.offset,spec->model_path.length);
+    relative[spec->model_path.length]=0;
+    for (size_t i=0;i<spec->model_path.length;++i) if (relative[i]=='\\') relative[i]='/';
+    if (kind) {
+        char *extension=strrchr(relative,'.'),*slash=strrchr(relative,'/');
+        if (!extension || (slash && extension<slash)) {free(relative);return -1;}
+        strcpy(extension,".000max");
+    }
+    char *path=resource_file(provider->root,relative);free(relative);
+    if (!path) return -1;
+    void *blob=read_blob(path,size);
+    fprintf(stderr,"resource header=%u kind=%s file=%s bytes=%zu\n",spec->header_id,kind?"cache":"DCR",path,blob?*size:0);
+    free(path);if (!blob) return -1;*bytes=blob;return 0;
+}
+static void model_release(void *context,const uint8_t *bytes) { (void)context;free((void *)bytes); }
 static int check_joins(const MessiahModelView *model) {
     size_t pairs=0,total=0;
     for (size_t g=1;g<model->spans.group_count;++g) {
@@ -131,6 +174,22 @@ done:
     free(poses);free(ib);free(db);return result;
 }
 int main(int argc,char **argv) {
+    if (argc==5 && !strcmp(argv[1],"--actor")) {
+        char *end;long id=strtol(argv[3],&end,10);
+        if (!*argv[3] || *end || id<INT16_MIN || id>INT16_MAX) return 2;
+        size_t size=0;uint8_t *cmp=read_blob(argv[2],&size);MessiahModel *model=NULL;
+        FileProvider provider={cmp,argv[4]};
+        int rc=messiah_actor_model_load(cmp,size,(int32_t)id,8,0x40,64*1024*1024,
+            model_read,model_release,&provider,&model);
+        free(cmp);
+        if (rc) {fprintf(stderr,"actor model load failed: %d\n",rc);return 1;}
+        const MessiahModelView *view=messiah_model_get(model);
+        printf("actor=%ld owned model parts=%zu nodes=%zu groups=%zu vertices=%zu textures=%zu material_flags=0x%x\n",
+            id,view->part_count,view->node_count,view->spans.group_count,view->spans.vertex_count,
+            view->texture_count,view->material_flags);
+        messiah_model_destroy(model);return 0;
+    }
+
     if (argc==4 && !strcmp(argv[1],"--resources")) {
         char *end;long id=strtol(argv[3],&end,10);
         if (!*argv[3] || *end || id<INT16_MIN || id>INT16_MAX) return 2;
@@ -148,7 +207,7 @@ int main(int argc,char **argv) {
     }
 
     int shared=argc==5 && !strcmp(argv[1],"--shared");
-    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID\n",argv[0]);return 2;}
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;
     void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
     MessiahModel *model=NULL;int status;
