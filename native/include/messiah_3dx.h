@@ -119,6 +119,13 @@ typedef struct {
     uint8_t name[16];float position_bounds[2],target_bounds[2];
     MessiahCameraTracks tracks;
 } MessiahCameraSequence;
+/* Original45d850 name selection, default C locale (ASCII case folding).
+ * Optional NUL-terminated name is bounded by name_size; NULL uses index.
+ * First match wins; missing name retains supplied index. Selected index must
+ * be in range. Atomic outputs; -1 invalid input/index, -2 search budget.
+ * No script mutation/free, scene ownership or mode transition. */
+int messiah_camera_sequence_select(const MessiahCameraSequence *sequences,size_t count,
+    const uint8_t *name,size_t name_size,size_t budget,size_t *index,uint8_t *matched);
 /* Original41d380: header1c sequences80, header1e prepared keys48. Serialized
  * pointer slots are presence markers; key runs are packed position then target
  * per sequence, ignoring marker numeric values. Caller owns disjoint arrays;

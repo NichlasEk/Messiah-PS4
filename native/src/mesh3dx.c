@@ -619,3 +619,31 @@ int messiah_3dx_camera_sequences(const Messiah3dx *view,MessiahCameraSequence *s
     }
     *sequence_count=n;*key_count=nk;return 0;
 }
+
+int messiah_camera_sequence_select(const MessiahCameraSequence *sequences,size_t count,
+    const uint8_t *name,size_t name_size,size_t budget,size_t *index,uint8_t *matched) {
+    if (!index || !matched || (count && !sequences)) return -1;
+    size_t selected=*index;uint8_t found=0;
+    if (name) {
+        const uint8_t *end=memchr(name,0,name_size);
+        if (!end) return -1;
+        size_t length=(size_t)(end-name);
+        for (size_t i=0;i<count;++i) {
+            if (!budget) return -2;
+            --budget;
+            const uint8_t *stop=memchr(sequences[i].name,0,16);
+            if (!stop) return -1;
+            if ((size_t)(stop-sequences[i].name)!=length) continue;
+            size_t j=0;
+            for (;j<length;++j) {
+                unsigned a=sequences[i].name[j],b=name[j];
+                if (a>='A' && a<='Z') a+=32;
+                if (b>='A' && b<='Z') b+=32;
+                if (a!=b) break;
+            }
+            if (j==length) {selected=i;found=1;break;}
+        }
+    }
+    if (selected>=count) return -1;
+    *index=selected;*matched=found;return 0;
+}

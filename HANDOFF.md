@@ -6734,3 +6734,31 @@ Remaining camera activation requires scene-owned sequence storage and the
 original name lookup/cache/mode transition. Script control now connects to the
 same owned timeline used by source and advance, but does not choose a sequence.
 Original data stay local. Continue activation before claiming scene playback.
+
+
+### Type60 camera sequence name selection
+
+Original operation table80aedc+60*4 resolves45d850. Added bounded
+messiah_camera_sequence_select using prepared3DX sequence arrays. In the default
+C locale original4e6f10 folds ASCII uppercase; bytes above127 stay unchanged.
+First match wins (including duplicate/empty names). No match retains caller's
+existing ordinal; NULL name models cached-index path. Native validates selected
+ordinal, NUL-terminated query within supplied span and visited record names
+within16 bytes; outputs atomic on invalid input/budget exhaustion. Unsupported
+locale-dependent comparison and original malformed out-of-range reads are not
+emulated. No script cache mutation/free or scene/mode side effects here.
+
+New check_camera_selection.py executes4096 original45d850..45d942 cases with
+real4e6f10 and only free replaced by RET, checking ordinal and whether original
+cleared name flags. Covers cached path, all8/80/88 name flags, missing names,
+duplicates, empty/case/high-byte names. All pass. Native synthetic3DX test now
+loads -> selects SCENE -> begins -> samples time5, obtaining position50,target99;
+also tests missing-name fallback, bounds/budget and unterminated query rollback.
+
+Next own sequence/key storage with scene lifecycle, connect type60's cache and
+mode transition. Important activation detail from45d9f4: record is selected from
+CALLER actor scene, but global7fdd78 receives current PLAYER actor scene. Do not
+assume these actors/scenes identical in world integration. Existing main-camera
+snapshot and original mode transitions must remain explicit.
+
+No playable executable/PKG or physical-console gameplay. Original data local.
