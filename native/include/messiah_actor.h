@@ -31,6 +31,11 @@ typedef struct {
  * Program ordinal must belong to an actor, not a global/subroutine program. */
 int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
     MessiahActorVariables *variables);
+/* Same owned layout for the global program (owner_kind0), including all vector
+ * payloads. Rejects actor/subroutine ordinals. Scalar scopes use data/count;
+ * vector access uses the whole buffer. Do not copy descriptors alone. */
+int messiah_global_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
+    MessiahActorVariables *variables);
 /* Borrow a mutable 12-byte vector payload; reject scalar/out-of-range entries. */
 int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,uint8_t **payload);
 typedef struct {

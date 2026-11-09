@@ -431,3 +431,35 @@ to its vector payload. Subcode26 branches45a510, resolves a scalar destination
 using selector2 and u16 operation+4, then copies the source vector's Y bits to
 that descriptor+4. These vector handlers are not yet native; global vector
 payload ownership and parameter references also need to be preserved.
+
+### Owned global vectors in the script probe
+
+`messiah_global_variables_from_cmp` uses the same bounded owned-buffer layout
+as actor locals, but accepts only the global program ordinal (owner_kind0).
+Each type2/type5 descriptor contains a checked relative offset to its copied
+12-byte payload. Scalars retain their bits. Capacity queries, overlap rejection
+and failure atomicity follow the actor-local API. `messiah_actor_variable_vector`
+works on either owned buffer; the historical type name does not limit its use
+to actor locals. Actor-only initialization still rejects global ordinals.
+
+The host probe now uses this loader for globals and the actor loader for locals
+in both probe modes. It no longer copies descriptor tables without vector
+payloads. Scalar execution still receives the table prefix and count; future
+vector execution must retain the complete buffer size as well. Current script
+behavior is unchanged: Bob stops at type18 after21 operations with the explicit
+animation snapshot, or at collision query26 in counter2 mode.
+
+Original 4b41f0..4b416c relocates the global table's vector payloads. The new
+`tools/check_global_variables.py` executes that loop with a bounded stream
+provider replacing 424b50. All413 variables and25 vectors (3,604 bytes total)
+match after pointer normalization; independent copies preserve the source.
+Actor-local regression still matches267 actors,2,855 variables and171 vectors.
+Reports: `artifacts/global-variables-oracle.json` and
+`artifacts/actor-variables-after-global.json`. Seven sanitizer tests, scalar
+program266 for100 invocations, both Bob branches, host build and PS4 archive
+build pass. Vector opcodes and authentic level spawn placement remain pending.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/actor.c native/src/cmp.c native/src/program.c -lm -o build/native-host/libvariables.so
+.tools/vm-oracle/bin/python tools/check_global_variables.py media/extracted/app/MessiahD3D.exe media/extracted/app/Messiah.cmp build/native-host/libvariables.so
+```

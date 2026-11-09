@@ -40,12 +40,12 @@ int messiah_actor_core_from_cmp(const uint8_t *data,size_t size,int32_t id,
 static uint32_t dword(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
 }
-int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
-    MessiahActorVariables *variables) {
+static int variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
+    MessiahActorVariables *variables,unsigned owner) {
     MessiahCmpProgramInfo info;
     size_t bytes,at;
     if (!variables || (variables->capacity && !variables->data) ||
-        messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5) return -1;
+        messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=owner) return -1;
     if (info.variable_offset>size || info.variable_count>(size-info.variable_offset)/8) return -1;
     bytes=(size_t)info.variable_count*8;
     for (size_t i=0;i<info.variable_count;++i) {
@@ -74,6 +74,14 @@ int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordi
     }
     variables->size=bytes;variables->count=info.variable_count;
     return 0;
+}
+int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
+    MessiahActorVariables *variables) {
+    return variables_from_cmp(data,size,ordinal,variables,5);
+}
+int messiah_global_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
+    MessiahActorVariables *variables) {
+    return variables_from_cmp(data,size,ordinal,variables,0);
 }
 int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,uint8_t **payload) {
     if (!variables || !payload || !variables->data || variables->size>variables->capacity ||

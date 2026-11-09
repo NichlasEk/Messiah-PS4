@@ -849,3 +849,21 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   currentscope_copyonlycopiesdescriptors. Do notsilentlyuseoriginalserialized
   pointersortruncateCallSubparameters. Nextimplementboundedvectorstorage/scope
   resolutionandauthenticworldpositioninput,orcontinuevisibleposeplayback.
+
+- Generalizedinternalvariables_from_cmp(data,size,ordinal,buffer,owner). Public
+  actorwrapperstillrequiresowner5;newmessiah_global_variables_from_cmprequires0.
+  SameMessiahActorVariablesownedlayoutcount*8then12bytespertype2/5,relativeu32
+  offsets. vectoraccessorworksforglobaltoo. Capacity/overlap/errorsemanticskept.
+- Hostprobe removedscope_copy; nowglobalfullownedbufferandnonactormodelocals
+  fullownedbuffer. ScalarMutableScopeusesprefix/countasbefore. Fullbufferlocal
+  variablesavailableinmainbutnotyetvectorcallback. NoCallSubABIchange.
+- check_global_variables.py executes4b41f0..4b416c:globalvectorrelocationloop,
+  hook424b50boundedstreamprovider returnsnext12bytes;413vars25vectors3604bytes
+  PASSnormalizedoffsets+independentcopies. actorvariableoracle267actors2855vars
+  171vectorsregressionPASS. Localreportsglobal-variables-oracle.json and
+  actor-variables-after-global.json. Testnative_cmpglobalfixturechecksowned
+  vectors,wrongowner,truncation,sourceoverlap. SevenASan/UBSantestsPASS.
+- Scalarprogram266100invocations,Bobcounter3+animation21ops/type18,counter2
+  query26allPASSexpectedoutcomesunderASan. HostprobeandPS4archivebuildPASS.
+  Nexttype18scope/vectorops nowhaveownedglobalpayloads;authenticspawnposition
+  stillmustcomefromlevel/worldrecord. NoadditionalBobopsorPS4playabilityyet.

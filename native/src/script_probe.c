@@ -171,12 +171,6 @@ static int number(const char *text,size_t *out) {
     if (errno || *end || value>SIZE_MAX) return -1;
     *out=(size_t)value; return 0;
 }
-static uint8_t *scope_copy(const uint8_t *data,const MessiahCmpProgramInfo *info) {
-    size_t bytes=(size_t)info->variable_count*8;
-    uint8_t *copy=malloc(bytes?bytes:1);
-    if (copy) memcpy(copy,data+info->variable_offset,bytes);
-    return copy;
-}
 int main(int argc,char **argv) {
     size_t ordinal,invocations=1;
     int actor_mode=(argc==5 || argc==6 || argc==10) && !strcmp(argv[2],"--actor");
@@ -210,6 +204,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
+    MessiahActorVariables global_variables={0},local_variables={0};
     MessiahGameState game={0};
     if (has_counter) {
         messiah_game_counter_set(&game,(uint32_t)counter_snapshot);
@@ -258,8 +253,20 @@ int main(int argc,char **argv) {
     program.links=malloc(program.command_count*sizeof(*program.links)+1);
     program.commands=malloc(program.command_count*sizeof(*program.commands)+1);
     program.operations=malloc(program.operation_count*sizeof(*program.operations)+1);
-    if (!actor_mode) locals=scope_copy(data,&info);
-    globals=scope_copy(data,&global);
+    if (!actor_mode) {
+        int status=messiah_actor_variables_from_cmp(data,size,ordinal,&local_variables);
+        if (status && status!=-2) goto done;
+        locals=malloc(local_variables.size?local_variables.size:1);
+        if (!locals) goto done;
+        local_variables.data=locals;local_variables.capacity=local_variables.size;
+        if (messiah_actor_variables_from_cmp(data,size,ordinal,&local_variables)) goto done;
+    }
+    int global_status=messiah_global_variables_from_cmp(data,size,stats.programs-1,&global_variables);
+    if (global_status && global_status!=-2) goto done;
+    globals=malloc(global_variables.size?global_variables.size:1);
+    if (!globals) goto done;
+    global_variables.data=globals;global_variables.capacity=global_variables.size;
+    if (messiah_global_variables_from_cmp(data,size,stats.programs-1,&global_variables)) goto done;
     if (!program.records || !program.links || !program.commands || !program.operations || !locals || !globals ||
         messiah_cmp_load_program(data,size,ordinal,&program)) goto done;
     MessiahMutableScalarScope scope={locals,globals,NULL,info.variable_count,global.variable_count,0};

@@ -67,7 +67,27 @@ static void test_position(void) {
     assert(!messiah_actor_position_init(&position,header,sizeof header,spawn));
     assert(!memcmp(position.positions[0],spawn,12));
 }
+static void test_global_variables(void) {
+    uint8_t data[120]={0},copy[48],saved[120];data[48]=3;
+    data[74]=1;data[82]=2;data[90]=5;
+    for(unsigned i=96;i<120;++i) data[i]=(uint8_t)i;
+    memcpy(saved,data,sizeof data);
+    MessiahActorVariables v={0};
+    assert(messiah_global_variables_from_cmp(data,sizeof data,0,&v)==-2 && v.size==48 && v.count==3);
+    v.data=copy;v.capacity=sizeof copy;
+    assert(!messiah_global_variables_from_cmp(data,sizeof data,0,&v));
+    uint8_t *payload=NULL;
+    assert(!messiah_actor_variable_vector(&v,1,&payload) && payload==copy+24 && payload[0]==96);
+    assert(!messiah_actor_variable_vector(&v,2,&payload) && payload==copy+36 && payload[0]==108);
+    payload[0]=42;assert(!memcmp(data,saved,sizeof data));
+    assert(messiah_actor_variables_from_cmp(data,sizeof data,0,&v)==-1);
+    for(size_t n=0;n<sizeof data;++n) assert(messiah_global_variables_from_cmp(data,n,0,&v)==-1);
+    v.data=data;v.capacity=sizeof data;
+    assert(messiah_global_variables_from_cmp(data,sizeof data,0,&v)==-1);
+    assert(!memcmp(data,saved,sizeof data));
+}
 int main(int argc,char **argv) {
+    test_global_variables();
     test_position();
     {
         MessiahActorInstance actor={0};int32_t value=-1;
