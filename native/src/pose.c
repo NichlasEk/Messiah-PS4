@@ -73,3 +73,28 @@ int messiah_pose_interpolate(const float a[4],const float b[4],float fraction,fl
     }
     memcpy(out,next,sizeof next);return 0;
 }
+
+int messiah_pose_frame(const MessiahAnimationSequence *seq,uint32_t packed,MessiahPoseFrame *out) {
+    if (!seq || !out || !seq->field0 || seq->field0>seq->track_count || seq->track_count<2) return -1;
+    MessiahPoseFrame next={0};next.packed_frame=packed;next.row=packed>>16;
+    next.fraction=(float)(packed&65535)*0x1p-16f;
+    if (next.row>=seq->field0) {
+        next.row=seq->field0-1;next.packed_frame=next.row<<16;
+    }
+    MessiahAnimationTrack current,following,first,second;
+    if (messiah_animation_sequence_track(seq,next.row,&current)) return -1;
+    int final=next.row+1>=seq->field0;
+    if (final) {
+        if (messiah_animation_sequence_track(seq,0,&first) ||
+            messiah_animation_sequence_track(seq,1,&second)) return -1;
+    } else if (messiah_animation_sequence_track(seq,next.row+1,&following)) return -1;
+    double fraction=next.fraction,remaining=1.0-fraction;
+    for (unsigned i=0;i<3;++i) {
+        long double target=final?((long double)second.values[i]-first.values[i])+current.values[i]:following.values[i];
+        long double value=final?target*fraction+(long double)current.values[i]*remaining:
+            (long double)current.values[i]*remaining+target*fraction;
+        next.root[i]=(float)value;
+        if (!isfinite(next.root[i])) return -1;
+    }
+    *out=next;return 0;
+}

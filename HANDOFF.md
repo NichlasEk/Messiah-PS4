@@ -2039,3 +2039,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   sampled/prepared, thenrootmotion andlinkedtransform/postposebranches.
   Poseevaluation/modelrendering/actorworldregistration remainincomplete;
   noPS4executable/PKG/gameplay proof. Goal remainsactive.
+
+- Added messiah_pose_frame: original4699e0 frame selection and46a1e0 root
+  translation. High16 row clamps by field0 (duration), not track_count; low16
+  fraction remains active on that evaluation even when stored frame clears it.
+  Final frame extrapolates current + (row1-row0), blended by original fraction.
+  Node quaternion remains whole-row sample; interpolation is between streams.
+  Requires >=2 rows; original single-row overread deliberately unsupported.
+  Outputs staged on failure; output must not overlap borrowed input storage.
+- tools/check_pose_frame.py:2048 cases PASS (1023clamped,1433last-frame), exact
+  packedframe/root bytes against two original instruction blocks, no hooks.
+  NOT a complete4699e0 oracle. Native tests cover concatenated part boundary,
+  final extrapolation, clamp fraction then next evaluation, malformed later
+  row, zero/oversize duration, single-row rejection and failure atomicity.
+  Seven ASan/UBSan tests and PS4 staticarchive build PASS.
+- Local pose-frame-inventory.json:1076 resources/67803 rows,12single-row,
+  no zero duration or duration exceeding rows;8 duration differs from rows.
+  Therefore do not equate field0 with row count. Need resolve single-row
+  original consumer behavior before enabling those resources in full poses.
+  Next full skeletal evaluator/root delta/actorheight/linked transforms and
+  model rendering. World startup still incomplete; no PS4 executable/PKG or
+  gameplay proof. Goal remains active.

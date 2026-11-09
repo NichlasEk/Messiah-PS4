@@ -298,6 +298,41 @@ static void pose_math_boundaries(void) {
     out[11]=0;identity[0]=0x1p127f;out[0]=4;
     assert(messiah_pose_compose(identity,out,result)==-1 && !memcmp(result,saved,sizeof saved));
 }
+static void pose_frame_boundaries(void) {
+    /* Two individually valid single-row resources exercise a part boundary. */
+    uint8_t bytes[2][32]={{0}};
+    MessiahAnimation parts[2]; MessiahAnimationSequence seq;
+    for (unsigned n=0;n<2;++n) {
+        put16(bytes[n],1);put16(bytes[n]+2,1);put16(bytes[n]+8,1);
+        put16(bytes[n]+14,n*100);put16(bytes[n]+16,n*200);
+        put16(bytes[n]+18,n*300);put32(bytes[n]+20,24);
+        assert(!messiah_animation_open(parts+n,bytes[n],sizeof bytes[n]));
+    }
+    assert(!messiah_animation_sequence_open(&seq,parts,2));
+    MessiahPoseFrame out;
+    assert(!messiah_pose_frame(&seq,0x8000,&out));
+    assert(out.row==0 && out.fraction==0.5f && out.packed_frame==0x8000);
+    assert(out.root[0]==5 && out.root[1]==10 && out.root[2]==15);
+    assert(!messiah_pose_frame(&seq,0x18000,&out));
+    assert(out.row==1 && out.root[0]==15 && out.root[1]==30 && out.root[2]==45);
+    assert(!messiah_pose_frame(&seq,0xffff8000,&out));
+    assert(out.row==1 && out.packed_frame==0x10000 && out.fraction==0.5f);
+    assert(out.root[0]==15 && out.root[1]==30 && out.root[2]==45);
+    assert(!messiah_pose_frame(&seq,out.packed_frame,&out));
+    assert(out.fraction==0 && out.root[0]==10);
+    MessiahPoseFrame saved=out;
+    assert(messiah_pose_frame(NULL,0,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+    assert(messiah_pose_frame(&seq,0,NULL)==-1);
+    seq.field0=0;
+    assert(messiah_pose_frame(&seq,0,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+    seq.field0=3;
+    assert(messiah_pose_frame(&seq,0,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+    assert(!messiah_animation_sequence_open(&seq,parts,1));
+    assert(messiah_pose_frame(&seq,0,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+    assert(!messiah_animation_sequence_open(&seq,parts,2));
+    parts[1].size=12; /* Later row fails without partially replacing output. */
+    assert(messiah_pose_frame(&seq,0x8000,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+}
 static void pose_interpolation_boundaries(void) {
     float a[4]={0,0,0,1},b[4]={0,0,0,-1},out[4],saved[4];
     assert(!messiah_pose_interpolate(a,b,0.5f,out));
@@ -805,6 +840,7 @@ int main(int argc,char **argv) {
     model_instance_lifecycle();
     pose_math_boundaries();
     pose_interpolation_boundaries();
+    pose_frame_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();
