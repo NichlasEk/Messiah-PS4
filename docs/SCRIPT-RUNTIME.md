@@ -4074,3 +4074,35 @@ Next wire actor-follow/orbit/source-finish into owned camera source updates,
 with explicit special-mode selection/overrides rather than assuming ordinary
 branch. Shared collision carry and frame lifecycle/particle29 remain pending.
 No playable PS4 executable/PKG or physical console gameplay proof.
+
+
+### World-owned camera source sequence
+
+Added MessiahWorldCamera (update state, residual orbit, Euler angles), explicit
+snapshot restore/read-only view, and messiah_world_camera_source. Camera is
+unknown until restored; no original defaults are invented. Ordinary negative
+mode now consumes live actor current position, orientation and body_radius19c,
+current camera properties; stages follow target/reference/clearance, residual
+orbit using OLD player flags, then source finish/player selection. Commits owned
+camera only after finish succeeds. Late chain errors preserve camera, actor,
+player and publication state together. Debug displacement occurs after source
+calculation, matching original; it does not retroactively move desired targets.
+
+Negative mode7fddb4 alternative_bypass or7fdd84 hold_source skips follow. Hold
+still permits residual orbit; alternative_bypass suppresses it. Both run finish.
+Nonnegative mode,7fddb8 fixed_smoothing and7fddb0 special mode return-4 before
+mutation. Enabled716070 linked lookup with actor188 bit200 also returns-4:
+its alternate actor search remains unimplemented, not assumed absent. Missing
+old player is rejected only when nonzero active orbit needs its flags.
+Controls snapshot carries actual gates and7fdde4 response explicitly.
+
+Host spawned-actor integration verifies unknown/restore state, late budget
+rollback, unsupported mode/linked lookup, normal target/reference/clearance,
+source-before-debug ordering and held source retaining its prior targets.
+All8 ASan/UBSan tests pass; PS4 static archive builds. No full4bfad0 oracle
+or full frame-loop claim. Still no playable executable/PKG or PS4 gameplay.
+
+Next connect owned camera collision/motion step to shared world collision carry
+(scale5b1968 must also be retained across actor queries), wire script camera
+services to this ownership and implement remaining source modes/overrides.
+Particle29 and frame lifecycle/render integration remain pending.

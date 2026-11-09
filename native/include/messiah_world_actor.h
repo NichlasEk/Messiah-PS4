@@ -58,6 +58,28 @@ int messiah_world_camera_source_finish(MessiahWorldActors *world,uint64_t actor,
     uint8_t debug_enabled,uint8_t up,uint8_t down,MessiahCameraState *properties,size_t budget);
 
 typedef struct {
+    MessiahCameraUpdate update;
+    MessiahCameraOrbit orbit;
+    float euler[3];
+} MessiahWorldCamera;
+typedef struct {
+    int32_t mode;
+    uint8_t fixed_smoothing,special_mode,alternative_bypass,hold_source,linked_lookup;
+    uint8_t debug_enabled,debug_up,debug_down;
+    float orbit_response;
+} MessiahWorldCameraSourceControls;
+/* Explicit snapshot restore, not invented original defaults. View is NULL
+ * until restored; source update owns follow/orbit/finish and actor selection.
+ * Supports negative ordinary mode and source hold/bypass. Other modes and
+ * enabled linked-source lookup for ActorFlag200 return-4 before mutation.
+ * Missing player is an error only when active nonzero orbit needs its flags.
+ * No collision, view/projection, scheduling, or script-property wiring here. */
+const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);
+int messiah_world_camera_restore(MessiahWorldActors *world,const MessiahWorldCamera *camera);
+int messiah_world_camera_source(MessiahWorldActors *world,uint64_t actor,
+    const MessiahWorldCameraSourceControls *controls,size_t budget);
+
+typedef struct {
     float fraction,normal[3];
     uint32_t response_marker;
     float start[3];

@@ -14,6 +14,7 @@ struct MessiahWorldActors {
     MessiahWorldCollisionCarry collision;
     MessiahGameState game;
     MessiahWorldPlayer player;
+    MessiahWorldCamera camera;uint8_t camera_valid;
     MessiahKeyboard keyboard;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
@@ -163,6 +164,43 @@ int messiah_world_camera_source_finish(MessiahWorldActors *w,uint64_t handle,
     memcpy(a->position.positions[0],position,sizeof position);
     memcpy(w->player.camera_actor_position,position,sizeof position);
     w->player.camera_actor_position_valid=1;*properties=next;return 0;
+}
+const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *w) {
+    return w && w->camera_valid?&w->camera:NULL;
+}
+int messiah_world_camera_restore(MessiahWorldActors *w,const MessiahWorldCamera *camera) {
+    if (!w || !camera) return -1;
+    w->camera=*camera;w->camera_valid=1;return 0;
+}
+int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
+    const MessiahWorldCameraSourceControls *controls,size_t budget) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !controls || !w->camera_valid) return -1;
+    if (controls->mode>=0 || controls->fixed_smoothing || controls->special_mode) return -4;
+    MessiahWorldCamera next=w->camera;
+    if (!controls->alternative_bypass && !controls->hold_source) {
+        if (controls->linked_lookup && (a->actor.actor_flags&0x200)) return -4;
+        MessiahCameraFollow follow;
+        if (messiah_camera_actor_follow(a->position.positions[0],a->orientation,
+            a->actor.core.body_radius,next.euler,&next.update.properties,&follow)) return -1;
+        memcpy(next.update.reference,follow.reference,sizeof follow.reference);
+        memcpy(next.update.desired_position,follow.position,sizeof follow.position);
+        memcpy(next.update.desired_target,follow.target,sizeof follow.target);
+        messiah_camera_ground_clearance(&next.update.properties,follow.ground_clearance);
+    }
+    uint32_t flags=0;
+    if (!controls->alternative_bypass &&
+        (next.orbit.angles[0]!=0 || next.orbit.angles[1]!=0 || next.orbit.angles[2]!=0)) {
+        MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
+        if (!player) return -4;
+        flags=player->actor.core.flags;
+    }
+    if (messiah_camera_orbit(a->position.positions[0],flags,controls->orbit_response,
+        controls->alternative_bypass,&next.orbit,next.update.desired_position)) return -1;
+    int rc=messiah_world_camera_source_finish(w,handle,controls->debug_enabled,
+        controls->debug_up,controls->debug_down,&next.update.properties,budget);
+    if (rc) return rc;
+    w->camera=next;return 0;
 }
 int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
