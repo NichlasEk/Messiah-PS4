@@ -106,6 +106,8 @@ typedef struct {
         const MessiahMutableScalarScope *active_scope);
     int (*init_actor)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
+    /* Call1: raw byte8; host owns attached-actor processing. */
+    int (*attached_actors)(void *context,uint8_t mode);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

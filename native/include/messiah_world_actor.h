@@ -51,6 +51,7 @@ typedef struct {
      * actor.core.body_offset. Possession must copy the complete body geometry. */
     float body_offset_xz[2],trigger_normal[3];
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
+    uint64_t attached_next; /* Original230. Zero is an empty owned chain; processing nonempty chains is pending. */
     uint64_t animation_source; /* Original268, zero absent; explicit link, no population implied. */
     uint64_t nearby_selected; /* original23c, zero absent */
     MessiahAIAim aim; /* original248 position and254 angle, allocation zero */

@@ -778,7 +778,27 @@ static void test_apply_rotation(void) {
     assert(!messiah_pose_apply_rotation(0x20,&flags,delta,orientation,alternate,0,NULL));
     assert(alternate[9]==10 && alternate[0]<-0.999f);
 }
+static int capture_attached(void *context,uint8_t mode) {
+    *(unsigned *)context=mode;return 0;
+}
+static void test_attached_dispatch(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;
+    data[105]=255;data[108]=1;data[113]=255;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    unsigned captured=999;MessiahScriptCalls calls={.context=&captured,.max_call_depth=1,.attached_actors=capture_attached};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget;
+    for (unsigned mode=0;mode<256;++mode) {
+        data[112]=(uint8_t)mode;budget=100;captured=999;
+        assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+        assert(captured==mode && report.operations==1);
+    }
+    calls.attached_actors=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+}
 int main(void) {
+    test_attached_dispatch();
     test_apply_rotation();
     test_rotation_add();
     test_velocity_add();

@@ -4390,3 +4390,31 @@ because diagnostic wiring unchanged and its pending delta waszero. Next inspect
 Call1 and ownership/effects, while preserving scheduler/player-camera integration
 as outstanding. Full population, interactions/playback, node overrides and PS4
 executable/package/hardware gameplay remain unfinished.
+
+### Call1 empty attached chain and completed single Bob script probe
+
+Original451680 passes only raw byte op8 to44ac10; opflags/byte9 and scalar
+resolution are irrelevant. Added attached_actors callback and owned world
+attached_next handle (original230). Empty chain returns unchanged for every
+byte mode, including3 whose trailing interaction requires a detached actor.
+Nonempty chains fail explicitly before mutation: model initialization, mode0
+nested scripts/clock/orientation, detachment, collision and deletion remain
+unimplemented. This does not infer that a populated scene has empty chains.
+
+Validation: check_attached_empty.py executes original handler and44ac10 with
+all256 modes, randomized actor bytes and nonzero ignored fields, no hooks;
+unchanged actor and restored stack PASS. Native VM tests verify raw byte
+forwarding, missing service failure, world empty success and live-chain failure.
+All7 host sanitizer tests and PS4 static archive pass;31 CallSub comparisons pass.
+Original City1 Bob probe with explicit counter0/AIseed1/scriptflags0/levelindex0
+now returns0:80 operations,192 conditions; action586 pose25 nodes succeeds.
+Evidence: artifacts/world-original-call1.log and attached-empty-oracle.json.
+This is one script invocation in a single prepared actor diagnostic, not a
+populated world tick, executable/package or physical PS4 gameplay.
+
+Next: compose an explicitly bounded repeatable actor tick using verified stages
+and original ordering; record state across successive original script invocations.
+Do not hide absent linked actors, interaction effects, scene activation, object
+animation or full population behind successful empty diagnostics. Call1 mode0
+nonempty chain44afa0 propagates root flags/188 then invokes461460,447db0,
+447870,4492d0, increments214/190, and may delete a negative-ID actor.
