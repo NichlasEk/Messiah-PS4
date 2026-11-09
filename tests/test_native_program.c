@@ -49,8 +49,42 @@ static void test_flow(void) {
                                &trace, test_condition, test_action, &value, &returned) == -1);
 }
 
+static void test_operations(void) {
+    uint8_t variables[8]={0,0,1,0}, op[32]={17};
+    MessiahMutableScalarScope scope={variables,NULL,NULL,1,0,0};
+    const uint8_t codes[]={8,10,11,12,13};
+    const float expected[]={2,8,4,12,3};
+    float left=6, right=2, result;
+    memcpy(op+4,&right,4);
+    for (size_t i=0;i<5;++i) {
+        memcpy(variables+4,&left,4); op[10]=codes[i];
+        assert(messiah_scalar_operation(op,32,&scope)==0);
+        memcpy(&result,variables+4,4); assert(result==expected[i]);
+    }
+    uint8_t before[8]; memcpy(before,variables,8);
+    op[10]=9;
+    assert(messiah_scalar_operation(op,32,&scope)==-1 && !memcmp(before,variables,8));
+    op[10]=8; op[8]=1;
+    assert(messiah_scalar_operation(op,32,&scope)==-1);
+    op[8]=0;
+    assert(messiah_scalar_operation(op,31,&scope)==-1);
+    variables[2]=2;
+    assert(messiah_scalar_operation(op,32,&scope)==-1);
+    variables[2]=1;
+#if defined(__x86_64__) && defined(__GNUC__)
+    /* Actual x87 quiets signaling NaNs; Unicorn 2.1.4 can preserve the bit. */
+    uint32_t snan=UINT32_C(0xffb1bc84), hardware=0, native=0;
+    __asm__ volatile("fninit; flds %1; fstps %0" : "=m"(hardware) : "m"(snan) : "st");
+    memcpy(op+4,&snan,4);
+    assert(messiah_scalar_operation(op,32,&scope)==0);
+    memcpy(&native,variables+4,4);
+    assert(hardware==UINT32_C(0xfff1bc84) && native==hardware);
+#endif
+}
+
 int main(void) {
     test_flow();
+    test_operations();
     uint8_t locals[16] = {0,0,1,0,0,0,0xc0,0x3f, 0,0,3,0,0xff,0xff,0xff,0x7f};
     uint8_t globals[8] = {0,0,3,0,0,0,0,0x80};
     uint8_t parameters[12] = {0,0,0,0,0x20,0x40, 0x10,0,0,0,0,0};

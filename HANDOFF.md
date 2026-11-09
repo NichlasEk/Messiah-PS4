@@ -112,3 +112,10 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next: implement actual scalar operation services and remaining operand
   evaluation using the loaded descriptors. Original gameplay scripts have not
   been executed. CMP payloads remain borrowed and unchanged.
+- Type-17 scalar assignment/add/subtract/multiply/divide now implemented in C.
+  10,320 original-handler/native comparisons pass. Six signaling-NaN assignment
+  results require a documented Unicorn quiet-bit correction, independently
+  verified on physical host x87 in native tests. See `docs/SCRIPT-RUNTIME.md`.
+- Static CMP inventory finds 10,486 occurrences of these subcodes, not proven
+  runtime coverage. Next connect real operation execution to loaded programs,
+  establish variable scope construction and complete command operand queries.

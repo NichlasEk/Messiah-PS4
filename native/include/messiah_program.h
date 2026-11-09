@@ -37,6 +37,19 @@ typedef struct {
 int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
                            uint8_t selector, float value, double *result);
 
+typedef struct {
+    uint8_t *locals, *globals;
+    const uint8_t *parameters;
+    size_t local_count, global_count, parameter_count;
+} MessiahMutableScalarScope;
+/* Operation type 17: float assignment (8), add/subtract/multiply/divide (10..13).
+ * Exactly one operation; no engine service fallback. Unsupported type/opcode,
+ * nonscalar destination or invalid reference returns -1 without a write.
+ * Immediate call-parameter destinations are currently unsupported.
+ */
+int messiah_scalar_operation(const uint8_t *operation, size_t size,
+                             const MessiahMutableScalarScope *scope);
+
 typedef int (*MessiahConditionFn)(void *context, size_t node, int *truth);
 typedef int (*MessiahActionFn)(void *context, size_t node, int *value);
 /* Callback-driven original command traversal. Actions may have side effects;

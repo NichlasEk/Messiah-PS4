@@ -254,6 +254,42 @@ test; no original gameplay operation is implemented by its trace callback.
 Next implement operation services against these descriptors and resolve the
 remaining command operands, starting with deterministic scalar operations.
 
+### Scalar variable writes
+
+`messiah_scalar_operation` implements operation type 17 with subcodes 8 (assign),
+10 (add), 11 (subtract), 12 (multiply) and 13 (divide). Evidence is the original
+dispatcher at `0x459580`, table `0x80a974 + subcode*4`, and handlers
+`0x4595d0`, `0x4596e0`, `0x459720`, `0x459760`, `0x4597a0`. Destination index
+is u16 +8; flags at +1 choose scope; the source is float +4 resolved with
+selector 2. Float destinations (types 1/4) are supported. Other subcodes and
+destination types fail explicitly without a write. Local/global reference
+parameter destinations are bounded; immediate parameter destinations are still
+unsupported. The original writes floats without checking destination type, so
+the native check prevents unsupported representations from being corrupted.
+
+Arithmetic retains extended precision until the original float32 store point.
+All 10,320 original-handler/native comparisons pass for the five subcodes,
+local/global destinations and immediate/local/global sources. The test compares
+both entire variable tables, including untouched entries. Inputs include signed
+zero, subnormals, extrema, infinities, NaNs and seeded random bit patterns.
+
+There is one explicit oracle correction: Unicorn 2.1.4 preserved a signaling NaN
+in six assignment cases. A physical x86-64 CPU `FLD`/`FSTP` check confirms the
+original instruction sequence quiets it, matching native output. The oracle
+normalizes only that quiet bit; a native test preserves the hardware evidence.
+This is host CPU evidence, not physical PS4 testing. No exception-flag behavior
+is claimed. Local report: `artifacts/scalar-operation-oracle.json`.
+
+```sh
+.tools/vm-oracle/bin/python tools/check_scalar_operations.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libprogram-compare.so
+```
+
+The supplied CMP contains 10,486 type-17 operation records using these five
+subcodes. That is static occurrence coverage, not execution coverage: native
+condition/service integration, scope construction and many other operations
+remain necessary before original programs can run faithfully.
+
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor

@@ -73,6 +73,44 @@ int messiah_scalar_condition(uint8_t code, float left, float right, int *result)
     return 0;
 }
 
+int messiah_scalar_operation(const uint8_t *op, size_t size,
+                             const MessiahMutableScalarScope *scope) {
+    if (!op || size < 32 || !scope || op[0] != 17) return -1;
+    unsigned code = op[10] | (unsigned)op[11] << 8;
+    if (code != 8 && (code < 10 || code > 13)) return -1;
+    size_t index = op[8] | (size_t)op[9] << 8;
+    int global = !!(op[1] & 0x10);
+    if (!global && scope->parameters) {
+        if (scope->parameter_count > SIZE_MAX / 6 || index >= scope->parameter_count) return -1;
+        const uint8_t *p = scope->parameters + index * 6;
+        unsigned kind = p[0] | (unsigned)p[1] << 8;
+        if (!kind || index_of(read_float(p + 2), &index) || index > UINT16_MAX) return -1;
+        global = !!(kind & 0x10);
+    }
+    uint8_t *table = global ? scope->globals : scope->locals;
+    size_t count = global ? scope->global_count : scope->local_count;
+    if (!table || count > SIZE_MAX / 8 || index >= count) return -1;
+    uint8_t *destination = table + index * 8;
+    if (destination[2] != 1 && destination[2] != 4) return -1;
+    MessiahScalarScope input = {scope->locals,scope->globals,scope->parameters,
+                               scope->local_count,scope->global_count,scope->parameter_count};
+    double source;
+    if (messiah_scalar_resolve(&input,op[1],2,read_float(op + 4),&source)) return -1;
+    long double left = read_float(destination + 4), right = source, value;
+    switch (code) {
+        case 8: value = right; break;
+        case 10: value = right + left; break;
+        case 11: value = left - right; break;
+        case 12: value = right * left; break;
+        default: value = left / right; break;
+    }
+    float rounded = (float)value;
+    uint32_t bits;
+    memcpy(&bits,&rounded,sizeof(bits));
+    for (unsigned i = 0; i < 4; ++i) destination[4+i] = (uint8_t)(bits >> (i*8));
+    return 0;
+}
+
 static int depth(const uint8_t *node) {
     return node[0] < 128 ? node[0] : (int)node[0] - 256;
 }
