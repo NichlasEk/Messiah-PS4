@@ -555,6 +555,11 @@ static void actor_model_spec_boundaries(void) {
         budget=100;
         assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==-1 && messiah_world_game(world)->cheat_keys==UINT32_MAX);
+        query_id=27;memcpy(bytes+108,&query_id,4);budget=100;
+        assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
+        assert(!messiah_world_level_index_set(world,0x80000001u));budget=100;
+        assert(!messiah_world_actor_run_script(world,second,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==(-2147483647) && !context.queries);
         query_id=103;memcpy(bytes+108,&query_id,4);budget=100;
         assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
         assert(!messiah_world_script_flags_set(world,2));budget=100;

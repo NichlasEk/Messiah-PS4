@@ -19,6 +19,7 @@ const MessiahGameState *messiah_world_game(const MessiahWorldActors *world);
 int messiah_world_ai_vision_set(MessiahWorldActors *world,uint8_t enabled);
 int messiah_world_cheats_set(MessiahWorldActors *world,const uint32_t codes[3]);
 int messiah_world_cheat_query(MessiahWorldActors *world,int16_t id,int32_t mask,int32_t *value);
+int messiah_world_level_index_set(MessiahWorldActors *world,uint32_t index);
 int messiah_world_script_flags_set(MessiahWorldActors *world,uint32_t flags);
 int messiah_world_script_flag(MessiahWorldActors *world,uint16_t mode,int16_t bit);
 int messiah_world_cheat_keys_set(MessiahWorldActors *world,uint32_t value);

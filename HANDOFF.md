@@ -4050,3 +4050,37 @@ mask. It is the descriptor index that seeds4fdb18 on new-level initialization
 and is restored separately from save+28. Represent a known independent index;
 do not derive it from a mutable flags mask. Full interaction effects, population,
 object playback, scheduler and PS4 executable/package/hardware remain unfinished.
+
+
+### Shared level index query27
+
+Owned game.level_index is an independent known snapshot of original4fdb1c.
+Query27 ignores its mask and returns all32 bits as signed32, without consumption.
+Unknown index fails without external-query fallback. World setter and VM query
+share the game snapshot across actors. Script flag changes do not change index.
+The isolated descriptor initializer sign-extends the signed descriptor byte and
+sets flags to1<<(index&31), matching443789..4437ae for these two outputs only.
+Other global resets in that original range/function are not implemented here;
+this is not a complete level initialization or save restore service.
+
+world_probe accepts optional final level-index after script-flags:
+--script-probe COUNTER AI_SEED SCRIPT_FLAGS LEVEL_INDEX (raw decimal u32).
+Omission remains unknown. This independent diagnostic snapshot does not infer an
+index from flags, nor claim the supplied values are actual City1 startup state.
+
+check_level_index.py: full original query27,8,192 arbitrary index/mask cases;
+all256 signed descriptor bytes through original initialization stage, PASS.
+No hooks. Report artifacts/level-index-oracle.json. Native tests cover unknown
+state, signed high bits, independent flags, and two-actor VM ownership. Updated
+ctypes layouts; prior script-flags oracle8,192reads+8,192mutations passes again.
+All seven sanitizer host tests and PS4 static archive pass. No PS4 executable,
+package or hardware gameplay proof.
+
+Actual City1/Bob1439 diagnostic --script-probe 0 1 0 0 now reaches41operations,
+135conditions, then nested2594 stage2command0operation0: type4 Call9 at CMP
+6372554 (root CallSub2594 command59operation71). Explicit index20 instead reaches
+37operations129conditions, nested2134 command132operation200 type32CallSub2154
+at CMP6462482. Both expected exit1; logs world-original-level-index-{0,20}.log.
+Next investigate original Call9 and its actual operands/state ownership. Full
+interaction effects, actor population, object playback, scheduler and PS4
+executable/package/hardware gameplay remain unfinished.

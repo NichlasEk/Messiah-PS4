@@ -733,3 +733,7 @@ int messiah_world_script_flags_set(MessiahWorldActors *w,uint32_t flags) {
 int messiah_world_script_flag(MessiahWorldActors *w,uint16_t mode,int16_t bit) {
     return w?messiah_game_script_flag(&w->game,mode,bit):-1;
 }
+
+int messiah_world_level_index_set(MessiahWorldActors *w,uint32_t index) {
+    return w?messiah_game_level_index_set(&w->game,index):-1;
+}

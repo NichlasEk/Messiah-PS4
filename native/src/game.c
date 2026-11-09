@@ -10,7 +10,8 @@ int messiah_game_counter_advance(MessiahGameState *game) {
 int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int32_t *value) {
     if (!game || !value) return -1;
     uint32_t bits;
-    if (id==28 && (game->valid&MESSIAH_GAME_COUNTER)) bits=game->counter;
+    if (id==27 && (game->valid&MESSIAH_GAME_LEVEL_INDEX)) bits=game->level_index;
+    else if (id==28 && (game->valid&MESSIAH_GAME_COUNTER)) bits=game->counter;
     else if (id==77 && (game->valid&MESSIAH_GAME_CHEAT_KEYS)) bits=game->cheat_keys;
     else if (id==103 && (game->valid&MESSIAH_GAME_SCRIPT_FLAGS)) {
         if (mask==-1) bits=game->script_flags;
@@ -58,4 +59,15 @@ int messiah_game_script_flag(MessiahGameState *game,uint16_t mode,int16_t bit) {
     if (mode==38) game->script_flags&=~mask;
     else {game->script_flags|=mask;game->last_script_flag=bit;game->valid|=MESSIAH_GAME_LAST_SCRIPT_FLAG;}
     return 0;
+}
+
+int messiah_game_level_index_set(MessiahGameState *game,uint32_t index) {
+    if (!game) return -1;
+    game->level_index=index;game->valid|=MESSIAH_GAME_LEVEL_INDEX;return 0;
+}
+int messiah_game_level_index_initialize(MessiahGameState *game,int8_t index) {
+    if (!game) return -1;
+    game->level_index=(uint32_t)(int32_t)index;
+    game->script_flags=UINT32_C(1)<<((uint32_t)(int32_t)index&31);
+    game->valid|=MESSIAH_GAME_LEVEL_INDEX|MESSIAH_GAME_SCRIPT_FLAGS;return 0;
 }

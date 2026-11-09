@@ -685,7 +685,20 @@ static void test_script_flags(void) {
     assert(!messiah_game_query(&game,103,1,&value) && value==1);
     assert(!messiah_game_script_flag(&game,38,33) && game.script_flags==0x80000001u && game.last_script_flag==-31);
 }
+static void test_level_index(void) {
+    MessiahGameState level={0};int32_t value=77;
+    assert(messiah_game_query(&level,27,20,&value)==-1 && value==77);
+    assert(!messiah_game_level_index_set(&level,UINT32_MAX));
+    assert(!messiah_game_query(&level,27,20,&value) && value==-1);
+    assert(!(level.valid&MESSIAH_GAME_SCRIPT_FLAGS));
+    assert(!messiah_game_level_index_initialize(&level,-128));
+    assert(level.level_index==0xffffff80u && level.script_flags==1);
+    assert(!messiah_game_script_flag(&level,36,20));
+    assert(!messiah_game_query(&level,27,-1,&value) && value==-128);
+    assert(!messiah_game_level_index_set(&level,20) && level.script_flags==0x100001);
+}
 int main(void) {
+    test_level_index();
     test_script_flags();
     test_interaction_selection();
     test_interaction_probe();
