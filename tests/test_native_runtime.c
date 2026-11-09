@@ -195,6 +195,25 @@ static void test_target_check(void) {
     data[105]=0;assert(messiah_script_target_check_decode(data+104,31,NULL,&request)==-1);
     data[108]=202;assert(messiah_script_target_check_decode(data+104,32,NULL,&request)==-1);
 }
+typedef struct { int16_t mode,mask;unsigned calls;int status; } InteractCall;
+static int interact_call(void *context,int16_t mode,int16_t mask) {
+    InteractCall *c=context;c->mode=mode;c->mask=mask;++c->calls;return c->status;
+}
+static void test_interact_call(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[105]=0x11;
+    data[112]=252;data[113]=255;data[114]=128;data[115]=255;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    InteractCall context={0};MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.interact=interact_call};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(context.calls==1 && context.mode==-4 && context.mask==-128 && report.operations==1);
+    context.status=-3;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && !report.operations);
+    calls.interact=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && context.calls==2);
+}
 static void test_ai_update(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=208;
     uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
@@ -676,6 +695,7 @@ int main(void) {
     test_pending_actors();
     test_script_light();
     test_ai_update();
+    test_interact_call();
     test_target_check();
     test_nearby();
     test_ai_vision();

@@ -634,6 +634,33 @@ static void actor_model_spec_boundaries(void) {
         uint8_t header[542]={0};header[8]=8;
         assert(!messiah_ai_init(header,sizeof header,23,&a->ai));
         assert(!messiah_ai_init(header,sizeof header,24,&b->ai));
+        {
+            MessiahWorldActor save_a=*a,save_b=*b;
+            a->actor.has_ai=b->actor.has_ai=1;a->scene=b->scene=77;
+            memset(a->position.positions[0],0,3*sizeof(float));memset(a->orientation,0,sizeof a->orientation);
+            memset(b->position.positions[0],0,3*sizeof(float));b->position.positions[0][0]=1;
+            b->actor.core.type=128;
+            MessiahCollisionScene entry={NULL,77,0,1,0}; /* explicit unloaded scene, no invented geometry */
+            MessiahCollisionWorkspace sw={0},ow={0};
+            MessiahWorldAISight sight={&entry,1,2,{0,0,0,0,1,1,1,1},&sw,&ow};
+            uint64_t ordered[2]={first,second};MessiahInteractionProbe result={0};
+            assert(!messiah_world_actor_interaction_probe(world,first,first,ordered,2,128,&sight,100,10000,&result));
+            assert(result.selection.selected==1 && result.ready && !result.collision_flags);
+            /* Selected ray must use actual geometry: loaded but missing view fails atomically. */
+            MessiahInteractionProbe prior=result;MessiahWorldCollisionCarry carry=*messiah_world_collision_carry(world);
+            entry.loaded=1;
+            assert(messiah_world_actor_interaction_probe(world,first,first,ordered,2,128,&sight,100,10000,&result)==-1);
+            assert(!memcmp(&prior,&result,sizeof result) && !memcmp(&carry,messiah_world_collision_carry(world),sizeof carry));
+            entry.enabled=0;
+            assert(!messiah_world_actor_interaction_probe(world,first,first,ordered,2,128,&sight,100,10000,&result));
+            assert(result.selection.selected==SIZE_MAX && !result.ready);
+            entry.enabled=1;entry.loaded=0;ordered[1]=first;prior=result;
+            assert(messiah_world_actor_interaction_probe(world,first,first,ordered,2,128,&sight,100,10000,&result)==-1);
+            assert(!memcmp(&prior,&result,sizeof result));
+            ordered[1]=second;
+            assert(messiah_world_actor_interaction_probe(world,first,first,ordered,2,128,&sight,0,10000,&result)==-2);
+            *a=save_a;*b=save_b;
+        }
         a->header_health=b->header_health=100;a->actor.core.health=75;
         b->ai.record[0x14]=99;b->position.positions[0][0]=4;
         MessiahWorldAILink links[2]={{first,SIZE_MAX,SIZE_MAX},{second,SIZE_MAX,SIZE_MAX}};

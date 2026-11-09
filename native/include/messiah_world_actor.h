@@ -6,6 +6,7 @@
 #include "messiah_pose.h"
 #include "messiah_scene_collision.h"
 #include "messiah_trigger_scene.h"
+#include "messiah_interaction.h"
 #include "messiah_runtime.h"
 #include "messiah_game.h"
 #include "messiah_keyboard.h"
@@ -143,6 +144,17 @@ typedef struct {
     MessiahSceneMoveConfig config;
     MessiahCollisionWorkspace *scene_workspace,*object_workspace;
 } MessiahWorldAISight;
+/* Probe Call0 against actual ordered actors and explicit scene registry. Uses
+ * live AI160/168, type, position and orientation, and real kind1 world ray.
+ * Output and shared collision carry commit together on success. No candidate
+ * or blocked ray is a completed no-effect probe; ready1 still requires actual
+ * interaction effects. No actor attachment/counter mutation or population.
+ * budget bounds snapshot/validation work; memory_limit bounds snapshot bytes.
+ * Each collision traversal uses the separate supplied sight budgets. */
+int messiah_world_actor_interaction_probe(MessiahWorldActors *world,uint64_t observer,
+    uint64_t player,const uint64_t *ordered,size_t count,int16_t type_mask,
+    const MessiahWorldAISight *sight,size_t budget,size_t memory_limit,
+    MessiahInteractionProbe *out);
 /* Live perception snapshot from explicit actor order and AI/object traversal
  * indices. parent/target are indices or SIZE_MAX. Uses actual positions, poses,
  * header metadata and action noise. Services evaluate original sight angle and

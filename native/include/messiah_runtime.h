@@ -89,6 +89,8 @@ typedef struct {
     int (*ai_update)(void *context);
     /* Call35 uses current actor/scene; no operands are evaluated. */
     int (*check_triggers)(void *context);
+    /* Call0: raw signed words8/10, without scalar resolution. */
+    int (*interact)(void *context,int16_t mode,int16_t type_mask);
     int (*ai_target_check)(void *context,const MessiahScriptTargetCheck *request);
     /* Type30: host resolves owned vector payloads and creates/skips light.
      * A successful intentional skip returns0; missing service is an error. */

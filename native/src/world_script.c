@@ -77,6 +77,9 @@ static int forward_ai_target_check(void *context,const MessiahScriptTargetCheck 
 static int forward_nearby(void *context,const MessiahScriptNearby *request) {
     WorldScript *c=context;return c->external->nearby(c->external->context,request);
 }
+static int forward_interact(void *context,int16_t mode,int16_t mask) {
+    WorldScript *c=context;return c->external->interact(c->external->context,mode,mask);
+}
 static int forward_check_triggers(void *context) {
     WorldScript *c=context;return c->external->check_triggers(c->external->context);
 }
@@ -113,6 +116,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         if (external->vector_operation) calls.vector_operation=forward_vector_operation;
         if (external->ai_target_check) calls.ai_target_check=forward_ai_target_check;
         if (external->nearby) calls.nearby=forward_nearby;
+        if (external->interact) calls.interact=forward_interact;
         if (external->check_triggers) calls.check_triggers=forward_check_triggers;
         if (external->ai_update) calls.ai_update=forward_ai_update;
         if (external->light_operation) calls.light_operation=forward_light_operation;

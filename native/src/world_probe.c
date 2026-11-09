@@ -188,6 +188,17 @@ static int script_spawn_action(void *context,uint32_t id) {
         id,result,c->actor->actor.current_action,c->actor->previous_action,c->actor->playback.blend_left);
     return result;
 }
+static int script_interact(void *context,int16_t mode,int16_t mask) {
+    ScriptServices *c=context;
+    if (messiah_world_actor_count(c->world)!=1) return -1;
+    MessiahInteractionProbe result;
+    int status=messiah_world_actor_interaction_probe(c->world,c->handle,c->handle,
+        &c->handle,1,mask,&c->sight,1000000,1024*1024,&result);
+    if (status) return status;
+    fprintf(stderr,"world_interaction mode=%d mask=%d selected=%zu flags=%08x ready=%u; actual single-actor registry, effects pending\n",
+        mode,mask,result.selection.selected,result.collision_flags,result.ready);
+    return result.ready?-3:0;
+}
 static int script_check_triggers(void *context) {
     ScriptServices *c=context;
     if (!(c->camera.valid&MESSIAH_CAMERA_PAIR)) {
@@ -277,7 +288,7 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     services.sight=(MessiahWorldAISight){&collision_scene,1,2,{0,0,0,0,1,n,n,n},&workspace[0],&workspace[1]};
     if (messiah_world_ai(world)->ready && messiah_world_actor_reserve_ai_timers(world,handle,32,4096)) goto done;
     MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
-        .check_triggers=script_check_triggers,
+        .check_triggers=script_check_triggers,.interact=script_interact,
         .nearby=script_nearby,.ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
         .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
         .camera_pair=script_camera_pair};

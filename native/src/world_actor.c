@@ -668,3 +668,61 @@ int messiah_world_actor_check_triggers(MessiahWorldActors *w,uint64_t handle,
     }
     return status;
 }
+
+typedef struct { const MessiahWorldAISight *sight;MessiahWorldCollisionCarry carry; } WorldInteraction;
+static int interaction_ray(void *context,uint64_t scene,int32_t kind,
+    const float start[3],const float end[3],uint32_t *flags) {
+    WorldInteraction *c=context;const MessiahWorldAISight *s=c->sight;size_t selected=SIZE_MAX;
+    if (s->scene_count>s->scene_budget) return -2;
+    for (size_t i=0;i<s->scene_count;++i) if (s->scenes[i].owner==scene) {selected=i;break;}
+    if (selected==SIZE_MAX) return -1;
+    MessiahSceneMoveConfig config=s->config;config.kind=kind;config.mode=0;config.iterations=1;
+    MessiahCollisionMove move={0};carry_into(&c->carry,&move);
+    memcpy(move.sweep.start,start,sizeof move.sweep.start);memcpy(move.sweep.end,end,sizeof move.sweep.end);
+    int status=messiah_world_move(s->scenes,s->scene_count,selected,s->scene_budget,&config,
+        s->scene_workspace,s->object_workspace,&move);
+    if (status) return status;
+    carry_from(&c->carry,&move);*flags=move.flags;return 0;
+}
+static uint32_t interaction_word(const uint8_t *p) {
+    return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+}
+int messiah_world_actor_interaction_probe(MessiahWorldActors *w,uint64_t observer,
+    uint64_t player,const uint64_t *ordered,size_t count,int16_t mask,
+    const MessiahWorldAISight *sight,size_t budget,size_t limit,MessiahInteractionProbe *out) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,observer);
+    if (!a || !a->position.valid || !a->actor.has_ai || !a->ai.valid || !out || !sight ||
+        !sight->scene_workspace || !sight->object_workspace || (count && !ordered) ||
+        (sight->scene_count && !sight->scenes) || (player && !messiah_world_actor_get(w,player))) return -1;
+    if (count>limit/sizeof(MessiahInteractionCandidate) || count>budget) return -2;
+    MessiahInteractionCandidate *items=count?calloc(count,sizeof *items):NULL;if (count && !items) return -3;
+    int status=-1;size_t remaining=budget;
+    for (size_t i=0;i<count;++i) {
+        if (!remaining--) {status=-2;goto done;}
+        for (size_t j=0;j<i;++j) {
+            if (!remaining--) {status=-2;goto done;}
+            if (ordered[j]==ordered[i]) goto done;
+        }
+        MessiahWorldActor *b=messiah_world_actor_get(w,ordered[i]);
+        if (!b || !b->position.valid || (b->actor.has_ai && !b->ai.valid)) goto done;
+        MessiahInteractionCandidate *v=items+i;v->handle=ordered[i];v->type=b->actor.core.type;
+        memcpy(v->position,b->position.positions[0],sizeof v->position);
+        v->has_ai=b->actor.has_ai;v->ai_mask=v->has_ai?interaction_word(b->ai.record+0x168):0;
+        if (b->scene) {
+            for (size_t j=0;j<sight->scene_count;++j) {
+                if (!remaining--) {status=-2;goto done;}
+                if (sight->scenes[j].owner!=b->scene) continue;
+                if (v->scene_present) goto done;
+                v->scene_present=1;v->scene_enabled=sight->scenes[j].enabled;
+            }
+            if (!v->scene_present) goto done;
+        }
+    }
+    WorldInteraction context={sight,w->collision};MessiahInteractionProbe result;
+    status=messiah_interaction_probe(items,count,observer,0,a->position.positions[0],a->orientation,
+        interaction_word(a->ai.record+0x160),observer==player,mask,remaining,a->scene,
+        interaction_ray,&context,&result);
+    if (!status) {w->collision=context.carry;*out=result;}
+done:
+    free(items);return status;
+}

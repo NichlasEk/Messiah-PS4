@@ -1877,3 +1877,45 @@ with shared collision carry and actual workspaces. Existing world_actor.c
 search_ray demonstrates the world_move setup but reduces flags to boolean;
 interaction adapter must retain full flags. Effects remain pending if ready1.
 No change to original Bob stop at Call0, no PS4 executable/package/gameplay proof.
+
+
+### World interaction probe and original Bob Call0 progress
+
+Added messiah_world_actor_interaction_probe with explicit ordered live handles,
+player identity and real scene registry. Reads current position/type, AI160/168
+and actor78 matrix. Validates handles, duplicate actors, scene association and
+snapshot memory/work budgets. Candidate scene-enabled metadata comes from actual
+registry entries; unknown scenes fail. Selection then uses kind1/mode0/iterations1
+world_move with real workspaces, full collision flags and staged shared carry.
+Output/carry commit together only on success; actors are not mutated here.
+ready1 still requires unimplemented interaction effects, not a success claim.
+
+Runtime Call0 now forwards raw signedwords8/10 (mode/mask) without scalar lookup.
+World script forwarding and ctypes CallSub layout updated. Host script service
+uses its actual single-actor registry; it returns success only for absent/blocked
+candidate and fails explicitly when ready1 requires effects. Does not fabricate
+missing actors or claim original population is present. The original diagnostic
+still contains only its single prepared actor.
+
+Ran City1/Bob1439 established --script-probe 0 1 command. Local report
+artifacts/world-original-interaction.log: Call0 mode4 mask128 finds no candidate,
+flags0 ready0. CheckTriggers still passes. Full script advances to37operations,
+109conditions, next failure query103 mask1, nested2134 stage1 command113; root
+CallSub2134 command55/op65. Exit1 expected for this missing query. This run casts
+no interaction ray and does not prove gameplay interaction with another actor.
+
+Native tests: signed negative raw operands despite variable-reference flags,
+missing/rejected service; ordered world snapshots, disabled scene exclusion,
+duplicate handles, budget failures; selected ray into explicit unloaded scene
+passes with no collision, while marked-loaded missing geometry fails atomically.
+These world fixture tests do NOT constitute loaded-geometry occlusion proof.
+Seven sanitizer tests and PS4 static archive pass.31-case original CallSub
+regression passes after service-layout update (artifacts/callsub-interaction-
+oracle.json). Selection/ray contract retains its separate8,192-case evidence.
+
+Next query103 dispatch80a3b0+103*4 ->44f256. Input mask-1 returns whole u32
+4fdb18; otherwise tests1<<(mask&31), returns original mask if set,0 if clear.
+No clearing write. Investigate shared global ownership/writers before adding
+snapshot: camera controls already reference4fdb18, so avoid creating divergent
+copies or assuming its meaning from a name. Interaction effects, loaded-geometry
+integration test, population, scheduler and PS4 executable/package/gameplay remain.
