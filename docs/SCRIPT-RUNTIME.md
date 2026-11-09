@@ -3849,3 +3849,39 @@ Next combine camera source selection/regular-vs-negative collision gates,
 motion and property stages using actual world camera ownership, then advance
 particle type29. No full camera-follow update, playable executable/PKG or
 physical PS4 gameplay proof is implied.
+
+
+### Alternative camera obstacle sweep and material-query correction
+
+Added messiah_camera_obstacle_clearance for4bf35d..4bf47b followed by regular
+clearance. Caller selects negative mode with7fddb8/b4/b0 allclear. Sweep end is
+float(desired4c+global7fdd8c), start camera34 withY=(referenceY-50)-5 and single
+float store. Service contract is all-scene radius5/mode1/iterations1/flags0;
+material query kind is actual world global5b1930, not an argument guessed from
+iteration count. Adopts sweep response position; if post-query fraction5b1934
+is strictly below.25, adjusts current target64 by subtracting direction5b195c*
+((.25-fraction)*scale5b1968), extended intermediates. Then regular clearance
+runs from sphere response; final flags OR sphere and ray flags. Native outputs
+are atomic on failure; callbacks still own their query state/side effects.
+
+Important correction to prior regular-clearance notes: the literal1 at original
+42b0d0 stack18 is ITERATION COUNT, not material query kind. Query kind lives in
+global5b1930 and is not set by42b0d0/42a270. Removed erroneous kind1 restriction
+from world_camera_clearance; it now accepts explicit kind0/1 from world state.
+Updated hook argument names and header contracts. Real floor test sets material
+bit2: kind0 correctly misses and kind1 hits. This verifies material filtering
+through the actual world adapter, not merely function parameter acceptance.
+
+New check_camera_obstacle.py runs original4bf35d through4bedff, substituting only
+sphere42a270 and ray42b0d0 services.4096cases:1659target shifts,512no-vertical-ray,
+1195one-ray,2389two-ray. Exact query vectors/flags, corrected position and current
+target agree, including fraction.25 equality. Native failed sweep preserves all
+outputs. Native integration also feeds corrected position/current target into
+motion stage. Regular4096ray oracle stillpasses. All8 host ASan/UBSan tests and
+PS4 static archive build pass. Report artifacts/camera-obstacle-oracle.json.
+
+The alternative sweep currently requires an explicit collision service; it is
+not yet wired to live world state. Next add world adapter with actual post-query
+direction/scale/fraction carry (especially zero-length sticky fraction), combine
+mode gates and motion/property stages, and integrate particle29. No full camera
+follow, executable/PKG or physical PS4 gameplay proof.

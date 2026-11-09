@@ -363,7 +363,7 @@ int messiah_world_camera_clearance(const MessiahCollisionScene *scenes,size_t co
     size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     const float desired[3],float clearance,uint8_t skip_zero,float corrected[3],uint32_t *flags) {
-    if (!config || config->kind!=1 || config->mode || config->iterations!=1) return -1;
+    if (!config || config->kind<0 || config->kind>1 || config->mode || config->iterations!=1) return -1;
     CameraClearanceWorld context={scenes,count,scene_budget,config,scene_workspace,object_workspace};
     return messiah_camera_clearance(desired,clearance,skip_zero,camera_clearance_ray,&context,corrected,flags);
 }

@@ -13,8 +13,8 @@ def check(exe,library):
     calls=[];native_calls=[];responses=[];newflags=[]
     def hook(uc,address,size,user):
         sp=uc.reg_read(UC_X86_REG_ESP);args=struct.unpack('<12I',uc.mem_read(sp,48))
-        ret,out,scene,start,end,radius,kind,unused,flagptr,unused2,mode,extra=args
-        assert scene==radius==unused==unused2==0 and kind==1 and (mode&255)==0 and (extra&255)==0
+        ret,out,scene,start,end,prepared,iterations,unused,flagptr,unused2,mode,extra=args
+        assert scene==prepared==unused==unused2==0 and iterations==1 and (mode&255)==0 and (extra&255)==0
         incoming=struct.unpack('<I',uc.mem_read(flagptr,4))[0];index=len(calls)
         calls.append((bytes(uc.mem_read(start,12)),bytes(uc.mem_read(end,12)),incoming))
         uc.mem_write(out,responses[index]);uc.mem_write(flagptr,struct.pack('<I',incoming|newflags[index]))

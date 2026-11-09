@@ -1669,16 +1669,24 @@ int main(int argc,char **argv) {
                 Messiah3dx floor;MessiahMesh floor_mesh[1];MessiahTexture floor_texture[1];
                 assert(!messiah_3dx_open(&floor,floor_data,sizeof floor_data,floor_mesh,1,floor_texture,1));
                 MessiahCollisionScene registry[1]={{&floor,77,0,1,1}};
+                MessiahSceneMoveConfig camera_config=config;camera_config.kind=0;
                 const float desired[3]={1.2f,4,3.2f};float corrected[3]={91,92,93};uint32_t flags=77;
-                assert(!messiah_world_camera_clearance(registry,1,3,&config,&a,&b,desired,4,0,corrected,&flags));
+                assert(!messiah_world_camera_clearance(registry,1,3,&camera_config,&a,&b,desired,4,0,corrected,&flags));
                 assert(flags && corrected[0]==desired[0] && corrected[2]==desired[2] && corrected[1]<desired[1]);
+                floor_texture[0].properties|=2;
+                assert(!messiah_world_camera_clearance(registry,1,3,&camera_config,&a,&b,desired,4,0,corrected,&flags));
+                assert(!flags && !memcmp(corrected,desired,sizeof desired));
+                camera_config.kind=1;
+                assert(!messiah_world_camera_clearance(registry,1,3,&camera_config,&a,&b,desired,4,0,corrected,&flags));
+                assert(flags && corrected[1]<desired[1]);
+                camera_config.kind=0;floor_texture[0].properties&=(uint16_t)~2u;
                 registry[0].enabled=0;
-                assert(!messiah_world_camera_clearance(registry,1,3,&config,&a,&b,desired,4,0,corrected,&flags));
+                assert(!messiah_world_camera_clearance(registry,1,3,&camera_config,&a,&b,desired,4,0,corrected,&flags));
                 assert(!flags && !memcmp(corrected,desired,sizeof desired));
                 registry[0].enabled=1;flags=77;float prior[3];memcpy(prior,corrected,sizeof prior);
-                assert(messiah_world_camera_clearance(registry,1,0,&config,&a,&b,desired,4,0,corrected,&flags)==-2);
+                assert(messiah_world_camera_clearance(registry,1,0,&camera_config,&a,&b,desired,4,0,corrected,&flags)==-2);
                 assert(flags==77 && !memcmp(prior,corrected,sizeof prior));
-                assert(!messiah_world_camera_clearance(registry,1,0,&config,&a,&b,desired,0,1,corrected,&flags));
+                assert(!messiah_world_camera_clearance(registry,1,0,&camera_config,&a,&b,desired,0,1,corrected,&flags));
                 assert(!flags && !memcmp(corrected,desired,sizeof desired));
             }
             saved=movement;config.object_budget=0;blocked=99;

@@ -70,8 +70,8 @@ int messiah_camera_motion_step(MessiahCameraMotion *motion,
     const float desired_position[3],const float desired_target[3],
     const float reference_position[3],const MessiahCameraMotionControls *controls,
     uint8_t *snapped);
-/* Ray service for original camera clearance. All-scene kind1/radius0/mode0
- * query; flags are in/out and persist between the two calls. Return0 success.
+/* Ray service for original camera clearance. All-scene radius0/mode0
+ * query with caller-owned material query kind; flags are in/out and persist between the two calls. Return0 success.
  * Response must be populated even on miss. Callback side effects are owned by
  * caller; a failed second call cannot undo them. */
 typedef int (*MessiahCameraRay)(void *context,const float start[3],const float end[3],
@@ -83,4 +83,23 @@ typedef int (*MessiahCameraRay)(void *context,const float start[3],const float e
  * Does not select the negative camera-mode alternative collision branch. */
 int messiah_camera_clearance(const float desired[3],float clearance,uint8_t skip_zero,
     MessiahCameraRay ray,void *context,float corrected[3],uint32_t *flags);
+typedef struct {
+    float position[3],direction[3],scale,fraction;
+    uint32_t flags;
+} MessiahCameraObstacleContact;
+/* All-scene sphere query: radius5,mode1,iterations1,initial flags0. Material kind comes from world state.
+ * Supply the original post-query direction/scale/fraction, including sticky
+ * query state where applicable; no inferred values on a zero-length query. */
+typedef int (*MessiahCameraObstacleSweep)(void *context,const float start[3],
+    const float end[3],MessiahCameraObstacleContact *contact);
+/* Original4bf35d..4bf47b followed by regular clearance. Caller selects negative
+ * camera mode with all three special controls7fddb8/b4/b0 clear. Offset is
+ * global7fdd8c vector; reference camera34; current_target camera64. Sphere
+ * response can shift current target before the regular vertical rays.
+ * Finite data required; all outputs preserved on failure. No live mode choice,
+ * target selection or collision query state ownership is implied. */
+int messiah_camera_obstacle_clearance(const float desired[3],const float reference[3],
+    const float offset[3],const float current_target[3],float clearance,uint8_t skip_zero,
+    MessiahCameraObstacleSweep sweep,MessiahCameraRay ray,void *context,
+    float corrected[3],float adjusted_target[3],uint32_t *flags);
 #endif

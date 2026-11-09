@@ -216,3 +216,35 @@ int messiah_camera_clearance(const float desired[3],float clearance,uint8_t skip
     }
     memcpy(corrected,result,sizeof result);*flags=bits;return 0;
 }
+
+int messiah_camera_obstacle_clearance(const float desired[3],const float reference[3],
+    const float offset[3],const float current_target[3],float clearance,uint8_t skip_zero,
+    MessiahCameraObstacleSweep sweep,MessiahCameraRay ray,void *context,
+    float corrected[3],float adjusted_target[3],uint32_t *flags) {
+    if (!desired || !reference || !offset || !current_target || !sweep ||
+        !corrected || !adjusted_target || !flags || !isfinite(clearance)) return -1;
+    float start[3],end[3],target[3],result[3];
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(desired[i]) || !isfinite(reference[i]) || !isfinite(offset[i]) || !isfinite(current_target[i])) return -1;
+        start[i]=reference[i];end[i]=(float)((long double)desired[i]+offset[i]);
+        target[i]=current_target[i];if (!isfinite(end[i])) return -1;
+    }
+    start[1]=(float)(((long double)reference[1]-50.0L)-5.0L);
+    if (!isfinite(start[1])) return -1;
+    MessiahCameraObstacleContact contact;
+    int status=sweep(context,start,end,&contact);if (status) return status;
+    if (!isfinite(contact.fraction) || !isfinite(contact.scale)) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(contact.position[i]) || !isfinite(contact.direction[i])) return -1;
+    if (contact.fraction<0.25f) {
+        long double amount=(0.25L-contact.fraction)*contact.scale;
+        for (unsigned i=0;i<3;++i) {
+            target[i]=(float)((long double)target[i]-(long double)contact.direction[i]*amount);
+            if (!isfinite(target[i])) return -1;
+        }
+    }
+    uint32_t ray_flags;
+    status=messiah_camera_clearance(contact.position,clearance,skip_zero,ray,context,result,&ray_flags);
+    if (status) return status;
+    memcpy(corrected,result,sizeof result);memcpy(adjusted_target,target,sizeof target);
+    *flags=contact.flags|ray_flags;return 0;
+}
