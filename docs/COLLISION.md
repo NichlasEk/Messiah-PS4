@@ -770,3 +770,41 @@ tangency and invalid scale, pass; PS4 static archive builds.
 Next interleave complete vertex and edge calls in the original polygon order,
 verify against full 0x428260, and then integrate the caller's face/boundary
 selection into scene queries. Complete movement response remains outstanding.
+
+### Complete polygon boundary composition
+
+`messiah_collision_boundary` interleaves vertex i and edge i->next, wraps the
+last edge, and supports three/four corners. It shares tentative sweep/contact
+state across all tests so each hit tightens the next test's upper bound. It
+commits only on a successful query with a hit; any later invalid input discards
+earlier tentative updates. This is the complete 0x428260 boundary routine for
+positive body radius/query scale, not a face-interior test.
+
+`tools/check_collision_boundary.py` compares the full original routine (no
+arithmetic replacement or early stop) with native composition. All 4,000
+synthetic polygon cases pass, including 1,186 hits (514 triangles, 672 quads),
+241 queries with multiple state updates, 187 vertex updates and 1,261 edge
+updates. Query fraction/marker/normal and all mapped contact bytes match,
+including special-object preservation across later edge hits. Cases vary plane
+orientation, sweep direction, radius, upper/lower bounds, special-state presence
+and response-loop scale. Evidence: `artifacts/collision-boundary-oracle.json`.
+The original eleven-fixture probe remains passing. Six sanitizer tests and PS4
+archive pass, including failure after a tentative vertex hit.
+
+### Caller integration evidence
+
+Static inspection of 0x42965b..0x429755 supplies the next required integration:
+first call face routine 0x428140, then, if mode byte at frame+0x10c is nonzero,
+call boundary 0x428260 **even when the face hit**. OR the two results. If either
+hit, resolve material again and write query+0x5c material pointer, +0x94 object
+pointer, and +0x98 caller owner/context pointer. These query associations are
+separate from the face-global object/metadata (which boundary preserves).
+Native runtime integration needs explicit tokens/IDs for all three, not host
+copies of original pointers. The mode byte also participates in the previously
+verified material predicate. Another flag (BH at 0x429560) instead selects
+0x4279f0; that alternate path is not covered by the moving-sphere APIs.
+
+Next add an explicit combined contact record and verify the original caller
+face/boundary gating and association updates, then connect initial scene queries
+and implement actual response/actor movement. Current scene API remains
+face-only despite the standalone complete boundary routine.

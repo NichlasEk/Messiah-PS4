@@ -371,3 +371,23 @@ int messiah_collision_edge(MessiahCollisionSweep *sweep,const float a[3],
     for (unsigned i=0;i<3;++i) sweep->normal[i]=world[i];
     return 1;
 }
+
+int messiah_collision_boundary(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    uint32_t object,int special,const float vertices[4][3],unsigned corners,
+    const float normal[3],const float center[3],float sphere_radius,float response_scale) {
+    MessiahCollisionSweep tentative;
+    MessiahCollisionFace contact;
+    int hit=0,result;
+    if (!sweep || !face || !vertices || !normal || !center || (corners!=3 && corners!=4)) return -1;
+    tentative=*sweep;contact=*face;
+    for (unsigned i=0;i<corners;++i) {
+        result=messiah_collision_vertex(&tentative,&contact,object,special,vertices[i],center,sphere_radius,response_scale);
+        if (result<0) return result;
+        hit|=result;
+        result=messiah_collision_edge(&tentative,vertices[i],vertices[(i+1)%corners],normal);
+        if (result<0) return result;
+        hit|=result;
+    }
+    if (hit) { *sweep=tentative;*face=contact; }
+    return hit;
+}

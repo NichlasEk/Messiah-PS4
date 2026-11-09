@@ -139,4 +139,11 @@ int messiah_collision_edge_project(const float a[3],const float b[3],
  * normal only. Return 1 hit, 0 miss, -1 invalid; miss/error preserves sweep. */
 int messiah_collision_edge(MessiahCollisionSweep *sweep,const float a[3],
     const float b[3],const float normal[3]);
+/* Full polygon boundary: vertex i followed by edge i->next, wrapping last
+ * edge. Positive body radius/scale; explicit broad sphere and response scale.
+ * Returns 1/0/-1; commits tentative query/contact only if successful with hit.
+ * Face interior is tested separately by the original caller. */
+int messiah_collision_boundary(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    uint32_t object,int special,const float vertices[4][3],unsigned corners,
+    const float normal[3],const float center[3],float sphere_radius,float response_scale);
 #endif

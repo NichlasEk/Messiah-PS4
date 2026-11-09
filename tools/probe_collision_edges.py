@@ -35,7 +35,7 @@ class OriginalEdges:
             if self.vertex_only:uc.emu_stop()
         uc.hook_add(UC_HOOK_CODE,vertex_stop,begin=0x4286c3,end=0x4286c3)
 
-    def run(self,start,end,radius,upper=1,lower=0,special=False,global_scale=None,vertex_only=False,vertex=(0,0,0)):
+    def run(self,start,end,radius,upper=1,lower=0,special=False,global_scale=None,vertex_only=False,vertex=(0,0,0),polygon=None,polygon_normal=(0,0,-1)):
         from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX
         uc=self.uc;self.branches=[];self.vertex_only=vertex_only
         base=0x10000000;obj=base+4096;meta=obj+256;verts=base+8192
@@ -50,12 +50,14 @@ class OriginalEdges:
         struct.pack_into('<f',query,0x38,scale);struct.pack_into('<f',query,0x48,radius)
         struct.pack_into('<f',query,0x58,scale/2+radius)
         struct.pack_into('<3f',query,0x64,7,8,9)
-        metadata=struct.pack('<4H',0,1,2,3)+bytes(60)
+        metadata=struct.pack('<4H',0,1,2,65535 if polygon is not None and len(polygon)==3 else 3)+bytes(60)
         uc.mem_write(base,bytes(query));uc.mem_write(obj,bytes(248))
         uc.mem_write(obj+0xe4,struct.pack('<I',int(special)))
         uc.mem_write(meta,metadata)
-        uc.mem_write(verts,struct.pack('<12f',*(v[i]+vertex[i] for v in ((0,0,0),(2,0,0),(2,2,0),(0,2,0)) for i in range(3))))
-        uc.mem_write(normal,struct.pack('<3f',0,0,-1))
+        points=polygon if polygon is not None else [tuple(v[i]+vertex[i] for i in range(3)) for v in ((0,0,0),(2,0,0),(2,2,0),(0,2,0))]
+        points=list(points)+[(0,0,0)]*(4-len(points))
+        uc.mem_write(verts,struct.pack('<12f',*(x for v in points for x in v)))
+        uc.mem_write(normal,struct.pack('<3f',*polygon_normal))
         globals_before=bytes([0xa5])*96;uc.mem_write(0x5b67ec,globals_before)
         uc.mem_write(0x5b1968,struct.pack('<f',scale if global_scale is None else global_scale))
         uc.mem_write(stack,struct.pack('<9I',stop,base,obj,meta,verts,verts+12,verts+24,verts+36,normal))

@@ -370,3 +370,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next interleave vertex/edge in original triangle/quad order; compare complete
   0x428260, then caller face/boundary gating and scene integration. Current scene
   API remains face-only and no playable PKG exists.
+- Added messiah_collision_boundary, interleaving vertex i then following edge
+  with shared closest-hit state and atomic error rollback for triangles/quads.
+- Full original 0x428260 comparison: 4,000 cases/1,186 hits, 241 multiple-update
+  cases; exact mapped query/contact bytes. artifacts/collision-boundary-oracle.json.
+  Six sanitizer tests, original 11-fixture probe and PS4 archive pass.
+- Caller evidence 0x42965b: face first, then boundary if frame+10c mode!=0 even
+  after face hit. Any hit writes query+5c material, +94 object, +98 owner/context;
+  distinct from face-global metadata! Next explicit native association record,
+  caller oracle and integration. Alternate BH path 0x4279f0 still unimplemented.
+  Scene query API currently face-only; no playable PKG/console validation.

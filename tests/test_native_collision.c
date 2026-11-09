@@ -45,6 +45,22 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        float vertices[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}};
+        float n[3]={0,0,-1},center[3]={-.2f,-.2f,0};
+        MessiahCollisionSweep sweep={{-.2f,-.2f,-2},{-.2f,-.2f,2},{0,0,1},.5f,4,0,1,9,{7,8,9}},before;
+        MessiahCollisionFace face={0},old;
+        before=sweep;old=face;
+        assert(messiah_collision_boundary(&sweep,&face,27,1,vertices,4,n,center,2.5f,4)==1);
+        assert(face.special_object==27 && fabsf(sweep.upper-.39692235f)<1e-7f);
+        sweep=before;face=old;
+        vertices[1][0]=NAN; /* Fail after an otherwise successful vertex 0. */
+        assert(messiah_collision_boundary(&sweep,&face,27,1,vertices,4,n,center,2.5f,4)==-1);
+        assert(!memcmp(&sweep,&before,sizeof sweep) && !memcmp(&face,&old,sizeof face));
+        vertices[1][0]=2;
+        assert(messiah_collision_boundary(&sweep,&face,27,1,vertices,2,n,center,2.5f,4)==-1);
+        assert(messiah_collision_boundary(&sweep,&face,27,1,vertices,3,n,center,2.5f,4)==1);
+    }
+    {
         float a[3]={0,0,0},b[3]={2,0,0},n[3]={0,0,-1};
         MessiahCollisionSweep sweep={{1,-.2f,-2},{1,-.2f,2},{0,0,1},.5f,4,.9f,1,9,{7,8,9}},before;
         before=sweep;
