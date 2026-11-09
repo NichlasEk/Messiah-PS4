@@ -134,6 +134,16 @@ static void test_global_variables(void) {
 int main(int argc,char **argv) {
     search_boundaries();
     {
+        float a[3]={0},b[3]={0,0,1},rotation[12]={0};int32_t angle=99;
+        rotation[8]=1;
+        assert(!messiah_ai_sight_angle(a,b,rotation,&angle) && angle==2048);
+        b[2]=-1;
+        assert(!messiah_ai_sight_angle(a,b,rotation,&angle) && angle==0);
+        b[2]=0;
+        assert(!messiah_ai_sight_angle(a,b,rotation,&angle) && angle==1024);
+        assert(messiah_ai_sight_angle(NULL,b,rotation,&angle)==-1 && angle==1024);
+    }
+    {
         MessiahAITimer entry={7,10};MessiahAITimers timers={&entry,1,1};
         MessiahAITargetSchedule out,before;
         assert(!messiah_ai_target_schedule_prepare(&timers,7,10,10,0,1,&out));

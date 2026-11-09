@@ -13,7 +13,7 @@ Blocked=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.c_size_t,c.POINTER(c.c_int))
 Ray=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.POINTER(c.c_float),c.POINTER(c.c_float),c.POINTER(c.c_int))
 class Services(c.Structure):
     _fields_=[('context',c.c_void_p),('angle',Angle),('ai_blocked',Blocked),('object_blocked',Ray)]
-def check(exe,library):
+def check(exe,library,real_angle=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_EAX,UC_X86_REG_ESP,UC_X86_REG_EIP
@@ -28,7 +28,9 @@ def check(exe,library):
     native_log=[];original_log=[]
     @Angle
     def angle(ctx,own,i,bone,out):
-        native_log.append(('angle',own,i,bone));out[0]=angles[i];return 0
+        native_log.append(('angle',own,i,bone))
+        if real_angle:return sight(world[own].position,world[i].position,rotations[own],out)
+        out[0]=angles[i];return 0
     @Blocked
     def blocked(ctx,own,i,out):
         native_log.append(('ai',own,i));out[0]=blocks[i];return 0
@@ -43,7 +45,9 @@ def check(exe,library):
         if address in (0x4478f0,0x4b8e60):
             own=(read32(sp+4)-base)//8192;i=(read32(sp+8)-base)//8192
             if address==0x4478f0:
-                original_log.append(('angle',own,i,read32(sp+12)));value=angles[i]
+                original_log.append(('angle',own,i,read32(sp+12)))
+                if real_angle:return
+                value=angles[i]
             else:original_log.append(('ai',own,i));value=blocks[i]
         elif address==0x42b0d0:
             scene=read32(sp+8);start=struct.unpack('<3f',u.mem_read(read32(sp+12),12));end=struct.unpack('<3f',u.mem_read(read32(sp+16),12))
@@ -51,11 +55,13 @@ def check(exe,library):
             original_log.append(('ray',scene if scene else maximum,start,end));put32(read32(sp+32),ray_block)
         uc.reg_write(UC_X86_REG_EAX,value&0xffffffff);uc.reg_write(UC_X86_REG_EIP,read32(sp));uc.reg_write(UC_X86_REG_ESP,sp+4)
     u.hook_add(UC_HOOK_CODE,hook)
-    fn=c.CDLL(str(library.resolve())).messiah_ai_search
+    lib=c.CDLL(str(library.resolve()));fn=lib.messiah_ai_search
+    sight=lib.messiah_ai_sight_angle
+    sight.argtypes=[c.POINTER(c.c_float)]*3+[c.POINTER(c.c_int32)]
     fn.argtypes=[c.POINTER(Actor),c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t,c.c_size_t,c.c_size_t,c.c_size_t,c.c_int32,c.c_size_t,c.POINTER(Services),c.POINTER(c.c_uint8),c.POINTER(c.c_uint8),c.POINTER(Result)]
     rng=random.Random(0x4b7ab0);contacts=0;full=0;kinds=[0,0,0];calls={'angle':0,'ai':0,'ray':0}
     for case in range(2048):
-        n=rng.randrange(2,45);na=rng.randrange(1,n+1);world=(Actor*n)();ais=(AI*n)();angles=[];blocks=[];ray_block=rng.randrange(2)
+        n=rng.randrange(2,45);na=rng.randrange(1,n+1);world=(Actor*n)();ais=(AI*n)();angles=[];blocks=[];rotations=[];ray_block=rng.randrange(2)
         parent=rng.choice([maximum,maximum,rng.randrange(n)]);target=rng.choice([maximum,maximum,rng.randrange(n)])
         interval=rng.randrange(-2147483648,2147483648)
         for i in range(n):
@@ -77,6 +83,8 @@ def check(exe,library):
             p(0x10,'I',a+model);p(0x14,'I',a+h);p(0x18,'3f',*world[i].position);p(0x160,'I',a+3072 if world[i].has_action else 0);p(3077,'B',world[i].action_noise)
             p(0x188,'I',world[i].flags);p(0x194,'I',world[i].state);p(0x19c,'H',world[i].body_radius);p(0x234,'I',world[i].scene);p(0x258,'I',a+1024 if i<na else 0)
             p(h+0xd,'B',world[i].category);p(h+0x100,'H',world[i].object_range);p(h+0x118,'B',world[i].sight_bone);p(model+0x5c,'I',a+bone if world[i].has_sight_point else 0);p(bone+48*world[i].sight_bone+36,'3f',*world[i].sight_point)
+            rotation=(c.c_float*12)(*[rng.uniform(-1,1) for _ in range(12)]) if real_angle else (c.c_float*12)()
+            rotations.append(rotation);buf[0x78:0x78+48]=bytes(rotation)
             buf[1024:1024+444]=ai;u.mem_write(a,bytes(buf))
         ai_order=list(range(na));obj_order=list(range(na,n));rng.shuffle(ai_order);rng.shuffle(obj_order)
         for order,global_addr in ((ai_order,0x5d25b4),(obj_order,0x5d25b0)):
@@ -100,6 +108,6 @@ def check(exe,library):
         contacts+=out.count;full+=out.count==20
         for _,kind in actual:kinds[kind]+=1
         for event in native_log:calls[event[0]]+=1
-    return dict(result='PASS',cases=2048,contacts=contacts,full_lists=full,kinds=kinds,calls=calls,scope='Complete4b7ab0 policy with angle4478f0, AIvisibility4b8e60, ray42b0d0 and logging hooked. These services and live world integration are NOT validated here.')
+    return dict(result='PASS',cases=2048,contacts=contacts,full_lists=full,kinds=kinds,calls=calls,real_angle=real_angle,scope=('Real4478f0 used without substitution. ' if real_angle else '')+'Complete4b7ab0 policy with controlled AIvisibility4b8e60, ray42b0d0 and logging; angle substituted unless real_angle. Visibility services and live world integration are NOT validated here.')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);p.add_argument('--real-angle',action='store_true');a=p.parse_args();print(json.dumps(check(a.exe,a.library,a.real_angle),indent=2))

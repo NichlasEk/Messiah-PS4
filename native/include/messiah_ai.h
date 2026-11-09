@@ -85,6 +85,13 @@ typedef struct {
 int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t key,
     uint32_t actor_time,int32_t interval,uint8_t force,uint32_t random_state,
     MessiahAITargetSchedule *out);
+/* Original4478f0: horizontal observer-minus-target, normalized against
+ * (rotation[2],-rotation[8]) from actor+0x78. Bone argument is unused in
+ * the original. Returns original signed angle units (4096 per revolution),
+ * including its degenerate zero-vector behavior. -1 invalid/float overflow;
+ * output unchanged on failure. Rotation needs only these two finite entries. */
+int messiah_ai_sight_angle(const float observer[3],const float target[3],
+    const float rotation[12],int32_t *out);
 /* Snapshot for original 4b7ab0 perception. AI and object traversal orders are
  * separate index arrays; objects may have no AI. No original pointer bytes. */
 typedef struct {

@@ -1,4 +1,5 @@
 #include "messiah_ai.h"
+#include "messiah_collision.h"
 #include <string.h>
 #include <math.h>
 #include <float.h>
@@ -375,4 +376,20 @@ int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
     if (next.flags&6) {next.elapsed=0;next.previous_flags=next.flags;}
     else next.elapsed+=(uint32_t)interval;
     memcpy(seen,scratch,count);*out=next;return 0;
+}
+
+int messiah_ai_sight_angle(const float observer[3],const float target[3],
+    const float rotation[12],int32_t *out) {
+    if (!observer || !target || !rotation || !out ||
+        !isfinite(observer[0]) || !isfinite(observer[2]) ||
+        !isfinite(target[0]) || !isfinite(target[2]) ||
+        !isfinite(rotation[2]) || !isfinite(rotation[8])) return -1;
+    long double x=(long double)observer[0]-target[0],z=(long double)observer[2]-target[2];
+    if (fabsl(x)>FLT_MAX || fabsl(z)>FLT_MAX) return -1;
+    float delta[2]={(float)x,(float)z},facing[2]={rotation[2],-rotation[8]};
+    double length,angle;
+    if (messiah_collision_normalize(delta,&length) ||
+        messiah_collision_normalize(facing,&length) ||
+        messiah_collision_angle(delta,facing,&angle)) return -1;
+    *out=signed32(integer_bits(angle));return 0;
 }

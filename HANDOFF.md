@@ -1097,3 +1097,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next implement4478f0 angle and4b8e60 visibility using actual modelpose/world
   scene state, then worldregistry/scheduler201 integration. Probe remains24ops
   stopping201. Do not bypasssearch for isolatedBob or count policyoracle asAIplay.
+
+- Implemented messiah_ai_sight_angle for full4478f0 via existing verified
+  collision_normalize420090 and collision_angle44df80, then original integerbits.
+  Uses float-rounded(observer.xz-target.xz), facing(rotation[2],-rotation[8])
+  from actor+78 matrix. Bone argument unused by original; no modelpose needed
+  for this angle specifically. Units4096/revolution, coincident/zero vectors
+  retain original1024 behavior. Reject nonfinite consumed components/overflow
+  atomically; Y and other rotation components intentionally irrelevant.
+- check_ai_sight_angle.py8192cases1639coincident PASS entire4478f0 nohooks.
+  artifacts/ai-sight-angle-oracle.json. check_ai_search.py --real-angle now
+  executes original4478f0 and nativehelper instead of fake angle returns:
+  2048worlds6682contacts11712angles304AIvisibility596rays PASS,4full lists.
+  artifacts/ai-search-real-angle-oracle.json. Visibility/ray remaincontrolled
+  stubs; this is NOT fullworld visibility proof.7ASan/UBSantests+PS4archivePASS.
+- AI standalone sharedlibrary now links native/src/collision_math.c too.
+  Next4b8e60 visibility, thenactualscene/worldservices201. Probe24ops unchanged.
