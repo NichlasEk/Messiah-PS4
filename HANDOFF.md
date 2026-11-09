@@ -4639,3 +4639,45 @@ only one explicitly supplied model, so original script-motion still stops at
 iteration2,type1CMP4852547. Need constructor return semantics, insertion,
 orientation/parent state and HALO update/removal before declaring operation
 implemented. No PS4 executable/package/gameplay yet.
+
+### Type1 timer/constructor return semantics
+
+Original44590b returns SIGNED actor byte213 (copied from header30), not a handle
+or Boolean success. RealHALO header191 byte30=0, so successful creation returns0.
+Added messiah_actor_timed_create using shared actor220 timer table primitives:
+signed deadline>=signed active_time skips constructor and clears core04000000;
+due calls explicit creation service. Callback status is separate from original
+constructor result. On successful callback, deadline=active_time+signedresult
+modulo32; nonzero sets core04000000, zero preserves existing bit. Missing
+service returns-4, timer capacity checked before any external side effects.
+Errors preserve timer/core flags; callback owns its effects and must not mutate
+those timer/flag inputs. No effect is faked when a service is unavailable.
+
+check_timed_actor_create.py:8192 original4512c0..45ea56 executions on normal
+model branch, actual44d8d0/44d910; allocator and44fcd0 constructor intercepted.
+3999constructorcalls,1111zero-return creations. Native timer list order, flags,
+signed comparisons, equal deadlines and wrapping additions match exactly.
+Native tests cover callback failure, absent service, full-capacity preflight,
+zero-return flag preservation and signed equality. All7 sanitizer tests and
+PS4 static archive PASS. artifacts/timed-actor-create-oracle.json and buildlogs.
+No original script/probe wiring changed: still stops type1 iteration2.
+
+More constructor evidence for next integration:
+-44531c copies supplied angles into pending60/64/68, not immediately matrix.
+-44540b..445529 copies provided matrix into orientation78 AND alternate108;
+ HALO headerclass104=0 takes this path. No supplied matrix fallback445b15 needs
+ explicit support; do not blindly inherit standalone identity assumption.
+-445530 sets animation_source268: type8 child inherits parent's268, other types
+ store parent directly. HALOtype81 therefore stores Bobhandle.
+-445556 initializes core/header;4455db..44564c copies supplied position into
+ all five slots, with extra Y adjustment only for type8 (HALOdoesnot).
+-44564f creates modelinstance; action294 binding at4456b9..44570d is separate.
+-445837..4458be propagates parent header180bit2 to type30 child and existing
+ parent230chain;4458c4..44590b inserts into AI or ordinary linked list before
+ returning signed213. Existing standalone native spawn is NOT this constructor.
+
+Next connect loaded HALO resource with these constructor stages and actual
+ordinary-list lifecycle, then expose the creation service to VM type1 and use
+this verified timer wrapper. Keep zero-node HALO rendering/update ownership
+and deletion explicit; do not claim operation success from only registering
+an inert actor. No PS4 executable/package or physical gameplay yet.

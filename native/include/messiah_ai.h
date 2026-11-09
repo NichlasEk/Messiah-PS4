@@ -58,6 +58,17 @@ int messiah_ai_timer_get(const MessiahAITimers *timers,uint32_t key,int32_t *dea
 int messiah_ai_timer_set(MessiahAITimers *timers,uint32_t key,int32_t deadline);
 int messiah_ai_target_check_due(const MessiahAITimers *timers,uint32_t key,
     uint32_t actor_time,uint8_t force,int *due);
+/* Type1 timer/control stage4512c0/451403/451440. Signed deadline>=time
+ * clears core04000000 without invoking create. A due constructor's signed
+ * result (including zero/negative) is added modulo32 to actor_time; nonzero
+ * sets core04000000, zero preserves it. Callback status is separate from its
+ * original constructor result. Capacity is checked before external effects.
+ * Callback must not mutate this timer table/core flags; errors preserve them,
+ * but callback-owned effects cannot be rolled back here. No matrix selection,
+ * actor creation, attachment or scheduler is implemented by this wrapper. */
+typedef int (*MessiahTimedActorCreate)(void *context,int32_t *constructor_result);
+int messiah_actor_timed_create(MessiahAITimers *timers,uint32_t key,uint32_t actor_time,
+    uint32_t *core_flags,MessiahTimedActorCreate create,void *context);
 typedef struct { size_t actor; int32_t argument; uint32_t kind; } MessiahAIWork;
 typedef struct { MessiahAIWork *entries; size_t count,capacity; } MessiahAIWorkQueue;
 /* Original 4b7870 queue: one pending item per actor, regardless of kind.

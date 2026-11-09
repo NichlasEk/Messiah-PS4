@@ -497,3 +497,24 @@ int messiah_ai_aim_query(const MessiahAIAim *state,int32_t *value) {
     *value=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
     return 0;
 }
+
+int messiah_actor_timed_create(MessiahAITimers *timers,uint32_t key,uint32_t actor_time,
+    uint32_t *core_flags,MessiahTimedActorCreate create,void *context) {
+    int32_t deadline;
+    if (!core_flags || messiah_ai_timer_get(timers,key,&deadline)) return -1;
+    if (deadline>=signed32(actor_time)) {
+        *core_flags&=~UINT32_C(0x04000000);return 0;
+    }
+    if (!create) return -4;
+    if (timers->count==timers->capacity) {
+        size_t i=0;
+        for (;i<timers->count;++i) if (timers->entries[i].key==key) break;
+        if (i==timers->count) return -2;
+    }
+    int32_t delay=0;int status=create(context,&delay);
+    if (status) return status;
+    status=messiah_ai_timer_set(timers,key,signed32(actor_time+(uint32_t)delay));
+    if (status) return status;
+    if (delay) *core_flags|=UINT32_C(0x04000000);
+    return 0;
+}

@@ -846,7 +846,35 @@ static void test_spawn_request(void) {
     assert(messiah_script_spawn_request(op,32,NULL,extra,NULL,0,0,-1,&out)==-1);
     assert(!memcmp(&before,&out,sizeof out));
 }
+typedef struct { unsigned calls;int status;int32_t delay; } TimedCreateTest;
+static int timed_create(void *context,int32_t *delay) {
+    TimedCreateTest *test=context;++test->calls;*delay=test->delay;return test->status;
+}
+static void test_timed_create(void) {
+    MessiahAITimer entry={7,5};MessiahAITimers timers={&entry,1,1};uint32_t flags=0xffffffff;
+    TimedCreateTest test={0,0,0};
+    assert(!messiah_actor_timed_create(&timers,7,5,&flags,NULL,NULL));
+    assert(flags==0xfbffffff && entry.deadline==5);
+    assert(messiah_actor_timed_create(&timers,8,6,&flags,timed_create,&test)==-2 && !test.calls);
+    assert(messiah_actor_timed_create(&timers,7,6,&flags,NULL,NULL)==-4 && entry.deadline==5);
+    test.status=-3;
+    assert(messiah_actor_timed_create(&timers,7,6,&flags,timed_create,&test)==-3);
+    assert(entry.deadline==5 && flags==0xfbffffff && test.calls==1);
+    test.status=0;
+    assert(!messiah_actor_timed_create(&timers,7,6,&flags,timed_create,&test));
+    assert(entry.deadline==6 && flags==0xfbffffff && test.calls==2);
+    test.delay=-128;
+    assert(!messiah_actor_timed_create(&timers,7,7,&flags,timed_create,&test));
+    assert(entry.deadline==-121 && flags==0xffffffff && test.calls==3);
+    test.delay=0;entry.deadline=-1;
+    assert(!messiah_actor_timed_create(&timers,7,0,&flags,timed_create,&test));
+    assert(flags==0xffffffff && entry.deadline==0); /* Zero creation does not clear a prior bit. */
+    entry.deadline=INT32_MIN;
+    assert(!messiah_actor_timed_create(&timers,7,UINT32_C(0x80000000),&flags,NULL,NULL));
+    assert(flags==0xfbffffff); /* Signed equality skips. */
+}
 int main(void) {
+    test_timed_create();
     test_spawn_request();
     test_offset_change();
     test_attached_dispatch();
