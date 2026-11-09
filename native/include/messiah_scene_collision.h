@@ -10,4 +10,11 @@
  * failure/miss preserves sweep/contact state. */
 int messiah_scene_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
     uint32_t object,MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
+/* Same isolated initial-pose face query with the original material predicate,
+ * using local serialized texture properties. Runtime texture remapping and
+ * script property changes are not applied. Missing/out-of-range material fails.
+ * Return 0 also covers a material-filtered polygon; states remain unchanged. */
+int messiah_scene_material_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
+    uint32_t object,int32_t query_kind,uint8_t mode,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face);
 #endif

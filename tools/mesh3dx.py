@@ -143,6 +143,7 @@ def read_textures(data, geometry_end):
         width, height, bits = struct.unpack_from('<3H', data, start + 20)
         textures.append({'name': data[start:start + 20].split(b'\0', 1)[0].decode('latin1'),
                          'width': width, 'height': height, 'bits': bits,
+                         'properties': u16(start + 30),
                          'palette': struct.unpack_from('<h', data, start + 34)[0],
                          'external': external, 'kind': kind, 'external_data': external_data})
     palettes_count = u16(0x12) + u16(0x20)

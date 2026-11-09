@@ -2,6 +2,10 @@
 #define MESSIAH_COLLISION_H
 #include <stdint.h>
 #include <stddef.h>
+/* Original pre-contact material predicate. query_kind is query +0, mode is
+ * the byte at caller stack +0x10c in 0x428d40. Requires resolved properties;
+ * absent materials are not equivalent to properties=0. */
+int messiah_collision_material_allows(uint16_t properties,int32_t query_kind,uint8_t mode);
 /* Original vector/point transforms 0x467020/0x467080. Matrix contains nine
  * row-major rotation/scale floats followed by three translation floats.
  * point=0 ignores translation; point=1 includes it. Input/output may alias.

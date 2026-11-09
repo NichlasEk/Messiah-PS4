@@ -118,6 +118,15 @@ int main(int argc,char **argv) {
         MessiahCollisionSweep sweep={{1.2f,2.2f,1},{1.2f,2.2f,5},{0,0,4},0,1,0,1,9,{0,0,0}},old_sweep;
         MessiahCollisionFace face={0},old_face;
         put32(data+128+204,0x200000);putf(data+452+43,0);putf(data+452+51,-1);
+        put16(data+507+30,2);
+        assert(!messiah_3dx_open(&v,data,sizeof data,m,1,t,1) && t[0].properties==2);
+        old_sweep=sweep;old_face=face;
+        assert(messiah_scene_material_face(&v,0,0,27,0,0,&sweep,&face)==0);
+        assert(!memcmp(&old_sweep,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));
+        assert(messiah_scene_material_face(&v,0,0,27,0,1,&sweep,&face)==1);
+        sweep=old_sweep;face=old_face;
+        assert(messiah_scene_material_face(&v,0,0,27,1,0,&sweep,&face)==1);
+        sweep=old_sweep;face=old_face;
         assert(messiah_scene_face(&v,0,0,27,&sweep,&face)==1);
         assert(sweep.upper==.5f && face.object==27 && face.corners==3);
         assert(face.metadata[6]==255 && face.metadata[7]==255);

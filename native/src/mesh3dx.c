@@ -113,6 +113,7 @@ int messiah_3dx_open(Messiah3dx *out, const void *input, size_t size,
         MessiahTexture *t=&textures[i]; const uint8_t *p=data+descriptors+(size_t)i*56;
         memset(t,0,sizeof(*t)); memcpy(t->name,p,20);
         t->width=u16(p+20); t->height=u16(p+22); t->bits=u16(p+24);
+        t->properties=u16(p+30);
         t->palette=s16(p+34); t->kind=p[54];
         t->external=t->kind==1||t->kind==17||t->kind==21||t->kind==25;
         if(t->external) { t->external_size=u32(p+48); TAKE(t->external_size,1,&t->external_offset); }

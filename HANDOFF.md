@@ -268,3 +268,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   six native tests, 4,000 synthetic original regressions and PS4 archive pass.
 - Next material lookup/filter 0x428d40 and candidate traversal integration,
   then edge/vertex contacts 0x428260 and actor response. Still no playable PKG.
+- Resolved material properties: source 56-byte texture u16+30 -> runtime
+  50-byte material u16+40 (0x471992). Runtime lookup 0x4895d0 indexes global
+  table; local texture IDs are remapped during scene registration.
+- Added properties to native/Python texture descriptors (Texture ABI changed,
+  bridge/viewer rebuilt), verified predicate and initial-scene filtered face
+  entry messiah_scene_material_face. Bit2 skips only for query-kind0/mode0.
+- Original oracle: 1,005 property-copy +9,045 real-lookup/filter cases pass.
+  artifacts/collision-material-oracle.json. All 319 native/Python assets match;
+  8,330 descriptors, 121 bit2-set. Six sanitizer/41 Python tests and PS4 archive
+  build pass. Runtime property mutation/name remapping remains unimplemented.
+- Next candidate traversal + filtered initial-scene face queries, then runtime
+  materials and edge/vertex contact/response. No playable PKG yet.

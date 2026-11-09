@@ -1,4 +1,7 @@
 #include "messiah_collision.h"
+int messiah_collision_material_allows(uint16_t properties,int32_t query_kind,uint8_t mode) {
+    return !(properties&2) || query_kind!=0 || mode!=0;
+}
 int messiah_collision_query(const MessiahCollisionState *state,int16_t query,
                              int32_t mask,int32_t *value) {
     if (!state || !value) return -1;

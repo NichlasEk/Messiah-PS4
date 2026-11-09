@@ -14,7 +14,7 @@ class Texture(C.Structure):
     _fields_=[('name',C.c_char*21),('width',C.c_uint16),('height',C.c_uint16),('bits',C.c_uint16),
               ('palette',C.c_int32),('kind',C.c_uint8),('external',C.c_uint8),
               ('external_offset',C.c_size_t),('external_size',C.c_size_t),
-              ('pixel_offset',C.c_size_t),('pixel_size',C.c_size_t)]
+              ('pixel_offset',C.c_size_t),('pixel_size',C.c_size_t),('properties',C.c_uint16)]
 
 
 class View(C.Structure):
@@ -64,7 +64,7 @@ class NativeAssets:
             result.append(row)
         resources=[]
         for t in textures:
-            row={name:getattr(t,name) for name in ['width','height','bits','palette','kind']}
+            row={name:getattr(t,name) for name in ['width','height','bits','palette','kind','properties']}
             row.update(name=t.name.decode('latin1'),external=bool(t.external),
                        external_data=data[t.external_offset:t.external_offset+t.external_size])
             if not t.external:row['pixels']=data[t.pixel_offset:t.pixel_offset+t.pixel_size]

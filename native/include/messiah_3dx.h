@@ -16,6 +16,7 @@ typedef struct {
     int32_t palette;
     uint8_t kind, external;
     size_t external_offset, external_size, pixel_offset, pixel_size;
+    uint16_t properties;
 } MessiahTexture;
 typedef struct {
     const uint8_t *data;

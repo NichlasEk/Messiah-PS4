@@ -368,7 +368,7 @@ verified special-object contact update, never dereferenced.
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
   native/src/mesh3dx.c native/src/collision_math.c native/src/collision_geometry.c \
-  native/src/collision_face.c native/src/collision_scene.c -lm \
+  native/src/collision_face.c native/src/collision_scene.c native/src/collision.c -lm \
   -o build/native-host/libscene-face-compare.so
 .tools/vm-oracle/bin/python tools/check_scene_faces.py \
   media/extracted/app/MessiahD3D.exe build/native-host/libscene-face-compare.so \
@@ -394,3 +394,49 @@ Next resolve material-property access and its pre-contact filter inside
 `0x428d40`, then connect scene/object candidate traversal with these face tests.
 The alternate edge/vertex contact path `0x428260`, movement response loop and
 runtime moving-object poses remain necessary for actual gameplay collision.
+
+## Material property transfer and pre-contact filtering
+
+Original texture-to-runtime material initialization `0x471910` copies the
+56-byte source descriptor's u16 +0x1e to runtime material u16 +0x28 at
+`0x471992/0x471996`. Runtime material records are 50 bytes; `0x4895d0` performs
+signed-i16 indexing into global base 0x714518. Scene registration remaps local
+polygon texture indices through descriptor +0x34 (`0x47cce1` onward); local and
+runtime/global indices must not be treated as interchangeable.
+
+The filter at `0x429538` skips absent material pointers. Otherwise it skips a
+polygon only when properties bit 0x2 is set AND query i32 +0 is zero AND caller
+mode byte (stack +0x10c) is zero. `messiah_collision_material_allows` implements
+that predicate for already-resolved property words. The meaning of every flag
+and mode is not yet named; no speculative solid/transparent classification is
+used. Missing properties are not replaced with zero.
+
+`MessiahTexture.properties` and both native/Python readers now expose initial
+source u16 +30. Texture structure size changed; rebuild native/ctypes clients
+together. The host viewer was rebuilt and the Python bridge updated. All 319
+files retain identical geometry/resources, including the new property field.
+The supplied corpus has 8,330 texture descriptors, 121 with bit 0x2 set.
+
+`messiah_scene_material_face` applies the predicate using local initial texture
+properties, then the existing native face path. It takes explicit query kind
+and mode; filtered faces leave sweep/contact state unchanged, and missing or
+out-of-range materials fail. It does not reproduce runtime texture-name
+registration, script-driven property changes or global material remapping.
+Those remain runtime services; this entry point is deliberately scoped to
+serialized initial scene state.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision.c -o build/native-host/libcollision-material-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_material.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-material-compare.so
+```
+
+The oracle executes 1,005 original initialization prefixes through the property
+copy and 9,045 original filter cases, including the real lookup call. All pass;
+it stops at the accept/next-candidate boundaries, before contact testing.
+Native integration tests cover a filtered hit, query-kind/mode overrides and
+unchanged state. Six native sanitizer tests, 41 Python tests, full 319-file
+native/Python regression, PS4 static archive and host viewer builds pass.
+Next connect candidate traversal to the filtered initial-scene face entry,
+then resolve runtime registration/mutation and edge/vertex response paths.

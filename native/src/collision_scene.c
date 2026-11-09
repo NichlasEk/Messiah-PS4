@@ -1,6 +1,16 @@
 #include "messiah_scene_collision.h"
 #include <string.h>
 
+int messiah_scene_material_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
+    uint32_t object,int32_t query_kind,uint8_t mode,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
+    Messiah3dxCollisionPolygon polygon;
+    if (!sweep || !face || messiah_3dx_collision_polygon(view,mesh,leaf,&polygon) ||
+        !view->textures || polygon.material<0 || (uint32_t)polygon.material>=view->texture_count) return -1;
+    if (!messiah_collision_material_allows(view->textures[polygon.material].properties,query_kind,mode)) return 0;
+    return messiah_scene_face(view,mesh,leaf,object,sweep,face);
+}
+
 int messiah_scene_face(const Messiah3dx *view,uint32_t mesh,uint16_t leaf,
     uint32_t object,MessiahCollisionSweep *sweep,MessiahCollisionFace *face) {
     Messiah3dxCollisionPolygon polygon;
