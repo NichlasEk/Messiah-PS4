@@ -67,4 +67,18 @@ int messiah_scene_contacts(const Messiah3dx *view,const MessiahSceneContactQuery
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     size_t node_budget,size_t object_budget,size_t face_budget,
     MessiahCollisionSweep *sweep,MessiahCollisionFace *face,MessiahCollisionAssociation *association);
+typedef struct {
+    uint32_t owner;
+    uint16_t owner_flags;
+    int32_t kind;
+    uint8_t mode;
+    unsigned iterations;
+    size_t node_budget,object_budget,face_budget;
+} MessiahSceneMoveConfig;
+/* Initial-scene bounded movement using combined contacts and original no-aux
+ * response loop. Local material properties and supplied owner_flags accumulate
+ * in result.material_flags. No dynamic poses/cache/actor initialization. */
+int messiah_scene_move(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *state);
 #endif

@@ -222,6 +222,21 @@ int main(int argc,char **argv) {
             assert(sweep.response_marker==1 && face.object==0);
             sweep=before;face=old_face;
         }
+        {
+            MessiahSceneMoveConfig config={77,3,0,1,3,1,1,1};
+            MessiahCollisionMove movement={0},saved;
+            movement.sweep=before;movement.sweep.radius=.5f;
+            saved=movement;
+            assert(!messiah_scene_move(&scene,&config,&a,&b,&movement));
+            assert(movement.contacts==1 && movement.queries==2);
+            assert(fabsf(movement.position[2]-.49f)<1e-6f && movement.material_flags==0x30000);
+            movement=saved;config.iterations=2;
+            assert(!messiah_scene_move(&scene,&config,&a,&b,&movement));
+            assert(movement.contacts==1 && movement.queries==2 && movement.position[2]==1.5f);
+            movement=saved;config.object_budget=0;
+            assert(messiah_scene_move(&scene,&config,&a,&b,&movement)==-2);
+            assert(!memcmp(&movement,&saved,sizeof saved));
+        }
         put32(scene_data+511+20,1);
         assert(messiah_scene_faces(&scene,center,2,0,0,&a,&b,1,1,1,&sweep,&face)==-1);
         assert(!memcmp(&before,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));

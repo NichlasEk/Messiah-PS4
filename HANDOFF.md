@@ -412,3 +412,18 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next repeated scene-query loop with original initial direction setup,
   termination/zero-length and contact/material accumulation. Auxiliary motion
   record branch and actual actor integration remain. No playable PKG yet.
+- Added collision_move.c: original no-aux/cache/dynamic-prepass movement loop,
+  direction init/zero-motion, world sphere/query/response iterations, material
+  accumulation, original exhaustion, atomic output on callback errors.
+- Complete original42a270 with explicitly scripted scene-query replacement vs
+  native: 1,000 cases/1,950 queries/50zero motions match query sequence bytes,
+  final positions, flags/materialbits/counters. artifacts/collision-move-oracle.json.
+- Added messiah_scene_move adapter and config for initial-scene movement.
+  All319 files/1,270 forward-reverse motions pass independently wired callback
+  integration:1,890queries/636contacts/635adjusted positions. Evidence
+  artifacts/scene-movement-integration.json. Six sanitizer tests and PS4 archive pass.
+- Important exhaustion: with initial limit>1, even a final-query miss returns
+  adjusted start; earlier misses return target. Verified and unit-tested.
+- Next observable host movement harness + inspect actor callers' auxiliary-state
+  needs, actual actor init/script query/animation. No playable game/PKG/console
+  verification yet; full original scene queries not oracle-tested end-to-end.

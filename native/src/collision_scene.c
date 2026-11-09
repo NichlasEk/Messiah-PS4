@@ -171,3 +171,39 @@ int messiah_scene_polygon_contact(const Messiah3dx *view,uint32_t mesh,uint16_t 
         special[0] || special[1] || special[2] || special[3],query->mode,metadata,
         polygon.vertices,polygon.corners,polygon.normal,query->center,query->radius,query->response_scale);
 }
+
+typedef struct {
+    const Messiah3dx *view;
+    const MessiahSceneMoveConfig *config;
+    MessiahCollisionWorkspace *scene_workspace,*object_workspace;
+} SceneMoveContext;
+
+static int scene_move_query(void *opaque,const float center[3],float radius,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    MessiahCollisionAssociation *association,uint32_t *material_flags) {
+    SceneMoveContext *context=opaque;
+    const MessiahSceneMoveConfig *config=context->config;
+    const Messiah3dx *view=context->view;
+    MessiahSceneContactQuery query={{center[0],center[1],center[2]},radius,sweep->scale,
+        config->owner,config->kind,config->mode};
+    int result=messiah_scene_contacts(view,&query,context->scene_workspace,context->object_workspace,
+        config->node_budget,config->object_budget,config->face_budget,sweep,face,association);
+    if (result==1) {
+        const uint8_t *special;
+        if (!association->material || association->material>view->texture_count ||
+            !association->object || association->object>view->mesh_count) return -1;
+        *material_flags=(uint32_t)config->owner_flags<<16 |
+            view->textures[association->material-1].properties;
+        special=view->data+view->meshes[association->object-1].object_offset+228;
+        if (special[0] || special[1] || special[2] || special[3]) *material_flags|=UINT32_C(0x400);
+    }
+    return result;
+}
+
+int messiah_scene_move(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCollisionMove *state) {
+    SceneMoveContext context={view,config,scene_workspace,object_workspace};
+    if (!view || !config || !scene_workspace || !object_workspace) return -1;
+    return messiah_collision_move(state,config->iterations,scene_move_query,&context);
+}

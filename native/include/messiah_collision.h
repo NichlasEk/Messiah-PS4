@@ -166,4 +166,23 @@ int messiah_collision_polygon_contact(MessiahCollisionSweep *sweep,
  * -1 invalid/unrepresentable; errors preserve sweep/flags. No new scene query. */
 int messiah_collision_response_step(MessiahCollisionSweep *sweep,
     unsigned iterations_left,uint32_t *flags);
+typedef struct {
+    MessiahCollisionSweep sweep;
+    MessiahCollisionFace face;
+    MessiahCollisionAssociation association;
+    float position[3];
+    uint32_t flags,material_flags,queries,contacts;
+} MessiahCollisionMove;
+/* Callback executes one world query and supplies the material/owner flag bits
+ * to accumulate on hit. Return 1 hit, 0 miss, negative error; no pointers from
+ * original runtime are passed. Context side effects are caller-managed. */
+typedef int (*MessiahCollisionMoveQuery)(void *context,const float center[3],float radius,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    MessiahCollisionAssociation *association,uint32_t *material_flags);
+/* Original bounded static-world loop, no auxiliary motion record/cache/dynamic
+ * object preprocessing. Input sweep start/end/radius/lower and flags; initializes
+ * direction/scale and output counters. Positive radius and iteration limit.
+ * 0 success, negative callback/input error; errors preserve entire state. */
+int messiah_collision_move(MessiahCollisionMove *state,unsigned iterations,
+    MessiahCollisionMoveQuery query,void *context);
 #endif

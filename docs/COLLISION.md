@@ -921,3 +921,51 @@ Next connect repeated scene queries with original iteration termination,
 initial direction setup, contact/material accumulation and zero-length handling.
 Verify that loop before treating it as actual movement; the single response
 step alone is not a playable actor controller.
+
+### Bounded movement loop and initial-scene adapter
+
+`messiah_collision_move` now implements initial direction/length construction,
+zero-motion exit, repeated world-sphere/query/response steps, material-bit
+accumulation and iteration termination. It accepts a bounded query callback and
+commits an entire `MessiahCollisionMove` only on success. Errors, including a
+callback failure after an earlier response, preserve the input state. Callback
+context side effects remain caller-managed. This covers the static-world,
+no-cache/no-auxiliary-record branch; dynamic preprocessing is not implemented.
+
+The original exhaustion behavior is deliberately preserved: if the final
+iteration is consumed and the original limit was greater than one, output is
+the last adjusted start, even if that final query missed. An earlier miss
+returns the current target. With limit1, a miss returns the target, while a hit
+uses the response step's stop at adjusted start. Every query resets upper to1
+and clears only the material association; object/owner associations persist
+until replaced. The call resets accumulated material bits, counts, special
+object and query object/owner associations, matching the inspected branch.
+
+`tools/check_collision_move.py` executes the complete original 0x42a270 with
+only scene-query calls replaced by scripted contact outcomes supplied identically
+to the native callback. Original direction setup, response, counters, material
+accumulation and control flow execute unmodified. All 1,000 cases pass: 1,950
+queries and 50 zero-motion cases. It compares query sequences and all sphere/
+movement bytes presented to each query, final position, flags, material bits
+and counters. Evidence: `artifacts/collision-move-oracle.json`. This is not an
+end-to-end original scene-query comparison; the substituted query is explicit.
+
+`messiah_scene_move` connects this loop to real initial-scene combined contacts.
+`MessiahSceneMoveConfig` supplies owner token/owner flags, kind/mode, iteration
+limit and existing traversal budgets. Material bits OR local texture properties,
+owner_flags<<16 and 0x400 for object special-state presence. The adapter uses
+current sweep scale as response scale, as the original loop does.
+
+`tools/check_scene_movement.py` independently wires the generic loop's callback
+to scene contacts and material/owner-bit computation, comparing complete native
+movement state with the scene adapter. Across all 319 files, 1,270 forward/
+reverse movements pass: 1,890 queries, 636 contacts, 635 adjusted final positions.
+Evidence: `artifacts/scene-movement-integration.json`. This checks integration
+using the verified generic loop, not a second independent response algorithm.
+Six sanitizer tests and PS4 static archive pass. Unit cases cover real synthetic
+scene collision, final-miss exhaustion semantics, budget rollback, callback
+failure after an earlier hit, and zero-motion no-query behavior.
+
+Next connect observable movement in the host harness and inspect actor callers
+for required auxiliary state, then actor initialization/queries/animation. This
+is collision-constrained movement, not a complete player controller or gameplay.

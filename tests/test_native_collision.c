@@ -4,6 +4,17 @@
 #include <math.h>
 #include <string.h>
 
+static int fail_second_move_query(void *context,const float center[3],float radius,
+    MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    MessiahCollisionAssociation *association,uint32_t *material_flags) {
+    unsigned *count=context;
+    (void)center;(void)radius;(void)face;(void)association;
+    if (++*count==2) return -2;
+    sweep->upper=.5f;sweep->normal[0]=-1;sweep->normal[1]=sweep->normal[2]=0;
+    *material_flags=7;
+    return 1;
+}
+
 static void tree_tests(void) {
     MessiahCollisionNode nodes[3]={
         {{0,0,0},10,1,2,0}, {{-1,0,0},1,SIZE_MAX,0,19},
@@ -44,6 +55,17 @@ static void tree_tests(void) {
 
 int main(void) {
     tree_tests();
+    {
+        MessiahCollisionMove movement={0},saved;
+        unsigned count=0;
+        movement.sweep.end[0]=10;movement.sweep.radius=.5f;movement.flags=9;
+        saved=movement;
+        assert(messiah_collision_move(&movement,3,fail_second_move_query,&count)==-2 && count==2);
+        assert(!memcmp(&movement,&saved,sizeof saved));
+        movement.sweep.end[0]=0;count=0;
+        assert(!messiah_collision_move(&movement,3,fail_second_move_query,&count));
+        assert(count==0 && movement.queries==0 && movement.position[0]==0);
+    }
     {
         MessiahCollisionSweep sweep={{0,0,0},{10,0,0},{1,0,0},.5f,10,0,.5f,9,{-1,0,0}},before=sweep;
         uint32_t flags=7;
