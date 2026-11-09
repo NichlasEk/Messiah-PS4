@@ -108,7 +108,31 @@ static void group_boundaries(void) {
     assert(!memcmp(groups,old_groups,sizeof groups) && !memcmp(nodes,old_nodes,sizeof nodes));
     assert(messiah_3dx_groups(&view,groups,1,nodes,3,12)==-2);
 }
+static int light_refresh(void *context,const float point[3],float radius,float out[3]) {
+    assert(point[0]==0 && radius==17);
+    out[0]=1;out[1]=2;out[2]=3;
+    return *(int *)context;
+}
 static void grid_boundaries(void) {
+    {
+        uint8_t cells[32]={0};Messiah3dx view={0};view.data=cells;view.size=sizeof cells;
+        Messiah3dxGrid grid={0};grid.parameter=256;grid.count=8;
+        grid.dimensions[0]=grid.dimensions[1]=grid.dimensions[2]=2;
+        float point[3]={0},out[3]={0};
+        Messiah3dxLightState state={{1,1,1},{300,10,20},100,-17};
+        assert(!messiah_3dx_grid_light(&view,&grid,point,17,0,NULL,NULL,&state,out));
+        assert(out[0]==255 && out[1]==-35 && out[2]==-25);
+        assert(state.maximum==100 && state.last_below_maximum==0);
+        Messiah3dxLightState saved=state;float old[3];memcpy(old,out,sizeof old);
+        int failure=1;
+        assert(messiah_3dx_grid_light(&view,&grid,point,17,1,light_refresh,&failure,&state,out)==-1);
+        assert(!memcmp(&state,&saved,sizeof state) && !memcmp(out,old,sizeof old));
+        assert(messiah_3dx_grid_light(&view,&grid,point,17,1,NULL,NULL,&state,out)==-1);
+        assert(!memcmp(&state,&saved,sizeof state) && !memcmp(out,old,sizeof old));
+        failure=0;
+        assert(!messiah_3dx_grid_light(&view,&grid,point,17,1,light_refresh,&failure,&state,out));
+        assert(out[0]==1 && out[1]==2 && out[2]==3 && state.contribution[2]==3);
+    }
     {
         Messiah3dxGrid grid={0};grid.parameter=256;grid.count=8;
         grid.dimensions[0]=grid.dimensions[1]=grid.dimensions[2]=2;

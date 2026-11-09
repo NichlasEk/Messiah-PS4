@@ -426,3 +426,38 @@ int messiah_3dx_grid_sample(const Messiah3dx *view,const Messiah3dxGrid *grid,
         next[c]=(float)(channels[0][c]*(long double)complement+channels[1][c]*p.fraction[2]);
     memcpy(out,next,sizeof(next));return 0;
 }
+
+int messiah_3dx_grid_light(const Messiah3dx *view,const Messiah3dxGrid *grid,
+    const float position[3],float radius,int refresh,Messiah3dxLightRefresh service,
+    void *context,Messiah3dxLightState *state,float out[3]) {
+    float value[3];
+    if (!state || !out || !isfinite(radius) || (refresh && !service) ||
+        !isfinite(state->maximum) || !isfinite(state->last_below_maximum) ||
+        messiah_3dx_grid_sample(view,grid,position,value)) return -1;
+    Messiah3dxLightState next=*state;
+    for (unsigned i=0;i<3;++i) if (!isfinite(next.gain[i])) return -1;
+    value[0]=(float)((long double)value[0]*next.gain[0]);
+    value[1]=(float)((long double)value[1]*next.gain[1]);
+    long double third=(long double)value[2]*next.gain[2];
+    long double total=((long double)value[1]+third)+value[0];
+    value[2]=(float)third;
+    for (unsigned i=0;i<3;++i) if (!isfinite(value[i])) return -1;
+    if (!isfinite((float)total)) return -1;
+    if (next.maximum>total) next.last_below_maximum=(float)total;
+    if (next.maximum<total) next.maximum=(float)total;
+    if (refresh && service(context,position,radius,next.contribution)) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(next.contribution[i])) return -1;
+    for (unsigned i=0;i<3;++i) {
+        long double added=(long double)value[i]+next.contribution[i];
+        value[i]=(float)added;
+        if (!isfinite(value[i])) return -1;
+        if (added>255) {
+            unsigned first=i==0?1:0,second=i==2?1:2;
+            value[first]=(float)((long double)value[first]-(added-255));
+            value[second]=(float)((long double)value[second]-((long double)value[i]-255));
+            value[i]=255;
+        }
+    }
+    for (unsigned i=0;i<3;++i) if (!isfinite(value[i])) return -1;
+    *state=next;memcpy(out,value,sizeof(value));return 0;
+}

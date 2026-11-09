@@ -138,4 +138,19 @@ int messiah_3dx_grid_position(const Messiah3dxGrid *grid,const float position[3]
  * output unchanged on failure. */
 int messiah_3dx_grid_sample(const Messiah3dx *view,const Messiah3dxGrid *grid,
     const float position[3],float out[3]);
+typedef struct {
+    float gain[3],contribution[3],maximum,last_below_maximum;
+} Messiah3dxLightState;
+/* Service corresponding to original4ce3c0(context,0,position,out,radius).
+ * Return0 on success. External service effects must be staged by the caller. */
+typedef int (*Messiah3dxLightRefresh)(void *context,const float position[3],
+    float radius,float contribution[3]);
+/* Full46b630 arithmetic with explicit globals and optional dynamic service.
+ * refresh!=0 requires service; otherwise cached contribution is still added.
+ * Excess above255 is subtracted from other channels in original order; no
+ * lower clamp. last_below_maximum compares against maximum, not itself.
+ * 0 success,-1 invalid input/service failure. State/output commit on success. */
+int messiah_3dx_grid_light(const Messiah3dx *view,const Messiah3dxGrid *grid,
+    const float position[3],float radius,int refresh,Messiah3dxLightRefresh service,
+    void *context,Messiah3dxLightState *state,float out[3]);
 #endif

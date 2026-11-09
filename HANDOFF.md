@@ -1320,3 +1320,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   sequential cross-channel saturation. Flag0 still adds cached contribution;
   do not silently substitute zero or call this full lighting yet. Scene
   loading/world integration and script201 remain unfinished.
+
+- Added messiah_3dx_grid_light, full46b630 arithmetic around grid_sample.
+  Explicit LightState gains/cached contribution/maximum/last_below_maximum;
+  per-channel gain float stores, third product extended during intensity sum.
+  last_below_maximum compares against old maximum (not running minimum).
+  Optional refresh callback corresponds4ce3c0(context,0,position,out,radius);
+  missing requested service errors, refresh0 retains cached contribution.
+  Sequential overflow>255 subtracts excess from other channels, with original
+  extended-vs-stored precision; no lower clamp. Native failure atomic state
+  and output, service external side effects caller-staged. Nonfinite rejected.
+- check_grid_sample.py --lighting PASS8192 completeoriginal46b630 with only
+  dynamic4ce3c0 hooked, 4096 refresh calls with argument checking; floatoutputs,
+  cached contributions and both extrema byte-exact. Original sampling-only
+  mode PASS8192 too. Local artifacts/grid-light-oracle.json. Unit refresh
+  failure/missing-service atomic, cached usage, negative output and unusual
+  extrema PASS. All7ASan/UBSan tests and PS4staticarchive build PASS.
+- Actual4ce3c0 is NOT implemented: calls4ce2d0(context,arg2,position,radius)
+  for count/selection,421060(context,position,stackpoint,context+b0) transform,
+  clears two float3 accumulators at stackpoint+0c/+1c, then4ce500(point,0,count).
+  Adds accumulators channelwise then clamps each0..255. 4ce500 iterates pointer
+  array7feb7c, flags+4 bit1 branches; spatial/light fields include+ac,+cc/+d0,
+  +d8,+18c/+190. Next decode selection/accumulation and real light registry;
+  callback-based verification is not dynamic-light backend or live gameplay.
+  Runtime/world/script201 still pending; no PS4 executable/PKG/hardware proof.
