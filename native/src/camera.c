@@ -376,3 +376,42 @@ int messiah_camera_detached_source(const float reference[3],float actor_y,float 
     }
     *out=next;*desired_angle=angle;return 0;
 }
+
+static long double camera_path_ease(float time,float ease_out,float ease_in) {
+    long double t=time,a=ease_out,b=ease_in,sum=a+b;
+    if (t==0 || t==1 || sum==0) return t;
+    if (sum>1) {long double inverse=1/sum;a*=inverse;b*=inverse;}
+    long double k=1/((2-a)-b);
+    if (t<a) return ((k/a)*t)*t;
+    if (t<1-b) return (2*t-a)*k;
+    long double remaining=1-t;
+    return 1-((k/b)*remaining)*remaining;
+}
+int messiah_camera_path_sample(const MessiahCameraKey *keys,size_t count,float time,float out[3]) {
+    if (!keys || !count || count>INT32_MAX || !out) return -1;
+    size_t selected=count-1;
+    if (count>1) {
+        if (!isfinite(time)) return -1;
+        for (size_t i=0;i+1<count;++i)
+            if ((long double)keys[i].time<=time && (long double)keys[i+1].time>time) {selected=i;break;}
+    }
+    const MessiahCameraKey *a=keys+selected;float next[3];
+    if (selected==count-1 || (long double)a->time==time) memcpy(next,a->position,sizeof next);
+    else {
+        const MessiahCameraKey *b=a+1;
+        uint32_t bits=(uint32_t)b->time-(uint32_t)a->time;
+        int64_t denominator=bits<0x80000000u?bits:(int64_t)bits-4294967296LL;
+        if (!denominator || !isfinite(a->ease_out) || !isfinite(b->ease_in)) return -1;
+        float t=(float)(((long double)time-a->time)/denominator);
+        t=(float)camera_path_ease(t,a->ease_out,b->ease_in);
+        if (!isfinite(t)) return -1;
+        long double square=(long double)t*t,cube=square*t,common=2*cube-3*square;
+        float weights[4]={(float)(common+1),(float)-common,
+            (float)((cube-2*square)+t),(float)(cube-square)};
+        for (unsigned i=0;i<3;++i)
+            next[i]=(float)((((long double)a->outgoing[i]*weights[2]+(long double)b->position[i]*weights[1])+
+                (long double)b->incoming[i]*weights[3])+(long double)a->position[i]*weights[0]);
+    }
+    for (unsigned i=0;i<3;++i) if (!isfinite(next[i])) return -1;
+    memcpy(out,next,sizeof next);return 0;
+}

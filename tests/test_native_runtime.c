@@ -520,6 +520,21 @@ static void test_camera_follow(void) {
     assert(messiah_camera_actor_follow(position,orientation,7,euler,&properties,&follow)==-1);
     assert(!memcmp(&follow,&saved,sizeof saved));
 }
+static void test_camera_path(void) {
+    const MessiahCameraKey keys[2]={{.time=10,.position={0,0,0}},
+        {.time=20,.position={100,200,300}}};
+    float out[3];
+    assert(!messiah_camera_path_sample(keys,2,15,out));
+    assert(out[0]==50 && out[1]==100 && out[2]==150);
+    assert(!messiah_camera_path_sample(keys,2,9,out));
+    assert(out[0]==100 && out[1]==200 && out[2]==300);
+    assert(!messiah_camera_path_sample(keys,2,10,out) && out[0]==0);
+    assert(!messiah_camera_path_sample(keys,2,20,out) && out[0]==100);
+    assert(!messiah_camera_path_sample(keys,1,NAN,out) && out[0]==0);
+    float saved[3];memcpy(saved,out,sizeof out);
+    assert(messiah_camera_path_sample(keys,2,NAN,out)==-1 && !memcmp(saved,out,sizeof out));
+    assert(messiah_camera_path_sample(keys,0,0,out)==-1 && !memcmp(saved,out,sizeof out));
+}
 static void test_camera_motion(void) {
     MessiahCameraMotion motion={0};
     MessiahCameraMotionControls controls={.interpolate=1,.fixed_smoothing=1};
@@ -1314,6 +1329,7 @@ int main(void) {
     test_spawn_action();
     test_camera_pairs();
     test_camera_motion();
+    test_camera_path();
     test_camera_follow();
     test_camera_obstacle();
     test_camera_clearance();

@@ -1,6 +1,7 @@
 #ifndef MESSIAH_CAMERA_H
 #define MESSIAH_CAMERA_H
 #include <stdint.h>
+#include <stddef.h>
 /* Script-visible camera properties on the shared update context (5ce300),
  * separate from an actor. Zero initialization marks properties unavailable;
  * it does not assert original camera defaults or create a view transform. */
@@ -63,6 +64,15 @@ typedef struct { float angles[3],factor; } MessiahCameraOrbit;
  * Finite used inputs/results required; disjoint mutable outputs, atomic errors. */
 int messiah_camera_orbit(const float actor_position[3],uint32_t player_flags,
     float response,uint8_t bypass,MessiahCameraOrbit *orbit,float desired_position[3]);
+/* Prepared48-byte camera path key (4783a0), not a file-format loader.
+ * Incoming/outgoing tangents are already prepared by the original loader. */
+typedef struct {
+    int32_t time;float ease_out,ease_in,position[3],incoming[3],outgoing[3];
+} MessiahCameraKey;
+/* First interval start<=time<end; outside all intervals returns LAST key,
+ * including time before the first key. Single key ignores time. No inferred
+ * tangent generation. Nonfinite used math fails; output atomic/alias-safe. */
+int messiah_camera_path_sample(const MessiahCameraKey *keys,size_t count,float time,float out[3]);
 /* Original420820: origin(camera40), target64, up88 -> view at camera b0.
  * Row-major3x3 followed by translation. Preserves zero/parallel degeneracy;
  * does not invent a fallback axis. Finite inputs/results required, 0/-1;

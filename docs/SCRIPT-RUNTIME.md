@@ -4256,3 +4256,37 @@ reference48 instead of current18, target direction and clearance0. All8 host
 ASan/UBSan tests pass; PS4 static archive builds. Remaining source paths are
 negative7fddb8 and7fddb0, plus pre-collision overrides and full frame lifecycle,
 particle29 and renderer. No playable PS4 executable/PKG or physical gameplay.
+
+
+### Prepared camera path sampling4783a0
+
+Added MessiahCameraKey (48 bytes: signed time, ease_out, ease_in, position,
+incoming tangent,outgoing tangent) and messiah_camera_path_sample. This is a
+prepared runtime key array, not raw SCN/3DX loading or tangent generation.
+Select first interval start<=time<end; when none matches, return LAST key,
+even before the first timestamp. Exact key time copies position. Count1 ignores
+time entirely; count0 rejects natively instead of dereferencing nonexistent key.
+
+For a segment, float-store time fraction after original signed32 wrapped time
+difference, apply4781c0 ease (normalize ease pair if sum>1), float-store result,
+compute/store478280 Hermite weights then4782e0 ordered tangent/position sums.
+Finite used math policy, atomic output and input alias supported. Native helper
+omits unused original diagnostics and does not advance camera time.
+
+New tools/check_camera_path.py executes complete original4783a0 and all ease/
+Hermite helpers, no hooks:4096 exact12-byte outputs,1..8 keys, zero and nonzero
+normalized eases, endpoint/interior/before-first/after-last cases, alias/errors.
+Native tests cover midpoint, exact endpoints, before-first-last behavior and
+single-key ignored NaN time versus multi-key rejection. All8 ASan/UBSan host
+tests pass; PS4 static archive builds.
+
+Next timeline4c0648: absent7fdd7c clears7fddb0 and jumps to common tail. If
+7fdd4c>7fdd58, clear active; when flags7fdd5c bit2 is absent first restore
+current40/64 from saved7fdd60..74, BUT still evaluate desired tracks that call.
+Record counts+10/+30 zero mean static vectors+24/+44, otherwise key pointers
++14/+34 sample4783a0. Flagbit1 copies desired to current (even after restore).
+Original4248f0 diagnostic then increments time7fdd4c by7fdd48 and stores OLD
+time to7fdd50. Speedcamera1a0 is only printed here, not used as time increment.
+Reference and clearance unchanged. Need ownership, original-vs-native timeline
+oracle and world source integration. Negative7fddb8 path also remains. No
+playable PS4 executable/PKG, complete frame or physical gameplay proof.
