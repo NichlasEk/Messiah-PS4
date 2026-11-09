@@ -122,6 +122,17 @@ int main(int argc,char **argv) {
         assert(!messiah_cmp_find_actor(fixture,sizeof fixture,-1,&actor));
         assert(actor.descriptor_offset==first && actor.program_ordinal==0 && actor.header_offset==44);
         assert(actor.header_id==65535 && actor.actor_id==-1 && actor.field8==7 && actor.field10==9);
+        {
+            MessiahActorInstance instance={0};
+            instance.core.flags=99;instance.state=99;
+            assert(!messiah_actor_instance_init(fixture,sizeof fixture,-1,&instance));
+            assert(instance.definition.actor_id==-1 && instance.state==7 && instance.initial_action==9);
+            assert(instance.core.flags==0x100 && (instance.core.header_flags&4));
+            assert(instance.model.ambient[0]==1 && instance.model.ambient[1]==1 && instance.model.ambient[2]==1);
+            MessiahActorInstance previous=instance;
+            assert(messiah_actor_instance_init(fixture,sizeof fixture,65535,&instance)==-1);
+            assert(!memcmp(&instance,&previous,sizeof instance));
+        }
         saved=actor;
         assert(messiah_cmp_find_actor(fixture,sizeof fixture,65535,&actor)==-1);
         assert(!memcmp(&actor,&saved,sizeof actor));
@@ -132,6 +143,19 @@ int main(int argc,char **argv) {
         fixture[48]=0;
         assert(messiah_cmp_find_actor(fixture,sizeof fixture,-1,&actor)==-1);
         assert(!memcmp(&actor,&saved,sizeof actor));
+    }
+    {
+        uint8_t fixture[650]={0},storage[8];
+        fixture[12]=1;fixture[20]=1;fixture[48]=1;
+        fixture[590]=1;fixture[592]=7;fixture[600]=1;fixture[616]=1;
+        memset(storage,0xa5,sizeof storage);
+        MessiahActorInstance instance={0};instance.state=99;
+        instance.variables.data=storage;instance.variables.capacity=7;
+        assert(messiah_actor_instance_init(fixture,sizeof fixture,7,&instance)==-2);
+        assert(instance.state==99 && instance.variables.count==1 && instance.variables.size==8 && storage[0]==0xa5);
+        instance.variables.capacity=8;
+        assert(!messiah_actor_instance_init(fixture,sizeof fixture,7,&instance));
+        assert(instance.variables.data==storage && instance.variables.count==1 && instance.state==0 && storage[2]==1);
     }
     uint8_t data[137]={0}; MessiahCmpStats stats;
     MessiahCmpProgramInfo info={0};

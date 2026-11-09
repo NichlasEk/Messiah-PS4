@@ -84,3 +84,26 @@ int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,
     if (offset<variables->count*8 || offset>variables->size || variables->size-offset<12) return -1;
     *payload=variables->data+offset;return 0;
 }
+
+int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
+    MessiahActorInstance *instance) {
+    if (!instance) return -1;
+    MessiahActorInstance next={0};
+    next.variables=instance->variables;
+    if (messiah_actor_core_from_cmp(data,size,id,&next.definition,&next.core)) return -1;
+    int result=messiah_actor_variables_from_cmp(data,size,next.definition.program_ordinal,&next.variables);
+    if (result==-2) {
+        instance->variables.count=next.variables.count;
+        instance->variables.size=next.variables.size;
+        return -2;
+    }
+    if (result) return result;
+    const uint8_t *descriptor=data+next.definition.descriptor_offset;
+    next.core.header_flags|=4; /* Original442b25..442b3b. */
+    next.state=next.definition.field8; /* Original442b37..442b42. */
+    next.initial_action=next.definition.field10;
+    next.field18e=descriptor[13];next.rank=descriptor[12];
+    /* Model allocation442588..44259e sets RGB to1 before script calls. */
+    for (unsigned i=0;i<3;++i) next.model.ambient[i]=1;
+    *instance=next;return 0;
+}

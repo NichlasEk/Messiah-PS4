@@ -659,3 +659,34 @@ Next combine descriptor/core/variable/program state into an actor instance and
 run Bob's actual program with explicit engine services. World/model/animation
 attachment and full gameplay remain absent; these tests are host initialization,
 not PS4 or original full-actor execution.
+
+
+## Actor instance and Bob program bring-up
+
+`MessiahActorInstance` and `messiah_actor_instance_init` combine resolved
+actor/header definition, core fields, owned local variables, model ambient and
+initial script state. Descriptor+8 becomes state (original442b37..442b42), +10
+is retained as initial action ID, +12/+13 become rank/field18e (442b12..442b28).
+Header flags OR4 follows442b25..442b3b. Ambient RGB1 follows the actual model
+allocation's442588..44259e initialization. This does not attach a model, create
+an animation/action-list object, initialize AI or place an actor in the world.
+Capacity failure only reports local-storage requirements; malformed input
+preserves the instance. Reinitializing explicitly resets its state/locals.
+
+The host probe now accepts an actual signed actor ID:
+
+```sh
+cmake --build build/script-probe
+build/script-probe/messiah_script_probe media/extracted/app/Messiah.cmp --actor 1439 1
+```
+
+Bob resolves program83/state1/action534/rank8,34 local variables, body radius40
+and health6000. Its initialized locals/model enter the existing interpreter.
+The first run intentionally fails at command1/operation0 before any completed
+operation: type23, flags137, serialized offset4850199. Source BobGen.hxx begins
+with a Print, but type23 semantics still require original-handler investigation;
+no operation is skipped or assigned a guessed effect. Evidence:
+`artifacts/bob-actor-probe.log` (expected exit1). No world/query simulation is
+supplied yet. The old program266 probe still passes100 invocations/110 operations.
+Six sanitizer tests, host viewer and PS4 static archive build pass. Next implement
+this original instruction, then continue Bob execution into required services.

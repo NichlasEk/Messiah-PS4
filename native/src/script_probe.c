@@ -1,5 +1,6 @@
 /* Host-only bounded scalar script probe. Does not launch the original engine. */
 #include "messiah_runtime.h"
+#include "messiah_actor.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,9 +60,18 @@ static uint8_t *scope_copy(const uint8_t *data,const MessiahCmpProgramInfo *info
 }
 int main(int argc,char **argv) {
     size_t ordinal,invocations=1;
+    int actor_mode=argc==5 && !strcmp(argv[2],"--actor");
+    int32_t actor_id=0;
+    if (actor_mode) {
+        char *end;errno=0;long value=strtol(argv[3],&end,10);
+        if (errno || !*argv[3] || *end || value<INT16_MIN || value>INT16_MAX) return 2;
+        actor_id=(int32_t)value;
+        /* Normalize existing invocation parsing; actual ordinal resolved below. */
+        argv[2]="0";argv[3]=argv[4];argc=4;
+    }
     if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
         (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
-        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000]\n",argv[0]); return 2;
+        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations\n",argv[0]); return 2;
     }
     FILE *file=fopen(argv[1],"rb");
     if (!file) { perror("CMP open"); return 1; }
@@ -75,6 +85,18 @@ int main(int argc,char **argv) {
     int result=1; uint8_t *locals=NULL,*globals=NULL;
     ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
+    MessiahActorInstance actor={0};
+    if (actor_mode) {
+        int status=messiah_actor_instance_init(data,size,actor_id,&actor);
+        if (status!=0 && status!=-2) { fprintf(stderr,"Actor initialization failed id=%d\n",(int)actor_id);goto done; }
+        locals=malloc(actor.variables.size?actor.variables.size:1);
+        if (!locals) goto done;
+        actor.variables.data=locals;actor.variables.capacity=actor.variables.size;
+        if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
+        ordinal=actor.definition.program_ordinal;
+        fprintf(stderr,"Actor id=%d program=%zu state=%u action=%u rank=%u locals=%zu body_radius=%u health=%d\n",
+            actor_id,ordinal,actor.state,actor.initial_action,actor.rank,actor.variables.count,actor.core.body_radius,actor.core.health);
+    }
     if (messiah_cmp_scan(data,size,&stats,NULL,NULL) ||
         messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5 ||
         messiah_cmp_program_info(data,size,stats.programs-1,&global) || global.owner_kind!=0) {
@@ -87,17 +109,25 @@ int main(int argc,char **argv) {
     program.links=malloc(program.command_count*sizeof(*program.links)+1);
     program.commands=malloc(program.command_count*sizeof(*program.commands)+1);
     program.operations=malloc(program.operation_count*sizeof(*program.operations)+1);
-    locals=scope_copy(data,&info); globals=scope_copy(data,&global);
+    if (!actor_mode) locals=scope_copy(data,&info);
+    globals=scope_copy(data,&global);
     if (!program.records || !program.links || !program.commands || !program.operations || !locals || !globals ||
         messiah_cmp_load_program(data,size,ordinal,&program)) goto done;
     MessiahMutableScalarScope scope={locals,globals,NULL,info.variable_count,global.variable_count,0};
     MessiahModelState model={{1,1,1}}; /* Explicit diagnostic initial state, not an actor default claim. */
+    if (actor_mode) model=actor.model;
     size_t operations=0,conditions=0;
     for (size_t i=0;i<invocations;++i) {
         size_t budget=1000000; MessiahScalarRun report;
         if (messiah_run_script_calls(data,size,&program,&scope,&model,&calls,&budget,&report)) {
             fprintf(stderr,"Stopped invocation=%zu stage=%d command=%zu operation=%zu completed_operations=%zu\n",
                 i,report.failure,report.fault_command,report.fault_operation,report.operations);
+            if (report.failure==2 && report.fault_operation<program.operation_count) {
+                MessiahCmpSpan span=program.operations[report.fault_operation];
+                if (span.offset<=size && size-span.offset>=32)
+                    fprintf(stderr,"Operation type=%u flags=%u subcode=%u serialized_offset=%zu\n",
+                        data[span.offset],data[span.offset+1],data[span.offset+10]|(unsigned)data[span.offset+11]<<8,span.offset);
+            }
             fprintf(stderr,"ModelAmbient=%g,%g,%g (probe starts at 1,1,1)\n",model.ambient[0],model.ambient[1],model.ambient[2]); goto done;
         }
         operations+=report.operations; conditions+=report.conditions;

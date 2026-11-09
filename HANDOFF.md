@@ -508,3 +508,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   capacity tests pass;6sanitizer tests,viewer/PS4archive build pass.
 - Next combine core/descriptor/variables/program into actual actor instance and
   exercise Bobprogram83 with explicitservices; model/world/animation stillneeded.
+
+- MessiahActorInstance/init combines definition/core/ownedlocals/modelambient,
+  descriptorstate/action/rank. state+8,action+10,rank+12,field18e+13,flagsOR4;
+  RGB1verified originalmodelallocation442588. No model/AI/world/actions attached.
+- script_probe new --actor signed-id invocations. Bob1439=>program83state1action534
+  rank8locals34 initialized, then first unsupportedoptype23flags137 atcommand1/
+  operation0serialized4850199,0operationscompleted. artifacts/bob-actor-probe.log,
+  exit1expected. SourceBobGen beginsPrint; next inspect actualtype23handler.
+- Oldprogram266100invocations110operations regression passes. Sixsanitizertests,
+  viewer/PS4archive build pass. No PS4executable/PKG/gameplay yet.

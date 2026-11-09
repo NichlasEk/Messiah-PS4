@@ -1,6 +1,7 @@
 #ifndef MESSIAH_ACTOR_H
 #define MESSIAH_ACTOR_H
 #include "messiah_cmp.h"
+#include "messiah_model.h"
 /* Core header-derived actor fields, before AI/model/script allocation.
  * Unknown meanings retain their original runtime offset in the name. */
 typedef struct {
@@ -32,4 +33,19 @@ int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordi
     MessiahActorVariables *variables);
 /* Borrow a mutable 12-byte vector payload; reject scalar/out-of-range entries. */
 int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,uint8_t **payload);
+typedef struct {
+    MessiahCmpActor definition;
+    MessiahActorCore core;
+    MessiahActorVariables variables;
+    MessiahModelState model;
+    uint32_t state;
+    uint16_t initial_action;
+    uint8_t field18e, rank;
+} MessiahActorInstance;
+/* Initialize definition/core/own locals and descriptor-derived script state.
+ * Caller supplies variables.data/capacity. On -2 only required variable counts
+ * change; on -1 instance/storage unchanged. Does not create a world actor or
+ * load model/animation resources. Reinitialization resets locals and state. */
+int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
+    MessiahActorInstance *instance);
 #endif
