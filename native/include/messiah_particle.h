@@ -1,6 +1,7 @@
 #ifndef MESSIAH_PARTICLE_H
 #define MESSIAH_PARTICLE_H
 #include "messiah_action_animation.h"
+#include "messiah_pik.h"
 /* Original43b9e8..43baa3 final numeric initialization stage on a516-byte
  * particle record. Legacy pointer slots are opaque and never dereferenced.
  * Caller passes resolved image frame count; required only for random frame
@@ -28,4 +29,26 @@ int messiah_particle_init_angles(uint8_t *record,size_t size,MessiahAnimationRan
  * Does not allocate, resolve visibility/resources, own pointers or publish lists. */
 int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_frames,
     MessiahAnimationRandom *random);
+/* Host/PS4 ownership container. Prepared records are at439db0 entry, after
+ * eligibility/transforms/resource resolution. This is not the full43af10 entry.
+ * Legacy pointer slots remain opaque; native pointers are stored separately.
+ * Single-threaded; capacity bounds live particles. No implicit eviction. */
+typedef struct MessiahParticleList MessiahParticleList;
+typedef struct MessiahParticle MessiahParticle;
+int messiah_particle_list_create(size_t capacity,MessiahParticleList **out);
+void messiah_particle_list_destroy(MessiahParticleList *list);
+/* Copy prepared bytes, retain image, initialize numeric state, then prepend.
+ * 0 success,-1 invalid,-2 capacity,-3 allocation/retain failure.
+ * Failure preserves list, RNG and *out. Caller retains its image ownership.
+ * No external callbacks occur while publication/initialization is in progress. */
+int messiah_particle_list_insert(MessiahParticleList *list,
+    const uint8_t *prepared,size_t size,MessiahPikImage *image,
+    MessiahAnimationRandom *random,const MessiahParticle **out);
+const MessiahParticle *messiah_particle_list_first(const MessiahParticleList *list);
+const MessiahParticle *messiah_particle_next(const MessiahParticle *particle);
+/* Borrowed516 bytes, valid until removal/destruction. */
+const uint8_t *messiah_particle_record(const MessiahParticle *particle);
+int messiah_particle_frame(const MessiahParticle *particle,size_t frame,MessiahPikFrameView *view);
+/* Only live handles are valid. Wrong-list membership returns-1 unchanged. */
+int messiah_particle_list_remove(MessiahParticleList *list,const MessiahParticle *particle);
 #endif

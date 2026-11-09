@@ -1,5 +1,6 @@
 #include "messiah_particle.h"
 #include <string.h>
+#include <stdlib.h>
 static uint32_t u32(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
 }
@@ -141,4 +142,67 @@ int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_fra
         messiah_particle_init_size(next,516,&rng) ||
         messiah_particle_init_tail(next,516,image_frames,&rng)) return -1;
     memcpy(record,next,516);*random=rng;return 0;
+}
+
+struct MessiahParticle {
+    struct MessiahParticle *next;
+    MessiahPikImage *image;
+    uint8_t record[516];
+};
+struct MessiahParticleList {
+    MessiahParticle *first;
+    size_t count,capacity;
+};
+int messiah_particle_list_create(size_t capacity,MessiahParticleList **out) {
+    if (!capacity || !out || capacity>SIZE_MAX/sizeof(MessiahParticle)) return -1;
+    MessiahParticleList *list=calloc(1,sizeof *list);
+    if (!list) return -3;
+    list->capacity=capacity;*out=list;return 0;
+}
+void messiah_particle_list_destroy(MessiahParticleList *list) {
+    if (!list) return;
+    MessiahParticle *p=list->first;
+    while (p) {
+        MessiahParticle *next=p->next;
+        messiah_pik_image_release(p->image);free(p);p=next;
+    }
+    free(list);
+}
+int messiah_particle_list_insert(MessiahParticleList *list,
+    const uint8_t *prepared,size_t size,MessiahPikImage *image,
+    MessiahAnimationRandom *random,const MessiahParticle **out) {
+    if (!list || !prepared || size!=516 || !image || !random || !out) return -1;
+    MessiahPikFrameView view;
+    if (messiah_pik_image_frame(image,0,&view)) return -1;
+    if (list->count==list->capacity) return -2;
+    MessiahParticle *p=malloc(sizeof *p);
+    if (!p) return -3;
+    if (messiah_pik_image_retain(image)) { free(p);return -3; }
+    p->image=image;memcpy(p->record,prepared,516);
+    MessiahAnimationRandom state=*random;
+    p->next=list->first;list->first=p; /* Original publication precedes numeric init. */
+    if (messiah_particle_init_numeric(p->record,516,view.info.frames,&state)) {
+        list->first=p->next;messiah_pik_image_release(image);free(p);return -1;
+    }
+    ++list->count;*random=state;*out=p;return 0;
+}
+const MessiahParticle *messiah_particle_list_first(const MessiahParticleList *list) {
+    return list?list->first:NULL;
+}
+const MessiahParticle *messiah_particle_next(const MessiahParticle *particle) {
+    return particle?particle->next:NULL;
+}
+const uint8_t *messiah_particle_record(const MessiahParticle *particle) {
+    return particle?particle->record:NULL;
+}
+int messiah_particle_frame(const MessiahParticle *particle,size_t frame,MessiahPikFrameView *view) {
+    return particle?messiah_pik_image_frame(particle->image,frame,view):-1;
+}
+int messiah_particle_list_remove(MessiahParticleList *list,const MessiahParticle *particle) {
+    if (!list || !particle) return -1;
+    MessiahParticle **link=&list->first;
+    while (*link && *link!=particle) link=&(*link)->next;
+    if (!*link) return -1;
+    MessiahParticle *p=*link;*link=p->next;--list->count;
+    messiah_pik_image_release(p->image);free(p);return 0;
 }

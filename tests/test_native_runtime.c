@@ -959,6 +959,39 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_ownership(void) {
+    uint8_t data[21]={1,0,0,0,1,0,0,0,1,0,0,0,18,0,0,0,0,0,1,1,0};
+    uint8_t palette[512]={0};palette[2]=31;
+    MessiahPikImage *image=NULL;
+    assert(!messiah_pik_image_create(data,sizeof data,palette,512,4096,&image));
+    MessiahParticleList *list=NULL,*other=NULL;
+    assert(!messiah_particle_list_create(2,&list));
+    assert(!messiah_particle_list_create(1,&other));
+    uint8_t prepared[516]={0},expected[516];setfloat(prepared+0x54,7);
+    prepared[0x148]=1;memcpy(expected,prepared,516);
+    MessiahAnimationRandom rng={{1,2,3}},want=rng;
+    assert(!messiah_particle_init_numeric(expected,516,1,&want));
+    const MessiahParticle *a=NULL,*b=NULL,*saved;
+    assert(!messiah_particle_list_insert(list,prepared,516,image,&rng,&a));
+    assert(!memcmp(messiah_particle_record(a),expected,516));
+    assert(!memcmp(&rng,&want,sizeof rng));
+    assert(!messiah_particle_list_insert(list,prepared,516,image,&rng,&b));
+    saved=b;want=rng;
+    assert(messiah_particle_list_insert(list,prepared,516,image,&rng,&b)==-2);
+    assert(b==saved && !memcmp(&rng,&want,sizeof rng));
+    assert(messiah_particle_list_first(list)==b && messiah_particle_next(b)==a);
+    assert(!messiah_particle_next(a));
+    assert(messiah_particle_list_remove(other,a)==-1);
+    memset(prepared,0,516);memset(data,0,sizeof data);memset(palette,0,512);
+    messiah_pik_image_release(image); /* Both instances must keep pixels alive. */
+    MessiahPikFrameView view;
+    assert(!messiah_particle_frame(a,0,&view) && view.rgb[2]==248);
+    assert(!messiah_particle_list_remove(list,a)); /* Remove non-head. */
+    assert(!messiah_particle_next(b));
+    assert(!messiah_particle_frame(b,0,&view) && view.rgb[2]==248);
+    messiah_particle_list_destroy(list); /* Releases last image reference. */
+    messiah_particle_list_destroy(other);
+}
 static void test_particle_numeric(void) {
     uint8_t record[516]={0};MessiahAnimationRandom rng={{1,2,3}},old=rng;
     setfloat(record+0x54,3);record[0xe0]=99;
@@ -1032,6 +1065,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_ownership();
     test_particle_numeric();
     test_particle_spread();
     test_particle_size();

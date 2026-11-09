@@ -110,6 +110,31 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             assert not numeric(record,516,frames,c.byref(state))
             assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
             report['native_numeric_match']=True
+            # Integrate the owned native list with real decoded image data.
+            palette_file=next(p for p in root.rglob('*') if str(p.relative_to(root)).lower()=='pc/fx/palette/explo.pal')
+            image_bytes=image_file.read_bytes();palette_bytes=palette_file.read_bytes()
+            image_buf=c.create_string_buffer(image_bytes);palette_buf=c.create_string_buffer(palette_bytes)
+            owned=c.c_void_p();particles=c.c_void_p();particle=c.c_void_p()
+            lib.messiah_pik_image_create.argtypes=[c.c_void_p,c.c_size_t,c.c_void_p,c.c_size_t,c.c_size_t,c.POINTER(c.c_void_p)]
+            lib.messiah_pik_image_release.argtypes=[c.c_void_p]
+            lib.messiah_particle_list_create.argtypes=[c.c_size_t,c.POINTER(c.c_void_p)]
+            lib.messiah_particle_list_destroy.argtypes=[c.c_void_p]
+            lib.messiah_particle_list_insert.argtypes=[c.c_void_p,c.c_void_p,c.c_size_t,c.c_void_p,c.POINTER(Random),c.POINTER(c.c_void_p)]
+            lib.messiah_particle_record.argtypes=[c.c_void_p];lib.messiah_particle_record.restype=c.c_void_p
+            try:
+                assert not lib.messiah_pik_image_create(image_buf,len(image_bytes),palette_buf,len(palette_bytes),16*1024*1024,c.byref(owned))
+                assert not lib.messiah_particle_list_create(2,c.byref(particles))
+                state=Random.from_buffer_copy(spread[0][2]);record=c.create_string_buffer(spread[0][1])
+                assert not lib.messiah_particle_list_insert(particles,record,516,owned,c.byref(state),c.byref(particle))
+                lib.messiah_pik_image_release(owned);owned=c.c_void_p()
+                c.memset(record,0,516);c.memset(image_buf,0,len(image_bytes));c.memset(palette_buf,0,len(palette_bytes))
+                assert c.string_at(lib.messiah_particle_record(particle),516)==output
+                assert bytes(state)==bytes(u.mem_read(0x4f70dc,12))
+                report['native_owned_numeric_match']=True
+            finally:
+                lib.messiah_particle_list_destroy(particles)
+                lib.messiah_pik_image_release(owned)
+
     return report
 def audit(root,exe,library=None):
     rng=random.Random(43);phases=[]
@@ -135,7 +160,7 @@ def audit(root,exe,library=None):
             assert not r['allocations'] and not r['visibility_calls']
             assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
     return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
-        native_numeric_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
         scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional complete native numeric stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

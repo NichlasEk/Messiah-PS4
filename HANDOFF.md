@@ -5395,3 +5395,38 @@ eligibility ordering; do not treat rejected creation as failure to resolve the
 resource. Nondefault override path also allocates/copies an auxiliary array and
 needs separate verification. HALO remains stopped at type29; playable native
 PS4, rendering/audio/input/package and physical gameplay remain incomplete.
+
+
+### Native particle ownership and image lifetime
+
+Added opaque MessiahParticleList/MessiahParticle in particle.c. A capacity-bound
+list owns prepared516-byte instance records and one retained PIK image reference
+per particle; insertion prepends through native pointers, removal checks list
+membership, destruction releases every image/instance. Serialized32-bit pointer
+slots remain opaque data, never native pointers. No eviction or fabricated actor,
+scene, transform or visibility decisions. This layer accepts records at439db0
+entry, after those upstream constructor stages; it is not a full43af10 replacement.
+
+Insertion copies input, retains the image, publishes the native node before the
+numeric stages (matching observed original order), and commits shared animation
+RNG on success. There are no callbacks during this interval; errors roll back
+publication/ownership and preserve RNG/output. Frame views remain borrowed from
+the instance-owned image. Handles must be live; no stale-pointer reuse guarantee.
+Capacity is a native memory policy, not an inferred original particle limit.
+
+ASan/UBSan ownership tests cover two instances sharing one image, caller image
+release and source-buffer destruction, exact numeric record/RNG, full-list
+failure, wrong-list removal, non-head removal, surviving image pixels and final
+destruction. All8 host tests pass; PS4 static archive builds.
+
+The original constructor audit now additionally decodes actual Twink6.PIK with
+Explo.PAL, inserts the captured prepared record into the native owned list, drops
+the caller image reference and clears source buffers, then compares all516
+record bytes and RNG to the original returned instance. All16 creation cases
+pass, alongside16 visibility rejects and6 scene-gate cases. Report:
+artifacts/particle-owned-numeric.json. Original code still supplies pre439db0
+inputs; no full native constructor, VM dispatch, particle update/render or PS4
+executable/PKG/physical gameplay is claimed.
+
+Next integrate template/resource cache, transforms, eligibility and auxiliary
+override arrays with this owned list, then wire script type29 and world cleanup.
