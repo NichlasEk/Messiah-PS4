@@ -111,6 +111,29 @@ static void group_boundaries(void) {
 }
 static void light_selection(void) {
     {
+        MessiahLight light={0};light.owner=1;light.position[2]=1;
+        light.prepared.flags=8;light.prepared.radius=10;light.prepared.radius_squared=100;
+        light.prepared.inverse_squared=.01f;light.prepared.color[0]=100;
+        light.prepared.color[1]=-10;light.prepared.color[2]=400;
+        MessiahPreparedLight scratch;size_t index;
+        MessiahLightWorkspace workspace={&scratch,&index,1,{{0},{0},0}};
+        float matrix[12]={1,0,0,0,1,0,0,0,1,0,0,0},point[3]={0,0,1},out[3]={-1,-1,-1};
+        assert(!messiah_light_evaluate(&light,1,1,point,0,matrix,10,1,&workspace,out));
+        assert(out[0]==100 && out[1]==0 && out[2]==255 && index==0);
+        assert(light.prepared.projected.scale==10 && workspace.point.position[2]==1);
+        light.prepared.color[1]=NAN;
+        MessiahLight saved=light;MessiahLightProjection saved_point=workspace.point;
+        float saved_out[3];memcpy(saved_out,out,sizeof out);
+        assert(messiah_light_evaluate(&light,1,1,point,0,matrix,20,1,&workspace,out)==-1);
+        assert(!memcmp(&light,&saved,sizeof light) && !memcmp(out,saved_out,sizeof out));
+        assert(!memcmp(&workspace.point,&saved_point,sizeof saved_point));
+        workspace.capacity=0;
+        assert(messiah_light_evaluate(&light,1,1,point,0,matrix,20,1,&workspace,out)==-2);
+        assert(!memcmp(&light,&saved,sizeof light) && !memcmp(out,saved_out,sizeof out));
+        assert(!messiah_light_evaluate(NULL,0,1,point,0,matrix,10,0,&workspace,out));
+        assert(out[0]==0 && out[1]==0 && out[2]==0);
+    }
+    {
         float matrix[12]={1,0,0,0,1,0,0,0,1,999,999,999},direction[3]={0,0,1};
         MessiahPreparedLight light={0};light.extent=10;light.projected.position[2]=3;
         light.flags=18;light.color[0]=17;

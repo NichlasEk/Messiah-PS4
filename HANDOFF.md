@@ -1445,3 +1445,29 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Original4ce3c0 arg2selector=0 fromgrid path, butselectorhandledby4ce2d0.
   Actualruntime light registry/loading still missing; game/world/script201
   andPS4PKG/hardwareplay gates unchanged.
+
+- Added full messiah_light_evaluate corresponding4ce3c0. MessiahLight owns
+  owner/position/direction plus preparedcache; radius fromprepared.radius.
+  Caller-owned workspace preparedrecords+indices bounds selectedcount. Reuses
+  selectionpredicate, project, spotlightifflag16, projectquery, zeroaccums,
+  accumulate, storedfloat channeladdition, clamp0..255. Onsuccess commitselected
+  preparedcaches andqueryprojection; preserves unselectedrecords. Failure
+  leaveslights/query/out unchanged; scratchprepared/indices maychange.
+- Originalqueryprojection lives in uninitializedstack at entryESP-0x54;
+  zeroZ retains its screen/scale. Native requires caller-initialized workspace
+  point (explicit seed), no claim those undefined originalvalues are stable.
+  Lightcache projection itself persists acrosscalls, including zeroZfields.
+- check_light_evaluate.py PASS4096worlds8192successivequeries,1024zero-depth,
+  6638withclampedchannels. Complete4ce3c0 with REAL4ce2d0/421060/467080/
+  4cdf90/467020/4ce500; onlydiagnosticlog4248f0 stubbed. Outputfloat3, all
+  retainedlightprojection/planes, queryprojection byte-exact; explicitoriginal
+  stackseedforzeroZ. Localartifacts/light-evaluate-oracle.json.
+  Unitnegative/>255clamp, no-lightzero, successfulcachecommit, lateinvalidcolor
+  rollback, capacityrollback PASS. 7ASan/UBSan tests+PS4staticarchivePASS.
+- Next wire actualevaluate into gridlight refresh service and verify complete
+  46b630 against original with realdynamic light callees; then locate/load
+  actualruntime lightregistry7febbc (original lightowner0,flags4,pos0c,color18,
+  direction11c,extent184,radius18c/radius²190/inverse194,next1a8). Current
+  evaluation takes caller-providedrecords, not yet realworldloadedlights.
+  Scene/world/script201 integration, gameplay, PS4executable/package/hardware
+  remain unfinished; no playable-port claim.

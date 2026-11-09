@@ -122,3 +122,43 @@ int messiah_light_accumulate(const MessiahPreparedLight *lights,size_t count,
     for (unsigned i=0;i<2;++i) for (unsigned j=0;j<3;++j) out[i][j]=result[i][j];
     return 0;
 }
+
+int messiah_light_evaluate(MessiahLight *lights,size_t count,uint32_t owner,
+    const float position[3],float radius,const float matrix[12],float projection,
+    size_t budget,MessiahLightWorkspace *workspace,float out[3]) {
+    if ((!lights && count) || !position || !matrix || !workspace || !out ||
+        (workspace->capacity && (!workspace->prepared || !workspace->indices)) ||
+        !isfinite(radius)) return -1;
+    if (count>budget) return -2;
+    for (unsigned j=0;j<3;++j) if (!isfinite(position[j])) return -1;
+    size_t selected=0;
+    for (size_t i=0;i<count;++i) {
+        MessiahLightBounds bounds={lights[i].owner,{0},lights[i].prepared.radius};
+        if (!isfinite(bounds.radius)) return -1;
+        for (unsigned j=0;j<3;++j) {
+            bounds.position[j]=lights[i].position[j];
+            if (!isfinite(bounds.position[j])) return -1;
+        }
+        if (!overlaps(&bounds,owner,position,radius)) continue;
+        if (selected>=workspace->capacity) return -2;
+        MessiahPreparedLight *prepared=&workspace->prepared[selected];
+        *prepared=lights[i].prepared;
+        if (messiah_light_project(lights[i].position,matrix,projection,&prepared->projected)) return -1;
+        if ((prepared->flags&16) && messiah_light_spotlight(lights[i].direction,matrix,prepared)) return -1;
+        workspace->indices[selected++]=i;
+    }
+    MessiahLightProjection point=workspace->point;
+    if (messiah_light_project(position,matrix,projection,&point)) return -1;
+    float accumulators[2][3]={{0}},result[3];
+    int rc=messiah_light_accumulate(workspace->prepared,selected,&point,budget,accumulators);
+    if (rc) return rc;
+    for (unsigned j=0;j<3;++j) {
+        result[j]=(float)((long double)accumulators[0][j]+accumulators[1][j]);
+        if (result[j]<0) result[j]=0;
+        if (result[j]>255) result[j]=255;
+    }
+    for (size_t i=0;i<selected;++i) lights[workspace->indices[i]].prepared=workspace->prepared[i];
+    workspace->point=point;
+    for (unsigned j=0;j<3;++j) out[j]=result[j];
+    return 0;
+}

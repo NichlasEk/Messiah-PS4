@@ -44,4 +44,24 @@ int messiah_light_spotlight(const float direction[3],const float matrix[12],
  * 0 success,-1 invalid arithmetic/input,-2 budget exhausted; output atomic. */
 int messiah_light_accumulate(const MessiahPreparedLight *lights,size_t count,
     const MessiahLightProjection *point,size_t budget,float out[2][3]);
+typedef struct {
+    uint32_t owner;
+    float position[3],direction[3];
+    MessiahPreparedLight prepared;
+} MessiahLight;
+typedef struct {
+    MessiahPreparedLight *prepared;
+    size_t *indices,capacity;
+    MessiahLightProjection point;
+} MessiahLightWorkspace;
+/* Full4ce3c0 calculation, with ordered registry and explicit camera/workspace.
+ * Commits selected projection/spotlight caches and query projection on success.
+ * Caller initializes workspace.point: original zero-Z projection retains old
+ * scratch fields, so no implicit substitute is made for those fields here.
+ * Prepared/indices scratch may change on failure; lights, point and out do not.
+ * Storage must be disjoint. 0 success,-1 invalid,-2 budget/capacity exhausted.
+ * Caller still supplies live light records; this does not load/register them. */
+int messiah_light_evaluate(MessiahLight *lights,size_t count,uint32_t owner,
+    const float position[3],float radius,const float matrix[12],float projection,
+    size_t budget,MessiahLightWorkspace *workspace,float out[3]);
 #endif
