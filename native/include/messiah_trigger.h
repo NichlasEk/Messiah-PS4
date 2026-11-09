@@ -10,4 +10,10 @@
 int messiah_trigger_sphere_test(const float actor_position[3],const float body_offset[3],
     uint16_t body_radius,const float trigger_position[3],float trigger_radius,
     uint8_t check_distance,uint8_t *inside);
+/* Original43f74c..43f891 plane gate: current point on/behind plane0,
+ * previous point strictly in front, current point strictly behind planes1..4.
+ * planes are five equations (x,y,z,d), originally mesh3c..88.
+ * Finite inputs required. Geometry only; output preserved on invalid input. */
+int messiah_trigger_plane_test(const float position[3],const float previous[3],
+    const float planes[5][4],uint8_t *crossed);
 #endif

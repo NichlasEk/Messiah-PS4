@@ -3340,3 +3340,29 @@ positions/offsets/radii, negative radius and bypass. Only stop hooks at the two
 branch destinations; no original arithmetic is replaced. Local evidence:
 artifacts/trigger-sphere-oracle.json. Seven host sanitizer tests and PS4 static
 archive build pass. No PS4 executable, package or hardware proof added.
+
+### Plane trigger geometry
+
+Added messiah_trigger_plane_test for original43f74c..43f891 (trigger2a bit20,
+non-null trigger24 geometry). Reads current actor18 and previous actor3c against
+five float4 plane equations at geometry3c..88. The first equation accepts current
+signed distance<=0 and requires previous distance>0; all four side equations
+require current distance<0. All six comparison constants809c58..809c6c are0.
+Dot-product order is (z*c+y*b)+x*a+d in extended precision. Previous-plane
+coefficients are spilled to doubles by the original but are exact float values,
+so conversion introduces no rounding difference. Native finite-input guard
+preserves output on errors. No radius expansion or normalization is performed.
+
+check_trigger_plane.py executes original geometry instructions with only stop
+hooks at hit43f891 and miss43f8d0.8,192 comparisons pass (473hits), covering random
+planes/positions, current/previous/side exact boundaries and near-zero side
+constants. Spherical8,192-case regression still passes. Seven sanitizer tests and
+PS4 static archive build pass. Local reports: artifacts/trigger-plane-oracle.json
+and artifacts/trigger-sphere-plane-regression.json.
+
+This completes both geometry predicates investigated inside43f720, not the
+CheckTriggers operation. Original hit path still needs actor core8 bit2000000,
+trigger28 bit8000 and actor6c plane-normal publication, plus message/camera and
+other flag-dependent effects. Geometry plane construction/ownership and real
+scene trigger traversal remain to connect. Bob still stops CheckTriggers; no
+claim of new script progress, PS4 executable or physical-console validation.

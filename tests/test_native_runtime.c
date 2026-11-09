@@ -520,6 +520,18 @@ static void test_trigger_sphere(void) {
 }
 int main(void) {
     test_trigger_sphere();
+    {
+        float p[3]={0,0,0},previous[3]={1,0,0};
+        float planes[5][4]={{1,0,0,0},{0,1,0,-1},{0,-1,0,-1},{0,0,1,-1},{0,0,-1,-1}};
+        uint8_t crossed=77;
+        assert(!messiah_trigger_plane_test(p,previous,planes,&crossed) && crossed);
+        previous[0]=0;
+        assert(!messiah_trigger_plane_test(p,previous,planes,&crossed) && !crossed);
+        previous[0]=1;p[1]=1;
+        assert(!messiah_trigger_plane_test(p,previous,planes,&crossed) && !crossed);
+        crossed=77;
+        assert(messiah_trigger_plane_test(p,NULL,planes,&crossed)==-1 && crossed==77);
+    }
     test_init_actor();
     test_pending_actors();
     test_script_light();
