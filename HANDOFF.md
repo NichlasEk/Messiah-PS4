@@ -2834,3 +2834,34 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   one native ground stage only, no movement commit/scheduler or visible gameplay.
   Next dynamic-platform response, association publication, shared-global bit10
   semantics and full actor tick ordering. No PS4 executable/PKG/hardware proof.
+
+- Added --motion-probe to world_probe after the animation RNG seeds. Runs120
+  explicit update_pose -> apply_ground_motion -> collide_sphere -> finish_motion
+  stages using a single selected scene diagnostic registry. Seeds previous
+  orientation from current as an explicit resumed snapshot; not constructor or
+  eligibility proof. Uses existing pose snapshot before movement; owned assets
+  remain alive, scratch freed on errors, no SCN activation mutation.
+- City1Bob1439/action534 now demonstrably falls in native static-world stages:
+  Y225.08728 ->32.0098648,15height changes,1movement contact; velocity reaches-20
+  then becomes0 onstep16. Height/grounded/zerovertical velocity retain105final
+  steps. Horizontal animation root motion continues; physical X/Z velocity0.
+- tools/check_world_motion.py tests all8SCNs with local legitimate assets,
+  120steps each. Requires a lower final height, actual changed height, grounded
+  flag and zero vertical velocity plus at least60consecutive settled steps.
+  Reports all-axis stationary_tail separately: all0 because animation root
+  motion continues, not physics-induced drift. The initial all-axis-still
+  assumption was disproved by trace: e.g.C3_Mz tick120 rootDZ=-0.131641895 with
+  physicalVX/VZ0, correctly changing Z while grounded. Do not freeze that motion
+  to make a landing test pass. Final settled tails: C3_Mz104,City2107,city1105,
+  city3106,cryo104,priest93,redlite103,satan91.960steps PASS.
+- This turn changes host diagnostics/tests only, not PS4 runtime. Host diagnostic
+  build and actual-asset landing regression pass. No new executable/PKG or
+  physicalPS4 evidence. Original scripts, scheduler, dynamic platforms remain.
+- Further publication investigation:461e5c stores cache pointer; core04000000
+  ORs state188 bit20;461e81 stores coreflags1c8,fraction1c4,contactcount bytes
+  1be/1bf. When core180000 set,461ee0 savesnormal1f4..1fc and derives face/angle
+  using420090/44df80;462074 snapshots collision start1e8..1f0 then4cd1e0.
+  Existing messiah_collision_angles may supply arithmetic but shared original
+  collision globals must be modeled first: zero-length movement retains prior
+  normal/fraction, while actor collide currently starts a fresh snapshot. Do not
+  publish zero-initialized movement normal as if it were original ground normal.

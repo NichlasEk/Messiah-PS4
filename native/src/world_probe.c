@@ -104,7 +104,7 @@ done:
 }
 
 /* Explicit diagnostic registry, NOT original scene activation. */
-static int ground_snapshot(MessiahWorldActors *actors,uint64_t handle,Scene *scene,uint16_t owner_flags) {
+static int ground_snapshot(MessiahWorldActors *actors,uint64_t handle,Scene *scene,uint16_t owner_flags,int motion) {
     MessiahWorldActor *a=messiah_world_actor_get(actors,handle);
     size_t n=scene->tree_nodes?scene->tree_nodes:1;
     MessiahCollisionWorkspace scratch[2]={{0}};int result=-1;
@@ -118,6 +118,40 @@ static int ground_snapshot(MessiahWorldActors *actors,uint64_t handle,Scene *sce
     MessiahCollisionScene entry={&scene->model,a->scene,owner_flags,1,1};
     MessiahSceneMoveConfig config={0,0,0,1,1,n,n,n};
     float offset[3]={0,a->actor.core.feet_offset,0};
+    if (motion) {
+        /* Explicit resumed snapshot: not a claim about constructor ordering. */
+        memcpy(a->previous_orientation,a->orientation,sizeof a->previous_orientation);
+        unsigned contacts=0,grounded=0,changed=0,stationary_tail=0,settled_tail=0;float initial_y=a->position.positions[0][1];
+        float last_y=initial_y,last_position[3];
+        memcpy(last_position,a->position.positions[0],sizeof last_position);
+        for (unsigned tick=0;tick<120;++tick) {
+            result=messiah_world_actor_update_pose(actors,handle,16*1024*1024);
+            if (result) goto motion_error;
+            result=messiah_world_actor_apply_ground_motion(actors,handle,offset,&entry,1,0,2,
+                &config,&scratch[0],&scratch[1]);
+            if (result) goto motion_error;
+            MessiahSceneMoveConfig movement=config;movement.iterations=5;
+            result=messiah_world_actor_collide_sphere(actors,handle,offset,&entry,1,6,
+                &movement,&scratch[0],&scratch[1]);
+            if (result) goto motion_error;
+            contacts+=a->movement.contacts;grounded+=!!(a->actor.core.flags&0x80000);
+            stationary_tail=memcmp(last_position,a->position.positions[0],sizeof last_position)?0:stationary_tail+1;
+            memcpy(last_position,a->position.positions[0],sizeof last_position);
+            settled_tail=(a->position.positions[0][1]==last_y && a->physical_velocity[1]==0 &&
+                (a->actor.core.flags&0x80000))?settled_tail+1:0;
+            changed+=a->position.positions[0][1]!=last_y;last_y=a->position.positions[0][1];
+            result=messiah_world_actor_finish_motion(actors,handle);
+            if (result) goto motion_error;
+            if (tick<20 || tick>=115)
+                printf("diagnostic_motion_step tick=%u y=%.9g velocity_y=%.9g ground_contacts=%u move_contacts=%u flags=%08x x=%.9g z=%.9g root_dx=%.9g root_dz=%.9g vx=%.9g vz=%.9g\n",
+                    tick+1,last_y,a->physical_velocity[1],a->ground_movement.contacts,a->movement.contacts,a->actor.core.flags,a->position.positions[0][0],a->position.positions[0][2],a->pose.delta[0],a->pose.delta[2],a->physical_velocity[0],a->physical_velocity[2]);
+        }
+        printf("diagnostic_motion actor=%" PRIu64 " steps=120 initial_y=%.9g final_y=%.9g changed=%u contacts=%u grounded=%u stationary_tail=%u settled_tail=%u velocity_y=%.9g; explicit static-scene stages, no scheduler/platform/script proof\n",
+            handle,initial_y,last_y,changed,contacts,grounded,stationary_tail,settled_tail,a->physical_velocity[1]);
+        result=0;goto done;
+motion_error:
+        fprintf(stderr,"Diagnostic motion failed status=%d\n",result);goto done;
+    }
     result=messiah_world_actor_apply_ground_motion(actors,handle,offset,&entry,1,0,2,
         &config,&scratch[0],&scratch[1]);
     printf("diagnostic_ground actor=%" PRIu64 " status=%d type=%u action_flags=%u sphere_contacts=%u ray_used=%u ray_contacts=%u distance=%d target_y=%.9g velocity_y=%.9g; selected scene enabled only in diagnostic registry, no game activation\n",
@@ -128,7 +162,7 @@ done:
     return result;
 }
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13) || (argc==13 && strcmp(argv[12],"--ground-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe]]]\n",argv[0]);return 2;}
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13) || (argc==13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe]]]\n",argv[0]);return 2;}
     int32_t actor_id=0;
     if (argc>=7) {
         char *end;long id=strtol(argv[4],&end,10);
@@ -215,7 +249,7 @@ int main(int argc,char **argv) {
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
                         if (pose_snapshot(actors,handle)) goto done;
-                        if (argc==13 && ground_snapshot(actors,handle,s,state->entry.owner_flags)) goto done;
+                        if (argc==13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,!strcmp(argv[12],"--motion-probe"))) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

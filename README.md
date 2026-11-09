@@ -149,3 +149,15 @@ response and actionbit10 shared-snapshot handling remain outstanding.
 Append `--ground-probe` to the full animation-enabled world-probe command for
 a one-step diagnostic against the selected spawn scene. This uses an explicitly
 enabled diagnostic registry; it does not perform original game scene activation.
+
+`--motion-probe` instead runs120 explicit pose/ground/collision/history steps in
+that diagnostic scene. The local Bob corpus regression is:
+
+```sh
+python tools/check_world_motion.py build/native-host/messiah_world_probe media/extracted/app
+```
+
+All eight supplied level starts land and retain stable height, grounded flags
+and zero vertical velocity for at least91 final steps (960steps total).
+Animation root motion still moves X/Z; this is not complete immobility or proof
+of the original scheduler, scripts, dynamic platforms or PS4 gameplay.
