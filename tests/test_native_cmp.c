@@ -304,6 +304,32 @@ static void actor_model_spec_boundaries(void) {
             NULL,0,0,&config,&sw,&ow)==-1);
         assert(!memcmp(a,&before_pose,sizeof *a));
     }
+    {
+        a->actor.core.type=0;before_pose=*a;
+        assert(messiah_world_actor_apply_type20_motion(world,first)==-4);
+        assert(!memcmp(a,&before_pose,sizeof *a));
+        a->actor.core.type=0x20;a->actor.core.gravity=3;a->actor.core.terminal_velocity=0;
+        a->physical_velocity[1]=1;a->actor.core.flags|=0x180000;
+        assert(!messiah_world_actor_apply_type20_motion(world,first));
+        assert(a->physical_velocity[1]==-9 && a->requested_position[1]==-7);
+        assert(a->position.positions[0][1]==2 && !(a->actor.core.flags&0x180000));
+        MessiahSceneMoveConfig config={0,0,0,1,5,1,1,1};
+        MessiahCollisionWorkspace sw={0},ow={0};float offset[3]={0,10,0};
+        assert(!messiah_world_actor_collide_sphere(world,first,offset,NULL,0,0,&config,&sw,&ow));
+        assert(a->position.positions[0][1]==-7);
+        assert(!messiah_world_actor_finish_motion(world,first));
+        assert(a->physical_velocity[1]==-9);
+        assert(!messiah_world_actor_update_pose(world,first,10000));
+        assert(!messiah_world_actor_apply_type20_motion(world,first));
+        assert(a->physical_velocity[1]==-9 && a->requested_position[1]==-16);
+        a->action_record[3]=0x20;a->actor.core.flags|=0x180000;
+        assert(!messiah_world_actor_apply_type20_motion(world,first));
+        assert(a->requested_position[1]==-16 && a->physical_velocity[1]==-9);
+        assert(!(a->actor.core.flags&0x180000));
+        a->action_record[3]=0;a->actor.core.gravity=NAN;before_pose=*a;
+        assert(messiah_world_actor_apply_type20_motion(world,first)==-1);
+        assert(!memcmp(a,&before_pose,sizeof *a));
+    }
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000)==-1);

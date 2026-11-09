@@ -3,6 +3,25 @@
 #include <math.h>
 #include <string.h>
 static uint16_t word(const uint8_t *p) { return (uint16_t)(p[0]|(unsigned)p[1]<<8); }
+int messiah_actor_type20_motion(uint8_t type,uint8_t action_flags,float gravity,
+    float terminal_velocity,MessiahActorType20Motion *state) {
+    if (!state || !(type&0x20)) return -1;
+    MessiahActorType20Motion next=*state;
+    next.flags&=~UINT32_C(0x180000);
+    if (!(action_flags&0x20)) {
+        if (!isfinite(gravity) || !isfinite(terminal_velocity)) return -1;
+        for (unsigned j=0;j<3;++j)
+            if (!isfinite(next.velocity[j]) || !isfinite(next.position[j])) return -1;
+        if (gravity<0 ? terminal_velocity>next.velocity[1] : terminal_velocity<next.velocity[1])
+            next.velocity[1]=(float)((long double)next.velocity[1]-
+                (long double)gravity*3.3333332538604736328125L);
+        for (unsigned j=0;j<3;++j) {
+            next.position[j]=(float)((long double)next.position[j]+next.velocity[j]);
+            if (!isfinite(next.position[j]) || !isfinite(next.velocity[j])) return -1;
+        }
+    }
+    *state=next;return 0;
+}
 static int16_t signed_word(const uint8_t *p) {
     unsigned v=word(p);return (int16_t)(v<32768?(int)v:(int)v-65536);
 }

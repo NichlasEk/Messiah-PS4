@@ -2737,3 +2737,37 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   pose from461af5. Other path4c8436 also adds148 into140. Need trace gates and
   velocity/position semantics through full448a20, rather than assume generic
   Euler gravity. No new running viewer/game scheduler or PS4 package proof.
+
+- Implemented messiah_actor_type20_motion: entire actor-local448a20 branch when
+  type18d bit20 set. Clears core flags180000 first. Action byte3 bit20 then skips
+  velocity/position changes. Otherwise gravity<0 updates vertical140 only when
+  terminal14c>velocity; gravity>=0 updates only when terminal<velocity. Update
+  is velocity - gravity * original float3.3333332538604736 (extended intermediate,
+  float spill). Then adds all world velocity13c/140/144 components to18/1c/20.
+  Original does not clamp to terminal, so overshoot is intentionally preserved.
+  No ground query for this actor type. Native finite guards are atomic.
+- WorldActor now owns physical_velocity(+13c), distinct from animation_velocity
+  (+150). New apply_type20_motion stage uses current prepared action and core
+  gravity/terminal values, updating requested target/physical velocity/coreflags
+  together. Other actor types return-4, unprepared actor returns-1. Invoke after
+  pose and before collision only when original update eligibility permits.
+  finish_motion preserves physical_velocity. Global5b6848 clear/cache effects
+  are not represented by the actor-local stage.
+- check_actor_type20_motion.py executes FULL448a20 without hooks for8192cases:
+  4152action skips,1762velocity changes PASS, compares entire original actor
+  bytes after mapping native flags/velocity/position; random signs, equality and
+  zero gravity, extra type bits. Native invalid-type/nonfinite rollback checks.
+  Build shared oracle using native/src/*.c excluding probe/viewer, -shared -fPIC
+  -O2 -ffp-contract=off -I native/include -lm. Local shared library:
+  build/native-host/libworld-move-compare.so.
+- Actor integration regression covers unsupported ground type rollback;
+  gravity3 with velocity1 and terminal0 yields velocity-9 (overshoots), moves
+  requestedY2->-7, actual stays2 until collision, then actual-7; finish retains
+  velocity-9; next pose/physics requests-16. Actionbit20 skips motion but still
+  clears core180000. Nonfinite rollback preserves all actor state.
+  All7host sanitizer tests and OpenOrbis static build PASS.
+- Next non-type20 branch448a71: X/Z velocity damping*float0.7, ground sweep,
+  normal/material/association effects, vertical integration449199..4491dc and
+  subsequent position/orientation correction. Existing ground_sweep/check may
+  supply query inputs but cannot substitute for this full branch. No worldprobe
+  scene activation or automatic scheduler integration yet. No PS4 PKG/gameplay.

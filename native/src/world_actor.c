@@ -35,6 +35,19 @@ int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     return -1;
 }
 size_t messiah_world_actor_count(const MessiahWorldActors *w) {return w?w->count:0;}
+int messiah_world_actor_apply_type20_motion(MessiahWorldActors *w,uint64_t handle) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->animation_ready) return -1;
+    if (!(a->actor.core.type&0x20)) return -4;
+    MessiahActorType20Motion next={0};next.flags=a->actor.core.flags;
+    memcpy(next.velocity,a->physical_velocity,sizeof next.velocity);
+    memcpy(next.position,a->requested_position,sizeof next.position);
+    if (messiah_actor_type20_motion(a->actor.core.type,a->action_record[3],
+        a->actor.core.gravity,a->actor.core.terminal_velocity,&next)) return -1;
+    memcpy(a->physical_velocity,next.velocity,sizeof next.velocity);
+    memcpy(a->requested_position,next.position,sizeof next.position);
+    a->actor.core.flags=next.flags;return 0;
+}
 int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
     const float offset[3],
     const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,

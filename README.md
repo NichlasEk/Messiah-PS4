@@ -127,8 +127,10 @@ actual actor position. An explicit ordinary sphere-collision stage can now resol
 that target over the active scene registry and commit position/response flags.
 It uses the actor's stored previous orientation and requires a runtime offset and
 branch eligibility from the caller. The explicit end-of-motion stage advances
-position/orientation history and clears temporary velocity. Gravity and scheduler
-integration remain.
+position/orientation history and clears temporary velocity. The separate type-bit20
+physical-motion branch now applies original gravity/terminal-threshold behavior
+and persistent world velocity, matching8192 complete original function calls.
+Ground-response physics for other actor types and scheduler integration remain.
 The movement suppression bit uses separate runtime actor+186 flags, not the
 header-derived actor+180 flags.
 The arithmetic matches8192 original-code cases. Action-relative transforms now follow the original selector: action+6 zero uses

@@ -104,4 +104,17 @@ int messiah_actor_state(MessiahActorInstance *actor,const uint32_t *linked_state
 typedef struct { float positions[5][3]; uint32_t valid; } MessiahActorPosition;
 int messiah_actor_position_init(MessiahActorPosition *, const uint8_t *header,
     size_t header_size, const float spawn[3]);
+typedef struct {
+    uint32_t flags;
+    float velocity[3],position[3]; /* Original+13c and+18; not temporary+150. */
+} MessiahActorType20Motion;
+/* Full448a20 branch for actor type bit20. Clears core flags180000; action
+ * byte3 bit20 skips velocity/position changes. Otherwise adjusts vertical
+ * velocity by gravity*original float3.33333325 only while on the appropriate
+ * side of terminal_velocity, then adds world-space velocity to position.
+ * No terminal clamping: original may overshoot. No ground query for this type.
+ * Rejects other types/nonfinite used inputs/results atomically. Return0/-1.
+ * Does not select actor-update eligibility or perform subsequent collision. */
+int messiah_actor_type20_motion(uint8_t type,uint8_t action_flags,float gravity,
+    float terminal_velocity,MessiahActorType20Motion *state);
 #endif

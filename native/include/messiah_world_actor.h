@@ -29,6 +29,7 @@ typedef struct {
     uint16_t animation_events;
     uint16_t runtime_flags186; /* Mutable actor+186, distinct from core.header_flags(+180). */
     float animation_velocity[3]; /* Original actor+150, initialized zero. */
+    float physical_velocity[3]; /* Original actor+13c; survives finish_motion. */
     float requested_position[3]; /* Post-pose target; collision not yet applied. */
     MessiahCollisionMove movement; /* Last successful sphere collision stage. */
 } MessiahWorldActor;
@@ -76,6 +77,12 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *world,uint64_t han
  * Pose matrices include current position; actor scale/view transforms pending. */
 int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
     size_t memory_limit);
+/* Post-pose physical motion448a20 for type bit20 only. Uses copied action
+ * flags, core gravity/terminal velocity and persistent physical_velocity;
+ * updates requested_position/velocity/core flags together. Other actor types
+ * require ground-response services and return-4. Requires prepared animation.
+ * No collision/actual-position commit, global cache effects or eligibility. */
+int messiah_world_actor_apply_type20_motion(MessiahWorldActors *world,uint64_t handle);
 /* Ordinary positive-feet-radius branch462904..462acc only. Caller selects
  * eligibility and supplies the real offset(+1ac),
  * active scene registry and requested_position (pose/motion target).
