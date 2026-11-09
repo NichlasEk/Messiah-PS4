@@ -138,3 +138,9 @@ orientation directly; nonzero composes the stored action rotation with it. Pose
 and motion target use the same resulting matrix. Linked constraint releases
 still report missing service. Initial action-rotation state remains an explicit
 snapshot until full startup/script transitions are integrated.
+
+Ground-contact response is now available as a separate verified stage, covering
+falling/grounded velocity, fallback-ray height, ground flags and model plane.
+It matches8192 original-code cases with explicit collision results; the fallback
+query alone is stubbed in that comparison. Real world-query wiring and moving
+platform response remain outstanding.

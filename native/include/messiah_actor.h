@@ -117,4 +117,25 @@ typedef struct {
  * Does not select actor-update eligibility or perform subsequent collision. */
 int messiah_actor_type20_motion(uint8_t type,uint8_t action_flags,float gravity,
     float terminal_velocity,MessiahActorType20Motion *state);
+typedef struct {
+    float fraction,normal_y,position[3];
+    uint32_t flags;
+} MessiahActorGroundContact;
+typedef struct { float position[3]; uint32_t flags; } MessiahActorGroundRay;
+typedef struct {
+    uint32_t flags,state;
+    int16_t distance;
+    float velocity[3],position[3],plane[4];
+} MessiahActorGroundMotion;
+/* Ground response448c1e..448e36 (including fallback449043..4492c5).
+ * Inputs are the primary ground query result and already-damped physical
+ * velocity; caller clears core180000 before that query as original does.
+ * Optional ray is the actual fallback query result, never guessed.
+ * Returns-4 unchanged when that ray is required but absent, -1 invalid,
+ * 0 committed. Outputs distance176, plane(actor10->7c), velocity, position,
+ * core flags8 and state188. No query execution, association publication,
+ * dynamic-platform correction or actor-type/eligibility selection here. */
+int messiah_actor_ground_response(uint8_t action_flags,float gravity,float terminal,
+    uint16_t feet_radius,float feet_offset,const MessiahActorGroundContact *contact,
+    const MessiahActorGroundRay *ray,MessiahActorGroundMotion *state);
 #endif

@@ -3,6 +3,62 @@
 #include <math.h>
 #include <string.h>
 static uint16_t word(const uint8_t *p) { return (uint16_t)(p[0]|(unsigned)p[1]<<8); }
+static int16_t ground_integer(double value) {
+    uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    unsigned short_value=result&65535;
+    return (int16_t)(short_value<32768?(int)short_value:(int)short_value-65536);
+}
+int messiah_actor_ground_response(uint8_t action_flags,float gravity,float terminal,
+    uint16_t feet_radius,float feet_offset,const MessiahActorGroundContact *contact,
+    const MessiahActorGroundRay *ray,MessiahActorGroundMotion *state) {
+    if (!contact || !state || !isfinite(contact->fraction) || contact->fraction<0 ||
+        contact->fraction>1 || !isfinite(contact->normal_y) || !isfinite(feet_offset)) return -1;
+    MessiahActorGroundMotion next=*state;
+    for (unsigned j=0;j<3;++j)
+        if (!isfinite(next.velocity[j]) || !isfinite(next.position[j])) return -1;
+    long double threshold=((1.0L-contact->normal_y)+1.0L)*(long double)0.11;
+    int grounded=threshold>=contact->fraction && (double)contact->normal_y>=0.7;
+    float ground_y=contact->position[1];
+    uint32_t query_flags=contact->flags;
+    if (grounded) {
+        if (next.velocity[1]<0) next.velocity[1]=0;
+        if ((long double)contact->fraction<=(long double)0.11) next.flags|=0x80000;
+    } else {
+        if (action_flags&0x20) next.velocity[1]=0;
+        else {
+            if (!isfinite(terminal) || !isfinite(gravity)) return -1;
+            if (next.velocity[1]>terminal)
+                next.velocity[1]=(float)((long double)next.velocity[1]+gravity);
+        }
+    }
+    if (grounded || contact->flags) {
+        next.distance=ground_integer((double)(((long double)feet_radius-feet_offset)+
+            (long double)20.0f*contact->fraction));
+    } else {
+        if (!ray) return -4;
+        if (!isfinite(ray->position[1])) return -1;
+        next.distance=ground_integer((double)((long double)next.position[1]-ray->position[1]));
+        ground_y=(float)((long double)ray->position[1]+feet_radius);
+        query_flags=ray->flags;
+    }
+    if (!isfinite(ground_y)) return -1;
+    long double plane_y=(long double)ground_y-(long double)feet_radius*1.0L;
+    next.plane[0]=0;next.plane[1]=1;next.plane[2]=0;
+    next.plane[3]=(float)((0.0L-(plane_y+2.0L)*1.0L)-0.0L);
+    if (!isfinite(next.plane[3])) return -1;
+    for (unsigned j=0;j<3;++j) {
+        next.position[j]=(float)((long double)next.position[j]+next.velocity[j]);
+        if (!isfinite(next.position[j]) || !isfinite(next.velocity[j])) return -1;
+    }
+    if (query_flags&0x4000000) next.state|=0x20;
+    *state=next;return 0;
+}
 int messiah_actor_type20_motion(uint8_t type,uint8_t action_flags,float gravity,
     float terminal_velocity,MessiahActorType20Motion *state) {
     if (!state || !(type&0x20)) return -1;

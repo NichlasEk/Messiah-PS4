@@ -2771,3 +2771,34 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   subsequent position/orientation correction. Existing ground_sweep/check may
   supply query inputs but cannot substitute for this full branch. No worldprobe
   scene activation or automatic scheduler integration yet. No PS4 PKG/gameplay.
+
+- Added messiah_actor_ground_response for448c1e..448e36 plus449043..4492c5.
+  Inputs: primary ground fraction/normalY/result position/query flags, already
+  damped physical velocity/current requested position, gravity/terminal/radius/
+  feet offset/actionflags. Optional actual fallback ray position AND flags.
+  Missing required ray returns-4 with no output changes; no guessed ground.
+- Grounded iff ((1-normalY)+1)*original double0.11 >=fraction and normalY>=
+  original double0.7. Negative vertical velocity becomes0; fraction<=double0.11
+  sets core80000. Ungrounded actionbit20 zeros vertical speed; otherwise adds
+  gravity only when velocity>terminal (no clamp). Ground/primaryflags path
+  distance176 uses original double-to-i32 masked-shift then signedlow16 of
+  radius-feetoffset+20*fraction. Fallback path uses currentY-rayY and float
+  spill(rayY+radius). Plane=(0,1,0,-(workingY-radius+2)) with original precision;
+  world velocity adds to current position. Effective query flag4000000 sets
+  actorstate188 bit20, including when supplied by fallback ray.
+- This helper does NOT execute queries, clear initial core180000, damp X/Z,
+  publish contact associations or transform actor with moving platforms. It
+  supplies the verified static response stage for subsequent world integration.
+- check_actor_ground_response.py executes original448bed..448e36 including all
+  relevant449xxx branches; only42b0d0 fallback query is stubbed with explicit
+  position/flag outputs.8192cases PASS,2402fallbacks,499new grounded flags.
+  Compares velocity/position/model plane bytes, flags/state/distance; random
+  thresholds includingfloat0.7 vsdouble0.7, action suppression, gravity signs,
+  signed16 distance wrap. Missing required ray tested atomically against actual
+  original call occurrence. Association-copy side effects are outside helper.
+- Native tests cover grounded stop, unsupported missing-ray rollback, falling
+  gravity, ray plane/distance, special query flags and nonfinite rollback.
+  All7host sanitizer tests and OpenOrbis static build PASS. Next wire real
+  sphere ground query and fallback ray through scene/world services, preserving
+  initial X/Z damping and global/association snapshots. Dynamic platform path
+ 448e36..448f90 still pending. No PS4 executable/PKG or gameplay proof.

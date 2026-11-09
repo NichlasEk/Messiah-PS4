@@ -361,7 +361,31 @@ static void actor_model_spec_boundaries(void) {
     assert(messiah_actor_model_spec((const uint8_t *)&out,sizeof out,7,&out)==-1);
     assert(!memcmp(&out,&before,sizeof out));
 }
+static void ground_response(void) {
+    MessiahActorGroundMotion state={0},saved;
+    state.velocity[0]=3;state.velocity[1]=-5;state.velocity[2]=4;
+    state.position[0]=10;state.position[1]=20;state.position[2]=30;
+    MessiahActorGroundContact hit={0,1,{0,10,0},1};
+    assert(!messiah_actor_ground_response(0,-2,-10,2,1,&hit,NULL,&state));
+    assert(state.flags==0x80000 && state.velocity[1]==0 && state.distance==1);
+    assert(state.position[0]==13 && state.position[1]==20 && state.position[2]==34);
+    assert(state.plane[0]==0 && state.plane[1]==1 && state.plane[2]==0 && state.plane[3]==-10);
+    state.velocity[1]=-5;hit.fraction=1;hit.normal_y=0;hit.flags=0;saved=state;
+    assert(messiah_actor_ground_response(0,-2,-10,2,1,&hit,NULL,&state)==-4);
+    assert(!memcmp(&state,&saved,sizeof state));
+    MessiahActorGroundRay ray={{0,-100,0},0x4000000};
+    assert(!messiah_actor_ground_response(0,-2,-10,2,1,&hit,&ray,&state));
+    assert(state.velocity[1]==-7 && state.position[1]==13 && state.distance==120);
+    assert(state.plane[3]==98 && (state.state&0x20));
+    hit.flags=0x4000000;
+    assert(!messiah_actor_ground_response(0x20,-2,-10,2,1,&hit,NULL,&state));
+    assert(state.velocity[1]==0 && (state.state&0x20));
+    saved=state;hit.fraction=NAN;
+    assert(messiah_actor_ground_response(0,-2,-10,2,1,&hit,&ray,&state)==-1);
+    assert(!memcmp(&state,&saved,sizeof state));
+}
 int main(int argc,char **argv) {
+    ground_response();
     actor_model_spec_boundaries();
     search_boundaries();
     visibility_boundaries();
