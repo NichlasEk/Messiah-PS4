@@ -131,10 +131,17 @@ done:
     free(poses);free(ib);free(db);return result;
 }
 int main(int argc,char **argv) {
-    if (argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX]\n",argv[0]);return 2;}
-    size_t model_size=0,cache_size=0;void *model_bytes=read_blob(argv[1],&model_size),*cache=read_blob(argv[2],&cache_size);
-    MessiahModel *model=NULL;
-    int status=messiah_model_create_cached(model_bytes,model_size,cache,cache_size,1,8,0x40,0,1000000,&model);
+    int shared=argc==5 && !strcmp(argv[1],"--shared");
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max\n",argv[0]);return 2;}
+    size_t model_size=0,cache_size=0;
+    void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
+    MessiahModel *model=NULL;int status;
+    if (shared) {
+        size_t source_size=0;void *source_bytes=read_blob(argv[3],&source_size);MessiahModel *source=NULL;
+        status=messiah_model_create_cached(source_bytes,source_size,cache,cache_size,1,8,0x40,0,1000000,&source);
+        if (!status) status=messiah_model_create_shared(model_bytes,model_size,source,1,0x40,1000000,&model);
+        messiah_model_destroy(source);free(source_bytes);
+    } else status=messiah_model_create_cached(model_bytes,model_size,cache,cache_size,1,8,0x40,0,1000000,&model);
     if (model_bytes) memset(model_bytes,0xa5,model_size);
     if (cache) memset(cache,0x5a,cache_size);
     free(model_bytes);free(cache);

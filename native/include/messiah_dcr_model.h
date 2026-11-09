@@ -25,6 +25,14 @@ typedef struct {
 int messiah_model_create_cached(const void *dcr,size_t dcr_size,
     const void *cache,size_t cache_size,float scale,unsigned depth,unsigned flags,
     uint16_t material_flags,size_t budget,MessiahModel **out);
+/* Header-referenced shared material path44238d/468960: exactly one child
+ * part uses source texture descriptor0, full texture width/height, origin0,
+ * texture0 and header-path source dimensions256x256. Copies source cache
+ * storage so the source may be destroyed independently. Inherits material
+ * flags/depth, sets option80, prepares child geometry/UVs normally. No CMP
+ * dependency resolution, GPU handles or source resource loading is implied. */
+int messiah_model_create_shared(const void *dcr,size_t dcr_size,
+    const MessiahModel *source,float scale,unsigned flags,size_t budget,MessiahModel **out);
 const MessiahModelView *messiah_model_get(const MessiahModel *model);
 void messiah_model_destroy(MessiahModel *model);
 /* Original442350 derives loader material flags from actor header+104.

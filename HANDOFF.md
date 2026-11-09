@@ -4603,3 +4603,39 @@ Continue with HALO resources and native constructor completeness, then wire
 type1 gate+resource-backed spawning and resume script-motion diagnostic.
 Original diagnostic remains at iteration2,type1CMP4852547; not rerun because
 no VM/probe behavior changed. No PS4 executable/package/hardware gameplay yet.
+
+### HALO shared material dependency and owned resource loading
+
+ActualHALO1442/header191 uses signed header+34=235, not an independent absent
+texture. Header235 atCMP595867 has parent-2 and path
+PC\ACTORS\WEAPONS\MACHGUN\MACHGUN.DCR. Both MACHGUN DCR/cache exist locally.
+44236d..4423d8 resolves that header and configures option80, one texture, origin0,
+256x256 source dimensions.468960..4689ff copies source model first material's
+24-byte descriptor and sets actual width/height/texture0.468870 skips replacing
+material flags in shared mode. This explains why HALO has no own .000 cache.
+
+Added shared_material_header to MessiahActorModelSpec (signed rawheader34),
+and messiah_model_create_shared. It requires exactly one childpart and a loaded
+source texture, copies source cache bytes and first texture descriptor, inherits
+depth/material flags, applies the original shared part rectangle and child UV/
+geometry preparation, setsoption80. Independent cache API still rejectsoption80.
+Owned copy avoids original borrowed GPU/pixel pointer lifetimes: destroying the
+source cannot invalidate the child. No automatic CMP resource resolver yet.
+
+model_probe --shared CHILD.dcr SOURCE.dcr SOURCE.000max loads source, creates
+child, destroys source, poisons/frees input blobs, hashes child and creates its
+private model instance. ActualHALO+MACHGUN passes ASan: parts1,nodes0,groups1,
+records156,vertices0,textures1,checksumc1442b924c76ca2a. The zero node/expanded
+vertex counts must be handled by actual HALO actor/render path, not called a
+rendered model. Log artifacts/halo-shared-model.log. Native tests verify shared
+metadata, distinct cache storage, inherited flags, failed-output preservation;
+all7 sanitizer tests and PS4 static archive PASS. This change is supported by
+original disassembly plus native integration, not a new full original-loader
+oracle. No renderer/actor tick or texture appearance claim.
+
+Next implement resource dependency resolution using exposed header ID and use
+HALO's real model in type1 constructor/timer path. Currentworldprobe accepts
+only one explicitly supplied model, so original script-motion still stops at
+iteration2,type1CMP4852547. Need constructor return semantics, insertion,
+orientation/parent state and HALO update/removal before declaring operation
+implemented. No PS4 executable/package/gameplay yet.

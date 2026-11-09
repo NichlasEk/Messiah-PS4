@@ -276,6 +276,18 @@ static void dcr_model_lifecycle(void) {
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache-1,2,8,0x40,17,100,&model)==-1 && model==before);
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,0,&model)==-2 && model==before);
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache,NAN,8,0x40,17,100,&model)==-1 && model==before);
+    MessiahModel *shared=NULL;
+    assert(!messiah_model_create_shared(data,sizeof data,model,2,0x40,100,&shared));
+    const MessiahModelView *sv=messiah_model_get(shared);
+    assert(sv->flags==0xc0 && sv->texture_count==1 && sv->material_flags==17);
+    assert(sv->parts[0].x==0 && sv->parts[0].y==0 && sv->parts[0].texture==0);
+    assert(sv->parts[0].width==2 && sv->parts[0].height==1);
+    assert(sv->parts[0].source_width==256 && sv->parts[0].source_height==256);
+    assert(sv->cache!=v->cache && !memcmp(sv->cache,v->cache,v->cache_size));
+    MessiahModel *shared_before=shared;
+    assert(messiah_model_create_shared(data,sizeof data,NULL,2,0x40,100,&shared)==-1 && shared==shared_before);
+    assert(messiah_model_create_shared(data,sizeof data,model,2,0x40,0,&shared)==-2 && shared==shared_before);
+    messiah_model_destroy(shared);
     MessiahModel *second=NULL;
     assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,0.5f,8,0x400,0,100,&second));
     const MessiahModelView *other=messiah_model_get(second);

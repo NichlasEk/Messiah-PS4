@@ -133,6 +133,7 @@ int messiah_actor_model_spec(const uint8_t *data,size_t size,int32_t id,
     if (!end || end==path) return -1;
     next.model_path.length=(size_t)(end-path);
     for (unsigned i=0;i<3;++i) next.instance_capacity[i]=word(header+0x3c+2*i);
+    next.shared_material_header=(int16_t)signed_word(header+0x34);
     next.resource_scale=real(header+0x30);
     if (!isfinite(next.resource_scale)) return -1;
     next.material_flags=messiah_model_material_flags_from_class(dword(header+0x104));

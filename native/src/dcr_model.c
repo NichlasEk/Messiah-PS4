@@ -19,13 +19,14 @@ void messiah_model_destroy(MessiahModel *model) {
     free((void *)model->view.groups);free((void *)model->view.parts);
     free((void *)model->view.textures);free((void *)model->view.vertices);free(model);
 }
-int messiah_model_create_cached(const void *dcr,size_t dcr_size,
+static int model_create(const MessiahModelView *shared,const void *dcr,size_t dcr_size,
     const void *cache,size_t cache_size,float scale,unsigned depth,unsigned flags,
     uint16_t material_flags,size_t budget,MessiahModel **out) {
     MessiahDcr raw;MessiahDcrGeometry spans;
-    if (!out || !cache || cache_size<2 || (flags&0x80) ||
+    if (!out || !cache || cache_size<2 || (!shared && (flags&0x80)) ||
         aliases(out,sizeof(*out),dcr,dcr_size) || aliases(out,sizeof(*out),cache,cache_size) ||
         messiah_dcr_open(dcr,dcr_size,&raw)) return -1;
+    if (shared && (raw.data[0]!=1 || !shared->texture_count || !shared->textures)) return -1;
     int result=messiah_dcr_geometry(&raw,budget,&spans);
     if (result) return result;
     MessiahModel *model=calloc(1,sizeof(*model));
@@ -33,7 +34,7 @@ int messiah_model_create_cached(const void *dcr,size_t dcr_size,
     MessiahModelView *v=&model->view;
     v->geometry_size=dcr_size;v->cache_size=cache_size;v->spans=spans;
     v->node_offset=raw.node_offset;v->node_count=raw.node_count;
-    v->part_count=raw.data[0];v->texture_count=word(cache);
+    v->part_count=raw.data[0];v->texture_count=shared?1:word(cache);
     v->depth=depth;v->flags=flags;v->material_flags=material_flags;
     uint8_t *scaled=malloc(dcr_size),*prepared=malloc(dcr_size),*geometry=malloc(dcr_size);
     uint8_t *owned_cache=malloc(cache_size);
@@ -58,8 +59,13 @@ int messiah_model_create_cached(const void *dcr,size_t dcr_size,
         result=messiah_dcr_vertices(prepared,dcr_size,spans.vertex_offset,spans.vertex_count,scale,vertices,spans.vertex_count);
         if (result) goto finish;
     }
-    result=messiah_dcr_material_cache(owned_cache,cache_size,v->part_count,depth,parts,v->part_count,textures,v->texture_count);
-    if (result<0) goto finish;
+    if (shared) {
+        textures[0]=shared->textures[0];
+        parts[0]=(MessiahDcrMaterialPart){0,0,textures[0].width,textures[0].height,0,256,256};
+    } else {
+        result=messiah_dcr_material_cache(owned_cache,cache_size,v->part_count,depth,parts,v->part_count,textures,v->texture_count);
+        if (result<0) goto finish;
+    }
     result=messiah_dcr_uv_prepare(prepared,dcr_size,parts,v->part_count,flags,budget,geometry,dcr_size);
     if (result) goto finish;
     /* Capture actual post-loader counts: transformed files are not raw DCRs. */
@@ -89,4 +95,17 @@ uint16_t messiah_model_material_flags_from_class(uint32_t header_class) {
 }
 int messiah_model_color_key_enabled(uint16_t flags,int disabled) {
     return (flags&0x80)!=0 && !disabled;
+}
+
+int messiah_model_create_cached(const void *dcr,size_t dcr_size,
+    const void *cache,size_t cache_size,float scale,unsigned depth,unsigned flags,
+    uint16_t material_flags,size_t budget,MessiahModel **out) {
+    return model_create(NULL,dcr,dcr_size,cache,cache_size,scale,depth,flags,material_flags,budget,out);
+}
+int messiah_model_create_shared(const void *dcr,size_t dcr_size,
+    const MessiahModel *source,float scale,unsigned flags,size_t budget,MessiahModel **out) {
+    const MessiahModelView *shared=messiah_model_get(source);
+    if (!shared) return -1;
+    return model_create(shared,dcr,dcr_size,shared->cache,shared->cache_size,scale,
+        shared->depth,flags|0x80,shared->material_flags,budget,out);
 }
