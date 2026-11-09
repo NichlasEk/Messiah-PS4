@@ -95,6 +95,20 @@ static void test_global_variables(void) {
 }
 int main(int argc,char **argv) {
     {
+        MessiahAITimer entry={7,10};MessiahAITimers timers={&entry,1,1};
+        MessiahAITargetSchedule out,before;
+        assert(!messiah_ai_target_schedule_prepare(&timers,7,10,10,0,1,&out));
+        assert(!out.due && !out.immediate && out.random_state==1 && out.deadline==10);
+        assert(!messiah_ai_target_schedule_prepare(&timers,8,0,10,0,1,&out));
+        assert(out.due && !out.immediate && out.random_state==2745024 && out.deadline==8);
+        assert(!messiah_ai_target_schedule_prepare(&timers,7,0,10,255,1,&out));
+        assert(out.due && out.immediate && out.deadline==8);
+        assert(timers.count==1 && entry.key==7 && entry.deadline==10);
+        before=out;timers.count=2;
+        assert(messiah_ai_target_schedule_prepare(&timers,7,0,10,0,1,&out)==-1 && !memcmp(&out,&before,sizeof out));
+    }
+
+    {
         MessiahAIWork entries[2]={{0}},first={1,10,201},second={2,20,202},duplicate={1,999,203},seen={0};
         MessiahAIWorkQueue q={entries,0,2};size_t live[2]={2,1};
         assert(!messiah_ai_work_push(&q,&first) && !messiah_ai_work_push(&q,&second));

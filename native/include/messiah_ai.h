@@ -72,4 +72,17 @@ typedef int (*MessiahAIWorkRun)(void *context,const MessiahAIWork *work);
  * A live item requires a callback even when its kind is not yet implemented. */
 int messiah_ai_work_step(MessiahAIWorkQueue *queue,const size_t *live,size_t live_count,
     size_t budget,MessiahAIWorkRun run,void *context);
+typedef struct {
+    uint32_t random_state;
+    int32_t deadline;
+    uint8_t due,immediate;
+} MessiahAITargetSchedule;
+/* Prepare original 4b79b0 scheduling decision without side effects. A due
+ * check consumes one original CRT random step (separate from animation RNG).
+ * Caller must commit timer/random state and queue/execute the requested search;
+ * a prepared result alone does not perform a search. A skipped check preserves
+ * random state and reports the existing deadline, immediate=0. */
+int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t key,
+    uint32_t actor_time,int32_t interval,uint8_t force,uint32_t random_state,
+    MessiahAITargetSchedule *out);
 #endif

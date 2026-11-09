@@ -244,3 +244,22 @@ int messiah_ai_work_step(MessiahAIWorkQueue *queue,const size_t *live,size_t liv
     }
     --queue->count;return 0;
 }
+
+int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t key,
+    uint32_t actor_time,int32_t interval,uint8_t force,uint32_t random_state,
+    MessiahAITargetSchedule *out) {
+    MessiahAITargetSchedule next={.random_state=random_state};
+    int due;
+    if (!out || messiah_ai_target_check_due(timers,key,actor_time,force,&due) ||
+        messiah_ai_timer_get(timers,key,&next.deadline)) return -1;
+    next.due=(uint8_t)due;
+    if (due) {
+        next.random_state=random_state*UINT32_C(214013)+UINT32_C(2531011);
+        int32_t random=(int32_t)((next.random_state>>16)&0x7fff)-16384;
+        long double jitter=(long double)random*0x1p-14L*1.9900000095367431640625L;
+        int32_t base=signed32(actor_time+(uint32_t)interval);
+        next.deadline=signed32(integer_bits((double)(jitter+base)));
+        next.immediate=force!=0;
+    }
+    *out=next;return 0;
+}

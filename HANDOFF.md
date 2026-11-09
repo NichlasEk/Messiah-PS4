@@ -1055,3 +1055,16 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next4b79b0deadlinejitter4c8bd0 and4b7ab0targetselection/visibility, then201
   callbackwiring. Do notdeclarequeueing alone AIsearchfinished or drop livejobs
   withmissinghandler. Fullworldregistry/tick/actorpose/rendering/PS4stillpending.
+
+- Added target_schedule_prepare(timers,key,actor_time,interval,force,crtseed,out)
+  puredecision{nextCRTseed,deadline,due,immediate}. Skipsdon'tconsumeRNG.
+  4c8bd0 callsCRT4dd3f5 global4fb020 (NOTanimationRNG):state*214013+2531011,
+  ((state>>16)&7fff)-16384 times2^-14 timesexactfloat1.9900000095367431640625.
+  Addsignedwrapped(active+interval) inlongdouble;rounddouble+customintbits.
+  Force=>immediate,otherwisequeued. Caller mustcommitdeadline/RNG+workacceptance;
+  helperdoesnotmutatetimersorqueue anddoesnotenable201yet.
+- check_ai_schedule.py original4b79b0 includingrealRNGandtimerset, onlyalloc
+  hooked;stop4b7a6eor4b7aa2 beforesearch.4096cases2496due1681forcedPASS.
+  artifacts/ai-schedule-oracle.json.7ASan/UBSantests+PS4archivePASS.
+- Next implementactual4b7ab0 targetselection/visibility+worldregistry. Timer,
+  deadline/RNGdecision andqueue nowready; operation201stillunsupported, Bob24ops.

@@ -682,3 +682,26 @@ All seven tests and the PS4 static archive build pass.
 This provides queue mechanics, not target selection or a scheduler tick. Call 201
 still needs its jitter/deadline update and real 4b7ab0 search implementation before
 it can be exposed as a functioning engine service.
+
+### Target-check scheduling decision
+
+`messiah_ai_target_schedule_prepare` combines the verified timer gate with the
+original deadline calculation. A due check advances the CRT state using
+`state * 214013 + 2531011` modulo 32 bits, extracts bits 16..30, and computes
+signed jitter with the exact original float constants. This state is separate
+from the three-word animation RNG. It adds jitter to the signed, wrapped sum of
+actor time and interval, rounds to double, then applies the original integer-bit
+conversion. Skipped checks consume no randomness. A nonzero force byte selects
+immediate execution; other due checks request queued execution.
+
+The function only prepares a result and preserves the timer table. The caller
+must commit its deadline/RNG and perform or queue the search together. This
+keeps future capacity/error handling from leaving an advanced deadline without
+an accepted search. It does not yet enable call 201 in the probe.
+
+`tools/check_ai_schedule.py` executes original 4b79b0 through real 4c8bd0 and
+4dd3f5 randomness and the real timer write, substituting only allocation. It stops
+before either search-dispatch path. All 4096 cases pass, with 2496 due decisions
+and 1681 forced decisions, including signed wrap and equal-time cases. Local
+report: artifacts/ai-schedule-oracle.json. All seven sanitizer tests and the PS4
+archive build pass. Target selection/visibility and scheduler integration remain.
