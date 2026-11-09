@@ -626,3 +626,36 @@ pass; no physical PS4 execution or playable actor is established.
 Next: connect descriptor initial state/program/rank and mutable variable
 instances (original445713..445806), then model resources and full actor spawn.
 The rest of442a00 includes optional AI allocations/services and is not implemented.
+
+
+## Per-actor variable instances
+
+`messiah_actor_variables_from_cmp` validates the whole CMP and selects an actor
+program's variable table using its established program ordinal. Caller-owned
+storage contains the count*8 descriptors followed by independent12-byte payloads
+for type2/5 vectors. Their descriptor+4 fields become u32 offsets within that
+storage. Other descriptor values/metadata are copied byte-for-byte. The scalar
+interpreter already rejects vector entries, so the table can be passed directly
+to `MessiahMutableScalarScope.locals`; vector services use the bounded mutable
+`messiah_actor_variable_vector` accessor instead of dereferencing old pointers.
+
+Capacity queries return -2 and required count/bytes without touching storage.
+Invalid/truncated files, nonactor ordinals and source/output overlap fail with
+no writes. Each call initializes a new independent instance; it is not a live
+reset operation to invoke every frame. No host allocations or original pointer
+values are required. Explicit script vector operations remain unimplemented.
+
+`tools/check_actor_variables.py` executes original constructor445780..4457f8,
+replacing only its12-byte allocation service with bounded oracle storage. Input
+vectors are relocated into oracle memory; output pointers are normalized to
+native offsets before comparison. All267 actor tables,2855 variables and171
+vectors agree exactly. Evidence `artifacts/actor-variables-oracle.json`.
+Synthetic tests verify two-instance vector/scalar independence, a scalar add
+through the existing interpreter API, immutable CMP input, vector type/bounds,
+capacity failure, every bytewise truncation and overlap rejection. All6 sanitizer
+tests and viewer/PS4 static archive builds pass.
+
+Next combine descriptor/core/variable/program state into an actor instance and
+run Bob's actual program with explicit engine services. World/model/animation
+attachment and full gameplay remain absent; these tests are host initialization,
+not PS4 or original full-actor execution.

@@ -36,3 +36,51 @@ int messiah_actor_core_from_cmp(const uint8_t *data,size_t size,int32_t id,
     if (messiah_actor_core_from_header(data+found.header_offset,size-found.header_offset,&next)) return -1;
     *definition=found;*core=next;return 0;
 }
+
+static uint32_t dword(const uint8_t *p) {
+    return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+}
+int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
+    MessiahActorVariables *variables) {
+    MessiahCmpProgramInfo info;
+    size_t bytes,at;
+    if (!variables || (variables->capacity && !variables->data) ||
+        messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5) return -1;
+    if (info.variable_offset>size || info.variable_count>(size-info.variable_offset)/8) return -1;
+    bytes=(size_t)info.variable_count*8;
+    for (size_t i=0;i<info.variable_count;++i) {
+        unsigned type=data[info.variable_offset+i*8+2];
+        if (type==2 || type==5) {
+            if (bytes>size-info.variable_offset || size-info.variable_offset-bytes<12) return -1;
+            bytes+=12;
+        }
+    }
+    if (bytes>UINT32_MAX) return -1;
+    if (variables->capacity<bytes) {
+        variables->size=bytes;variables->count=info.variable_count;return -2;
+    }
+    if (bytes) {
+        uintptr_t source=(uintptr_t)data,target=(uintptr_t)variables->data;
+        if (target>=source ? target-source<size : source-target<bytes) return -1;
+        memcpy(variables->data,data+info.variable_offset,bytes);
+    }
+    at=(size_t)info.variable_count*8;
+    for (size_t i=0;i<info.variable_count;++i) {
+        uint8_t *entry=variables->data+i*8;
+        if (entry[2]==2 || entry[2]==5) {
+            for (unsigned j=0;j<4;++j) entry[4+j]=(uint8_t)(at>>(j*8));
+            at+=12;
+        }
+    }
+    variables->size=bytes;variables->count=info.variable_count;
+    return 0;
+}
+int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,uint8_t **payload) {
+    if (!variables || !payload || !variables->data || variables->size>variables->capacity ||
+        variables->count>variables->size/8 || index>=variables->count) return -1;
+    uint8_t *entry=variables->data+index*8;
+    if (entry[2]!=2 && entry[2]!=5) return -1;
+    size_t offset=dword(entry+4);
+    if (offset<variables->count*8 || offset>variables->size || variables->size-offset<12) return -1;
+    *payload=variables->data+offset;return 0;
+}

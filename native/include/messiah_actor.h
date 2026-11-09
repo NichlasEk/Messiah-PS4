@@ -17,4 +17,19 @@ int messiah_actor_core_from_header(const uint8_t *header,size_t size,MessiahActo
 /* Resolve actual actor/header IDs first; both outputs atomic on failure. */
 int messiah_actor_core_from_cmp(const uint8_t *data,size_t size,int32_t id,
     MessiahCmpActor *definition,MessiahActorCore *core);
+typedef struct {
+    uint8_t *data;
+    size_t capacity;
+    size_t count, size; /* Outputs on success/-2; no output changes on -1. */
+} MessiahActorVariables;
+/* Own copies of the actor program's local descriptors and vector payloads.
+ * The first count*8 bytes work directly as a scalar-scope local table. Type2/5
+ * +4 values are u32 byte offsets within this buffer, never host pointers.
+ * Caller owns storage and must keep it disjoint from the immutable CMP input.
+ * 0 success, -2 capacity query (buffer untouched), -1 invalid (all untouched).
+ * Program ordinal must belong to an actor, not a global/subroutine program. */
+int messiah_actor_variables_from_cmp(const uint8_t *data,size_t size,size_t ordinal,
+    MessiahActorVariables *variables);
+/* Borrow a mutable 12-byte vector payload; reject scalar/out-of-range entries. */
+int messiah_actor_variable_vector(MessiahActorVariables *variables,size_t index,uint8_t **payload);
 #endif

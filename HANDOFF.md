@@ -497,3 +497,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   health6000scale1. Six sanitizer tests, viewer/PS4 static archive pass.
 - Next descriptor initial state/program/rank and mutable variable instances
   (445713..445806), then model assets/fullspawn. Rest of442a00 AI services remain.
+
+- Added MessiahActorVariables owned blob/capacity API inactor.c. Uses validated
+  actorprogram ordinal; descriptor8bytes + independent12byte type2/5vectors;
+  vector+4 stores bloboffset, never hostpointer. ScalarScope accepts table asis;
+  bounded mutable vector accessor. No game vector operations implementedyet.
+- Original445780..4457f8 constructorcopy with allocator-only replacement matches
+  all267actors/2855variables/171vectors, artifacts/actor-variables-oracle.json.
+  Synthetic independent instances/scalaradd/vectorwrites/truncation/overlap/
+  capacity tests pass;6sanitizer tests,viewer/PS4archive build pass.
+- Next combine core/descriptor/variables/program into actual actor instance and
+  exercise Bobprogram83 with explicitservices; model/world/animation stillneeded.

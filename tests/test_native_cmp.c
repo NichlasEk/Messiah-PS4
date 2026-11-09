@@ -51,6 +51,42 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
 }
 int main(int argc,char **argv) {
     {
+        uint8_t fixture[148]={0},first[48],second[48],saved[148];
+        fixture[20]=1;fixture[58]=3;
+        fixture[74]=1;fixture[82]=2;fixture[90]=5;
+        float initial=4;memcpy(fixture+76,&initial,4);
+        for (unsigned i=96;i<120;++i) fixture[i]=(uint8_t)i;
+        memcpy(saved,fixture,sizeof saved);
+        MessiahActorVariables a={0},b={second,sizeof second,0,0};
+        assert(messiah_actor_variables_from_cmp(fixture,sizeof fixture,0,&a)==-2 && a.count==3 && a.size==48);
+        a.data=first;a.capacity=sizeof first;
+        assert(!messiah_actor_variables_from_cmp(fixture,sizeof fixture,0,&a));
+        assert(!messiah_actor_variables_from_cmp(fixture,sizeof fixture,0,&b));
+        assert(!memcmp(first,second,sizeof first));
+        uint8_t *av=0,*bv=0;
+        assert(!messiah_actor_variable_vector(&a,1,&av) && av==first+24);
+        assert(!messiah_actor_variable_vector(&b,1,&bv) && bv==second+24);
+        av[0]=3;assert(bv[0]==96 && fixture[96]==96);
+        assert(!messiah_actor_variable_vector(&a,2,&av) && av==first+36);
+        assert(messiah_actor_variable_vector(&a,0,&av)==-1 && av==first+36);
+        uint8_t operation[32]={17,1};operation[10]=10;
+        float add=2;memcpy(operation+4,&add,4);
+        MessiahMutableScalarScope scope={first,0,0,3,0,0};
+        assert(!messiah_scalar_operation(operation,sizeof operation,&scope));
+        float result;memcpy(&result,first+4,4);assert(result==6);
+        memcpy(&result,second+4,4);assert(result==4);
+        assert(!memcmp(fixture,saved,sizeof saved));
+        memset(first,0xa5,sizeof first);a.capacity=47;
+        assert(messiah_actor_variables_from_cmp(fixture,sizeof fixture,0,&a)==-2 && first[0]==0xa5);
+        a.capacity=sizeof first;
+        for (size_t n=0;n<sizeof fixture;++n)
+            assert(messiah_actor_variables_from_cmp(fixture,n,0,&a)==-1 && first[0]==0xa5);
+        assert(messiah_actor_variables_from_cmp(fixture,sizeof fixture,1,&a)==-1);
+        a.data=fixture;a.capacity=sizeof fixture;
+        assert(messiah_actor_variables_from_cmp(fixture,sizeof fixture,0,&a)==-1);
+        assert(!memcmp(fixture,saved,sizeof saved));
+    }
+    {
         uint8_t header[542]={0};
         MessiahActorCore core={.flags=7},saved;
         header[6]=0x70;header[8]=8;header[9]=255;
