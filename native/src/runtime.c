@@ -60,6 +60,16 @@ static int integer_operand(const MessiahScalarScope *scope,uint8_t flags,uint8_t
     }
     *mask=result;return 0;
 }
+int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,
+    MessiahScriptCameraSequence *request) {
+    if (!op || !request || size<32 || op[0]!=60 || op[1]==255) return -1;
+    MessiahScriptCameraSequence next={.index=u32(op+4)};
+    if (op[1]&0x88) {
+        if ((op[1]&0x88)!=0x88 || u32(op+12)!=size-32 || !memchr(op+32,0,size-32)) return -1;
+        next.name=op+32;next.name_size=size-32;
+    } else if (size!=32) return -1;
+    *request=next;return 0;
+}
 int messiah_script_camera_timeline_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,int32_t *selector,int32_t *mode,uint32_t *value) {
     if (!op || size!=32 || op[0]!=4 || u32(op+4)!=94 || op[1]==255 ||
@@ -368,6 +378,10 @@ static int action(void *context,size_t node,int *value) {
             chain_value=nested.value;
         } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
         else if (op[0]==15 || op[0]==16) { if (camera_pair_operation(r,op,span.length)) return -1; }
+        else if (op[0]==60) {
+            if (!r->calls || !r->calls->camera_sequence ||
+                r->calls->camera_sequence(r->calls->context,op,span.length)) return -1;
+        }
         else if (op[0]==38) { if (camera_clearance_operation(r,op,span.length)) return -1; }
         else if (op[0]==8) { if (state_operation(r,op,span.length)) return -1; }
         else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }

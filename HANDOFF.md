@@ -6827,3 +6827,39 @@ behavior. All8 ASan/UBSan tests pass; PS4 static archive builds.
 Next compose this transition with owned sequence activation and type60 script
 cache, preserving explicit audio service and main-camera snapshot. Primitive is
 not yet world/VM-wired. No playable executable/PKG or physical-console proof.
+
+
+### Composed camera activation and explicit type60 VM service
+
+Added world_camera_sequence_activate: prepares previous-mode transition only
+when input mode>=0, using LIVE selected-player type and OLD owned timeline
+active (if known), then selects/binds scene sequence and begins its timeline.
+On successful0 ->-1 transition, owned Euler/desired angle are reset/copied too.
+Mode snapshot and sound6 request are explicit in/out values for caller's source/
+advance/audio services; field1c4 remains in that snapshot. Mode<=-1 skips the
+transition entirely, preserving request as original type60 does. Unknown scene,
+invalid selection or main snapshot leaves world/binding/mode/sound unchanged.
+This native atomic error boundary intentionally does not emulate invalid reads.
+
+Added immutable serialized type60 decoder: index+4, optional inline NUL name
+when flags88 and length+12 match payload. Single8/80 flags require prepared
+runtime pointer storage in original and are rejected by this serialized decoder.
+Appended ScriptCalls.camera_sequence and VM dispatch; world bridge forwards an
+explicit external service. It deliberately errors when service is absent: there
+is no invented main-camera/mode/audio context or automatic cache. Updated ctypes
+CallSub ABI layout,31 original regression cases pass.
+
+World integration test now runs a named type60 SCRIPT via that explicit service,
+through decoder -> mode0 reset -> owned sequence begin, then Call94 step2 and
+subsequent source playback/expiry. Uses overwritten input3DX bytes, distinct
+caller/player scenes, and immutable CMP bytes. Second activation verifies OLD
+active timeline blocks decrement despite stale controls.special=0. Invalid index
+preserves mode/sound/world; missing VM service preserves camera. Decoder rejects
+unterminated names/prepared-only flags and accepts cached32-byte index form.
+All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Remaining: persistent per-command index/name cache and normal host service
+context (main camera, mode, audio), not only test adapter. Cache cannot be keyed
+only by actor or stored by mutating original borrowed CMP. Actual frame/scene
+scheduler and renderer remain unfinished. No playable executable/PKG or
+physical-console gameplay proof. Original data remain local.

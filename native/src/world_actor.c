@@ -230,6 +230,30 @@ int messiah_world_camera_sequence_begin(MessiahWorldActors *w,uint64_t actor,
     w->camera_selected=r;w->camera_sequence=selected;w->camera_player_scene=player->scene;
     *index=selected;*matched=found;return 0;
 }
+int messiah_world_camera_sequence_activate(MessiahWorldActors *w,uint64_t actor,
+    const uint8_t *name,size_t name_size,size_t *index,uint8_t *matched,
+    const MessiahCameraMotion *main_camera,MessiahCameraModeState *mode,
+    const MessiahCameraModeControls *controls,uint8_t *sound6,size_t budget) {
+    if (!w || !w->camera_valid || !mode || !controls || !sound6) return -1;
+    MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
+    if (!player) return -1;
+    MessiahCameraModeState next=*mode;uint8_t sound=0;
+    if (next.mode>=0) {
+        MessiahCameraModeControls gates=*controls;
+        gates.player_present=1;gates.player_category=player->actor.core.type;
+        if (w->camera.timeline_known) gates.special=w->camera.timeline.active!=0;
+        memcpy(next.euler,w->camera.euler,sizeof next.euler);
+        next.desired_angle=w->camera.update.properties.angle;
+        if (messiah_camera_mode_previous(&next,&gates,0,&sound)) return -1;
+    }
+    int rc=messiah_world_camera_sequence_begin(w,actor,name,name_size,index,matched,main_camera,budget);
+    if (rc) return rc;
+    if (mode->mode==0 && next.mode<0) {
+        memcpy(w->camera.euler,next.euler,sizeof next.euler);
+        w->camera.update.properties.angle=next.desired_angle;
+    }
+    *mode=next;*sound6=sound;return 0;
+}
 int messiah_world_camera_sequence_binding(const MessiahWorldActors *w,
     uint32_t *record_scene,uint32_t *player_scene,size_t *index) {
     if (!w || !record_scene || !player_scene || !index || !w->camera_selected) return -1;

@@ -10,6 +10,18 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    MessiahWorldActors *world;uint64_t actor;
+    MessiahCameraModeState *mode;const MessiahCameraModeControls *controls;
+    const MessiahCameraMotion *main_camera;size_t index;uint8_t matched,sound;
+} CameraActivationTest;
+static int camera_activation_test(void *context,const uint8_t *op,size_t size) {
+    CameraActivationTest *c=context;MessiahScriptCameraSequence request;
+    if (messiah_script_camera_sequence_decode(op,size,&request)) return -1;
+    c->index=request.index;
+    return messiah_world_camera_sequence_activate(c->world,c->actor,request.name,request.name_size,
+        &c->index,&c->matched,c->main_camera,c->mode,c->controls,&c->sound,3);
+}
 static int vector_override(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     (void)op;(void)size;(void)scope;++*(unsigned *)context;return -4;
 }
@@ -437,12 +449,50 @@ static void actor_model_spec_boundaries(void) {
             memset(bytes,0xff,sizeof bytes); /* Registry retains neither file bytes nor their pointers. */
             assert(!messiah_world_player_select(selection,two,10));
             size_t index=0;uint8_t matched=99;
-            assert(!messiah_world_camera_sequence_begin(selection,one,(const uint8_t *)"INTRO",6,&index,&matched,&main_snapshot,3));
+            MessiahWorldCamera inactive=*owned;inactive.timeline.active=0;
+            inactive.euler[0]=1;inactive.euler[1]=2;inactive.euler[2]=3;
+            assert(!messiah_world_camera_restore(selection,&inactive));
+            MessiahCameraModeState mode={.mode=0,.request=99,.fixed_source=77};
+            MessiahCameraModeControls gates={.audio_available=1,.restore_angle=123,.restore_field1c4=456};
+            uint8_t sound=99;
+            {
+                uint8_t script[142]={0};script[56]=1;script[75]=255;script[88]=1;
+                script[104]=60;script[105]=0x88;script[116]=6;memcpy(script+136,"INTRO",6);
+                uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+                MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+                assert(!messiah_cmp_load_program(script,sizeof script,0,&program));
+                CameraActivationTest context={selection,one,&mode,&gates,&main_snapshot,0,99,99};
+                MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.camera_sequence=camera_activation_test};
+                MessiahScalarRun report;size_t budget=100;
+                MessiahWorldCamera unchanged=*owned;
+                assert(messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,NULL,&budget,&report)==-1);
+                assert(!memcmp(owned,&unchanged,sizeof unchanged) && mode.mode==0);
+                budget=100;
+                assert(!messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,&calls,&budget,&report));
+                assert(report.operations==1 && script[105]==0x88 && !memcmp(script+136,"INTRO",6));
+                index=context.index;matched=context.matched;sound=context.sound;
+                MessiahScriptCameraSequence request={.index=99};script[141]='x';
+                assert(messiah_script_camera_sequence_decode(script+104,38,&request)==-1 && request.index==99);
+                script[105]=8;
+                assert(messiah_script_camera_sequence_decode(script+104,32,&request)==-1 && request.index==99);
+                script[105]=0;script[108]=7;
+                assert(!messiah_script_camera_sequence_decode(script+104,32,&request));
+                assert(request.index==7 && !request.name && !request.name_size);
+            }
+            assert(mode.mode==-1 && mode.request==-1 && mode.fixed_source==0 && mode.field1c4==456);
+            assert(owned->euler[0]==0 && owned->euler[1]==0 && owned->euler[2]==0 && owned->update.properties.angle==123);
+            assert(sound==(y->actor.core.type!=8) && index==0 && matched==1);
+            mode.mode=1;sound=99; /* OLD active timeline blocks transition despite stale controls.special=0. */
+            assert(!messiah_world_camera_sequence_activate(selection,one,NULL,0,&index,&matched,&main_snapshot,&mode,&gates,&sound,3));
+            assert(mode.mode==1 && sound==0);
+            assert(matched==0); /* Cached activation does not search by name. */
             uint32_t record_scene,player_scene;size_t bound;
             assert(!messiah_world_camera_sequence_binding(selection,&record_scene,&player_scene,&bound));
-            assert(record_scene==701 && player_scene==702 && bound==0 && matched==1);
+            assert(record_scene==701 && player_scene==702 && bound==0);
             index=9;matched=99;MessiahWorldCamera before=*owned;
-            assert(messiah_world_camera_sequence_begin(selection,one,NULL,0,&index,&matched,&main_snapshot,3)==-1);
+            MessiahCameraModeState old_mode=mode;sound=99;
+            assert(messiah_world_camera_sequence_activate(selection,one,NULL,0,&index,&matched,&main_snapshot,&mode,&gates,&sound,3)==-1);
+            assert(!memcmp(&mode,&old_mode,sizeof mode) && sound==99);
             assert(index==9 && matched==99 && !memcmp(&before,owned,sizeof before));
             x->scene=old_x;y->scene=old_y;
         }

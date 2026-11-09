@@ -126,6 +126,10 @@ static int forward_camera_ground_clearance(void *context,float value) {
         return c->external->camera_ground_clearance(c->external->context,value);
     return messiah_world_camera_clearance_set(c->world,value);
 }
+static int forward_camera_sequence(void *context,const uint8_t *op,size_t size) {
+    WorldScript *c=context;
+    return c->external->camera_sequence(c->external->context,op,size);
+}
 static int forward_camera_timeline(void *context,int32_t selector,int32_t mode,uint32_t value) {
     WorldScript *c=context;
     if (c->external && c->external->camera_timeline)
@@ -198,6 +202,7 @@ int messiah_world_actor_run_script(MessiahWorldActors *world,uint64_t handle,
         if (external->fault) calls.fault=forward_fault;
         if (external->print) calls.print=forward_print;
         if (external->camera_ground_clearance) calls.camera_ground_clearance=forward_camera_ground_clearance;
+        if (external->camera_sequence) calls.camera_sequence=forward_camera_sequence;
         if (external->camera_pair) calls.camera_pair=forward_camera_pair;
         if (external->spawn_action) calls.spawn_action=forward_spawn_action;
         if (external->vector_operation) calls.vector_operation=forward_vector_operation;

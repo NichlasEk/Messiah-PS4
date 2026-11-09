@@ -113,7 +113,12 @@ typedef struct {
     int (*scalar_random)(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope);
     int (*material_effect)(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope);
     int (*camera_timeline)(void *context,int32_t selector,int32_t mode,uint32_t value);
+    /* Type60 service owns command cache, mode/main-camera context and audio. */
+    int (*camera_sequence)(void *context,const uint8_t *op,size_t size);
 } MessiahScriptCalls;
+typedef struct {uint32_t index;const uint8_t *name;size_t name_size;} MessiahScriptCameraSequence;
+int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,
+    MessiahScriptCameraSequence *request);
 /* Call94: raw signed selector word8/value word2; resolved signed word10,
  * scalar selector2 and original integer conversion supply mode. */
 int messiah_script_camera_timeline_decode(const uint8_t *op,size_t size,

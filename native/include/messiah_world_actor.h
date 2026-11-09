@@ -115,6 +115,16 @@ int messiah_world_camera_sequences_load(MessiahWorldActors *world,uint32_t scene
 int messiah_world_camera_sequence_begin(MessiahWorldActors *world,uint64_t actor,
     const uint8_t *name,size_t name_size,size_t *index,uint8_t *matched,
     const MessiahCameraMotion *main_camera,size_t budget);
+/* Composed type60 activation after operand/cache resolution. Mode snapshot
+ * belongs to caller and must be used for subsequent source/advance calls.
+ * Uses live player type and OLD owned timeline active when known; main camera
+ * snapshot and other mode gates remain explicit. Publishes sound6 request for
+ * caller audio service. Mode0 reset updates owned Euler/desired angle too.
+ * All outputs and world binding remain unchanged on failure. No VM cache yet. */
+int messiah_world_camera_sequence_activate(MessiahWorldActors *world,uint64_t actor,
+    const uint8_t *name,size_t name_size,size_t *index,uint8_t *matched,
+    const MessiahCameraMotion *main_camera,MessiahCameraModeState *mode,
+    const MessiahCameraModeControls *controls,uint8_t *sound6,size_t budget);
 int messiah_world_camera_sequence_binding(const MessiahWorldActors *world,
     uint32_t *record_scene,uint32_t *player_scene,size_t *index);
 /* Requires known timeline; preserves all state except selected flags/step. */
