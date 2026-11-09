@@ -53,7 +53,30 @@ static void corpus_file(const char *path) {
     }
     free(textures);free(meshes);free(data);
 }
+static void local_sphere_test(void) {
+    uint8_t object[248]={0}; MessiahMesh mesh={0}; Messiah3dx view={0};
+    float world[3]={12,23,34},local[3]={7,8,9},radius=99;
+    view.data=object;view.size=sizeof object;view.meshes=&mesh;view.mesh_count=1;
+    putf(object+16,10);putf(object+20,20);putf(object+24,30);
+    putf(object+52,1);putf(object+60,-1);putf(object+80,1);
+    assert(!messiah_3dx_collision_local_sphere(&view,0,world,5,local,&radius));
+    assert(local[0]==3 && local[1]==-2 && local[2]==4 && radius==5);
+    put32(object+204,0x200000);
+    assert(!messiah_3dx_collision_local_sphere(&view,0,world,5,local,&radius));
+    assert(local[0]==2 && local[1]==3 && local[2]==4 && radius==5);
+    putf(object+24,NAN);
+    assert(messiah_3dx_collision_local_sphere(&view,0,world,5,local,&radius)==-1);
+    assert(local[0]==2 && local[1]==3 && local[2]==4 && radius==5);
+    putf(object+24,30);
+    assert(messiah_3dx_collision_local_sphere(&view,1,world,5,local,&radius)==-1);
+    assert(messiah_3dx_collision_local_sphere(&view,0,world,-1,local,&radius)==-1);
+    view.size=247;
+    assert(messiah_3dx_collision_local_sphere(&view,0,world,5,local,&radius)==-1);
+    assert(local[0]==2 && radius==5);
+}
+
 int main(int argc,char **argv) {
+    local_sphere_test();
     {
         uint8_t tree_data[160]={0};
         Messiah3dx tree_view={0};

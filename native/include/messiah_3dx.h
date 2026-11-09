@@ -57,4 +57,10 @@ int messiah_3dx_collision_prepare(const Messiah3dx *view,uint32_t mesh,uint16_t 
  * Does not validate node contents; pass span to messiah_collision_tree_load. */
 int messiah_3dx_collision_tree(const Messiah3dx *view,uint32_t ordinal,
                               const uint8_t **data,size_t *size);
+/* Original world-to-object broad-phase sphere conversion at initial pose.
+ * Subtracts position, then applies transposed orientation unless flag 0x200000.
+ * Radius is unchanged, including for non-orthonormal matrices, as in original.
+ * Returns 0 or -1; failure leaves outputs unchanged. */
+int messiah_3dx_collision_local_sphere(const Messiah3dx *view,uint32_t mesh,
+    const float world_center[3],float world_radius,float local_center[3],float *local_radius);
 #endif

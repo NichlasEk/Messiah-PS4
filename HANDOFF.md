@@ -301,3 +301,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   flags&0x4200, calls 0x428d40; static evidence, not yet oracle-tested.
   Next scene selection + world-to-object sphere conversion and composition;
   edge/vertex contacts/actor response still missing. No playable PKG.
+- Implemented messiah_3dx_collision_local_sphere: original float-stored
+  world-center minus object position; translation-only or transposed matrix
+  0x4204b0 path, radius unchanged. Initial serialized pose only.
+- Full original conversion block vs native: 27,118 queries / all 13,559 objects
+  /319 files, all 16 output bytes match. 10,639 translation and 2,920 matrix
+  objects. artifacts/collision-local-sphere-oracle.json; checker executes real
+  0x4204b0, no arithmetic hooks. Six sanitizer tests and PS4 archive pass.
+- Next integrate scene tree candidates in REVERSE order, flags&0x4200 skip,
+  world-to-local sphere and existing object faces. Then edge/vertex path and
+  actor response. Moving poses not yet represented; no playable PKG.

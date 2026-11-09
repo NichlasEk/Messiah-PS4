@@ -522,3 +522,35 @@ when adding scene-wide queries; tree leaf order itself remains left-first.
 Next implement and compare this scene selection, recover world-to-object
 sphere transformation, and connect object-face searches. Edge/vertex contacts,
 response, dynamic actors and material mutation remain necessary for gameplay.
+
+### World-to-object query sphere
+
+`messiah_3dx_collision_local_sphere` implements the original block
+`0x428e38..0x428f19` using the serialized initial pose. Both branches first
+subtract object position (+0x10) from the world center, storing each relative
+component as float. If object flags +0xcc contain 0x200000, that is the output.
+Otherwise original `0x4204b0` multiplies by the transpose of the orientation
+used by the forward transform: each output uses one contiguous matrix row at
++0x30, accumulating z, y, x in extended precision and storing float. Radius
+is copied unchanged. This is not a general matrix inverse or a radius scaling
+operation, even if a supplied matrix is not orthonormal. Matrix translation
+at +0x54 is not used in this conversion; object position is.
+
+The native function uses explicit outputs, preserves them on error, bounds
+checks the 248-byte object record, and rejects nonfinite/unrepresentable
+results and negative radius. It does not mutate serialized data or follow
+original runtime pointers. Moving poses still require a runtime object model.
+
+`tools/check_collision_local_sphere.py` executes the actual original block,
+including its original 0x4204b0 call, without replacing its arithmetic. Two
+queries per object (at object position and a random displacement) compare all
+sixteen output bytes. All 27,118 queries over 13,559 objects / 319 files pass:
+10,639 translation-only objects and 2,920 matrix objects. Evidence:
+`artifacts/collision-local-sphere-oracle.json` (ignored/local). Native sanitizer
+tests cover both branches and unchanged outputs on malformed input. All six
+native tests and the PS4 static library build pass.
+
+The next integration is scene-level candidate traversal in reverse order,
+object flag filtering, this local sphere conversion, and existing object-face
+queries. These component comparisons do not establish end-to-end movement,
+edge/vertex contacts, or actor collision response.
