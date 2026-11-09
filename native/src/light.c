@@ -48,6 +48,26 @@ static long double plane_value(const float plane[4],const float point[3]) {
     return (((long double)plane[2]*point[2]+(long double)point[1]*plane[1])+
         (long double)point[0]*plane[0])+plane[3];
 }
+int messiah_light_spotlight(const float direction[3],const float matrix[12],
+    MessiahPreparedLight *light) {
+    float d[3],planes[2][4];
+    if (!light || !isfinite(light->extent) ||
+        messiah_collision_transform(direction,matrix,0,d)) return -1;
+    long double delta[3];
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(light->projected.position[i])) return -1;
+        delta[i]=(long double)light->extent*d[i];
+        planes[0][i]=d[i];planes[1][i]=-d[i];
+    }
+    const float *p=light->projected.position;
+    planes[0][3]=(float)(((-(long double)d[0]*(p[0]+delta[0]))-
+        (p[1]+delta[1])*d[1])-(p[2]+delta[2])*d[2]);
+    planes[1][3]=(float)((((p[0]-delta[0])*d[0])-
+        (p[1]-delta[1])*(-(long double)d[1]))-(p[2]-delta[2])*(-(long double)d[2]));
+    if (!isfinite(planes[0][3]) || !isfinite(planes[1][3])) return -1;
+    for (unsigned i=0;i<2;++i) for (unsigned j=0;j<4;++j) light->planes[i][j]=planes[i][j];
+    return 0;
+}
 int messiah_light_accumulate(const MessiahPreparedLight *lights,size_t count,
     const MessiahLightProjection *point,size_t budget,float out[2][3]) {
     if ((!lights && count) || !point || !out) return -1;

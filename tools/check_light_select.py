@@ -2,6 +2,7 @@
 import argparse,ctypes as c,hashlib,json,random,struct
 from pathlib import Path
 from check_light_project import Projection
+from check_light_accumulate import Light as PreparedLight
 class Light(c.Structure):
     _fields_=[('owner',c.c_uint32),('position',c.c_float*3),('radius',c.c_float)]
 def check(exe,library):
@@ -26,18 +27,21 @@ def check(exe,library):
             return # Observe the call; execute original421060 and467080 unchanged.
         if address==0x4cdf90:
             assert b==context+0xb0;spotlights.append((a-records)//512)
+            return # Execute original spotlight preparation too.
         uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,ret)
     u.hook_add(UC_HOOK_CODE,hook)
     fn=c.CDLL(str(library.resolve())).messiah_light_select
     fn.argtypes=[c.POINTER(Light),c.c_size_t,c.c_uint32,c.POINTER(c.c_float),c.c_float,c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t,c.POINTER(c.c_size_t)]
     project=c.CDLL(str(library.resolve())).messiah_light_project
     project.argtypes=[c.POINTER(c.c_float),c.POINTER(c.c_float),c.c_float,c.POINTER(Projection)]
+    spotlight=c.CDLL(str(library.resolve())).messiah_light_spotlight
+    spotlight.argtypes=[c.POINTER(c.c_float),c.POINTER(c.c_float),c.POINTER(PreparedLight)]
     rng=random.Random(0x4ce2d0);total=0
     for case in range(4096):
         matrix=(c.c_float*12)(*[rng.uniform(-5,5) for _ in range(12)])
         projection=c.c_float(rng.uniform(1,1024)).value
         u.mem_write(context+0xb0,bytes(matrix));u.mem_write(context+0xa8,struct.pack('<f',projection))
-        count=rng.randrange(17);lights=(Light*count)();flags=[]
+        count=rng.randrange(17);lights=(Light*count)();flags=[];directions=[];extents=[]
         owner=rng.randrange(4);radius=c.c_float(rng.choice([0,10,-10,rng.uniform(0,500)])).value
         xyz=(c.c_float*3)(*[rng.uniform(-1000,1000) for _ in range(3)])
         if case%4==0:xyz=(c.c_float*3)(0,0,0);radius=0
@@ -46,8 +50,11 @@ def check(exe,library):
             for j in range(3):light.position[j]=xyz[j]+rng.uniform(-1000,1000)
             if case%4==0:
                 light.radius=10;light.position[:]=[rng.choice([0,9,10,11,-10]),0,0]
+            direction=(c.c_float*3)(*[rng.uniform(-1,1) for _ in range(3)])
+            extent=c.c_float(rng.uniform(1,100)).value;directions.append(direction);extents.append(extent)
             flag=rng.choice([0,8,16,24]);flags.append(flag)
             record=bytearray(512);struct.pack_into('<2I',record,0,light.owner,flag)
+            record[0x11c:0x128]=bytes(direction);struct.pack_into('<f',record,0x184,extent)
             record[12:24]=bytes(light.position);struct.pack_into('<f',record,0x18c,light.radius)
             struct.pack_into('<I',record,0x1a8,records+(i+1)*512 if i+1<count else 0)
             u.mem_write(records+i*512,bytes(record))
@@ -66,7 +73,11 @@ def check(exe,library):
             assert not project(lights[i].position,matrix,projection,c.byref(native))
             result=bytes(u.mem_read(records+i*512+0xa4,56))
             assert bytes(native)==result[:12]+result[40:48]+result[52:56],(case,i)
+            if flags[i]&16:
+                prepared_light=PreparedLight(projected=native,extent=extents[i])
+                assert not spotlight(directions[i],matrix,c.byref(prepared_light))
+                assert bytes(prepared_light.planes)==bytes(u.mem_read(records+i*512+0x164,32)),(case,i)
         total+=n
-    return dict(result='PASS',cases=4096,selected=total,scope='Original4ce2d0 owner/range/order and preparation dispatch. Real projection421060/467080 compared too. Only spotlight4cdf90 and log4248f0 stubbed; no light accumulation tested.')
+    return dict(result='PASS',cases=4096,selected=total,scope='Original4ce2d0 owner/range/order and preparation dispatch. Real projection421060/467080 compared too. Real spotlight4cdf90/467020 compared. Only log4248f0 stubbed; no light accumulation tested.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))

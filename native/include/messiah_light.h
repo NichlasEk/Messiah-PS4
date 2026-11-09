@@ -32,6 +32,11 @@ typedef struct {
     float radius,radius_squared,inverse_squared;
     float planes[2][4],extent;
 } MessiahPreparedLight;
+/* Original4cdf90 with467020 direction transform. Uses projected.position and
+ * extent, writes both spotlight planes; no direction normalization. Other
+ * fields unchanged. 0 success,-1 invalid/nonrepresentable; failure atomic. */
+int messiah_light_spotlight(const float direction[3],const float matrix[12],
+    MessiahPreparedLight *light);
 /* Original4ce500: ordered, already selected/prepared lights. Bit1 uses screen
  * distance, otherwise bit8 point or bit16 spotlight. Bit2 selects accumulator1.
  * Count0 preserves accumulators; nonzero clears them before accumulation.

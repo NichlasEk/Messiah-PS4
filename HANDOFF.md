@@ -1420,3 +1420,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   preparation/accumulation/finalclamp to replace grid light refresh callback.
   This requires runtime light registry inputs; no actual dynamic-scene
   integration yet. Existing scene/script201/gameplay/PS4PKG gaps remain.
+
+- Implemented messiah_light_spotlight, full4cdf90 with existing467020 direction
+  transform; preserves direction length (no normalization), ignores matrix
+  translation. Inputs prepared camera-space position and extent. Plane0 norm
+  d, constant=-(px+extent*dx)*dx -(py+extent*dy)*dy -(pz+extent*dz)*dz.
+  Plane1 norm-d, constant=(px-extent*dx)*dx -(py-extent*dy)*(-dy)
+  -(pz-extent*dz)*(-dz), extended until finalfloat stores. Only planes updated;
+  finite validation/outputatomic, zero/signedextent allowed duringpreparation.
+- check_light_spotlight.py8192PASS complete4cdf90+467020 NOhooks; all8plane
+  floats byteexact, zero/nonunitdirections andsignedextent, unrelatedfields
+  unchanged. Enhancedcheck_light_select.py4096PASS3671selected runs actual
+  projection421060/467080 AND spotlight4cdf90/467020, compare native composed
+  outputplanes too. Onlydiagnosticlog4248f0 stubbed. Unit unnormalizeddirection,
+  translationignored, invaliddirectionatomic PASS;7ASan/UBSan+PS4archivePASS.
+  Localartifacts/light-spotlight-oracle.json + updatedlight-select-oracle.json.
+- Next compose native4ce3c0 evaluate path: ordered runtime light records with
+  owner/position/direction and preparedcache; selectbyowner/range, project
+  selectedlights, prepareflag0x10spotplanes, projectquerypoint, zero twofloat3
+  accumulators, accumulate, floatadd channels thenclamp0..255. Cache updates
+  matter when transformedZ==0 (screen/scale preserved), so do not silently
+  discard selected projection state between calls. Caller-owned bounded
+  workspace can stage prepared records+indices andcommit successfulstate.
+  Original4ce3c0 arg2selector=0 fromgrid path, butselectorhandledby4ce2d0.
+  Actualruntime light registry/loading still missing; game/world/script201
+  andPS4PKG/hardwareplay gates unchanged.

@@ -111,6 +111,21 @@ static void group_boundaries(void) {
 }
 static void light_selection(void) {
     {
+        float matrix[12]={1,0,0,0,1,0,0,0,1,999,999,999},direction[3]={0,0,1};
+        MessiahPreparedLight light={0};light.extent=10;light.projected.position[2]=3;
+        light.flags=18;light.color[0]=17;
+        assert(!messiah_light_spotlight(direction,matrix,&light));
+        assert(light.planes[0][2]==1 && light.planes[0][3]==-13);
+        assert(light.planes[1][2]==-1 && light.planes[1][3]==-7);
+        assert(light.flags==18 && light.color[0]==17 && light.extent==10);
+        MessiahPreparedLight saved=light;direction[1]=NAN;
+        assert(messiah_light_spotlight(direction,matrix,&light)==-1 && !memcmp(&light,&saved,sizeof light));
+        direction[1]=0;direction[2]=2; /* Original does not normalize direction. */
+        assert(!messiah_light_spotlight(direction,matrix,&light));
+        assert(light.planes[0][2]==2 && light.planes[0][3]==-46);
+        assert(light.planes[1][2]==-2 && light.planes[1][3]==-34);
+    }
+    {
         MessiahLightProjection point={{0},{0},0};
         MessiahPreparedLight light={0};light.flags=8;light.radius_squared=100;
         light.inverse_squared=.01f;light.color[0]=400;light.color[1]=-20;light.color[2]=10;
