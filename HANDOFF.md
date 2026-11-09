@@ -2213,3 +2213,25 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   atconsumer, seamoverrides/caps frompartflags, andnormal/shadingintegration.
   Single-rowanimation stillunsupported. NoPS4executable/PKG/gameplayproof;
   goalremainsactive.
+
+- Added owned MessiahModelMesh/model_mesh.c combining ownedmodel, poses,
+  skinpoints, cyclicjoins, explicittriangles andoptionalpart-endfans. Points
+  ownXYZ/cachepixelUV; triangleindices32bit andpartid preserve materialmapping.
+  No texturecopy; caller retains/uploads materialresources separately. Inputs
+  mayfree afterconstruction; staged*out, boundedtotalallocationrequests incl
+  topologytemp; explicitdestroy. Currentlyexplicitpartsrequireonegroup.
+- Cyclicrows appendfirstpoint withU=preparedgroupu16+2 (470b94); joinsconvert
+  packedindices[0,2,1] tocallbackwinding (crosscheckedexplicitpacked470cc9 vs
+  callback46a9f0). Fanspart+20 bits1/2 follow470ec7/471060, oppositeendwinding,
+  includeclosingpoint. Shared-partseamoverrides/LOD/normals/lighting/GPUupload
+  stillseparate andNOTclaimedcomplete. No directwhole-rendereroracle yet.
+- Native lifecyclefixture validates explicitindices/materialpart, position/UV,
+  failedcreatepreservesexistingmesh, memorybudget/NANfailure, meshoutlivesmodel.
+  Cycliccapfixture validatesduplicatepoint/closingU andoppositefanwinding.
+  SevenASan/UBSan tests+PS4staticarchivePASS.
+- model_probe builds/destroys mesh forfirstpose ofall99multirowBobanimations:
+  99meshesPASS, each9551points/18253triangles, allindices/partidsvalid; existing
+  11040poses/919413skinpoints/258rowjoinsPASS. Localartifacts/bob-model-mesh.log.
+  Next actualtexturedhostmodelrenderer andanimationpreviewusingthisAPI; examine
+  seamoverrides andorientation visually plusoriginalconsumertrace. Single-row
+  resource unsupported; noPS4executable/PKG/gameplayproof. Goalremainsactive.

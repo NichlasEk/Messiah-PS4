@@ -6,6 +6,7 @@
 #include "messiah_pose.h"
 #include "messiah_skin.h"
 #include "messiah_topology.h"
+#include "messiah_model_mesh.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -224,6 +225,7 @@ static void dcr_model_lifecycle(void) {
     putf(data+8,3);put16(data+28,1);put32(data+32,160);put32(data+36,320);
     put32(data+40,44);data[44]=1;put16(data+46,1);put32(data+80,84);
     data[84]=2;put32(data+88,96);data[102]=128;data[103]=100;
+    put32(data+68,116);put16(data+118,1);
     put16(data+320,10);putf(data+160,7);putf(data+296,4);
     put16(cache,1);put16(cache+2,3);put16(cache+4,5);put16(cache+6,128);
     put16(cache+8,100);put16(cache+12,256);put16(cache+14,201);
@@ -237,6 +239,17 @@ static void dcr_model_lifecycle(void) {
     assert(v->groups[0].records_offset==96 && v->groups[0].record_count==2);
     float value;memcpy(&value,v->geometry+160,4);assert(value==14);
     memcpy(&value,v->geometry+8,4);assert(value==60);
+    float pose[12]={1,0,0,0,1,0,0,0,1,3,0,0};
+    MessiahModelMesh *mesh=NULL;
+    assert(!messiah_model_mesh_create(model,pose,1,0,10000,&mesh));
+    assert(mesh->point_count==2 && mesh->triangle_count==1);
+    assert(mesh->points[0].position[0]==23 && mesh->points[0].uv[0]==67);
+    assert(mesh->triangles[0].index[1]==1 && mesh->triangles[0].part==0);
+    MessiahModelMesh *kept=mesh;
+    assert(messiah_model_mesh_create(model,pose,1,0,0,&mesh)==-1 && mesh==kept);
+    pose[0]=NAN;
+    assert(messiah_model_mesh_create(model,pose,1,0,10000,&mesh)==-1 && mesh==kept);
+    pose[0]=1;
     MessiahModel *before=model;
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache-1,2,8,0x40,17,100,&model)==-1 && model==before);
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,0,&model)==-2 && model==before);
@@ -247,9 +260,22 @@ static void dcr_model_lifecycle(void) {
     assert(other->geometry!=v->geometry && other->cache!=v->cache && !other->vertices);
     assert(other->geometry[102]==131 && other->geometry[103]==132);
     messiah_model_destroy(second);
+    /* One cyclic row with both cap flags exercises closing UV and winding. */
+    put16(data+46,0);put16(data+64,3);
+    MessiahModel *capped=NULL;MessiahModelMesh *capmesh=NULL;
+    assert(!messiah_model_create_cached(data,sizeof data,cache,sizeof cache,1,8,0x40,0,100,&capped));
+    assert(!messiah_model_mesh_create(capped,pose,1,0,10000,&capmesh));
+    assert(capmesh->point_count==3 && capmesh->triangle_count==2);
+    assert(capmesh->points[2].uv[0]==131 && capmesh->points[2].uv[1]==capmesh->points[0].uv[1]);
+    assert(!memcmp(capmesh->points[0].position,capmesh->points[2].position,12));
+    assert(capmesh->triangles[0].index[1]==1 && capmesh->triangles[0].index[2]==2);
+    assert(capmesh->triangles[1].index[1]==2 && capmesh->triangles[1].index[2]==1);
+    messiah_model_destroy(capped);messiah_model_mesh_destroy(capmesh);
     memset(data,0,sizeof data);memset(cache,0,sizeof cache);
     assert(v->geometry[102]==67 && v->cache[808]==123 && v->vertices[0].position[0]==20);
     messiah_model_destroy(model);messiah_model_destroy(NULL);assert(!messiah_model_get(NULL));
+    assert(mesh->points[0].position[0]==23 && mesh->triangles[0].index[1]==1);
+    messiah_model_mesh_destroy(mesh);messiah_model_mesh_destroy(NULL);
 }
 static void model_instance_lifecycle(void) {
     uint8_t data[200]={0},cache[2]={0};put32(data+32,44);put32(data+36,184);

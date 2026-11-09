@@ -4,6 +4,7 @@
 #include "messiah_pose.h"
 #include "messiah_skin.h"
 #include "messiah_topology.h"
+#include "messiah_model_mesh.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,15 +42,16 @@ static int check_joins(const MessiahModelView *model) {
     printf("prepared row joins: pairs=%zu triangles=%zu (full detail, actual lookahead; no seam overrides/draw)\n",pairs,total);
     return 0;
 }
-static int check_poses(const MessiahModelView *model,const char *idx_path,
+static int check_poses(const MessiahModel *owned_model,const char *idx_path,
                        const char *data_path,const char *prefix) {
+    const MessiahModelView *model=messiah_model_get(owned_model);
     size_t is=0,ds=0;void *ib=read_blob(idx_path,&is),*db=read_blob(data_path,&ds);
     MessiahAnimationArchive archive;int result=1;
     float *poses=NULL;
     if (messiah_animation_archive_open(&archive,ib,is,db,ds) || !model->node_count) goto done;
     size_t floats=model->node_count*12;
     poses=malloc(floats*sizeof *poses);if (!poses) goto done;
-    size_t matched=0,evaluated=0,frames=0,single_row=0,skin_points=0;uint64_t hash=UINT64_C(14695981039346656037);
+    size_t matched=0,evaluated=0,frames=0,single_row=0,skin_points=0,meshes=0,mesh_points=0,mesh_triangles=0;uint64_t hash=UINT64_C(14695981039346656037);
     size_t prefix_length=strlen(prefix);
     if (!prefix_length || prefix_length>=120) goto done;
     for (size_t offset=0;offset<is;offset+=128) {
@@ -85,6 +87,18 @@ static int check_poses(const MessiahModelView *model,const char *idx_path,
                         ++skin_points;
                     }
                 }
+                if (!frame && !half) {
+                    MessiahModelMesh *mesh=NULL;
+                    if (messiah_model_mesh_create(owned_model,poses,model->node_count,1,16*1024*1024,&mesh)) goto done;
+                    for (size_t t=0;t<mesh->triangle_count;++t) {
+                        if (mesh->triangles[t].part>=model->part_count) {messiah_model_mesh_destroy(mesh);goto done;}
+                        for (unsigned j=0;j<3;++j) if (mesh->triangles[t].index[j]>=mesh->point_count) {
+                            messiah_model_mesh_destroy(mesh);goto done;
+                        }
+                    }
+                    ++meshes;mesh_points=mesh->point_count;mesh_triangles=mesh->triangle_count;
+                    messiah_model_mesh_destroy(mesh);
+                }
                 ++frames;
             }
         }
@@ -93,6 +107,7 @@ static int check_poses(const MessiahModelView *model,const char *idx_path,
     printf("pose corpus: matched=%zu evaluated=%zu single-row-unsupported=%zu frames=%zu matrix-hash=%016llx (runtime flags0, scale1; no draw)\n",
         matched,evaluated,single_row,frames,(unsigned long long)hash);
     printf("weighted skin corpus: points=%zu (first pose per animation; no normals/topology/draw)\n",skin_points);
+    printf("assembled meshes: count=%zu points=%zu triangles=%zu per mesh (material parts retained; seam overrides/draw pending)\n",meshes,mesh_points,mesh_triangles);
     result=(!matched || !evaluated);
 done:
     free(poses);free(ib);free(db);return result;
@@ -118,7 +133,7 @@ int main(int argc,char **argv) {
     MessiahModelInstanceView *state=messiah_model_instance_get(instance);
     printf("private instance: records=%zu vectors=%zu indices=%zu (default capacities; no pose or draw)\n",
         state->record_capacity,state->vector_capacity,state->index_capacity);
-    if (argc==6) {status=check_poses(v,argv[3],argv[4],argv[5]);
+    if (argc==6) {status=check_poses(model,argv[3],argv[4],argv[5]);
         if (!status) status=check_joins(v);
     }
     messiah_model_instance_destroy(instance);messiah_model_destroy(model);return status;
