@@ -26,6 +26,8 @@ typedef struct {
     void *context;
     unsigned max_call_depth; /* 1..64; independent of the shared instruction budget */
     void (*fault)(void *context,uint16_t id,const MessiahScalarRun *nested);
+    /* Integer-valued engine queries only; nonzero means unavailable. */
+    int (*query)(void *context,int16_t id,int32_t mask,int32_t *value);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

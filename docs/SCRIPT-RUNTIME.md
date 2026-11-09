@@ -316,7 +316,7 @@ native tests and OpenOrbis archive compilation pass.
 
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
-  native/src/program.c native/src/cmp.c native/src/runtime.c native/src/model.c \
+  native/src/program.c native/src/cmp.c native/src/runtime.c native/src/model.c native/src/collision.c \
   -o build/native-host/libruntime-compare.so
 .tools/vm-oracle/bin/python tools/check_scalar_runtime.py \
   media/extracted/app/MessiahD3D.exe build/native-host/libruntime-compare.so
@@ -453,6 +453,52 @@ and this scalar assignment path next, with actual actor/collision state rather
 than invented constant query results. Program 266 still completes 100 calls.
 Five sanitizer tests and the PS4 archive cross-build pass; gameplay remains
 unverified and no physical console execution is claimed.
+
+### Collision queries and engine-query assignment
+
+Original query dispatcher `0x44e1f0` selects:
+
+| Script ID | Source field | Original handler |
+| --- | --- | --- |
+| 18 VColAngle | signed i16 actor +0x1b8 | 0x44e3be |
+| 44 VColAngleFace | signed i16 actor +0x1ba | 0x44e939 |
+| 26 VColMaterialProperties | actor u32 +0x1cc AND caller mask | 0x44e51a |
+
+`messiah_collision_query` reads explicit `MessiahCollisionState`, requiring a
+validity bit for each field. It neither generates collision data nor substitutes
+zero when data is absent. All 3,060 comparisons with original query execution
+pass on synthetic actor snapshots, covering signed boundaries and random
+material masks (`artifacts/collision-query-oracle.json`). Angle units and the
+physical interpretation of every material bit are not yet verified.
+
+`MessiahScriptCalls.query` provides integer engine queries to the runtime.
+Type-17 subcode 9 (`_seti`) invokes the selected query and stores its result
+through the verified scalar write path. Engine-query conditions resolve the
+mask/right operand, query the left value and then re-read the right operand,
+following original evaluation order. Float-payload queries using the reserved
+100,000,000 return sentinel remain unsupported; they fail explicitly.
+Native integration tests cover query assignment, conditional execution, material
+masking and missing-state failure. The getter oracle verifies actual original
+query handlers; full engine-query script coverage is not claimed.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision.c -o build/native-host/libcollision-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_queries.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-compare.so
+```
+
+Producer evidence: original collision processing stores face angle at
+`0x461fcd` and motion/contact angle at `0x46206d`, after calling `0x44df80`
+on two-component vectors. The latter uses the difference between actor fields
++0x1e8/+0x1f0 and +0x30/+0x38, normalized by `0x420090`. Material state is
+written at `0x461dc8` and `0x4628e3`, among other paths. Trace the whole collision
+input/update path before supplying these values to gameplay.
+
+The standalone probe has no actor simulation and deliberately still stops on
+query 18; its diagnostic now states this explicitly. A solved getter is not a
+solved collision engine. Five sanitized tests, the CallSub oracle, original
+program-266 regression and PS4 archive compilation pass.
 
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a

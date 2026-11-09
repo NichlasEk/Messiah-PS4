@@ -1,8 +1,12 @@
 #include "messiah_runtime.h"
+#include "messiah_collision.h"
 #include <assert.h>
 #include <string.h>
 
 static void setfloat(uint8_t *p,float value) { memcpy(p,&value,4); }
+static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
+    return messiah_collision_query(context,id,mask,value);
+}
 static const MessiahCmpProgram *lookup(void *context,uint16_t id) {
     return id==8?context:NULL;
 }
@@ -23,7 +27,7 @@ static void test_callsub(void) {
     assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
     uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
     MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
-    MessiahScriptCalls calls={lookup,programs+1,4,NULL}; MessiahScalarRun report; size_t budget=100;
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
     float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
     assert(scope.parameters==prior && scope.parameter_count==1);
@@ -78,5 +82,21 @@ int main(void) {
     budget=100;
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.failure==2 && report.fault_operation==0);
+    MessiahCollisionState collision={45,-90,UINT32_C(0x80000001),7};
+    MessiahScriptCalls services={NULL,&collision,1,NULL,query};
+    int32_t answer=123;
+    assert(messiah_collision_query(&collision,44,-1,&answer)==0 && answer==-90);
+    assert(messiah_collision_query(&collision,26,-1,&answer)==0 && answer==INT32_MIN+1);
+    assert(messiah_collision_query(&collision,26,1,&answer)==0 && answer==1);
+    answer=123;
+    assert(messiah_collision_query(&collision,99,-1,&answer)==-1 && answer==123);
+    records[10]=0; records[8]=18; setfloat(records+12,45);
+    memset(data+136,0,32); data[136]=17; data[137]=1; data[146]=9; setfloat(data+140,18);
+    budget=100;
+    assert(messiah_run_script_calls(data,sizeof(data),&program,&scope,NULL,&services,&budget,&report)==0);
+    memcpy(&value,local+4,4); assert(value==135 && report.conditions==1 && report.operations==2);
+    collision.valid=0; budget=100;
+    assert(messiah_run_script_calls(data,sizeof(data),&program,&scope,NULL,&services,&budget,&report)==-1);
+    assert(report.failure==1 && report.operations==0);
     return 0;
 }

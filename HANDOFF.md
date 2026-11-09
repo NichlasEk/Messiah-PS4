@@ -162,3 +162,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   dispatcher 0x44e1f0 and actual collision-state source; no constant fallback.
 - Five sanitizer tests, 100-invocation program-266 probe and PS4 archive build
   pass. Nested faults now print their callee ID and local command/operation.
+- Explicit collision-state query API implemented for VColAngle (18),
+  VColAngleFace (44) and masked VColMaterialProperties (26). All 3,060
+  original/native getter comparisons pass on synthetic actor snapshots.
+  State validity is mandatory; no invented zero collision result.
+- Runtime _seti and integer engine-query conditions now use an explicit query
+  service. Native integration tests pass. Host probe still stops on query 18
+  because it has no actor simulation, and now says so directly.
+- Next collision producer targets: angle stores 0x461fcd and 0x46206d, helper
+  0x44df80 and vector normalization 0x420090; material writes 0x461dc8/0x4628e3.
+  Angle units, collision solver and actor/world initialization remain unverified.
+- Five sanitizer tests, CallSub/original-program regressions and PS4 archive
+  build pass. New standalone getter bridge: `native/src/collision.c`.

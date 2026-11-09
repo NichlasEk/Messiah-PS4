@@ -39,6 +39,11 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
     fprintf(stderr,"CallSub fault id=%u stage=%d command=%zu operation=%zu\n",
             (unsigned)id,report->failure,report->fault_command,report->fault_operation);
 }
+static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
+    (void)context; (void)value;
+    fprintf(stderr,"Engine query unavailable: id=%d mask=%d (probe has no actor simulation)\n",(int)id,(int)mask);
+    return -1;
+}
 
 static int number(const char *text,size_t *out) {
     if (!*text || *text=='-') return -1;
@@ -68,7 +73,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault};
+    ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     if (messiah_cmp_scan(data,size,&stats,NULL,NULL) ||
         messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5 ||

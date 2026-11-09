@@ -18,6 +18,22 @@ static float f32(const uint8_t *p) {
     uint32_t bits=(uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
     float value; memcpy(&value,&bits,4); return value;
 }
+static int integer_query(Runtime *r,int16_t id,int32_t mask,int32_t *value) {
+    if (!r->calls || !r->calls->query || r->calls->query(r->calls->context,id,mask,value)) return -1;
+    /* Original uses this reserved result to select a separate float payload. */
+    return *value==100000000?-1:0;
+}
+static int query_assignment(Runtime *r,const uint8_t *op) {
+    float number=f32(op+4);
+    if (!(number>=-32768.0f && number<=32767.0f)) return -1;
+    int32_t value;
+    if (integer_query(r,(int16_t)number,-1,&value)) return -1;
+    uint8_t assignment[32]; memcpy(assignment,op,32);
+    assignment[1]&=(uint8_t)~0x22; assignment[10]=8; assignment[11]=0;
+    float rounded=(float)value; uint32_t bits; memcpy(&bits,&rounded,4);
+    for (unsigned i=0;i<4;++i) assignment[4+i]=(uint8_t)(bits>>(i*8));
+    return messiah_scalar_operation(assignment,32,r->scope);
+}
 static int model_operation(Runtime *r,const uint8_t *op) {
     if (!r->model || op[0]!=4 || op[4]!=30 || op[5] || op[6] || op[7]) return -1;
     const unsigned offsets[3]={8,10,2}; int32_t arguments[3];
@@ -36,14 +52,22 @@ static int model_operation(Runtime *r,const uint8_t *op) {
 static int condition(void *context,size_t node,int *truth) {
     Runtime *r=context; const uint8_t *n=r->program->records+node*32;
     r->report->fault_command=node; r->report->failure=1;
-    /* Unflagged left operands are engine queries, not numeric literals. */
-    if (!(n[10]&0x11) || (n[10]&0x88)) return -1;
+    if (n[10]&0x88) return -1;
     MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
         r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
     double left,right;
-    if (messiah_scalar_resolve(&scope,n[10],1,(float)u16(n+8),&left) ||
-        messiah_scalar_resolve(&scope,n[10],2,f32(n+12),&right) ||
-        messiah_scalar_condition(n[2],(float)left,(float)right,truth)) return -1;
+    if (messiah_scalar_resolve(&scope,n[10],2,f32(n+12),&right)) return -1;
+    if (n[10]&0x11) {
+        if (messiah_scalar_resolve(&scope,n[10],1,(float)u16(n+8),&left)) return -1;
+    } else {
+        if (!(right>=-2147483648.0 && right<=2147483647.0)) return -1;
+        unsigned raw=u16(n+8); int16_t id=(int16_t)(raw<32768?(int)raw:(int)raw-65536);
+        int32_t value;
+        if (integer_query(r,id,(int32_t)right,&value)) return -1;
+        left=value;
+        if (messiah_scalar_resolve(&scope,n[10],2,f32(n+12),&right)) return -1;
+    }
+    if (messiah_scalar_condition(n[2],(float)left,(float)right,truth)) return -1;
     ++r->report->conditions; r->report->failure=0; r->report->fault_command=SIZE_MAX;
     return 0;
 }
@@ -77,6 +101,7 @@ static int action(void *context,size_t node,int *value) {
             }
             chain_value=nested.value;
         } else if (op[0]==4) { if (model_operation(r,op)) return -1; }
+        else if (op[0]==17 && u16(op+10)==9) { if (query_assignment(r,op)) return -1; }
         else if (messiah_scalar_operation(op,span.length,r->scope)) return -1;
         ++r->report->operations;
     }
