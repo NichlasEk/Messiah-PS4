@@ -22,6 +22,29 @@
 static void put16(uint8_t *p,unsigned n) { p[0]=(uint8_t)n; p[1]=(uint8_t)(n>>8); }
 static void put32(uint8_t *p,uint32_t n) { for(unsigned i=0;i<4;++i)p[i]=(uint8_t)(n>>(i*8)); }
 static void putf(uint8_t *p,float f) { uint32_t n; memcpy(&n,&f,4); put32(p,n); }
+static void camera_sequence_boundaries(void) {
+    uint8_t data[432]={0};put16(data+28,2);put16(data+30,3);
+    memcpy(data+128,"scene",5);put32(data+144,2);put32(data+148,0xdeadbeef);
+    putf(data+152,0);putf(data+156,10);putf(data+196,99);
+    put32(data+256,1);put32(data+260,123);
+    for (unsigned i=0;i<3;++i) {put32(data+288+i*48,i*10);putf(data+300+i*48,i*100);}
+    Messiah3dx view;assert(!messiah_3dx_open(&view,data,sizeof data,NULL,0,NULL,0));
+    MessiahCameraSequence sequences[2];MessiahCameraKey keys[3];size_t ns=99,nk=99;
+    assert(!messiah_3dx_camera_sequences(&view,sequences,2,keys,3,&ns,&nk,5));
+    assert(ns==2 && nk==3 && sequences[0].tracks.position_keys==keys && sequences[1].tracks.target_keys==keys+2);
+    assert(sequences[0].tracks.fixed.target[0]==99 && !memcmp(sequences[0].name,"scene",5));
+    float sample[3];assert(!messiah_camera_path_sample(sequences[0].tracks.position_keys,2,5,sample) && sample[0]==50);
+    MessiahCameraSequence saved[2];MessiahCameraKey saved_keys[3];memcpy(saved,sequences,sizeof saved);memcpy(saved_keys,keys,sizeof keys);
+    ns=nk=99;put32(data+256,2);
+    assert(messiah_3dx_camera_sequences(&view,sequences,2,keys,3,&ns,&nk,5)==-1);
+    assert(ns==99 && nk==99 && !memcmp(saved,sequences,sizeof saved) && !memcmp(saved_keys,keys,sizeof keys));
+    put32(data+256,1);put32(data+148,0);
+    assert(messiah_3dx_camera_sequences(&view,sequences,2,keys,3,&ns,&nk,5)==-1);
+    put32(data+148,1);
+    assert(messiah_3dx_camera_sequences(&view,sequences,2,keys,3,&ns,&nk,4)==-2);
+    view.size--;
+    assert(messiah_3dx_camera_sequences(&view,sequences,2,keys,3,&ns,&nk,5)==-1);
+}
 static void dcr_boundaries(void) {
     uint8_t data[328]={2,127};put16(data+28,2);put32(data+32,48);putf(data+8,3);
     for (unsigned i=0;i<2;++i) {
@@ -1375,6 +1398,7 @@ static void dcr_palette_boundaries(void) {
     assert(out[0]==0xfff8f8f8u && out[1]==0xff000000u && out[2]==0xfff80000u);
 }
 int main(int argc,char **argv) {
+    camera_sequence_boundaries();
     dcr_boundaries();
     dcr_geometry_boundaries();
     dcr_geometry_prepare_boundaries();

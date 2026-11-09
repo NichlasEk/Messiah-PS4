@@ -4358,3 +4358,34 @@ No new VM dispatch/flags handler claimed this turn.
 Next resolve sequence loader and command dispatch/449c70 transition so real
 scene scripts can call activation. Remaining7fddb8 source, frame lifecycle,
 particle29/rendering still pending. No playable executable/PKG or PS4 gameplay.
+
+
+### Real 3DX camera sequence loading
+
+Implemented messiah_3dx_camera_sequences following original41d380: header1c
+counts 80-byte sequence records, header1e counts the following 48-byte prepared
+keys. Locate these after trigger auxiliaries, count18 records and count1a camera
+points. Serialized key pointers are presence markers; rebase position/target
+runs in record order into caller-owned key storage. Preserve raw16-byte names,
+position/target bounds, static vectors and prepared key fields. No allocation
+or tangent reconstruction. Outputs remain unchanged on invalid/truncated input,
+insufficient capacity or traversal budget; positive count with absent marker or
+aggregate key runs beyond pool are rejected. Unused pool keys are accepted.
+
+Extended check_3dx_triggers.py executes complete original41d380 with only the
+existing bounded file-read hook. All319 local files match:86 sequences and1554
+prepared keys, including read spans, bounds, vectors, key bytes and pointer
+rebasing.672 samples from these actual keyed tracks match original4783a0 exactly
+at before-start, start, midpoint and end. This supersedes earlier notes about
+pending tangent construction: these files already contain prepared tangents.
+
+Synthetic native tests cover pooled track rebasing, direct interpolation,
+truncated keys, invalid counts/markers, insufficient budget and atomic failure.
+All8 host ASan/UBSan tests pass; PS4 static archive builds. This is not a PS4
+executable, package, rendered scene or physical-console gameplay test.
+
+Next: owned scene sequence registry and script activation/name-cache/mode
+transition. Inspection of45d850..45d97a shows a failed name search still reaches
+activation if model exists, retaining op+4; do not invent an early return without
+checking the command producer. Negative7fddb8 source, frame lifecycle,
+particle29 and rendering remain unfinished. Original assets remain local.

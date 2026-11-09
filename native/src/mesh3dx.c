@@ -567,3 +567,55 @@ int messiah_3dx_grid_light(const Messiah3dx *view,const Messiah3dxGrid *grid,
     for (unsigned i=0;i<3;++i) if (!isfinite(value[i])) return -1;
     *state=next;memcpy(out,value,sizeof(value));return 0;
 }
+
+int messiah_3dx_camera_sequences(const Messiah3dx *view,MessiahCameraSequence *sequences,
+    size_t sequence_capacity,MessiahCameraKey *keys,size_t key_capacity,
+    size_t *sequence_count,size_t *key_count,size_t budget) {
+    if (!view || !view->data || view->size<128 || !sequence_count || !key_count) return -1;
+    const uint8_t *data=view->data;size_t size=view->size,n=u16(data+28),nk=u16(data+30);
+    if (!n) {*sequence_count=0;*key_count=0;return 0;}
+    if (n>sequence_capacity || nk>key_capacity) return -2;
+    if (!sequences || (nk && !keys)) return -1;
+    size_t cursor=view->geometry_end,records,start,pool,triggers=u16(data+20);
+    if (take(&cursor,size,u32(data+40),1,NULL) || take(&cursor,size,u32(data+44),1,NULL) ||
+        take(&cursor,size,triggers,68,&records)) return -1;
+    for (size_t i=0;i<triggers;++i) {
+        if (!budget) return -2;
+        --budget;const uint8_t *p=data+records+i*68;unsigned flags=u16(p+42);
+        if ((flags&0x40) || (flags&0x2000) || !(flags&0x2bf)) continue;
+        if ((flags&0x20) && u32(p+36) && take(&cursor,size,1,152,NULL)) return -1;
+        if ((flags&0x200) && u32(p+60) && take(&cursor,size,u32(p+60),1,NULL)) return -1;
+    }
+    if (take(&cursor,size,u16(data+24),64,NULL) || take(&cursor,size,u16(data+26),16,NULL) ||
+        take(&cursor,size,n,80,&start) || take(&cursor,size,nk,48,&pool)) return -1;
+    if (budget<n || budget-n<nk) return -2;
+    size_t used=0;
+    for (size_t i=0;i<n;++i) for (unsigned track=0;track<2;++track) {
+        const uint8_t *p=data+start+i*80+16+track*32;uint32_t count=u32(p),present=u32(p+4);
+        if (count>INT32_MAX || (count && !present) || count>nk-used) return -1;
+        if (present) used+=count;
+        for (unsigned j=0;j<2;++j) if (!isfinite(f32(p+8+j*4))) return -1;
+        for (unsigned j=0;j<3;++j) if (!isfinite(f32(p+20+j*4))) return -1;
+    }
+    for (size_t i=0;i<nk;++i) for (unsigned j=1;j<12;++j)
+        if (!isfinite(f32(data+pool+i*48+j*4))) return -1;
+    for (size_t i=0;i<nk;++i) {
+        const uint8_t *p=data+pool+i*48;uint32_t time=u32(p);
+        keys[i].time=time<0x80000000u?(int32_t)time:(int32_t)((int64_t)time-4294967296LL);
+        keys[i].ease_out=f32(p+4);keys[i].ease_in=f32(p+8);
+        for (unsigned j=0;j<3;++j) {
+            keys[i].position[j]=f32(p+12+j*4);keys[i].incoming[j]=f32(p+24+j*4);keys[i].outgoing[j]=f32(p+36+j*4);
+        }
+    }
+    used=0;
+    for (size_t i=0;i<n;++i) {
+        const uint8_t *p=data+start+i*80;MessiahCameraSequence next={0};memcpy(next.name,p,16);
+        next.tracks.position_count=u32(p+16);next.tracks.target_count=u32(p+48);
+        if (u32(p+20)) {next.tracks.position_keys=keys?keys+used:NULL;used+=next.tracks.position_count;}
+        if (u32(p+52)) {next.tracks.target_keys=keys?keys+used:NULL;used+=next.tracks.target_count;}
+        for (unsigned j=0;j<2;++j) {next.position_bounds[j]=f32(p+24+j*4);next.target_bounds[j]=f32(p+56+j*4);}
+        for (unsigned j=0;j<3;++j) {next.tracks.fixed.position[j]=f32(p+36+j*4);next.tracks.fixed.target[j]=f32(p+68+j*4);}
+        sequences[i]=next;
+    }
+    *sequence_count=n;*key_count=nk;return 0;
+}

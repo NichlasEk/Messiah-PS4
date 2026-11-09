@@ -3,6 +3,9 @@ import argparse,ctypes as c,hashlib,json,struct
 from pathlib import Path
 from native_assets import NativeAssets,View,Mesh,Texture
 from check_trigger_camera_nearest import Point
+from check_camera_timeline import Tracks
+class Sequence(c.Structure):
+    _fields_=[("name",c.c_uint8*16),("position_bounds",c.c_float*2),("target_bounds",c.c_float*2),("tracks",Tracks)]
 class Trigger(c.Structure):
     _fields_=[('record_offset',c.c_size_t),('mesh',c.c_size_t),('auxiliary_offset',c.c_size_t),('payload_offset',c.c_size_t),('payload_size',c.c_size_t),('next',c.c_size_t),('flags',c.c_uint16),('object_id',c.c_int16),('active',c.c_uint8)]
 class Geometry(c.Structure):
@@ -30,7 +33,10 @@ def check(root,exe,library):
     fn.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.POINTER(Trigger)]
     geometry=lib.messiah_3dx_trigger_geometry;geometry.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.POINTER(Geometry)]
     cameras=lib.messiah_3dx_camera_points;cameras.argtypes=[c.POINTER(View),c.POINTER(Point),c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t]
-    stats=dict(camera_points=0,camera_sets=0,files=0,triggers=0,active=0,mesh_links=0,auxiliary=0,payloads=0,spheres=0,planes=0,nonfinite_radii=0)
+    sequences=lib.messiah_3dx_camera_sequences
+    sequences.argtypes=[c.POINTER(View),c.POINTER(Sequence),c.c_size_t,c.c_void_p,c.c_size_t,c.POINTER(c.c_size_t),c.POINTER(c.c_size_t),c.c_size_t]
+    sample=lib.messiah_camera_path_sample;sample.argtypes=[c.c_void_p,c.c_size_t,c.c_float,c.c_void_p]
+    stats=dict(sequence_samples=0,sequences=0,sequence_keys=0,camera_points=0,camera_sets=0,files=0,triggers=0,active=0,mesh_links=0,auxiliary=0,payloads=0,spheres=0,planes=0,nonfinite_radii=0)
     for path in sorted(root.iterdir()):
         if path.suffix.lower()!='.3dx':continue
         data=path.read_bytes();nm=struct.unpack_from('<H',data,2)[0];nt=struct.unpack_from('<H',data,16)[0];n=struct.unpack_from('<H',data,20)[0]
@@ -88,9 +94,40 @@ def check(root,exe,library):
             assert bytes(points[i].position)==bytes(u.mem_read(address,12))
             assert points[i].next==(i+1 if i+1<nc else c.c_size_t(-1).value)
             assert read(address+12)==(address+16 if i+1<nc else 0)
+        ns,nk=struct.unpack_from('<2H',data,28)
+        sequence_start=camera_start+nc*16;cursor=sequence_start;reads.clear();put(base+0x6c,0)
+        u.mem_write(stack,struct.pack('<III',stop,123,base));u.reg_write(UC_X86_REG_ESP,stack)
+        u.emu_start(0x41d380,stop,count=2000000);assert u.reg_read(UC_X86_REG_EIP)==stop
+        decoded=(Sequence*ns)();keys=c.create_string_buffer(max(1,nk*48));sequence_count=c.c_size_t(77);key_count=c.c_size_t(88)
+        rc=sequences(c.byref(view),decoded,ns,keys,nk,c.byref(sequence_count),c.byref(key_count),n+ns+nk)
+        assert rc==0,(path.name,'sequences',rc)
+        assert sequence_count.value==ns and key_count.value==(nk if ns else 0)
+        assert reads==([(sequence_start,ns*80),(sequence_start+ns*80,nk*48)] if ns else [])
+        if ns:assert keys.raw[:nk*48]==bytes(u.mem_read(blob+sequence_start+ns*80,nk*48))
+        for i,item in enumerate(decoded):
+            address=blob+sequence_start+i*80
+            assert bytes(item.name)==bytes(u.mem_read(address,16))
+            assert bytes(item.position_bounds)==bytes(u.mem_read(address+24,8))
+            assert bytes(item.target_bounds)==bytes(u.mem_read(address+56,8))
+            assert bytes(item.tracks.fixed.position)==bytes(u.mem_read(address+36,12))
+            assert bytes(item.tracks.fixed.target)==bytes(u.mem_read(address+68,12))
+            for offset,count,pointer in [(16,item.tracks.position_count,item.tracks.position_keys),(48,item.tracks.target_count,item.tracks.target_keys)]:
+                assert count==read(address+offset)
+                original_pointer=read(address+offset+4)
+                if count:assert pointer-c.addressof(keys)==original_pointer-(blob+sequence_start+ns*80)
+                if count:
+                    begin,end=struct.unpack('<2f',bytes(u.mem_read(address+offset+8,8)))
+                    for time in [begin-1,begin,(begin+end)/2,end]:
+                        sample_out=c.create_string_buffer(12);original_out=stop+128
+                        u.mem_write(stack,struct.pack('<IIIfI',stop,original_pointer,count,time,original_out));u.reg_write(UC_X86_REG_ESP,stack)
+                        u.emu_start(0x4783a0,stop,count=2000000);assert u.reg_read(UC_X86_REG_EIP)==stop
+                        assert sample(pointer,count,time,sample_out)==0
+                        assert sample_out.raw==bytes(u.mem_read(original_out,12)),(path.name,i,offset,time)
+                        stats['sequence_samples']+=1
+        stats['sequences']+=ns;stats['sequence_keys']+=nk if ns else 0
         stats['camera_points']+=nc;stats['camera_sets']+=nc>0
         assert source.raw[:len(data)]==data
         stats['files']+=1
-    return dict(result='PASS',**stats,scope='Complete original41d1e0 with only bounded file-read hook; mesh references, linked order and auxiliary/payload read spans compared. Decoded geometry compared to original loaded records and auxiliary plane arrays. Original41d310 camera coordinates and linked order also compared. No trigger execution.')
+    return dict(result='PASS',**stats,scope='Complete original41d1e0 with only bounded file-read hook; mesh references, linked order and auxiliary/payload read spans compared. Decoded geometry compared to original loaded records and auxiliary plane arrays. Original41d310 camera coordinates and linked order also compared. Original41d380 sequence bounds, fixed vectors, key bytes and pointer rebasing also compared; real keyed tracks sampled against original4783a0 at before-start, start, midpoint and end. No trigger execution.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.root,a.exe,a.library),indent=2))

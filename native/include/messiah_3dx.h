@@ -1,5 +1,6 @@
 #ifndef MESSIAH_3DX_H
 #define MESSIAH_3DX_H
+#include "messiah_camera.h"
 #include <stddef.h>
 #include <stdint.h>
 #include "messiah_trigger.h"
@@ -114,6 +115,19 @@ int messiah_3dx_trigger_geometry(const Messiah3dx *view,size_t index,size_t budg
  * -1 invalid/nonfinite data; -2 capacity or traversal budget exhausted. */
 int messiah_3dx_camera_points(const Messiah3dx *view,MessiahTriggerCameraPoint *points,
     size_t capacity,size_t *count,size_t budget);
+typedef struct {
+    uint8_t name[16];float position_bounds[2],target_bounds[2];
+    MessiahCameraTracks tracks;
+} MessiahCameraSequence;
+/* Original41d380: header1c sequences80, header1e prepared keys48. Serialized
+ * pointer slots are presence markers; key runs are packed position then target
+ * per sequence, ignoring marker numeric values. Caller owns disjoint arrays;
+ * tracks borrow returned keys. Counts/arrays unchanged on failure. 0/-1/-2
+ * invalid/budget or capacity. Input view from3dx_open. No tangent regeneration. */
+int messiah_3dx_camera_sequences(const Messiah3dx *view,MessiahCameraSequence *sequences,
+    size_t sequence_capacity,MessiahCameraKey *keys,size_t key_capacity,
+    size_t *sequence_count,size_t *key_count,size_t budget);
+
 
 typedef struct {
     size_t record_offset,mesh,next;
