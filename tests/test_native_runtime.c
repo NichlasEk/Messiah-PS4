@@ -599,6 +599,30 @@ static void test_trigger_sphere(void) {
     inside=77;
     assert(messiah_trigger_sphere_test(NULL,offset,1,center,1,1,&inside)==-1 && inside==77);
 }
+typedef struct { unsigned calls;uint32_t flags;int status;float start[3],end[3]; } InteractionRayTest;
+static int interaction_ray(void *context,uint64_t scene,int32_t kind,const float start[3],const float end[3],uint32_t *flags) {
+    InteractionRayTest *c=context;assert(scene==123 && kind==1);++c->calls;
+    memcpy(c->start,start,sizeof c->start);memcpy(c->end,end,sizeof c->end);
+    *flags=c->flags;return c->status;
+}
+static void test_interaction_probe(void) {
+    float position[3]={0},matrix[12]={0};
+    MessiahInteractionCandidate candidate={.handle=2,.position={0,65,0},.type=16,.scene_present=1,.scene_enabled=1};
+    MessiahInteractionProbe result={0},before=result;InteractionRayTest ray={0};
+    assert(messiah_interaction_probe(&candidate,1,1,0,position,matrix,1,1,16,1,123,NULL,NULL,&result)==-3);
+    assert(!memcmp(&result,&before,sizeof result));
+    assert(!messiah_interaction_probe(&candidate,1,1,0,position,matrix,1,1,16,1,123,interaction_ray,&ray,&result));
+    assert(ray.calls==1 && result.ready && result.selection.raised && ray.start[1]==65 && ray.end[1]==65);
+    ray.flags=0x80000000u;
+    assert(!messiah_interaction_probe(&candidate,1,1,0,position,matrix,1,1,16,1,123,interaction_ray,&ray,&result));
+    assert(!result.ready && result.collision_flags==0x80000000u);
+    before=result;ray.status=-7;
+    assert(messiah_interaction_probe(&candidate,1,1,0,position,matrix,1,1,16,1,123,interaction_ray,&ray,&result)==-7);
+    assert(!memcmp(&result,&before,sizeof result));
+    candidate.scene_enabled=0;
+    assert(!messiah_interaction_probe(&candidate,1,1,0,position,matrix,1,1,16,1,123,NULL,NULL,&result));
+    assert(result.selection.selected==SIZE_MAX && !result.ready && !result.collision_flags && ray.calls==3);
+}
 static void test_interaction_selection(void) {
     float position[3]={0},matrix[12]={0};
     MessiahInteractionCandidate candidates[2]={0};
@@ -629,6 +653,7 @@ static void test_interaction_selection(void) {
 }
 int main(void) {
     test_interaction_selection();
+    test_interaction_probe();
     test_trigger_sphere();
     test_trigger_pass();
     test_trigger_contact();

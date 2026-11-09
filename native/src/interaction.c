@@ -37,3 +37,24 @@ int messiah_interaction_select(const MessiahInteractionCandidate *candidates,siz
     }
     *out=result;return 0;
 }
+
+int messiah_interaction_probe(const MessiahInteractionCandidate *candidates,size_t count,
+    uint64_t observer,uint64_t excluded,const float position[3],const float matrix[12],
+    uint32_t ai_class,uint8_t is_player,int16_t mask,size_t budget,
+    uint64_t scene,MessiahInteractionRay ray,void *context,MessiahInteractionProbe *out) {
+    if (!out) return -1;
+    MessiahInteractionProbe result={0};
+    int status=messiah_interaction_select(candidates,count,observer,excluded,position,matrix,
+        ai_class,is_player,mask,budget,&result.selection);
+    if (status) return status;
+    if (result.selection.selected!=SIZE_MAX) {
+        if (!ray) return -3;
+        float start[3];for (unsigned j=0;j<3;++j) start[j]=(float)result.selection.point[j];
+        if (result.selection.raised) start[1]=(float)(65.0L+(long double)start[1]);
+        for (unsigned j=0;j<3;++j) if (!isfinite(start[j])) return -1;
+        status=ray(context,scene,1,start,candidates[result.selection.selected].position,&result.collision_flags);
+        if (status) return status;
+        result.ready=result.collision_flags==0;
+    }
+    *out=result;return 0;
+}

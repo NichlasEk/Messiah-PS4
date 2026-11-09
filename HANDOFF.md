@@ -3928,3 +3928,37 @@ Not yet wired into Call0: next compose actual kind1 scene ray, then attachment/
 resource/counter effects; use real world registry and scene-enabled state. The
 original Bob run remains at Call0 until those services are wired and tested.
 No object mutation, complete interaction, PS4 package or hardware gameplay claim.
+
+
+### Call0 visibility gate service contract
+
+Added messiah_interaction_probe composing actual selection with the original
+44a31e..44a3a7 ray gate. It requests kind1 from the observer's actual scene to
+selected candidate position. Start coordinates first spill double point to float;
+raised selection then adds65 to the rounded Y and spills again. Any nonzero
+collision flags block effects, including high-bit flags. No candidate requires
+no ray; a selected candidate without a ray service returns-3. Service errors
+propagate and preserve output (external callback side effects are not rolled back).
+
+Result.ready means selected and clear, NOT completed interaction. It must lead
+to real attachment/counter/actor-effect stages. No success stub was added for
+those stages, and Call0 is not yet wired into the Bob script diagnostic.
+
+Extended check_interaction_selection.py: after comparing original selection at
+44a314, resumes real code to44a3a7, hooking only42b0d0 to capture scene/kind/start/
+end and inject controlled collision flags. Native callback must receive exactly
+the same float bytes and produce the same BH readiness.8,192 cases,1,627 selected,
+466 clear/ready;325 raised. Original selection still runs without hooks. This is
+ray contract/gate proof, NOT a test of actual geometry inside42b0d0. Report:
+artifacts/interaction-probe-oracle.json PASS.
+
+Native tests cover missing service, absent candidate skipping callback, rounded
+raised start, high-bit blocking and callback failure preserving prior output.
+All seven sanitizer tests and PS4 static archive pass.
+
+Next add world adapter with actual ordered handles and scene-enabled metadata,
+observer AI160 and candidate AI168, then invoke existing world_move kind1 ray
+with shared collision carry and actual workspaces. Existing world_actor.c
+search_ray demonstrates the world_move setup but reduces flags to boolean;
+interaction adapter must retain full flags. Effects remain pending if ready1.
+No change to original Bob stop at Call0, no PS4 executable/package/gameplay proof.

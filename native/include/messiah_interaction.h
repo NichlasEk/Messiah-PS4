@@ -24,4 +24,21 @@ int messiah_interaction_select(const MessiahInteractionCandidate *candidates,siz
     uint64_t observer,uint64_t excluded,const float position[3],const float matrix[12],
     uint32_t ai_class,uint8_t is_player,int16_t type_mask,size_t budget,
     MessiahInteractionSelection *out);
+typedef int (*MessiahInteractionRay)(void *context,uint64_t scene,int32_t kind,
+    const float start[3],const float end[3],uint32_t *flags);
+typedef struct {
+    MessiahInteractionSelection selection;
+    uint32_t collision_flags;
+    uint8_t ready; /* A selected candidate with clear ray still needs effects. */
+} MessiahInteractionProbe;
+/* Compose selection and44a31e..44a3a7 visibility gate. Calls actual scene service
+ * with kind1 only when a candidate exists. Any nonzero collision flags block.
+ * Start point spills to float BEFORE optional +65Y (then another float spill).
+ * No candidate succeeds without ray. Missing required ray returns-3; other
+ * service errors propagate. Failure preserves output, not external ray side
+ * effects. ready=1 is NOT successful interaction/attachment completion. */
+int messiah_interaction_probe(const MessiahInteractionCandidate *candidates,size_t count,
+    uint64_t observer,uint64_t excluded,const float position[3],const float matrix[12],
+    uint32_t ai_class,uint8_t is_player,int16_t type_mask,size_t budget,
+    uint64_t scene,MessiahInteractionRay ray,void *context,MessiahInteractionProbe *out);
 #endif
