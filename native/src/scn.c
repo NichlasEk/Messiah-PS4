@@ -35,3 +35,19 @@ int messiah_scn_initial(const MessiahScn *view,size_t index,size_t selected,Mess
     next.next=index+1<view->count?index+1:SIZE_MAX;
     *out=next;return 0;
 }
+
+int messiah_scn_load(MessiahScnInitial *state,int32_t budget,
+    const MessiahScnLoadServices *services,int32_t *used) {
+    if (!state || !services || !services->advance || !used) return -1;
+    MessiahScnInitial next=*state;int32_t work=0;int ready=0;
+    if (services->advance(services->context,&next,budget,&work,&ready)) return -1;
+    next.loaded=ready!=0;
+    if (ready) {
+        if (!services->finish || !services->restore) return -1;
+        next.loaded=0;next.entry.enabled=0;
+        if (services->finish(services->context,&next)) return -1;
+        next.loaded=1;next.entry.enabled=0;
+        if (services->restore(services->context,&next)) return -1;
+    }
+    *state=next;*used=work;return 0;
+}

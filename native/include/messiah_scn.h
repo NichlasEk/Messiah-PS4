@@ -29,4 +29,19 @@ typedef struct {
 } MessiahScnInitial;
 int messiah_scn_initial(const MessiahScn *view,size_t index,size_t selected,
     MessiahScnInitial *out);
+/* Original47de80 load controller. Services own resource work and must stage
+ * their effects until success. advance corresponds to41f5b0 and returns the
+ * original signed work/time result plus whether reading completed. finish
+ * corresponds to47d080, restore to47e860. Neither may be omitted when ready.
+ * finish sees loaded=enabled=0; restore sees loaded=1,enabled=0 and may apply
+ * persisted scene state. Returning nonzero fails without changing state/used.
+ * This controller does not implement the model's 20 streaming stages itself. */
+typedef struct {
+    void *context;
+    int (*advance)(void *,const MessiahScnInitial *,int32_t budget,int32_t *used,int *ready);
+    int (*finish)(void *,const MessiahScnInitial *);
+    int (*restore)(void *,MessiahScnInitial *);
+} MessiahScnLoadServices;
+int messiah_scn_load(MessiahScnInitial *state,int32_t budget,
+    const MessiahScnLoadServices *services,int32_t *used);
 #endif

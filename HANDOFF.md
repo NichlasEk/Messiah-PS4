@@ -1196,3 +1196,25 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   states, notallroomsactive. Originalmodelheaderreads128bytesbeforefullload;
   scene+1c receivesheaderpointer, scene+17cleareduntilfullload. Still no201world
   integration,probe24ops/201; noPS4PKG/hardwareplay.
+
+- Traced47de80: call41f5b0(scene,global4eab18,budget), retainitsreturnwork;
+  ifscene.loaded17zero return. Else setenabled16=loaded17=0, call47d080(model,
+  scenename,global4eab18), setloaded1enabled0, call47e860(scene) restorepersisted
+  state. Restore canchangeenabled. Thusraw3DXopen aloneisNOTentiresceneload.
+- Addedmessiah_scn_load withrequiredadvance/finish/restore stagedresource services;
+  nativecontrollerfailureatomicstate+used. Missingreadyservicesfails ratherthan
+  pretendingloaded. Exact ordering/stateobservations,partial/ready returnwork.
+  check_scn_load.py2048cases1051completedPASSoriginal47de80 withonlyresource/
+  restore/logging hooks. artifacts/scn-load-oracle.json. Thesearecontroller
+  tests,NOTactualstreaming/restoredworldproof. NativefinishfailureatomicPASS;
+  7ASan/UBSantests+PS4archivePASS.
+- 41f5b0 stream globals500464(active),50046c(stage); jump table806f1c20entries.
+  Stages0..14 call41d0e0,41d4f0,41d650,41d6d0,41d920,41d9d0,41da70,41db00,
+  41db90,41dd80,41d1e0,41d480,41d310,41d380,41d430. Laterhelpers41de30,
+  41d160,41e3f0,41cf40; final47ca30 and41cef0 beforeloaded17=1 at41ff5e.
+  Budgetisclockwork/time notsimplefilebytes (41c120 clockcalls betweenstages).
+- 47d080 handlesadditionalmodelpostprocess/matchingreferences;47e860 searches
+  savedscenesglobal5d25bc byfilename andrestoresobjectrecords matchedbyobjectID
+  (+d0), thenotherstate. Freshworldempty5d25bc exitswithoutchanges. Needactual
+  stageimplementation/validateexisting3DXparsercoverage +postprocess next,
+  notanotherfakecompletioncallback. LiveSCNworld/201stillunwired,probe24ops.

@@ -10,6 +10,15 @@
 static void put16(uint8_t *p,unsigned n) { p[0]=(uint8_t)n; p[1]=(uint8_t)(n>>8); }
 static void put32(uint8_t *p,uint32_t n) { for(unsigned i=0;i<4;++i)p[i]=(uint8_t)(n>>(i*8)); }
 static void putf(uint8_t *p,float f) { uint32_t n; memcpy(&n,&f,4); put32(p,n); }
+static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
+    (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
+}
+static int load_finish(void *context,const MessiahScnInitial *state) {
+    assert(!state->loaded && !state->entry.enabled);return *(int *)context;
+}
+static int load_restore(void *context,MessiahScnInitial *state) {
+    (void)context;assert(state->loaded && !state->entry.enabled);state->entry.enabled=42;return 0;
+}
 static void scn_boundaries(void) {
     uint8_t data[44]={0};put16(data,1);put16(data+2,127);
     put16(data+8,99);put16(data+10,0x8001);memcpy(data+12,"room.3dx",9);
@@ -22,6 +31,15 @@ static void scn_boundaries(void) {
     assert(!messiah_scn_initial(&view,0,SIZE_MAX,&initial));
     assert(initial.next==SIZE_MAX && !initial.loaded && initial.entry.serialized_loaded==7);
     assert(initial.entry.opaque[0]==13 && initial.entry.opaque[1]==255 && data[33]==0);
+    {
+        int fail=1;int32_t used=99;MessiahScnInitial saved=initial;
+        MessiahScnLoadServices services={&fail,load_advance,load_finish,load_restore};
+        assert(messiah_scn_load(&initial,9,&services,&used)==-1);
+        assert(used==99 && !memcmp(&initial,&saved,sizeof initial));
+        fail=0;assert(!messiah_scn_load(&initial,9,&services,&used));
+        assert(used==7 && initial.loaded==1 && initial.entry.enabled==42);
+        initial=saved;
+    }
     MessiahScnInitial prior=initial;
     assert(messiah_scn_initial(&view,0,1,&initial)==-1 && !memcmp(&initial,&prior,sizeof prior));
     MessiahScn saved=view;
