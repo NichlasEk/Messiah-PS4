@@ -1654,3 +1654,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   initialization before inventing alpha or overreadinghostbuffer; first3color
   channelsusedbycurrentupdate/evaluation, fourthsemanticsstillunknown.
   Fullworld201/gameplay/PS4executable/package/hardware remainunfinished.
+
+- Confirmed fourthcolor issue is original overread: actor constructor445780..
+  4457f8 allocates12Bvector (existingcheck_actor_variables assertsallocation12),
+  yet4cdd70 copies16Bfromcolorptr. Added messiah_script_light_decode in vector.c
+  using existinglocal/global/CallSub resolver selectors1/2/4 and scalar8radius.
+  Returns rawtemplateindex/selector,definedposition/color/direction3,radiusfloat.
+  Rejectsmalformed/nonfinite safely, atomicoutput. No12Bvector overread.
+- Added MessiahScriptLightContext/messiah_script_light_operation production
+  adapter: verifiesactiveownedlocal/globalscope, usesactiveCallSubparameters,
+  invokesregisteredspawnpolicy, advancescaller-IDonlyoncreation, successful
+  skipreturn0. Undefinedfourthcolor initialized0 explicitly (intentional safety
+  difference, notoriginalbyteparity). next_id0 signals exhaustion. Existing
+  renderer/update onlyusesRGB; don't infer originalfourthcomponent semantics.
+- Runtime nowdispatchestype30 through explicitlight_operation service;
+  absentserviceerrors, nofakecreatedlight. Probe callbackinitialization made
+  designated tokeepnewoptionalfield0; probeitself stillhasnolightcontext.
+- check_script_light.py4096PASS2730parametercases, original45ba40..4605df
+  REAL44db10/44d990 nohooks: threevectors/radius/index/selector. Localreport
+  artifacts/script-light-oracle.json. Existingcheck_vector.py4096PASS too.
+  NativeVMfixture executesactualtype30->adapter->registryinsert, validates
+  position/color/direction/owner andsafealpha0; gate skip succeedswhenfull,
+  capacity/missingserviceerrors, invaliddirectiontype atomic.7ASan/UBSan
+  tests+PS4archivePASS. NewlightcallbackappendedtoMessiahScriptCallsABI.
+- Next supplylightcontext inactualhost/worldexecution withrealtemplate span,
+  actor sceneowner/boneposes/gate andregistry lifetime. Probe stillstops201
+  (AIcheckfortarget): fullworld actorregistration/scheduler remainsneeded;
+  don'tadvertise type30 service support as actualgameplay/PS4playability.

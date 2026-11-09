@@ -295,7 +295,10 @@ int main(int argc,char **argv) {
     }
     MessiahCameraState camera={0};
     MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair,NULL,vector_operation,ai_update};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={.lookup=lookup,.context=&cache,.max_call_depth=32,
+        .fault=call_fault,.query=unavailable_query,.print=script_print,.actor_flag=actor_flag,
+        .direction=direction,.state=state,.camera_ground_clearance=camera_clearance,
+        .camera_pair=camera_pair,.vector_operation=vector_operation,.ai_update=ai_update};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {

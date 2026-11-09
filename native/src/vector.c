@@ -1,5 +1,6 @@
 #include "messiah_vector.h"
 #include <string.h>
+#include <math.h>
 static unsigned word(const uint8_t *p) { return p[0]|(unsigned)p[1]<<8; }
 static float real(const uint8_t *p) {
     uint32_t bits=p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
@@ -19,6 +20,53 @@ static int resolve(MessiahActorVariables *locals,MessiahActorVariables *globals,
     MessiahActorVariables *v=global?globals:locals;
     if (!v || !v->data || v->size>v->capacity || v->count>v->size/8 || index>=v->count) return -1;
     *owner=v;*resolved=index;return 0;
+}
+int messiah_script_light_decode(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,
+    const uint8_t *parameters,size_t parameter_count,MessiahScriptLight *out) {
+    if (!op || size!=32 || op[0]!=30 || op[1]==255 || !out) return -1;
+    MessiahScriptLight next={0};
+    next.template_index=(uint32_t)op[4]|(uint32_t)op[5]<<8|(uint32_t)op[6]<<16|(uint32_t)op[7]<<24;
+    next.selector=real(op+12);
+    float *vectors[3]={next.position,next.color,next.direction};
+    unsigned offsets[3]={8,10,2};
+    for (unsigned i=0;i<3;++i) {
+        MessiahActorVariables *owner;size_t index;uint8_t *payload;
+        if (resolve(locals,globals,parameters,parameter_count,op[1],1u<<i,word(op+offsets[i]),&owner,&index) ||
+            messiah_actor_variable_vector(owner,index,&payload)) return -1;
+        for (unsigned j=0;j<3;++j) {
+            vectors[i][j]=real(payload+j*4);
+            if (!isfinite(vectors[i][j])) return -1;
+        }
+    }
+    MessiahScalarScope scope={locals?locals->data:NULL,globals?globals->data:NULL,parameters,
+        locals?locals->count:0,globals?globals->count:0,parameter_count};
+    /* Validate descriptor spans also when only the radius uses one table. */
+    if ((locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
+        (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;
+    double radius;
+    if (messiah_scalar_resolve(&scope,op[1],8,real(op+16),&radius)) return -1;
+    next.radius=(float)radius;
+    if (!isfinite(next.selector) || !isfinite(next.radius)) return -1;
+    *out=next;return 0;
+}
+int messiah_script_light_operation(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *active_scope) {
+    MessiahScriptLightContext *c=context;
+    if (!c || !active_scope || !c->next_id ||
+        active_scope->locals!=(c->locals?c->locals->data:NULL) ||
+        active_scope->globals!=(c->globals?c->globals->data:NULL) ||
+        active_scope->local_count!=(c->locals?c->locals->count:0) ||
+        active_scope->global_count!=(c->globals?c->globals->count:0)) return -1;
+    MessiahScriptLight light;
+    if (messiah_script_light_decode(op,size,c->locals,c->globals,active_scope->parameters,
+        active_scope->parameter_count,&light)) return -1;
+    float color[4]={light.color[0],light.color[1],light.color[2],0};
+    int rc=messiah_light_spawn(c->registry,c->templates,c->template_bytes,light.template_index,
+        c->next_id,c->owner,light.selector,c->gate,c->actor_position,light.position,c->bones,
+        c->bone_count,color,light.direction,light.radius,c->budget);
+    if (!rc) ++c->next_id;
+    return rc==1?0:rc;
 }
 int messiah_vector_operation(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,

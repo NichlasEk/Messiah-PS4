@@ -10,6 +10,39 @@
 #include <string.h>
 
 static void setfloat(uint8_t *p,float value) { memcpy(p,&value,4); }
+static void test_script_light(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=30;
+    data[106]=2;data[114]=1;setfloat(data+116,-1);setfloat(data+120,10);
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    uint8_t variables[60]={0};
+    for (unsigned i=0;i<3;++i) {variables[i*8+2]=2;variables[i*8+4]=(uint8_t)(24+i*12);}
+    setfloat(variables+24,3);setfloat(variables+36,100);setfloat(variables+56,1);
+    MessiahActorVariables locals={variables,60,3,60};
+    uint8_t template[103]={0};template[0]=8;setfloat(template+8,1);
+    MessiahLightEntry entry;MessiahLightRegistry registry={&entry,0,1,{1,2,3}};
+    MessiahScriptLightContext context={.locals=&locals,.registry=&registry,.templates=template,
+        .template_bytes=103,.next_id=1,.owner=7,.budget=10};
+    MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.light_operation=messiah_script_light_operation};
+    MessiahMutableScalarScope scope={variables,NULL,NULL,3,0,0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(report.operations==1 && registry.count==1 && context.next_id==2);
+    assert(entry.runtime.light.position[0]==3 && entry.runtime.base_color[0]==100 && entry.runtime.base_color[3]==0);
+    assert(entry.runtime.light.direction[2]==1 && entry.runtime.light.owner==7);
+    template[102]=1;context.gate=1;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(registry.count==1 && context.next_id==2); /* Intentional skip, even when full. */
+    context.gate=0;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(registry.count==1 && context.next_id==2);
+    calls.light_operation=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    MessiahScriptLight decoded,saved;memset(&decoded,0xa5,sizeof decoded);saved=decoded;
+    variables[18]=1;
+    assert(messiah_script_light_decode(data+104,32,&locals,NULL,NULL,0,&decoded)==-1);
+    assert(!memcmp(&decoded,&saved,sizeof decoded));
+}
 static int game_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return messiah_game_query(context,id,mask,value);
 }
@@ -342,6 +375,7 @@ static void test_vectors(void) {
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
 int main(void) {
+    test_script_light();
     test_ai_update();
     test_vectors();
     test_spawn_action();

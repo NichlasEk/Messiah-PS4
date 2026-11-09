@@ -73,6 +73,10 @@ typedef struct {
     int (*vector_operation)(void *context,const uint8_t *op,size_t size,
                             const MessiahMutableScalarScope *active_scope);
     int (*ai_update)(void *context);
+    /* Type30: host resolves owned vector payloads and creates/skips light.
+     * A successful intentional skip returns0; missing service is an error. */
+    int (*light_operation)(void *context,const uint8_t *op,size_t size,
+                           const MessiahMutableScalarScope *active_scope);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.
