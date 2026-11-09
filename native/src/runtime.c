@@ -40,9 +40,9 @@ static int print_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (messiah_script_print_decode(op,size,&scope,&output)) return -1;
     return r->calls->print(r->calls->context,&output);
 }
-int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
+static int flag_decode(const uint8_t *op,size_t size,unsigned type,
     const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
-    if (!op || size!=32 || op[0]!=50 || op[1]==255 || !mode || !mask) return -1;
+    if (!op || size!=32 || op[0]!=type || op[1]==255 || !mode || !mask) return -1;
     uint32_t raw=u32(op+4);
     int32_t integer=raw<UINT32_C(0x80000000)?(int32_t)raw:(int32_t)((int64_t)raw-INT64_C(4294967296));
     double resolved;
@@ -59,6 +59,22 @@ int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
         if (high&UINT32_C(0x80000000)) result=0-result;
     }
     *mode=(uint16_t)u16(op+2);*mask=result;return 0;
+}
+int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
+    return flag_decode(op,size,50,scope,mode,mask);
+}
+int messiah_script_direction_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask) {
+    return flag_decode(op,size,9,scope,mode,mask);
+}
+static int direction_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || !r->calls->direction) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    uint16_t mode;uint32_t mask;
+    if (messiah_script_direction_decode(op,size,&scope,&mode,&mask)) return -1;
+    return r->calls->direction(r->calls->context,mode,mask);
 }
 static int actor_flag_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (!r->calls || !r->calls->actor_flag) return -1;
@@ -151,6 +167,7 @@ static int action(void *context,size_t node,int *value) {
             }
             chain_value=nested.value;
         } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }
         else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }
         else if (op[0]==4) { if (model_operation(r,op)) return -1; }
         else if (op[0]==17 && u16(op+10)==9) { if (query_assignment(r,op)) return -1; }

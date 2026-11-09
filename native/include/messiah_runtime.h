@@ -36,6 +36,9 @@ int messiah_script_print_decode(const uint8_t *op,size_t size,
  * Unknown modes still resolve the operand; actor mutation treats them as no-op. */
 int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask);
+/* Type9 Direction has the same operand conversion but separate mutations. */
+int messiah_script_direction_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask);
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -49,6 +52,7 @@ typedef struct {
        before operand evaluation. Zero requires an explicit sink. */
     int suppress_print;
     int (*actor_flag)(void *context,uint16_t mode,uint32_t mask);
+    int (*direction)(void *context,uint16_t mode,uint32_t mask);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

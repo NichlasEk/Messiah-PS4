@@ -53,6 +53,10 @@ static int actor_flag(void *context,uint16_t mode,uint32_t mask) {
     ProgramCache *cache=context;
     return messiah_actor_flag(cache->actor,mode,mask);
 }
+static int direction(void *context,uint16_t mode,uint32_t mask) {
+    ProgramCache *cache=context;
+    return messiah_actor_direction(cache->actor,NULL,mode,mask);
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -97,7 +101,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {

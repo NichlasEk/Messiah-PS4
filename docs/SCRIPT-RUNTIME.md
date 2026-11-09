@@ -865,3 +865,31 @@ branches45f800,38->45f7f0,42->45f7d0,43->45f7b0,44->45f790. Current operation is
 mode38 with mask0x8000. Its state mutation remains unsupported pending exact
 field/side-effect checks. Six sanitizer tests, viewer and PS4 static archive
 builds pass; still no executable/PKG or physical-PS4 gameplay verification.
+
+### Direction mutation (type9)
+
+`messiah_script_direction_decode` shares the verified integer operand conversion
+with ActorFlag while retaining type-specific validation. Direction executes via
+an explicit `MessiahScriptCalls.direction` callback. `messiah_actor_direction`
+mutates the actor's core.flags (+8) for modes8/36 (OR) and38 (AND~mask). Modes42
+and43 OR/clear a separate linked flags field, corresponding to actor+268's target
+at+8. Mode44 ORs that linked field into core.flags, ignoring the resolved mask.
+Unknown modes are original no-ops after operand resolution. The caller must
+provide the linked field for42..44; a missing target fails without changing
+state. The host probe has no linked input object yet and passesNULL explicitly.
+
+`tools/check_actor_flag.py --direction` executes original459080 and its mutation
+branches45f790..45f800 with no hooks. All5,000 cases pass for modes8/36/38/42/43/44
+and no-op modes0/65535; both own and linked fields are compared. It also covers
+immediate/local/global operands and signed/high-bit/large/nonfinite values.
+Evidence: `artifacts/direction-oracle.json`. Runtime tests verify query4 observes
+Direction changes while actor_flags remains separate; missing callback/linked
+object and invalid operands fail atomically. The5,000 ActorFlag cases,31 CallSub
+cases, scalar266100-invocation regression and six sanitizer tests also pass.
+
+Bob now completes5 operations, then stops on query16 VActiveTime at command29
+(`artifacts/bob-after-direction.log`, expectedexit1). Original44e387 simply reads
+actor+190. Its producer needs investigation before wiring a lifecycle: stores
+at441d2e,44af77,44b0ae and4b8e18 are useful starting points. No counter is faked
+or automatically advanced by repeated probe invocations. Viewer and PS4 static
+archive builds pass; no executable/PKG/physical-console result yet.

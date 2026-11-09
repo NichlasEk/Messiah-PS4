@@ -587,3 +587,16 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   sameoperanddecode,mode8/36=>45f800,38=>45f7f0,42=>45f7d0,43=>45f7b0,44=>45f790.
   Actualopmode38,mask8000. Inspectfields/sideeffects,thenimplementexplicitservice.
 - SixASan/UBSantests,viewer/PS4archivebuildspass. NoPS4executable/PKG/hardware.
+
+- Type9Direction implemented with sharedverifiedflagoperandconversion and
+  explicitScriptCalls.direction callback.8/36OR core.flags,38clear.42/43OR/clear
+  explicitlinked_flags (actor+268 target+8);44OR linked intoownflags ignoringmask.
+  Unknownmodesno-opafterresolve. Missinglinked42..44failsatomic; probeNULLuntil
+  actualinputobjectexists. CallbackABIupdatedincheck_callsub.py.
+- check_actor_flag.py --direction:actual459080+45f790..45f800,5000casesown/linked
+  fieldsandoperandsPASS(nohooks). direction-oracle.json. ActorFlag5000regression,
+  CallSub31,scalar266100invocations,sixsanitizertests,viewer/PS4archivePASS.
+- Bobnow5completedops,query16VActiveTime failsatcommand29; bob-after-direction.log
+  expectedexit1. Query44e387 readsactor+190. Nextinvestigateproducerbeforewiring:
+  stores441d2e/44af77/44b0ae/4b8e18; counterneedsrealspawn/updateordering.
+  NoPS4executable/PKG/physicalverification.

@@ -61,4 +61,10 @@ int messiah_actor_action_query(const MessiahActorInstance *actor,const uint8_t *
     size_t size,const MessiahCmpAction *actions,size_t count,int32_t query_id,int32_t *value);
 /* Type50: modes8/36 OR,38 clears bits; other modes are original no-ops. */
 int messiah_actor_flag(MessiahActorInstance *actor,uint16_t mode,uint32_t mask);
+/* Type9 Direction:8/36 OR and38 clear core.flags (runtime+8).
+ * 42/43 OR/clear linked_flags (actor+268 target+8);44 ORs linked_flags into
+ * core.flags. Caller supplies that linked field explicitly; NULL fails only
+ * for42..44. Unknown modes are original no-ops. Missing target leaves state. */
+int messiah_actor_direction(MessiahActorInstance *actor,uint32_t *linked_flags,
+    uint16_t mode,uint32_t mask);
 #endif

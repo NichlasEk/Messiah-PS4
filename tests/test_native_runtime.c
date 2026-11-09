@@ -28,7 +28,7 @@ static void test_callsub(void) {
     assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
     uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
     MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
-    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL}; MessiahScalarRun report; size_t budget=100;
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
     float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
     assert(scope.parameters==prior && scope.parameter_count==1);
@@ -51,7 +51,7 @@ static void test_print(void) {
     assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
     unsigned count=0;
-    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL};
+    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL};
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(count==1 && report.operations==1);
     calls.print=NULL;budget=100;
@@ -98,7 +98,44 @@ static void test_actor_flags(void) {
     assert(!messiah_actor_flag(&actor,38,1) && actor.actor_flags==UINT32_C(0x80000022));
     assert(!messiah_actor_flag(&actor,65535,UINT32_MAX) && actor.actor_flags==UINT32_C(0x80000022));
 }
+static int direction_flags(void *context,uint16_t mode,uint32_t mask) {
+    return messiah_actor_direction(context,NULL,mode,mask);
+}
+static void test_direction(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;
+    data[104]=9;data[106]=38;data[109]=1; /* Clear alive bit0x100. */
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahActorInstance actor={0};actor.core.flags=0x101;actor.actor_flags=0x100;
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    MessiahScriptCalls calls={.context=&actor,.max_call_depth=1,.direction=direction_flags};
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(actor.core.flags==1 && actor.actor_flags==0x100 && report.operations==1);
+    int32_t result=-1;
+    assert(!messiah_actor_query(&actor,4,0x100,&result) && !result);
+    data[106]=8;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(actor.core.flags==0x101);
+    data[106]=42;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(actor.core.flags==0x101);
+    uint32_t linked=0x80000000;
+    assert(!messiah_actor_direction(&actor,&linked,42,4) && linked==0x80000004 && actor.core.flags==0x101);
+    assert(!messiah_actor_direction(&actor,&linked,43,0x80000000) && linked==4);
+    assert(!messiah_actor_direction(&actor,&linked,44,0xffffffff) && actor.core.flags==0x105 && linked==4);
+    assert(messiah_actor_direction(&actor,NULL,43,0)==-1 && actor.core.flags==0x105);
+    assert(messiah_actor_direction(&actor,NULL,44,0)==-1 && actor.core.flags==0x105);
+    assert(!messiah_actor_direction(&actor,NULL,0,0xffffffff) && actor.core.flags==0x105);
+    uint16_t mode=123;uint32_t mask=456;
+    assert(messiah_script_direction_decode(data+104,31,NULL,&mode,&mask)==-1 && mode==123 && mask==456);
+    data[105]=1;data[106]=38;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && actor.core.flags==0x105);
+    data[105]=0;calls.direction=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && actor.core.flags==0x105);
+}
 int main(void) {
+    test_direction();
     test_actor_flags();
     test_print();
     test_callsub();
@@ -146,7 +183,7 @@ int main(void) {
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.failure==2 && report.fault_operation==0);
     MessiahCollisionState collision={45,-90,UINT32_C(0x80000001),7};
-    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL};
+    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL};
     int32_t answer=123;
     assert(messiah_collision_query(&collision,44,-1,&answer)==0 && answer==-90);
     assert(messiah_collision_query(&collision,26,-1,&answer)==0 && answer==INT32_MIN+1);

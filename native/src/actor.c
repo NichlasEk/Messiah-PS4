@@ -149,3 +149,14 @@ int messiah_actor_flag(MessiahActorInstance *actor,uint16_t mode,uint32_t mask) 
     else if (mode==38) actor->actor_flags&=~mask;
     return 0;
 }
+
+int messiah_actor_direction(MessiahActorInstance *actor,uint32_t *linked_flags,
+    uint16_t mode,uint32_t mask) {
+    if (!actor || ((mode==42 || mode==43 || mode==44) && !linked_flags)) return -1;
+    if (mode==8 || mode==36) actor->core.flags|=mask;
+    else if (mode==38) actor->core.flags&=~mask;
+    else if (mode==42) *linked_flags|=mask;
+    else if (mode==43) *linked_flags&=~mask;
+    else if (mode==44) actor->core.flags|=*linked_flags;
+    return 0;
+}
