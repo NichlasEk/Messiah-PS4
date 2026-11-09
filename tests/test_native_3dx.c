@@ -1688,6 +1688,37 @@ int main(int argc,char **argv) {
                 assert(flags==77 && !memcmp(prior,corrected,sizeof prior));
                 assert(!messiah_world_camera_clearance(registry,1,0,&camera_config,&a,&b,desired,0,1,corrected,&flags));
                 assert(!flags && !memcmp(corrected,desired,sizeof desired));
+                camera_config.mode=1;
+                const float obstacle_end[3]={1.2f,-10,3.2f},reference[3]={1.2f,67,3.2f},zero[3]={0};
+                float adjusted[3]={81,82,83};MessiahCollisionMove last={0};last.sweep.upper=.75f;
+                assert(!messiah_world_camera_obstacle_clearance(registry,1,3,&camera_config,&a,&b,
+                    obstacle_end,reference,zero,zero,0,1,&last,corrected,adjusted,&flags));
+                assert(flags && last.contacts && last.sweep.radius==5 && corrected[1]>obstacle_end[1]);
+                assert(!messiah_world_camera_obstacle_clearance(registry,1,3,&camera_config,&a,&b,
+                    obstacle_end,reference,zero,zero,6,0,&last,corrected,adjusted,&flags));
+                assert(flags && last.sweep.radius==0 && last.queries==1 && corrected[1]>obstacle_end[1]);
+                assert(last.flags==0); /* Six units ends exactly on floor: ray misses. */
+                assert(!messiah_world_camera_obstacle_clearance(registry,1,3,&camera_config,&a,&b,
+                    obstacle_end,reference,zero,zero,7,0,&last,corrected,adjusted,&flags));
+                assert(flags && last.sweep.radius==0 && last.queries==1);
+                assert(last.sweep.end[1]>last.sweep.start[1]); /* Last ray is the upward return. */
+                /* Zero-length sphere query preserves the explicitly supplied
+                 * previous fraction/normal/marker and performs no scene query. */
+                const float still[3]={1,2,3},still_reference[3]={1,57,3};
+                last.sweep.upper=.125f;last.sweep.response_marker=123;last.sweep.normal[1]=.75f;
+                assert(!messiah_world_camera_obstacle_clearance(NULL,0,0,&camera_config,&a,&b,
+                    still,still_reference,zero,zero,0,1,&last,corrected,adjusted,&flags));
+                assert(!flags && !last.queries && last.sweep.scale==0 && last.sweep.upper==.125f);
+                assert(last.sweep.response_marker==123 && last.sweep.normal[1]==.75f);
+                assert(!memcmp(corrected,still,sizeof still) && !memcmp(adjusted,zero,sizeof zero));
+                /* First zero-length sweep succeeds; the later vertical ray
+                 * exhausts its scene budget. Nothing may be published. */
+                MessiahCollisionMove last_before=last;float corrected_before[3],adjusted_before[3];
+                memcpy(corrected_before,corrected,sizeof corrected_before);memcpy(adjusted_before,adjusted,sizeof adjusted_before);flags=77;
+                assert(messiah_world_camera_obstacle_clearance(registry,1,1,&camera_config,&a,&b,
+                    still,still_reference,zero,zero,4,0,&last,corrected,adjusted,&flags)==-2);
+                assert(flags==77 && !memcmp(&last,&last_before,sizeof last));
+                assert(!memcmp(corrected,corrected_before,sizeof corrected_before) && !memcmp(adjusted,adjusted_before,sizeof adjusted_before));
             }
             saved=movement;config.object_budget=0;blocked=99;
             assert(messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked)==-2);

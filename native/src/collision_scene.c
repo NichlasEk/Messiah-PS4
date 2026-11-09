@@ -367,3 +367,50 @@ int messiah_world_camera_clearance(const MessiahCollisionScene *scenes,size_t co
     CameraClearanceWorld context={scenes,count,scene_budget,config,scene_workspace,object_workspace};
     return messiah_camera_clearance(desired,clearance,skip_zero,camera_clearance_ray,&context,corrected,flags);
 }
+
+typedef struct {
+    CameraClearanceWorld world;
+    MessiahCollisionMove last;
+} CameraObstacleWorld;
+static int camera_obstacle_query(CameraObstacleWorld *context,const float start[3],
+    const float end[3],float radius,uint8_t mode,uint32_t flags) {
+    MessiahCollisionMove next=context->last;
+    MessiahSceneMoveConfig config=*context->world.config;config.mode=mode;
+    memcpy(next.sweep.start,start,sizeof next.sweep.start);
+    memcpy(next.sweep.end,end,sizeof next.sweep.end);
+    next.sweep.radius=radius;next.sweep.lower=0;next.flags=flags;
+    int status=messiah_world_move(context->world.scenes,context->world.count,SIZE_MAX,
+        context->world.budget,&config,context->world.scene_workspace,context->world.object_workspace,&next);
+    if (status) return status;
+    context->last=next;return 0;
+}
+static int camera_obstacle_sweep(void *opaque,const float start[3],const float end[3],
+    MessiahCameraObstacleContact *contact) {
+    CameraObstacleWorld *context=opaque;
+    int status=camera_obstacle_query(context,start,end,5,1,0);if (status) return status;
+    memcpy(contact->position,context->last.position,sizeof contact->position);
+    memcpy(contact->direction,context->last.sweep.direction,sizeof contact->direction);
+    contact->scale=context->last.sweep.scale;contact->fraction=context->last.sweep.upper;
+    contact->flags=context->last.flags;return 0;
+}
+static int camera_obstacle_ray(void *opaque,const float start[3],const float end[3],
+    float response[3],uint32_t *flags) {
+    CameraObstacleWorld *context=opaque;
+    int status=camera_obstacle_query(context,start,end,0,0,*flags);if (status) return status;
+    memcpy(response,context->last.position,sizeof context->last.position);
+    *flags=context->last.flags;return 0;
+}
+int messiah_world_camera_obstacle_clearance(const MessiahCollisionScene *scenes,size_t count,
+    size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float desired[3],const float reference[3],const float offset[3],const float current_target[3],
+    float clearance,uint8_t skip_zero,MessiahCollisionMove *last_query,
+    float corrected[3],float adjusted_target[3],uint32_t *flags) {
+    if (!config || config->kind<0 || config->kind>1 || config->mode!=1 ||
+        config->iterations!=1 || !last_query) return -1;
+    CameraObstacleWorld context={{scenes,count,scene_budget,config,scene_workspace,object_workspace},*last_query};
+    int status=messiah_camera_obstacle_clearance(desired,reference,offset,current_target,
+        clearance,skip_zero,camera_obstacle_sweep,camera_obstacle_ray,&context,corrected,adjusted_target,flags);
+    if (status) return status;
+    *last_query=context.last;return 0;
+}

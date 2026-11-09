@@ -149,4 +149,17 @@ int messiah_world_camera_clearance(const MessiahCollisionScene *scenes,size_t co
     size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     const float desired[3],float clearance,uint8_t skip_zero,float corrected[3],uint32_t *flags);
+/* Alternative camera sweep plus regular rays through real initial-pose world
+ * collision. kind0/1,mode1,iterations1 required; per-query scene budget. Sphere
+ * uses radius5/mode1, subsequent rays radius0/mode0. last_query supplies prior
+ * sweep fraction/normal/response marker for zero-length sticky query behavior;
+ * success replaces it with the LAST query (not combined statistics). Combined
+ * flags are returned separately. All outputs and last_query preserved on error;
+ * scratch may change. Inputs/outputs must not overlap. No dynamic pose/cache. */
+int messiah_world_camera_obstacle_clearance(const MessiahCollisionScene *scenes,size_t count,
+    size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float desired[3],const float reference[3],const float offset[3],const float current_target[3],
+    float clearance,uint8_t skip_zero,MessiahCollisionMove *last_query,
+    float corrected[3],float adjusted_target[3],uint32_t *flags);
 #endif

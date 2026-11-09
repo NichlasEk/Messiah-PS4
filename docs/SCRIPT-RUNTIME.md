@@ -3885,3 +3885,32 @@ not yet wired to live world state. Next add world adapter with actual post-query
 direction/scale/fraction carry (especially zero-length sticky fraction), combine
 mode gates and motion/property stages, and integrate particle29. No full camera
 follow, executable/PKG or physical PS4 gameplay proof.
+
+
+### Alternative camera collision wired to native world queries
+
+Added messiah_world_camera_obstacle_clearance. Uses actual all-scene world_move
+for radius5/mode1 sphere, then radius0/mode0 clearance rays, with one iteration
+and caller-owned material kind0/1. Per-query budgets. A staged last_query carries
+previous fraction/normal/response marker across queries, including zero-length
+sweeps that do not initialize a new fraction. Sphere contact uses actual returned
+position/direction/scale/fraction. First ray starts fresh ray flags; second ray
+inherits them. Combined sphere/ray flags returned separately from last_query's
+last-call flags/counts. Entire public result and last_query roll back on any
+error; traversal scratch remains expendable. Inputs/outputs must be disjoint.
+This is initial serialized geometry/materials, not dynamic object/cache support.
+
+Actual3DX floor integration tests cover sphere hit with no clearance rays,
+sphere plus ray miss, and sphere plus two rays (last ray moves upward). Sphere
+ends atY8 in fixture. Clearance6 ends exactly on floorY2 and misses; clearance7
+crosses floor and invokes return ray. Thus combined sphere flags stay nonzero
+even when last ray flags arezero, which the test checks. Empty-scene zero-length
+sweep preserves supplied fraction.125,normalY.75,marker123 with scale0/no query,
+and leaves target unchanged. Late ray budget failure after successful zero-
+length sphere preserves last_query, corrected position,target and flags.
+All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Next integrate regular/alternative mode gates, desired-position overrides,
+motion/property stages and final offset into an owned world camera update.
+Actual target selection4bfad0 and frame lifecycle/particle29 still incomplete.
+No playable executable/PKG or physical PS4 gameplay proof.
