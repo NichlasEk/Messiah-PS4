@@ -1,6 +1,27 @@
 #ifndef MESSIAH_COLLISION_H
 #define MESSIAH_COLLISION_H
 #include <stdint.h>
+#include <stddef.h>
+typedef struct {
+    float center[3],radius;
+    size_t left,right; /* SIZE_MAX left means leaf; right then ignored. */
+    uint16_t leaf;
+} MessiahCollisionNode;
+/* Decode one 3DX tree block (u32 count, count * 24 bytes). Trailing bytes
+ * allowed; consumed reports block length. Size query: nodes=NULL, capacity=0.
+ * Returns -2 if capacity is insufficient, -1 for malformed input. On error,
+ * nodes may be partially filled; no serialized pointers are dereferenced. */
+int messiah_collision_tree_load(const void *data,size_t size,MessiahCollisionNode *nodes,
+    size_t capacity,size_t *count,size_t *consumed);
+/* Original sphere-tree broad phase, left before right, strict overlap.
+ * Uses caller-owned stack; each visited node consumes one unit of budget.
+ * Returns 0 on success, -1 for invalid input/node, -2 for capacity/budget.
+ * count always reports the valid output prefix on traversal failure.
+ * Rejects nonfinite geometry and negative radii; does not test polygons.
+ * All buffers must be disjoint. Only visited nodes are validated. */
+int messiah_collision_candidates(const MessiahCollisionNode *nodes,size_t node_count,
+    size_t root,const float center[3],float radius,uint16_t *output,size_t capacity,
+    size_t *stack,size_t stack_capacity,size_t budget,size_t *count);
 enum { MESSIAH_COLLISION_ANGLE=1, MESSIAH_COLLISION_FACE=2, MESSIAH_COLLISION_MATERIAL=4 };
 typedef struct {
     int16_t angle, face_angle;

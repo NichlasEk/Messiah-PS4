@@ -186,3 +186,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next trace actual contact generation/material producer and actor/world
   initialization. Host probe intentionally still has no collision service;
   do not attach synthetic vectors or invented no-contact zeros as gameplay.
+- Original sphere-tree broad phase and 3DX tree decoder implemented. Tree
+  block starts at geometry_end + header u32(+40), size header u32(+44).
+  Original loader 0x41dd80/relocator 0x41dd40; traversal 0x428ca0.
+- All 319 real files pass: 13,878 trees, 532,176 nodes, 273,027 leaves;
+  native covering-sphere queries preserve every tree's exact leaf order.
+  Original x86 comparison passes 1,036 synthetic queries / 1,398 candidates.
+  Evidence artifacts/collision-tree-{oracle,corpus}.json; docs/COLLISION.md.
+- Six sanitizer tests and OpenOrbis archive build pass. No contacts/gameplay
+  yet. Next resolve leaf-to-polygon selection inside 0x428d40 and contact
+  paths 0x4279f0/0x428140/0x428260. Material accumulator producer traced to
+  0x42a270; details and original offsets in docs/COLLISION.md.

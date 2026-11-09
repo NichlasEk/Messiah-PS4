@@ -4,7 +4,46 @@
 #include <math.h>
 #include <string.h>
 
+static void tree_tests(void) {
+    MessiahCollisionNode nodes[3]={
+        {{0,0,0},10,1,2,0}, {{-1,0,0},1,SIZE_MAX,0,19},
+        {{1,0,0},1,SIZE_MAX,0,42}};
+    size_t stack[4],count;
+    uint16_t output[2]={7,8};
+    float center[3]={0,0,0};
+    assert(!messiah_collision_candidates(nodes,3,0,center,1,output,2,stack,4,3,&count));
+    assert(count==2 && output[0]==19 && output[1]==42);
+    /* Tangency is excluded, even for a point query. */
+    assert(!messiah_collision_candidates(nodes,3,0,center,0,output,2,stack,4,3,&count) && count==0);
+    assert(messiah_collision_candidates(nodes,3,0,center,1,output,1,stack,4,3,&count)==-2 && count==1);
+    assert(messiah_collision_candidates(nodes,3,0,center,1,output,2,stack,1,3,&count)==-2 && count==0);
+    nodes[0].left=0;
+    assert(messiah_collision_candidates(nodes,3,0,center,1,output,2,stack,4,2,&count)==-2);
+    nodes[0].left=99;
+    assert(messiah_collision_candidates(nodes,3,0,center,1,output,2,stack,4,3,&count)==-1);
+    nodes[0].radius=NAN;
+    assert(messiah_collision_candidates(nodes,3,0,center,1,output,2,stack,4,3,&count)==-1);
+    assert(messiah_collision_candidates(nodes,3,0,center,-1,output,2,stack,4,3,&count)==-1);
+    {
+        /* One radius-1 leaf, ID 0x1234; high half of leaf word is ignored. */
+        unsigned char raw[28]={1,0,0,0};
+        size_t consumed;
+        raw[18]=128; raw[19]=63; raw[24]=0x34; raw[25]=0x12; raw[26]=0xab;
+        assert(messiah_collision_tree_load(raw,sizeof raw,0,0,&count,&consumed)==-2);
+        assert(count==1 && consumed==28);
+        assert(!messiah_collision_tree_load(raw,sizeof raw,nodes,3,&count,&consumed));
+        assert(nodes[0].radius==1 && nodes[0].left==SIZE_MAX && nodes[0].leaf==0x1234);
+        assert(messiah_collision_tree_load(raw,27,nodes,3,&count,&consumed)==-1);
+        raw[20]=1; /* Out-of-range child, not a host pointer. */
+        assert(messiah_collision_tree_load(raw,sizeof raw,nodes,3,&count,&consumed)==-1);
+        memset(raw,0,sizeof raw);
+        assert(!messiah_collision_tree_load(raw,sizeof raw,0,0,&count,&consumed));
+        assert(count==0 && consumed==4);
+    }
+}
+
 int main(void) {
+    tree_tests();
     float v[2]={3,4},zero[2]={-0.0f,0},x[2]={1,0},y[2]={0,1};
     float opposite[2]={-1,0},bad[2]={NAN,1},big[2]={FLT_MAX,FLT_MAX};
     float tiny[2]={0x1p-149f,0};
