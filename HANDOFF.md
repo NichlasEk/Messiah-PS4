@@ -2945,3 +2945,20 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   artifacts/world-motion-script-bindings.json. Original Bob scripts are NOT
   executed by this diagnostic. Next integrate original actor programs and their
   explicit AI/action/world services; no original scheduler or PS4 executable yet.
+
+- Added world_probe --script-probe (same arguments as --motion-probe) to execute
+  the original actor CMP program after diagnostic120motion steps using live world
+  binding. Constructor global variables and cached owned subroutines live until
+  invocation finishes; nested faults are reported and all buffers released.
+  Existing vector operations use actual actor variables/position and active call
+  parameters. Camera controls explicit1,0,0; properties/print/action query59 are
+  real existing services. Missing services remain errors, not successful skips.
+- Actual city1 Bob1439 program83 completes19operations/24conditions, sets camera
+  valid11, stops query28 mask2 at command30 (condition failure). Exit1 is expected
+  missing shared game clock, NOT passing fullscript. No clock value invented.
+  Report artifacts/world-original-script.log. This differs from isolated
+  script_probe's24ops/201 because that probe supplies additional services/state.
+- Host build and7sanitizer tests PASS;8level960step/24synthetic-query regression
+  PASS before final subroutine/vector adapters (adapters are script-probe-only).
+  Next provide explicit shared world game state/counter and then AI/action
+  lifecycle services for this original-script path. No scheduler/PS4gameplay proof.

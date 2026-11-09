@@ -5,6 +5,8 @@
 #include "messiah_world_actor.h"
 #include "messiah_pose.h"
 #include "messiah_model_mesh.h"
+#include "messiah_camera.h"
+#include "messiah_vector.h"
 #include <inttypes.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -73,6 +75,131 @@ static int prepare(Scene *scene) {
         scene->tree_nodes+=count;
     }
     return 0;
+}
+
+/* Original actor program diagnostic. No invented game clock or AI world. */
+typedef struct ScriptProgram {
+    uint16_t id;MessiahCmpProgram program;struct ScriptProgram *next;
+} ScriptProgram;
+typedef struct {
+    ScriptProgram *programs;
+    MessiahActorVariables *globals;
+    MessiahCameraState camera;
+    MessiahCameraControls controls;
+    MessiahWorldActor *actor;
+    const uint8_t *data;
+    size_t size,action_count;
+    const MessiahCmpAction *actions;
+} ScriptServices;
+static void script_program_free(MessiahCmpProgram *p) {
+    free(p->records);free(p->links);free(p->commands);free(p->operations);
+}
+static const MessiahCmpProgram *script_lookup(void *context,uint16_t id) {
+    ScriptServices *c=context;
+    for (ScriptProgram *p=c->programs;p;p=p->next) if (p->id==id) return &p->program;
+    size_t ordinal;
+    if (messiah_cmp_find_subroutine(c->data,c->size,id,&ordinal)) return NULL;
+    ScriptProgram *entry=calloc(1,sizeof *entry);if (!entry) return NULL;
+    MessiahCmpProgram *p=&entry->program;
+    int status=messiah_cmp_load_program(c->data,c->size,ordinal,p);
+    if (status && status!=-2) {free(entry);return NULL;}
+    p->command_capacity=p->command_count;p->operation_capacity=p->operation_count;
+    p->records=calloc(p->command_count?p->command_count:1,32);
+    p->links=calloc(p->command_count?p->command_count:1,sizeof *p->links);
+    p->commands=calloc(p->command_count?p->command_count:1,sizeof *p->commands);
+    p->operations=calloc(p->operation_count?p->operation_count:1,sizeof *p->operations);
+    if (!p->records || !p->links || !p->commands || !p->operations ||
+        messiah_cmp_load_program(c->data,c->size,ordinal,p)) {
+        script_program_free(p);free(entry);return NULL;
+    }
+    entry->id=id;entry->next=c->programs;c->programs=entry;return p;
+}
+static void script_fault(void *context,uint16_t id,const MessiahScalarRun *report) {
+    ScriptServices *c=context;
+    fprintf(stderr,"original_world_subroutine_fault id=%u stage=%d command=%zu operation=%zu\n",
+        id,report->failure,report->fault_command,report->fault_operation);
+    for (ScriptProgram *p=c->programs;p;p=p->next) if (p->id==id && report->failure==2 &&
+        report->fault_operation<p->program.operation_count) {
+        size_t offset=p->program.operations[report->fault_operation].offset;
+        if (offset<=c->size && c->size-offset>=32)
+            fprintf(stderr,"original_world_subroutine_operation type=%u offset=%zu\n",c->data[offset],offset);
+    }
+}
+static int script_vector(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope) {
+    ScriptServices *c=context;
+    if (scope->locals!=c->actor->actor.variables.data || scope->globals!=c->globals->data) return -1;
+    return messiah_vector_operation(op,size,&c->actor->actor.variables,c->globals,
+        scope->parameters,scope->parameter_count,&c->actor->position);
+}
+static int script_camera_clearance(void *context,float value) {
+    ScriptServices *c=context;
+    return messiah_camera_ground_clearance(&c->camera,value);
+}
+static int script_camera_pair(void *context,uint8_t type,float distance,float angle) {
+    ScriptServices *c=context;
+    return messiah_camera_pair(&c->camera,&c->controls,type,distance,angle);
+}
+static int script_print(void *context,const MessiahScriptPrint *output) {
+    (void)context;
+    if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
+    if (output->has_value && fprintf(stderr,"%6.2f",output->value)<0) return -1;
+    return fputc('\n',stderr)==EOF?-1:0;
+}
+static int script_query(void *context,int16_t id,int32_t mask,int32_t *value) {
+    ScriptServices *c=context;
+    if (id==59) return messiah_actor_action_query(&c->actor->actor,c->data,c->size,
+        c->actions,c->action_count,mask,value);
+    fprintf(stderr,"Original world script missing query=%d mask=%d\n",id,mask);
+    return -1;
+}
+static int original_script(MessiahWorldActors *world,uint64_t handle,
+    const uint8_t *data,size_t size,const MessiahCmpAction *actions,size_t action_count) {
+    MessiahWorldActor *a=messiah_world_actor_get(world,handle);
+    MessiahCmpStats stats;MessiahCmpProgram p={0};MessiahActorVariables globals={0};
+    ScriptServices services={0};
+    int result=-1;
+    if (!a || messiah_cmp_scan(data,size,&stats,NULL,NULL) || !stats.programs) goto done;
+    int status=messiah_cmp_load_program(data,size,a->actor.definition.program_ordinal,&p);
+    if (status && status!=-2) goto done;
+    p.command_capacity=p.command_count;p.operation_capacity=p.operation_count;
+    p.records=calloc(p.command_count?p.command_count:1,32);
+    p.links=calloc(p.command_count?p.command_count:1,sizeof *p.links);
+    p.commands=calloc(p.command_count?p.command_count:1,sizeof *p.commands);
+    p.operations=calloc(p.operation_count?p.operation_count:1,sizeof *p.operations);
+    if (!p.records || !p.links || !p.commands || !p.operations ||
+        messiah_cmp_load_program(data,size,a->actor.definition.program_ordinal,&p)) goto done;
+    status=messiah_global_variables_from_cmp(data,size,stats.programs-1,&globals);
+    if (status && status!=-2) goto done;
+    globals.capacity=globals.size;globals.data=malloc(globals.size?globals.size:1);
+    if (!globals.data || messiah_global_variables_from_cmp(data,size,stats.programs-1,&globals)) goto done;
+    services=(ScriptServices){.globals=&globals,.controls={1,0,0},.actor=a,.data=data,.size=size,
+        .actions=actions,.action_count=action_count};
+    MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
+        .lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
+        .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
+        .camera_pair=script_camera_pair};
+    MessiahScalarRun report={0};size_t budget=1000000;
+    result=messiah_world_actor_run_script(world,handle,data,size,&p,&globals,&calls,&budget,&report);
+    fflush(stdout);
+    fprintf(stderr,"original_world_script actor=%" PRIu64 " program=%zu status=%d operations=%zu conditions=%zu stage=%d command=%zu operation=%zu camera_valid=%u; constructor globals and explicit camera controls, no scheduler\n",
+        handle,a->actor.definition.program_ordinal,result,report.operations,report.conditions,
+        report.failure,report.fault_command,report.fault_operation,services.camera.valid);
+    if (report.failure==2 && report.fault_operation<p.operation_count) {
+        MessiahCmpSpan span=p.operations[report.fault_operation];
+        if (span.offset<=size && size-span.offset>=32) {
+            const uint8_t *op=data+span.offset;
+            uint32_t call=(uint32_t)op[4]|(uint32_t)op[5]<<8|(uint32_t)op[6]<<16|(uint32_t)op[7]<<24;
+            fprintf(stderr,"original_world_script_fault type=%u call=%u offset=%zu\n",op[0],call,span.offset);
+        }
+    }
+done:
+    while (services.programs) {
+        ScriptProgram *next=services.programs->next;
+        script_program_free(&services.programs->program);free(services.programs);services.programs=next;
+    }
+    free(globals.data);script_program_free(&p);
+    return result;
 }
 
 /* Explicit120-stage integration run; eligibility/game-tick order is external. */
@@ -200,7 +327,7 @@ done:
     return result;
 }
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13) || (argc==13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe]]]\n",argv[0]);return 2;}
+    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13) || (argc==13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe]]]\n",argv[0]);return 2;}
     int32_t actor_id=0;
     if (argc>=7) {
         char *end;long id=strtol(argv[4],&end,10);
@@ -287,7 +414,9 @@ int main(int argc,char **argv) {
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
                         if (pose_snapshot(actors,handle)) goto done;
-                        if (argc==13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,!strcmp(argv[12],"--motion-probe"))) goto done;
+                        if (argc==13 && ground_snapshot(actors,handle,s,state->entry.owner_flags,strcmp(argv[12],"--ground-probe")!=0)) goto done;
+                        if (argc==13 && !strcmp(argv[12],"--script-probe") &&
+                            original_script(actors,handle,cmp,cmp_size,actions,action_count)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

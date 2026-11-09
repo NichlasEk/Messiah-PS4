@@ -175,3 +175,11 @@ actor; external engine services and nested subroutine lookup retain their own
 context. Missing contact data fails without falling back to an external snapshot.
 Script failures can follow earlier writes; this API does not roll back a script
 or supply scheduling, action transitions or AI services.
+
+`messiah_world_probe ... --script-probe` runs the original actor program after
+the same diagnostic motion sequence. It loads constructor globals and owned
+subroutines, binds vector operations to the actual actor position and variables,
+and provides camera properties and literal script output. Missing engine services
+fail the command. Bob1439 in city1 currently completes19operations/24conditions
+and stops on query28 (shared game counter), rather than inventing a clock value.
+This probe does not establish the original script/movement scheduler order.
