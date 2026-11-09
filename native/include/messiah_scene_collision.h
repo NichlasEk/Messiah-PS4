@@ -186,10 +186,13 @@ typedef struct {
     MessiahCameraMotionControls motion;
     int32_t mode; /* original4f89d0 */
     uint8_t alternative_bypass,skip_zero_clearance; /* 7fddb4,5d2574 presence */
+    /* NULL means disabled. Caller owns snapshots of7fddd8/7fddcc. */
+    const float *primary_position,*secondary_position;
+    uint8_t diagnostic; /* 715350: bypass position overrides */
 } MessiahCameraUpdateControls;
 /* Compose camera collision selection -> motion -> non-snap property smoothing
  * -> optional translation (camera1f0==1,1e0 vector). Inputs already reflect
- * source/target selection and pre-collision overrides. Debug/input toggle at
+ * source/target selection. Position overrides run before collision. Debug/input toggle at
  * 4befa6 must be handled by caller; this stage does not update that global state.
  * Requires known clearance and, when smoothing, current/desired properties.
  * Motion thresholds use LAST collision scale/fraction, not controls.motion's

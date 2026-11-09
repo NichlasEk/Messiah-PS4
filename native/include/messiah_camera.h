@@ -219,4 +219,11 @@ int messiah_camera_obstacle_clearance(const float desired[3],const float referen
     float corrected[3],float adjusted_target[3],uint32_t *flags);
 
 
+/* Original4bec3d..4bec7f position overrides; diagnostic715350 bypasses both.
+ * Secondary7fdda8 wins over primary7fdda4. Only the winning vector must be
+ * finite. Disabled vectors may be NULL. Destination preserved on failure. */
+int messiah_camera_position_override(float desired[3],uint8_t diagnostic,
+    uint8_t primary_enabled,const float primary[3],
+    uint8_t secondary_enabled,const float secondary[3]);
+
 #endif

@@ -438,6 +438,9 @@ int messiah_world_camera_step(const MessiahCollisionScene *scenes,size_t count,
         config->kind<0 || config->kind>1 || config->iterations!=1 ||
         !(camera->properties.valid&MESSIAH_CAMERA_GROUND_CLEARANCE)) return -1;
     MessiahCameraUpdate next=*camera;float corrected[3];uint32_t bits;uint8_t snap;
+    if (messiah_camera_position_override(next.desired_position,controls->diagnostic,
+        controls->primary_position!=NULL,controls->primary_position,
+        controls->secondary_position!=NULL,controls->secondary_position)) return -1;
     CameraObstacleWorld context={{scenes,count,scene_budget,config,scene_workspace,object_workspace},*last_query};
     int alternative=controls->mode<0 && !controls->motion.fixed_smoothing &&
         !controls->alternative_bypass && !controls->motion.special_mode;

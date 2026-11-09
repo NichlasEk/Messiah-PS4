@@ -556,3 +556,14 @@ int messiah_camera_ground_source(const MessiahCameraGroundSource *source,
     }
     *out=next;*desired_angle=20;return 0;
 }
+
+int messiah_camera_position_override(float desired[3],uint8_t diagnostic,
+    uint8_t primary_enabled,const float primary[3],
+    uint8_t secondary_enabled,const float secondary[3]) {
+    if (!desired) return -1;
+    if (diagnostic || (!primary_enabled && !secondary_enabled)) return 0;
+    const float *chosen=secondary_enabled?secondary:primary;
+    if (!chosen) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(chosen[i])) return -1;
+    memmove(desired,chosen,3*sizeof(float));return 0;
+}

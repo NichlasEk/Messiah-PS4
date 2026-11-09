@@ -4802,3 +4802,32 @@ Next: remaining camera source overrides and frame orchestration, actor/particle
 activation, renderer/audio/input integration. Scene collision currently uses
 serialized initial poses/materials; dynamic pose/cache integration remains.
 No playable executable/PKG exists. Original assets remain local.
+
+
+### Pre-collision camera position overrides
+
+Implemented original4bec3d..4bec7f precedence in
+messiah_camera_position_override: primary7fdda4 uses7fddd8; secondary7fdda8
+uses7fddcc and wins when both are active. Diagnostic715350 bypasses both.
+Only the winning vector requires finite values; errors preserve destination.
+The original copies raw words; finite rejection is an explicit native policy.
+
+MessiahCameraUpdateControls now accepts optional primary_position and
+secondary_position snapshots plus diagnostic. world_camera_step applies the
+selection to staged desired_position BEFORE sphere/regular collision and
+motion. world_camera_advance forwards these controls with owned camera/carry
+transaction semantics. NULL snapshots preserve existing callers' behavior.
+
+check_camera_position_override.py compares4096 runs of original4bebcf through
+4bec7f, all512 camera bytes including untouched regions. Only diagnostic printf
+is hooked; debug4fdb50 is off. Native geometry tests verify secondary precedence
+feeds the floor query, invalid selection preserves camera/query/flags/snap,
+and diagnostic bypass ignores an invalid active snapshot. All8 ASan/UBSan host
+tests pass; PS4 static archive builds. No executable/PKG or console gameplay.
+
+Next concrete camera step: owned secondary lock and post-motion toggle/capture
+4befa6..4beff0. The input4fe1e6 is consumed only under debug4fdb50; enabling
+captures CURRENT40 position before property smoothing/translation. Debug vertical
+motion4bf0ba and collision-disable715324 remain outside the composed update.
+Full frame scheduling, dynamic actor collision, particles, rendering/audio/input
+and playable PS4 integration remain outstanding. Original assets stay local.

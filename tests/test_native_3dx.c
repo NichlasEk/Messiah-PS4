@@ -1822,6 +1822,25 @@ int main(int argc,char **argv) {
                     assert(!messiah_world_camera_step(registry,1,0,&camera_config,&a,&b,
                         &camera,&control,&last,&flags,&snapped));
                     assert(snapped && !flags && !memcmp(camera.motion.position,obstacle_end,sizeof obstacle_end));
+                    /* Last override is consumed by actual floor collision. */
+                    float primary[3]={1000,4,1000};
+                    control.primary_position=primary;control.secondary_position=desired;
+                    camera.properties.ground_clearance=4;
+                    assert(!messiah_world_camera_step(registry,1,3,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped));
+                    assert(flags && !memcmp(camera.desired_position,desired,12));
+                    assert(camera.motion.position[1]<desired[1]);
+                    saved_camera=camera;last_before=last;flags=77;snapped=99;
+                    float invalid[3]={NAN,0,0};control.secondary_position=invalid;
+                    assert(messiah_world_camera_step(registry,1,3,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped)==-1);
+                    assert(!memcmp(&camera,&saved_camera,sizeof camera) && !memcmp(&last,&last_before,sizeof last));
+                    assert(flags==77 && snapped==99);
+                    control.diagnostic=1;camera.properties.ground_clearance=0;
+                    assert(!messiah_world_camera_step(NULL,0,0,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped));
+                    assert(!memcmp(camera.desired_position,desired,12));
+                    control.primary_position=control.secondary_position=NULL;control.diagnostic=0;
                     MessiahWorldActors *owned_world=NULL;
                     assert(!messiah_world_actors_create(1,100000,&owned_world));
                     MessiahWorldCamera owned_camera={0};owned_camera.update=camera;
