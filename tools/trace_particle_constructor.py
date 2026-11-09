@@ -1,0 +1,86 @@
+"""Execute original43af10 with actual CMP template/header and explicit cached image metadata.
+Only host allocation and the visibility service are substituted; not gameplay proof.
+"""
+import argparse,hashlib,json,struct,random
+from pathlib import Path
+
+def trace(root,exe,seed=(1,2,3),visible=1):
+    import pefile
+    from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UcError
+    from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX
+    raw=exe.read_bytes();assert hashlib.sha256(raw).hexdigest()=='4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1'
+    pe=pefile.PE(data=raw);image=pe.get_memory_mapped_image();u=Uc(UC_ARCH_X86,UC_MODE_32)
+    u.mem_map(pe.OPTIONAL_HEADER.ImageBase,(len(image)+4095)&~4095);u.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
+    base=0x10000000;u.mem_map(base,0x200000)
+    header_addr=base;cached=base+4096;actor=base+8192;scene=base+12288;matrix=base+16384;vectors=base+20480
+    heap=base+0x10000;stack=base+0x180000;stop=base+0x190000;allocator=stop+16
+    cmp=(root/'Messiah.cmp').read_bytes();h=struct.unpack_from('<11I',cmp)
+    table_start=44+h[0]*264;template=cmp[table_start+41*516:table_start+42*516];header_id=struct.unpack_from('<H',template,0xd0)[0]
+    at=table_start+h[1]*516+h[2]*103
+    for i in range(h[3]):
+        size=542+struct.unpack_from('<I',cmp,at)[0]
+        if struct.unpack_from('<H',cmp,at+4)[0]==header_id:break
+        at+=size
+    else:raise AssertionError('missing image header')
+    header=bytearray(cmp[at:at+542]);struct.pack_into('<I',header,0x11c,cached);struct.pack_into('<I',header,0x21a,0)
+    u.mem_write(header_addr,bytes(header));u.mem_write(0x5d25ac,struct.pack('<I',header_addr))
+    path=cmp[at+542:at+size].split(b'\0')[0].decode().replace('\\','/')
+    image_file=next(p for p in root.rglob('*') if str(p.relative_to(root)).lower()==path.lower())
+    frames,width,height=struct.unpack_from('<3I',image_file.read_bytes())
+    u.mem_write(cached,struct.pack('<3I',frames,width,height))
+    u.mem_write(0x5c1e30+41*516,template);u.mem_write(0x5c1e2c,bytes(4))
+    u.mem_write(actor+0x10,struct.pack('<I',base+24576));u.mem_write(base+24576+0x4c,struct.pack('<I',matrix))
+    u.mem_write(actor+0x234,struct.pack('<I',scene));u.mem_write(scene+22,bytes([1,1]))
+    u.mem_write(matrix,struct.pack('<12f',1,0,0,0,1,0,0,0,1,0,0,0))
+    u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
+    u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
+    u.mem_write(0x4fda64,struct.pack('<I',allocator))
+    allocations=[];visibility=[];calls={};visited=set();steps=0
+    def hook(uc,address,size,unused):
+        nonlocal heap,steps
+        steps+=1;visited.add(address)
+        if address in [0x439d30,0x439db0,0x467020,0x467080,0x440610]:calls[hex(address)]=calls.get(hex(address),0)+1
+        if address not in [allocator,0x43ef60]:return
+        sp=uc.reg_read(UC_X86_REG_ESP);ret=struct.unpack('<I',uc.mem_read(sp,4))[0]
+        if address==allocator:
+            count=struct.unpack('<I',uc.mem_read(sp+4,4))[0];assert 0<count<0x10000
+            allocations.append(dict(address=heap,size=count));uc.mem_write(heap,bytes([0xa5])*count)
+            uc.reg_write(UC_X86_REG_EAX,heap);heap+=(count+15)&~15
+        else:
+            visibility.append(list(struct.unpack('<4I',uc.mem_read(sp+4,16))))
+            uc.reg_write(UC_X86_REG_EAX,visible) # Explicit service result, not inferred visibility.
+        uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,ret)
+    u.hook_add(UC_HOOK_CODE,hook)
+    u.mem_write(stack,struct.pack('<10I',stop,41,vectors,vectors+12,matrix,actor,0xffffffff,0,0,0))
+    u.reg_write(UC_X86_REG_ESP,stack);error=None
+    try:u.emu_start(0x43af10,stop,count=100000)
+    except UcError as e:error=str(e)
+    pc=u.reg_read(UC_X86_REG_EIP);result=u.reg_read(UC_X86_REG_EAX)
+    report=dict(completed=pc==stop,error=error,pc=hex(pc),result=hex(result),instructions=steps,template=41,header=header_id,seed=list(seed),visible=visible,image_frames=frames,image_width=width,image_height=height,allocations=allocations,visibility_calls=visibility,calls=calls,rng=list(struct.unpack('<3I',u.mem_read(0x4f70dc,12))),scope='Original43af10 with real template41/header26, explicit cached image dimensions and identity matrix; allocator and explicit visibility result substituted. No actual scene visibility/GPU/native particle proof.')
+    if pc==stop and result and allocations:
+        output=bytes(u.mem_read(result,516));report['changed_words']=[dict(offset=hex(i),before=template[i:i+4].hex(),after=output[i:i+4].hex()) for i in range(0,516,4) if template[i:i+4]!=output[i:i+4]]
+        report['instance_sha256']=hashlib.sha256(output).hexdigest()
+        report['phase']=struct.unpack_from('<f',output,0xec)[0]
+        report['position']=list(struct.unpack_from('<3f',output,0x54))
+        report['direction']=list(struct.unpack_from('<3f',output,0x78))
+    return report
+def audit(root,exe):
+    rng=random.Random(43);phases=[]
+    for i in range(16):
+        seed=[rng.getrandbits(32) for _ in range(3)]
+        for visible in [0,1]:
+            r=trace(root,exe,seed,visible)
+            assert r['completed'] and not r['error'] and len(r['visibility_calls'])==1
+            if visible:
+                assert len(r['allocations'])==1 and r['allocations'][0]['size']==516
+                assert r['result']==hex(r['allocations'][0]['address'])
+                assert r['calls']['0x439d30']==1
+                assert r['position']==[1,2,3] and r['direction']==[0,1,0]
+                phases.append(r['phase'])
+            else:
+                assert not r['allocations'] and r['result']=='0x0' and r['rng']==seed
+    return dict(result='PASS',cases=32,created=16,visibility_rejected=16,
+        phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. No native implementation comparison or actual scene visibility proof.')
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');a=p.parse_args();print(json.dumps(audit(a.root,a.exe) if a.audit else trace(a.root,a.exe,a.rng,a.visible),indent=2))

@@ -5227,3 +5227,40 @@ Log artifacts/halo-particle-image.log. This is a resource diagnostic, not VM
 success or original resource eligibility/atlas behavior. Next integrate image
 cache with43af10 particle creation/update and actual scene/model transforms.
 HALO script still stops type29. No executable/PKG or physical PS4 proof.
+
+### Full original HALO particle constructor execution
+
+Added tools/trace_particle_constructor.py. Runs complete original43af10 with
+actual CMP template41 and header26, explicit cached8x16x16 PIK metadata,
+identity actor/root matrix and vectors(1,2,3)/(0,1,0). Allocator is substituted
+(poison-filled516-byte block);43ef60 visibility returns explicit0/1. Everything
+else, including440610 header lookup,467080/467020 transforms,439db0 spread
+helper and439d30 animation RNG, executes original instructions. This does NOT
+implement native particles or establish actual in-game visibility.
+
+First run exposed actor10->model4c dependency in preallocation visibility path
+43bd38..43bd53; fixture now provides an explicit model/root matrix. Completed
+visible run:607instructions,one516-byte allocation, one visibility call,
+440610 once,467080 twice,467020 once,439db0 once,439d30 once. Seed1,2,3 becomes
+2,7,3. Instance position54 and baseline4/60 are(1,2,3),direction78=(0,1,0).
+This RNG is shared with animations, distinct from4408d0 script RNG. The complete
+instance is copied from the template after resource cache modifications and
+linked through global5c1e2c before numeric initialization; preserve ordering.
+
+--audit runs16seed snapshots for both visibility results:32PASS,16created,
+16rejected. Rejected branch allocates nothing and preserves RNG. Positive path
+always consumes exactly one439d30 in this actual template, phase written at ec.
+Reports artifacts/particle-constructor-trace.json (single run),
+artifacts/particle-constructor-cases.json and particle-constructor-audit.json.
+Trace CLI supports --rng R0 R1 R2 and --visible0/1 (space before the value).
+No new native source in this step, so no repeated host/archive rebuild needed.
+
+Next reproduce actual43af10 instance initialization against this full-function
+oracle. Helpers:439db0 spread initialization called43b31a; actual HALO template
+has zero spread amplitudes, so no draw there. Optional angular initialization
+43b366..43b8e7 only if any word164/16e/178; follow actual template without
+hardcoding template ordinal. Phase generation43b9ef calls439d30 and multiplies
+double8099d8, then branch flags149/148 determine further random initialization.
+Constructor resource cache is shared and can change even on later rejection.
+Image ownership exists but native instance registry/update/render and VM type29
+integration remain outstanding. HALO still stops at type29; no PS4 PKG/gameplay.
