@@ -359,3 +359,40 @@ Seven sanitizer tests, the host probe build and PS4 archive build pass.
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c native/src/runtime.c native/src/program.c native/src/cmp.c native/src/model.c -lm -o build/native-host/libspawnaction.so
 .tools/vm-oracle/bin/python tools/check_spawn_action.py media/extracted/app/MessiahD3D.exe build/native-host/libspawnaction.so
 ```
+
+### Actor probe with owned animation resources
+
+The host probe can opt into an explicit animation snapshot:
+
+```sh
+build/script-probe/messiah_script_probe media/extracted/app/Messiah.cmp --actor 1439 1 3 media/extracted/app/pc 1 2 3
+```
+
+After the game-counter snapshot, supply the archive directory and three unsigned
+32-bit PRNG words. The probe logs its assumptions: phase/blend zero, identity
+rotation, no linked actors and no scheduler or pose playback. It chooses the
+initial group using the supplied PRNG, then shares that state across subsequent
+SpawnAction calls. Original constructor 4456c8..44570d prepares the initial
+action and selects its group; this probe follows those two stages but does not
+claim to execute the complete constructor or reproduce boot-time random state.
+The existing form without animation arguments still leaves that service absent.
+
+The host owns archive buffers and caches each action's decoded views/groups for
+the entire run. Cached entries are individually allocated, so references from
+current/previous playback remain stable as new resources load. Every exit frees
+the cache and archive buffers. The callback handles the original early no-ops
+without unnecessarily looking up another action; unsupported paths still fail.
+
+With counter3 and PRNG1/2/3, Bob initializes action534/group0, loads action586,
+and transitions to586 with previous534, group0, phase0, blend3. His following
+State operation also executes: 21 operations now complete before type18 at
+CMP offset4852419 (command30/op37). Source BobGen.hxx identifies this as
+`vector(_settoactorpos,TmpVector)`; actor world position is not initialized yet.
+Report: local `artifacts/bob-with-animation.log`, expected exit1. Counter2 still
+stops on the missing collision query26, and no-animation mode still stops at
+SpawnAction after19 operations.
+
+Seven sanitizer-backed integration/error scenarios passed: two PRNG snapshots,
+legacy mode, counter2 branch, negative/overflow seeds, and missing archive.
+Evidence: `artifacts/animation-probe-checks.json`. The seven native sanitizer
+tests also pass. No executable PS4 package or physical-console test is implied.

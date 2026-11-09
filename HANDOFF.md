@@ -809,3 +809,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   CanofferexplicitdiagnosticsnapshotCLI asgamecounterdoes,ortraceinitialctor
   toderiveinitialgroup/phase. Thenfollownextscriptblockerandposeplayback. Current
   buildnotrenderingBob,notPS4executable/PKG;fullgoalremainsactive.
+
+- Hostscriptprobe optional10argvform: CMP --actor ID invocations counter
+  animation-directory seed0 seed1 seed2. Strictu32seeds,explicitdiagnosticsnapshot:
+  phase/blend0,rotationidentity,nolinkedactors,noscheduler/poseplayback. Initial
+  groupselectionconsumesgivenPRNGthenSpawnActionsharesit. Original4456c8..44570d
+  preparesinitialaction/440a10class/440910select;fullconstructorNOTclaimed.
+- ProgramCacheownsanim.idx/dtabuffers+linkedCachedAnimationnodes(eachrecord,
+  callerallocatedparts/groups). Nodesstablethroughwholeprobe;releaseallonexit.
+  Callbackpreparesrequestedresourceexceptearlynoop,invokesverifiedactorservice,
+  logsactualcurrent/previous/group/phase/blend. OldCLIstillcallbackNULL.
+- Bob1439counter3directorymedia/extracted/app/pc seeds1,2,3:534group0=>586group0,
+  previous534,phase0,blend3. FollowingStateExecutes;21opscompletedthenTYPE18
+  command30/op37offset4852419. SourceBobGen.hxx209..212:spawnaction;stateOR;
+  vector(_settoactorpos,TmpVector);vector(_copyy,TmpVector,FallStartAltitude).
+  Nextrequiresactorworldposition+vectorruntime. Opbytes12100000000000002b000f00...
+  FullpayloadlocalCMP. artifacts/bob-with-animation.log expectedexit1.
+- Enabledscriptprobeinignorednative-hostbuildforsanitizedintegration. Seven
+  scenariosPASS(twoPRNGsnapshots,legacy19ops,counter2query26,negative/overflowseed,
+  missingarchive),noASan/UBSanerrors/leaks;sevennativetestsPASS. Evidence
+  artifacts/animation-probe-checks.json. Hostonlychange,nofreshPS4codechange.
+  Nextactorworldpositioninitialization/vectoropsorposeplayback;noPKG/hardware.

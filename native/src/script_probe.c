@@ -3,15 +3,26 @@
 #include "messiah_actor.h"
 #include "messiah_camera.h"
 #include "messiah_game.h"
+#include "messiah_action_animation.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 
+typedef struct CachedAnimation {
+    uint16_t id; const uint8_t *record; MessiahActionAnimations resources;
+    struct CachedAnimation *next;
+} CachedAnimation;
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; MessiahCameraControls *camera_controls; MessiahGameState *game; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahActorInstance *actor; MessiahCmpAction *actions; size_t action_count; MessiahCameraState *camera; MessiahCameraControls *camera_controls; MessiahGameState *game;
+    CachedAnimation *animations; MessiahAnimationArchive archive;
+    MessiahAnimationPlayback playback; MessiahAnimationRandom random;
+    uint16_t previous_action;uint8_t animation_ordinal;
+    uint8_t *animation_index,*animation_data;
+    uint16_t header_radius;int16_t header_offset;
+} ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -80,6 +91,73 @@ static int camera_pair(void *context,uint8_t type,float distance,float angle) {
     ProgramCache *cache=context;
     return messiah_camera_pair(cache->camera,cache->camera_controls,type,distance,angle);
 }
+static CachedAnimation *animation(ProgramCache *cache,uint32_t id) {
+    for (CachedAnimation *a=cache->animations;a;a=a->next) if (a->id==id) return a;
+    const MessiahCmpAction *action=NULL;
+    for (size_t i=0;i<cache->action_count;++i) if (cache->actions[i].id==id) {action=cache->actions+i;break;}
+    if (!action) return NULL;
+    CachedAnimation *a=calloc(1,sizeof(*a));if (!a) return NULL;
+    int status=messiah_action_animations_build(cache->data,cache->size,action,&cache->archive,&a->resources);
+    if (status && status!=-2) {free(a);return NULL;}
+    MessiahActionAnimations *r=&a->resources;
+    r->part_capacity=r->part_count;r->group_capacity=r->group_count;
+    r->parts=calloc(r->part_count?r->part_count:1,sizeof(*r->parts));
+    r->groups=calloc(r->group_count?r->group_count:1,sizeof(*r->groups));
+    if (!r->parts || !r->groups || messiah_action_animations_build(cache->data,cache->size,action,&cache->archive,r)) {
+        free(r->parts);free(r->groups);free(a);return NULL;
+    }
+    a->id=(uint16_t)id;a->record=cache->data+action->record_offset;a->next=cache->animations;cache->animations=a;
+    fprintf(stderr,"Prepared action=%u animation_parts=%zu groups=%zu\n",a->id,r->part_count,r->group_count);
+    return a;
+}
+static int spawn_action(void *context,uint32_t id) {
+    ProgramCache *cache=context;
+    if (!cache->actor) return -1;
+    MessiahActorInstance *actor=cache->actor;
+    CachedAnimation *next=NULL;
+    if (id && id!=actor->current_action && !((actor->state&0x400000) && actor->core.health>0)) {
+        next=animation(cache,id);if (!next) return -1;
+    }
+    int result=messiah_actor_spawn_action(actor,&cache->playback,&cache->random,id,
+        next?next->record:NULL,next?&next->resources:NULL,actor->has_ai?actor->ai_class:0,
+        cache->header_radius,cache->header_offset,&cache->previous_action,&cache->animation_ordinal);
+    fprintf(stderr,"SpawnAction requested=%u result=%d current=%u previous=%u group=%u phase=%u blend=%u\n",
+        id,result,actor->current_action,cache->previous_action,cache->animation_ordinal,cache->playback.phase,cache->playback.blend_left);
+    return result;
+}
+static uint8_t *animation_file(const char *directory,const char *name,size_t *size) {
+    size_t n=strlen(directory)+strlen(name)+2;char *path=malloc(n);if (!path) return NULL;
+    snprintf(path,n,"%s/%s",directory,name);FILE *f=fopen(path,"rb");free(path);
+    if (!f) return NULL;
+    if (fseek(f,0,SEEK_END)) {fclose(f);return NULL;}
+    long length=ftell(f);
+    if (length<0 || length>256*1024*1024) {fclose(f);return NULL;}
+    rewind(f);uint8_t *bytes=malloc(length? (size_t)length:1);
+    if (!bytes || fread(bytes,1,(size_t)length,f)!=(size_t)length) {free(bytes);fclose(f);return NULL;}
+    fclose(f);*size=(size_t)length;return bytes;
+}
+static int animation_snapshot(ProgramCache *cache,const char *directory,const uint32_t seeds[3]) {
+    size_t index_size=0,data_size=0;
+    cache->animation_index=animation_file(directory,"anim.idx",&index_size);
+    cache->animation_data=animation_file(directory,"anim.dta",&data_size);
+    if (!cache->animation_index || !cache->animation_data ||
+        messiah_animation_archive_open(&cache->archive,cache->animation_index,index_size,cache->animation_data,data_size)) return -1;
+    memcpy(cache->random.words,seeds,sizeof(cache->random.words));
+    CachedAnimation *initial=animation(cache,cache->actor->current_action);if (!initial) return -1;
+    size_t selected;
+    if (messiah_action_animation_select(initial->resources.groups,initial->resources.group_count,&cache->random,
+        cache->actor->has_ai?cache->actor->ai_class:0,cache->actor->core.flags,&selected,&cache->animation_ordinal) || selected==SIZE_MAX) return -1;
+    cache->playback.action=initial->record;cache->playback.group=initial->resources.groups+selected;
+    cache->playback.current_action=cache->actor->current_action;
+    cache->playback.body_radius=cache->actor->core.body_radius;cache->playback.body_offset=cache->actor->core.body_offset;
+    cache->playback.rotation[0]=cache->playback.rotation[4]=cache->playback.rotation[8]=1;
+    const uint8_t *header=cache->data+cache->actor->definition.header_offset;
+    cache->header_radius=(uint16_t)(header[32]|(uint16_t)header[33]<<8);
+    uint32_t offset=header[34]|(uint32_t)header[35]<<8;
+    cache->header_offset=(int16_t)(offset<32768?(int32_t)offset:(int32_t)offset-65536);
+    fprintf(stderr,"Explicit animation snapshot: input RNG=%u,%u,%u initial_group=%zu phase=0 blend=0 rotation=identity; no linked actors, scheduler or pose playback\n",seeds[0],seeds[1],seeds[2],selected);
+    return 0;
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -101,8 +179,14 @@ static uint8_t *scope_copy(const uint8_t *data,const MessiahCmpProgramInfo *info
 }
 int main(int argc,char **argv) {
     size_t ordinal,invocations=1;
-    int actor_mode=(argc==5 || argc==6) && !strcmp(argv[2],"--actor");
-    int has_counter=actor_mode && argc==6;size_t counter_snapshot=0;
+    int actor_mode=(argc==5 || argc==6 || argc==10) && !strcmp(argv[2],"--actor");
+    int has_animations=actor_mode && argc==10;
+    const char *animation_directory=has_animations?argv[6]:NULL;uint32_t seeds[3]={0};
+    if (has_animations) for (unsigned i=0;i<3;++i) {
+        size_t value;if (number(argv[7+i],&value) || value>UINT32_MAX) return 2;
+        seeds[i]=(uint32_t)value;
+    }
+    int has_counter=actor_mode && (argc==6 || argc==10);size_t counter_snapshot=0;
     if (has_counter && (number(argv[5],&counter_snapshot) || counter_snapshot>UINT32_MAX)) return 2;
     int32_t actor_id=0;
     if (actor_mode) {
@@ -114,7 +198,7 @@ int main(int argc,char **argv) {
     }
     if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
         (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
-        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32]\n",argv[0]); return 2;
+        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32 [animation-directory seed0:u32 seed1:u32 seed2:u32]]\n",argv[0]); return 2;
     }
     FILE *file=fopen(argv[1],"rb");
     if (!file) { perror("CMP open"); return 1; }
@@ -154,6 +238,10 @@ int main(int argc,char **argv) {
         int found=!actor.current_action;
         for (size_t i=0;i<cache.action_count;++i) if (cache.actions[i].id==actor.current_action) found=1;
         if (!found) { fprintf(stderr,"Initial action missing: %u\n",actor.current_action);goto done; }
+        if (has_animations) {
+            if (animation_snapshot(&cache,animation_directory,seeds)) {fprintf(stderr,"Animation snapshot initialization failed\n");goto done;}
+            calls.spawn_action=spawn_action;
+        }
         fprintf(stderr,"Action state: current=%u AI=%u class=0x%08x\n",actor.current_action,actor.has_ai,actor.ai_class);
         fprintf(stderr,"Actor id=%d program=%zu state=%u action=%u rank=%u locals=%zu body_radius=%u health=%d\n",
             actor_id,ordinal,actor.state,actor.initial_action,actor.rank,actor.variables.count,actor.core.body_radius,actor.core.health);
@@ -205,5 +293,11 @@ int main(int argc,char **argv) {
         free(cache.head); cache.head=next;
     }
     free(program.records); free(program.links); free(program.commands); free(program.operations);
+    while (cache.animations) {
+        CachedAnimation *next=cache.animations->next;
+        free(cache.animations->resources.parts);free(cache.animations->resources.groups);
+        free(cache.animations);cache.animations=next;
+    }
+    free(cache.animation_index);free(cache.animation_data);
     free(cache.actions); free(locals); free(globals); free(data); return result;
 }
