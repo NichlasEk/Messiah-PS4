@@ -179,3 +179,16 @@ int messiah_pose_animation_scale(float model_height,
     float value=(float)quotient;if (!isfinite(value)) return -1;
     *out=value;return 0;
 }
+
+int messiah_pose_end_rotation(int16_t degrees,float orientation[12],float rotation[12]) {
+    if (!orientation || !rotation) return -1;
+    uintptr_t a=(uintptr_t)orientation,b=(uintptr_t)rotation;
+    if (a>=b ? a-b<12*sizeof(float) : b-a<12*sizeof(float)) return -1;
+    if (!degrees) return 0;
+    float radians=(float)((long double)degrees*(long double)0.017453292519944444);
+    double sine=(double)sinl((long double)radians);
+    float cosine=(float)cosl((long double)radians),r[12]={0},next[12];
+    r[0]=r[8]=cosine;r[2]=(float)-sine;r[6]=(float)sine;r[4]=1;
+    if (messiah_pose_compose(r,orientation,next)) return -1;
+    memcpy(orientation,next,sizeof next);memcpy(rotation,r,sizeof r);return 0;
+}

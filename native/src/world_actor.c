@@ -57,6 +57,7 @@ int messiah_world_actor_spawn(MessiahWorldActors *w,const uint8_t *cmp,
     rc=messiah_model_instance_create_for_actor(model,&spec,&a.actor,quality,limit-locals,&a.model_instance);
     if (rc) goto fail;
     a.scene=scene;a.serial=serial;
+    a.orientation[0]=a.orientation[4]=a.orientation[8]=1;
     for (size_t i=0;i<w->capacity;++i) if (!w->slots[i].handle) {
         w->slots[i].state=a;w->slots[i].handle=w->next++;
         ++w->count;*handle=w->slots[i].handle;return 0;

@@ -11,6 +11,7 @@ typedef struct {
     MessiahAIState ai;
     MessiahModelInstance *model_instance;
     uint32_t scene,serial;
+    float orientation[12],action_rotation[12];
     MessiahActionAnimations animations; /* Owned arrays; archive bytes borrowed. */
     uint8_t action_record[52],animation_ordinal,animation_ready;
     size_t selected_group;
@@ -24,7 +25,9 @@ int messiah_world_actors_create(size_t capacity,size_t registry_limit,MessiahWor
 void messiah_world_actors_destroy(MessiahWorldActors *world);
 /* Caller supplies an already loaded matching model and valid scene token.
  * Model remains borrowed and must outlive all actors using it. CMP is not
- * retained. Serial is caller-assigned, not inferred from handles. Native
+ * retained. This standalone spawn initializes identity orientation, with no
+ * supplied matrix or parent actor; pending/parent spawns need their own path.
+ * Serial is caller-assigned, not inferred from handles. Native
  * nonzero handles never repeat within a registry, including after removal.
  * This initializes known constructor stages only: no action validation,
  * animation, collision association, pending-script override or activation. */

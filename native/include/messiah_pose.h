@@ -52,4 +52,10 @@ int messiah_pose_evaluate(const void *nodes,size_t nodes_size,size_t node_count,
  * on the near-zero path. Output unchanged on error; return0/-1. */
 int messiah_pose_animation_scale(float model_height,
     const MessiahAnimationSequence *sequence,float *out);
+/* End-action rotation4485ef..4486d7: signed degrees -> float radians ->
+ * original420b80 Y matrix, then4670e0(rotation,orientation). Writes both
+ * actor orientation and last rotation; arrays must be disjoint. Zero degrees
+ * is a no-op retaining BOTH arrays. Nonfinite/overlap errors are atomic.
+ * Returns0/-1. This does not rotate the actor position or linked actors. */
+int messiah_pose_end_rotation(int16_t degrees,float orientation[12],float rotation[12]);
 #endif

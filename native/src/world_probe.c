@@ -88,14 +88,16 @@ static int pose_snapshot(const MessiahWorldActor *a,uint64_t handle,
     MessiahAnimationClock clock={0,a->actor.state,a->actor.core.flags,0};
     MessiahAnimationPlayback playback={0};playback.group=g;
     MessiahAnimationPoseBinding binding={0};MessiahPoseState pose={0};
-    pose.flags=1;pose.world[0]=pose.world[4]=pose.world[8]=1;
+    pose.flags=1;memcpy(pose.world,a->orientation,sizeof pose.world);
+    float rotation[12];memcpy(rotation,a->action_rotation,sizeof rotation);
     memcpy(pose.world+9,a->position.positions[0],3*sizeof(float));
     for (unsigned step=0;step<120;++step) {
         MessiahAnimationClockEffect effect;
         if (messiah_animation_clock_step(&clock,g,a->action_record,&effect)) goto done;
-        if (effect.rotation_degrees || effect.release_constraint) {
+        if (effect.release_constraint) {
             fprintf(stderr,"Pose diagnostic needs world boundary-effect services\n");goto done;
         }
+        if (messiah_pose_end_rotation(effect.rotation_degrees,pose.world,rotation)) goto done;
         ends+=effect.ended;playback.phase=clock.phase;
         if (messiah_animation_pose_bind(&playback,&binding)) goto done;
         pose.packed_frame=binding.packed_frame;pose.second_frame=binding.second_frame;pose.blend=binding.blend;

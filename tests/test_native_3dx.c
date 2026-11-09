@@ -421,6 +421,22 @@ static void skin_boundaries(void) {
     assert(!memcmp(&point,&saved,sizeof point));
 }
 static void pose_math_boundaries(void) {
+    float orientation[12]={1,0,0,0,1,0,0,0,1,10,20,30},rotation[12];
+    for (unsigned i=0;i<12;++i) rotation[i]=(float)i;
+    float old_rotation[12];memcpy(old_rotation,rotation,sizeof rotation);
+    assert(!messiah_pose_end_rotation(0,orientation,rotation));
+    assert(!memcmp(rotation,old_rotation,sizeof rotation));
+    assert(!messiah_pose_end_rotation(90,orientation,rotation));
+    assert(fabsf(orientation[0])<1e-6f && orientation[2]==-1 && orientation[6]==1);
+    assert(orientation[9]==10 && orientation[10]==20 && orientation[11]==30);
+    float old_orientation[12];memcpy(old_orientation,orientation,sizeof orientation);
+    assert(messiah_pose_end_rotation(90,orientation,orientation)==-1);
+    assert(!memcmp(orientation,old_orientation,sizeof orientation));
+    orientation[0]=NAN;memcpy(old_orientation,orientation,sizeof orientation);
+    memcpy(old_rotation,rotation,sizeof rotation);
+    assert(messiah_pose_end_rotation(90,orientation,rotation)==-1);
+    assert(!memcmp(orientation,old_orientation,sizeof orientation) && !memcmp(rotation,old_rotation,sizeof rotation));
+
     MessiahAnimationSequence scale_sequence={0};float height=4,scale=99;
     memcpy(&scale_sequence.field4,&height,4);
     assert(!messiah_pose_animation_scale(2,&scale_sequence,&scale) && scale==0.5f);

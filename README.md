@@ -111,7 +111,7 @@ zero through the clock, actor-to-model binding, skeletal pose and skinned mesh.
 It uses the selected group's packed speed and animation flags at the actual
 spawn position, with an explicit identity orientation. City1 produces95 changed
 poses and18626 triangles per step. All eight level starts pass (960 evaluations)
-under ASan/UBSan. Boundary effects requiring rotation or linked-actor changes
-fail explicitly until those services are connected. This is a local snapshot:
+under ASan/UBSan. End-action rotations now compose with the current orientation; linked-actor
+constraint releases still fail explicitly until their world service is connected. This is a local snapshot:
 it does not move the registered actor, run scripts or establish scheduler cadence.
 The clock and model-binding stages each match8192 original-code cases.

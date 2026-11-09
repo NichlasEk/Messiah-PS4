@@ -2519,3 +2519,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Seven tests and PS4static archive PASS. Next connect persistent actor pose
   and boundary effects, original initial orientation and update ordering, then
   script/world movement and renderer; no PS4 executable/PKG/hardware proof.
+
+
+- Added messiah_pose_end_rotation for4485ef..4486d7: signed action+12 degrees
+  multiplied by original double0.017453292519944444 then storedfloat radians;
+  original420b80 Y matrix (sine double spill), original4670e0(rotation,current)
+  updates orientation and last action-rotation matrix. Zero is a no-op retaining
+  both matrices. Rejects overlapping outputs/nonfinite composition atomically.
+- tools/check_pose_end_rotation.py executes entire stage plus both original
+  math routines without hooks:4105cases incl signed16extremes,zero,arbitrary
+  finite matrices/translations, both48B outputs byte-exact. Local report
+  artifacts/pose-end-rotation-oracle.json. PS4libm runtime remains unverified.
+- Constructor trace44540b checks suppliedmatrix; absent ->445b15 checksparent;
+  absent ->445375 identity3x3 with zero translation from allocation. Parent and
+  provided matrices copied in other branches; special linked-type branch can
+  also forceidentity. Registry's existing standalone/no-parent spawn now owns
+  this identity orientation plus last-action rotation storage. API explicitly
+  excludes pending/parent matrix semantics; no inference from SCN angles.
+- world_probe pose chain copies registry orientation and applies emitted end
+  rotations before evaluating pose. Linked constraint release still fails until
+  world service exists. Registry itself is not advanced by this snapshot.
+  BobCity1 repeat has same hash63e0536750ded5b2,95changes/120steps,1end since its
+  action534 has zero end rotation. No visible change claimed. All7 sanitizer
+  tests and PS4static build PASS; boundary tests cover zero retention,90degrees,
+  unchanged translation, overlap and nonfinite rollback.
+- Next move clock/pose state into persistent owned actor updates and implement
+  constraint-release links, original update ordering/root-motion/world collision.
+  No PS4 executable/PKG or physical-console gameplay proof yet.

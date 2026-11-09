@@ -184,6 +184,7 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,23,point,100000,&first));
     MessiahWorldActor *a=messiah_world_actor_get(world,first);
     assert(a && a->scene==1 && a->serial==23 && a->position.positions[0][0]==1);
+    for (unsigned i=0;i<12;++i) assert(a->orientation[i]==((i==0 || i==4 || i==8)?1:0));
     assert(a->actor.definition.actor_id==7 && messiah_model_instance_get(a->model_instance)->vector_capacity==120);
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,1,2,24,point,100000,&second));
     assert(first!=second && messiah_world_actor_get(world,first)==a);
