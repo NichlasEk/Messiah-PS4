@@ -347,3 +347,50 @@ Next construct runtime polygon metadata and run face sweeps against these
 prepared real polygons, retaining original candidate/material filtering order.
 Moving-object transforms, edge/vertex contacts and actor response are still
 required. No PS4 executable/package or console verification exists yet.
+
+## Direct original-scene face entry point
+
+`messiah_scene_face` (header `messiah_scene_collision.h`) accepts an opened
+3DX view, mesh index, object-tree leaf, caller-owned object token and explicit
+sweep/contact state. It resolves/prepares original geometry and invokes the
+composed native face path. This tests one face at the serialized initial pose;
+it does not imply scene traversal, material filtering or actor movement.
+
+Quad metadata is the original 68-byte polygon record. Original triangle
+preparation only initializes the three indices, fourth-index sentinel and local
+normal in its 68-byte stack record. The new entry point zero-initializes other
+bytes instead of reproducing uninitialized stack data. Known fields preserve
+original values. The face material reference remains available through the
+polygon accessor; this entry point does not silently apply a guessed material
+policy. Serialized object +0xe4 is interpreted only as presence/absence for the
+verified special-object contact update, never dereferenced.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/mesh3dx.c native/src/collision_math.c native/src/collision_geometry.c \
+  native/src/collision_face.c native/src/collision_scene.c -lm \
+  -o build/native-host/libscene-face-compare.so
+.tools/vm-oracle/bin/python tools/check_scene_faces.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libscene-face-compare.so \
+  media/extracted/app/pc/3dxprj
+```
+
+The real-data oracle exercises the native entry point directly for first/last
+polygons in every nonempty object: 25,257 polygons, 50,514 forward/reverse center
+sweeps across all 319 files. Original `0x428140/0x427b90` executes without hooks
+on the same prepared geometry; hit result, query state and contact state match
+exactly for every case, including 25,154 hits (12,476 triangle, 12,678 quad).
+Triangle unspecified metadata bytes are filled identically for both runtimes;
+this does not prove those bytes had defined values in original gameplay.
+Original scene loading and material filtering are outside this comparison.
+
+The existing 4,000 synthetic face cases still pass after refactoring the oracle
+to share its query/state comparison. Native sanitizer traversal now invokes
+`messiah_scene_face` for every original polygon (259,468 total), in addition to
+checking isolated synthetic hits, repeated-hit rejection and invalid-leaf
+output preservation. Six native tests and PS4 static archive compilation pass.
+
+Next resolve material-property access and its pre-contact filter inside
+`0x428d40`, then connect scene/object candidate traversal with these face tests.
+The alternate edge/vertex contact path `0x428260`, movement response loop and
+runtime moving-object poses remain necessary for actual gameplay collision.

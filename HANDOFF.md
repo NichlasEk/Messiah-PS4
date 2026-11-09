@@ -257,3 +257,14 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next runtime polygon metadata and face sweeps on real prepared polygons,
   preserving candidate/material filters. Edge/vertex path and actor response
   remain. No playable executable or PKG yet.
+- Added messiah_scene_face (messiah_scene_collision.h): native view/mesh/leaf
+  to prepared initial-pose geometry, deterministic runtime metadata and face
+  contact state. Triangles preserve defined original fields and zero unknown
+  stack bytes; quads retain raw metadata. No guessed material filtering.
+- Direct native entry point vs full original face routines: 50,514 cases on
+  25,257 original polygons across 319 files, all state/results match; 25,154
+  hits. artifacts/scene-face-oracle.json; tools/check_scene_faces.py.
+- All 259,468 real polygons traverse native scene-face path under sanitizers;
+  six native tests, 4,000 synthetic original regressions and PS4 archive pass.
+- Next material lookup/filter 0x428d40 and candidate traversal integration,
+  then edge/vertex contacts 0x428260 and actor response. Still no playable PKG.

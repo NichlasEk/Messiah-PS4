@@ -1,5 +1,6 @@
 #include "messiah_3dx.h"
 #include "messiah_collision.h"
+#include "messiah_scene_collision.h"
 #include <assert.h>
 #include <math.h>
 #include <string.h>
@@ -36,6 +37,18 @@ static void corpus_file(const char *path) {
             assert(polygon.corners==(q?4u:3u) && polygon.material==material);
             assert(!memcmp(polygon.indices,ids,polygon.corners*sizeof(*ids)));
             assert(!messiah_3dx_collision_prepare(&view,i,(uint16_t)leaf,&polygon));
+            MessiahCollisionSweep sweep={0}; MessiahCollisionFace face={0};
+            sweep.scale=1; sweep.upper=1; sweep.radius=.25f;
+            for (unsigned k=0;k<3;++k) {
+                double center=0;
+                for (unsigned corner=0;corner<polygon.corners;++corner) center+=polygon.vertices[corner][k];
+                center/=polygon.corners;
+                sweep.start[k]=(float)(center+3*polygon.normal[k]);
+                sweep.end[k]=(float)(center-3*polygon.normal[k]);
+                sweep.direction[k]=sweep.end[k]-sweep.start[k];
+            }
+            int hit=messiah_scene_face(&view,i,(uint16_t)leaf,i+1,&sweep,&face);
+            assert(hit==0 || hit==1);
         }
     }
     free(textures);free(meshes);free(data);
@@ -99,6 +112,20 @@ int main(int argc,char **argv) {
         putf(data+452+43,NAN);
         assert(messiah_3dx_collision_polygon(&v,0,0,&polygon)==-1);
         assert(!memcmp(&polygon,&unchanged,sizeof polygon));
+        memcpy(data,saved,sizeof data);
+    }
+    {
+        MessiahCollisionSweep sweep={{1.2f,2.2f,1},{1.2f,2.2f,5},{0,0,4},0,1,0,1,9,{0,0,0}},old_sweep;
+        MessiahCollisionFace face={0},old_face;
+        put32(data+128+204,0x200000);putf(data+452+43,0);putf(data+452+51,-1);
+        assert(messiah_scene_face(&v,0,0,27,&sweep,&face)==1);
+        assert(sweep.upper==.5f && face.object==27 && face.corners==3);
+        assert(face.metadata[6]==255 && face.metadata[7]==255);
+        old_sweep=sweep;old_face=face;
+        assert(messiah_scene_face(&v,0,1,28,&sweep,&face)==-1);
+        assert(!memcmp(&old_sweep,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));
+        assert(messiah_scene_face(&v,0,0,28,&sweep,&face)==0);
+        assert(!memcmp(&old_sweep,&sweep,sizeof sweep) && !memcmp(&old_face,&face,sizeof face));
         memcpy(data,saved,sizeof data);
     }
     for(size_t n=0;n<sizeof(data);++n)
