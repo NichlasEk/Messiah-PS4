@@ -6120,11 +6120,11 @@ geometry/material scope remains: dynamic poses/cache/linked objects unsupported.
 This is the regular camera-mode branch; negative-mode alternative4bf336 onward
 and prior source-position overrides are not silently folded into it.
 
-New check_camera_clearance.py compares original branch with ONLY42b0d0 scripted.
+New check_camera_clearance_rays.py compares original branch with ONLY42b0d0 scripted.
 4096cases match exact start/end/scene/kind/mode arguments, incoming/returned
 flags, output position and skip gate.512zero-call,1195one-ray,2389two-ray cases.
 Second-query failure preserves outputs in native test. It is orchestration
-proof, not proof of original geometry internals. Report camera-clearance-oracle.json.
+proof, not proof of original geometry internals. Report camera-clearance-rays-oracle.json.
 
 Native ASan/UBSan integration exercises actual world collision on a rotated3DX
 triangle floor, with first hit/reverse query, disabled-scene miss, budget failure
