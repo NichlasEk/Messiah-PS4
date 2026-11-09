@@ -1,4 +1,5 @@
 #include "messiah_interaction.h"
+#include "messiah_particle.h"
 #include "messiah_pose.h"
 #include "messiah_trigger.h"
 #include "messiah_vector.h"
@@ -958,7 +959,27 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_tail(void) {
+    uint8_t record[516]={0};MessiahAnimationRandom rng={{1,2,3}};
+    record[0x108]=255;record[0x109]=255;record[0x10a]=255;
+    record[0x114]=1;record[0xf0]=255;record[0xbb]=255;
+    assert(!messiah_particle_init_tail(record,sizeof record,0,&rng));
+    assert(rng.words[0]==2 && rng.words[1]==7 && rng.words[2]==3);
+    assert(record[0x108]==255 && record[0x109]==15 && !record[0x10a]);
+    assert(record[0x18f]==1 && !record[0xf0] && !record[0xbb]);
+    float phase,opacity;memcpy(&phase,record+0xec,4);memcpy(&opacity,record+0xc0,4);
+    assert(phase==0 && opacity==1);
+    record[0x148]=1;record[0x149]=0;
+    uint8_t before[516];memcpy(before,record,sizeof record);MessiahAnimationRandom old=rng;
+    assert(messiah_particle_init_tail(record,sizeof record,0,&rng)==-1);
+    assert(!memcmp(record,before,sizeof record) && !memcmp(&rng,&old,sizeof rng));
+    assert(messiah_particle_init_tail(record,sizeof record-1,8,&rng)==-1);
+    assert(!memcmp(record,before,sizeof record) && !memcmp(&rng,&old,sizeof rng));
+    assert(!messiah_particle_init_tail(record,sizeof record,1,&rng));
+    float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
+}
 int main(void) {
+    test_particle_tail();
     test_particle_request();
     test_vector_angle();
     test_vector_copy_add();

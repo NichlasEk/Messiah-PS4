@@ -1,13 +1,13 @@
 """Execute original43af10 with actual CMP template/header and explicit cached image metadata.
 Only host allocation and the visibility service are substituted; not gameplay proof.
 """
-import argparse,hashlib,json,struct,random
+import argparse,hashlib,json,struct,random,ctypes as c
 from pathlib import Path
 
-def trace(root,exe,seed=(1,2,3),visible=1):
+def trace(root,exe,seed=(1,2,3),visible=1,library=None):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UcError
-    from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX
+    from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX,UC_X86_REG_EBP
     raw=exe.read_bytes();assert hashlib.sha256(raw).hexdigest()=='4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1'
     pe=pefile.PE(data=raw);image=pe.get_memory_mapped_image();u=Uc(UC_ARCH_X86,UC_MODE_32)
     u.mem_map(pe.OPTIONAL_HEADER.ImageBase,(len(image)+4095)&~4095);u.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
@@ -35,10 +35,12 @@ def trace(root,exe,seed=(1,2,3),visible=1):
     u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
     u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
     u.mem_write(0x4fda64,struct.pack('<I',allocator))
-    allocations=[];visibility=[];calls={};visited=set();steps=0
+    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[]
     def hook(uc,address,size,unused):
         nonlocal heap,steps
         steps+=1;visited.add(address)
+        if address==0x43b9e8:
+            tail.append((bytes(uc.mem_read(uc.reg_read(UC_X86_REG_EBP),516)),bytes(uc.mem_read(0x4f70dc,12))))
         if address in [0x439d30,0x439db0,0x467020,0x467080,0x440610]:calls[hex(address)]=calls.get(hex(address),0)+1
         if address not in [allocator,0x43ef60]:return
         sp=uc.reg_read(UC_X86_REG_ESP);ret=struct.unpack('<I',uc.mem_read(sp,4))[0]
@@ -63,13 +65,22 @@ def trace(root,exe,seed=(1,2,3),visible=1):
         report['phase']=struct.unpack_from('<f',output,0xec)[0]
         report['position']=list(struct.unpack_from('<3f',output,0x54))
         report['direction']=list(struct.unpack_from('<3f',output,0x78))
+        if library:
+            assert len(tail)==1
+            class Random(c.Structure):_fields_=[('words',c.c_uint32*3)]
+            state=Random.from_buffer_copy(tail[0][1]);record=c.create_string_buffer(tail[0][0])
+            fn=c.CDLL(str(library.resolve())).messiah_particle_init_tail
+            fn.argtypes=[c.c_void_p,c.c_size_t,c.c_uint32,c.POINTER(Random)]
+            assert not fn(record,516,frames,c.byref(state))
+            assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
+            report['native_tail_match']=True
     return report
-def audit(root,exe):
+def audit(root,exe,library=None):
     rng=random.Random(43);phases=[]
     for i in range(16):
         seed=[rng.getrandbits(32) for _ in range(3)]
         for visible in [0,1]:
-            r=trace(root,exe,seed,visible)
+            r=trace(root,exe,seed,visible,library)
             assert r['completed'] and not r['error'] and len(r['visibility_calls'])==1
             if visible:
                 assert len(r['allocations'])==1 and r['allocations'][0]['size']==516
@@ -80,7 +91,7 @@ def audit(root,exe):
             else:
                 assert not r['allocations'] and r['result']=='0x0' and r['rng']==seed
     return dict(result='PASS',cases=32,created=16,visibility_rejected=16,
-        phase_min=min(phases),phase_max=max(phases),
-        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. No native implementation comparison or actual scene visibility proof.')
+        native_tail_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional native final-stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');a=p.parse_args();print(json.dumps(audit(a.root,a.exe) if a.audit else trace(a.root,a.exe,a.rng,a.visible),indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

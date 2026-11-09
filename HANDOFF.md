@@ -5264,3 +5264,34 @@ double8099d8, then branch flags149/148 determine further random initialization.
 Constructor resource cache is shared and can change even on later rejection.
 Image ownership exists but native instance registry/update/render and VM type29
 integration remain outstanding. HALO still stops at type29; no PS4 PKG/gameplay.
+
+### Native particle initialization final stage
+
+Added native/src/particle.c and messiah_particle.h, built for host/OpenOrbis.
+messiah_particle_init_tail reproduces43b9e8..43baa3 on a516-byte record without
+dereferencing legacy pointer slots. Uses existing shared
+messiah_animation_random_next (439d30) for phase ec, exact double8099d8
+0x1.47b0a3dc29000p-21; clears f0/151/cf/bb/c4, sets c0=1, masks108/10c/110 to
+12bits, derives18f from114/118/11c. If148!=0 and149==0, consumes second draw,
+sets c4 to draw*float8099e4*(image_frames-1) with original extended precision.
+Explicit resolved image count validated only on that branch; errors preserve
+record+RNG. This is a constructor stage, not a complete particle or VM service.
+
+New tools/check_particle_init_tail.py executes original stage + real439d30,
+no hooks.4096 whole-record and RNG exact matches,878random-frame cases,
+including frame counts1/8/256/65536/INT32_MAX and arbitrary untouched bytes.
+Report artifacts/particle-init-tail-oracle.json. Native tests validate known
+shared state, bit masks, flags and invalid-frame-count/record-size atomicity.
+
+trace_particle_constructor.py now accepts --library for optional native final
+stage comparison: captures actual input at43b9e8 during full original43af10,
+then compares native result to full original returned record and RNG.32cases
+pass (16created with native tail comparison,16visibility rejects unchanged).
+Report artifacts/particle-constructor-native-tail.json. This does not compare
+native earlier stages; allocator/visibility substitutes remain explicit.
+All8 host ASan/UBSan tests and PS4 static archive pass.
+
+Next implement earlier numeric initialization (spread439db0, angular fields,
+scale/lifetime43b8ed..43b9e8), then native allocation/resource/list lifecycle
+and VM type29 integration. HALO still stops type29. No executable/PKG or
+physical PS4 gameplay proof.
