@@ -7218,3 +7218,43 @@ bounded host frame driver. Actor simulation, dynamic pose collision, particle
 activation, renderer/audio/input and a playable native PS4 executable/PKG remain
 unfinished. Debug vertical camera motion4bf0ba remains separate. No physical
 console gameplay proof. Original data remain local.
+
+
+### Real City1/Bob camera frame diagnostic
+
+world_probe now accepts a separate bounded mode after its six resource args:
+--camera-probe FRAMES DISTANCE HEIGHT. It loads the real CMP actor/model plus
+initial SCN/3DX geometry, selects the first prepared spawn actor, and calls
+world_camera_frame repeatedly. FRAMES is1..10000; finite distance/height required.
+It allocates reusable collision and rollback scratch once, reports first/last
+motion, contact-frame count and a checksum of every computed view matrix.
+
+Explicit DIAGNOSTIC snapshots: prepared geometry only gets enabled=loaded=1 in
+the collision registry; original scene load/restore/activation is NOT executed.
+Unprepared scenes stay disabled/unloaded. Camera mode=-1, kind0, target pair0/0,
+Euler0, up(0,1,0), interpolation1, property speed1; current position starts at
+actor position and current target at actor+(0,0,1). Actor remains static; no
+animation/script/AI/input tick is implied. Initial flags are printed separately.
+First exploratory run retaining initial enabled/loaded0 performed no contacts;
+that was not collision verification and prompted the explicit geometry snapshot.
+
+Reproduction (one command line):
+```
+build/native-host/messiah_world_probe media/extracted/app/pc/city1.scn media/extracted/app/pc/3dxprj media/extracted/app/Messiah.cmp 1439 media/extracted/app/pc/actors/bob/Mod/Test/bob.dcr media/extracted/app/pc/actors/bob/Mod/Test/BOB.000max --camera-probe 120 -600 60
+```
+Real City1 has118 registry entries, one prepared S1R4 (110 meshes,81 textures,
+3427 tree nodes), Bob1439 in scene token56. All120 camera frames succeed and
+report contact flags00100000; aggregate view checksumcd20145b repeats exactly.
+Final camera(-570.75708,266.710175,5880.41797), target
+(-570.75708,225.08728,6310.78271). Local ignored evidence:
+artifacts/camera-frames--600-60.log. Five other diagnostic offsets plus the
+initial -200/60 run also finish120frames, with no contacts for those placements.
+Zero/10001 frame counts and NaN/Inf controls reject with exit2. All8 host
+ASan/UBSan tests pass. This change touches only the HOST probe; no new PS4 build
+or console validation is claimed. Native PS4 library last built in prior step.
+
+Next integrate actual scene load/restore and actor activation rather than
+promoting the diagnostic enabled/loaded snapshot into gameplay initialization.
+Then actual script/animation/physics/input scheduling and rendering/audio. No
+playable executable/PKG exists and no physical PS4 gameplay is verified.
+Original assets and diagnostic logs remain local.

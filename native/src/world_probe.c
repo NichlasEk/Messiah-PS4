@@ -506,8 +506,78 @@ done:
     for (unsigned i=0;i<2;++i) {free(scratch[i].nodes);free(scratch[i].stack);free(scratch[i].candidates);}
     return result;
 }
+/* Bounded camera integration on real startup geometry and a real CMP actor.
+ * Camera controls are explicit diagnostic inputs, not recovered startup defaults. */
+static int camera_frames(MessiahWorldActors *world,uint64_t actor,Scene *scenes,
+    const MessiahScnInitial *states,size_t count,unsigned frames,float distance,float height) {
+    MessiahCollisionScene *registry=calloc(count?count:1,sizeof *registry);
+    uint16_t *rollback=calloc(count?count:1,sizeof *rollback);
+    MessiahCollisionWorkspace scratch[2]={{0}};int rc=-1;size_t n=1;
+    if (!registry || !rollback || !actor) goto done;
+    for (size_t i=0;i<count;++i) {
+        registry[i]=(MessiahCollisionScene){scenes[i].bytes?&scenes[i].model:NULL,(uint32_t)i+1,
+            states[i].entry.owner_flags,scenes[i].bytes!=NULL,scenes[i].bytes!=NULL};
+        if (scenes[i].tree_nodes>n) n=scenes[i].tree_nodes;
+    }
+    fprintf(stderr,"Camera diagnostic uses enabled=loaded=1 ONLY for prepared geometry; original scene activation/restore is not executed\n");
+    if (n>1000000 || count>10000) goto done;
+    for (unsigned i=0;i<2;++i) {
+        scratch[i].nodes=calloc(n,sizeof *scratch[i].nodes);
+        scratch[i].stack=calloc(n,sizeof *scratch[i].stack);
+        scratch[i].candidates=calloc(n,sizeof *scratch[i].candidates);
+        scratch[i].node_capacity=scratch[i].stack_capacity=scratch[i].candidate_capacity=n;
+        if (!scratch[i].nodes || !scratch[i].stack || !scratch[i].candidates) goto done;
+    }
+    MessiahWorldActor *a=messiah_world_actor_get(world,actor);
+    if (!a || messiah_world_player_select(world,actor,count*2)) goto done;
+    MessiahWorldCamera initial={0};
+    if (messiah_camera_pair(&initial.update.properties,&initial.script_controls,15,distance,height) ||
+        messiah_camera_pair(&initial.update.properties,&initial.script_controls,16,0,0)) goto done;
+    initial.script_controls.interpolate=1;initial.update.property_speed=1;
+    memcpy(initial.update.motion.position,a->position.positions[0],12);
+    memcpy(initial.update.motion.target,a->position.positions[0],12);
+    initial.update.motion.target[2]+=1;
+    if (messiah_world_camera_restore(world,&initial)) goto done;
+    const float up[3]={0,1,0};
+    MessiahWorldCameraFrame frame={.source={.mode=-1},.up=up,.actor_budget=count*2,
+        .rollback_flags=rollback,.rollback_capacity=count};
+    MessiahSceneMoveConfig config={.kind=0,.iterations=1,.node_budget=1000000,
+        .object_budget=1000000,.face_budget=1000000};
+    size_t scene_budget=count*(count+1)/2+count;
+    unsigned contact_frames=0;uint32_t checksum=2166136261u;
+    for (unsigned i=0;i<frames;++i) {
+        uint32_t flags=0;uint8_t snapped=0;
+        rc=messiah_world_camera_frame(world,actor,registry,count,scene_budget,&config,
+            &scratch[0],&scratch[1],&frame,&flags,&snapped);
+        if (rc) {fprintf(stderr,"camera_frame failure frame=%u status=%d\n",i,rc);goto done;}
+        const MessiahWorldCamera *camera=messiah_world_camera(world);
+        if (!camera->view_known) {rc=-1;goto done;}
+        for (unsigned j=0;j<12;++j) if (!isfinite(camera->view[j])) {rc=-1;goto done;}
+        const uint8_t *bytes=(const uint8_t *)camera->view;
+        for (size_t j=0;j<sizeof camera->view;++j) checksum=(checksum^bytes[j])*16777619u;
+        contact_frames+=flags!=0;
+        if (!i || i+1==frames) printf("camera_frame=%u actor=%" PRIu64 " scene=%u position=%.9g,%.9g,%.9g target=%.9g,%.9g,%.9g flags=%08x snapped=%u\n",
+            i,actor,a->scene,camera->update.motion.position[0],camera->update.motion.position[1],camera->update.motion.position[2],
+            camera->update.motion.target[0],camera->update.motion.target[1],camera->update.motion.target[2],flags,snapped);
+    }
+    printf("PASS camera frames=%u contact_frames=%u view_checksum=%08x distance=%g height=%g; explicit mode=-1 target_pair=0,0 up=0,1,0 interpolation=1 speed=1; static actors/initial scene poses, no gameplay/input/rendering\n",
+        frames,contact_frames,checksum,distance,height);rc=0;
+done:
+    for (unsigned i=0;i<2;++i) {free(scratch[i].nodes);free(scratch[i].stack);free(scratch[i].candidates);}
+    free(registry);free(rollback);return rc;
+}
+
 int main(int argc,char **argv) {
-    if ((argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15 && argc!=16 && argc!=17 && argc!=18) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe") && strcmp(argv[12],"--script-motion-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe|--script-motion-probe [counter [ai-seed [script-flags [level-index [script-repetitions]]]]]]]]\n",argv[0]);return 2;}
+    int camera_probe=argc==11 && !strcmp(argv[7],"--camera-probe");
+    unsigned camera_count=0;float camera_distance=0,camera_height=0;
+    if (camera_probe) {
+        char *end;unsigned long value=strtoul(argv[8],&end,10);
+        if (!*argv[8] || *end || !value || value>10000) return 2;
+        camera_count=(unsigned)value;
+        camera_distance=strtof(argv[9],&end);if (!*argv[9] || *end || !isfinite(camera_distance)) return 2;
+        camera_height=strtof(argv[10],&end);if (!*argv[10] || *end || !isfinite(camera_height)) return 2;
+    }
+    if ((!camera_probe && argc!=3 && argc!=7 && argc!=12 && argc!=13 && argc!=14 && argc!=15 && argc!=16 && argc!=17 && argc!=18) || (argc>=13 && strcmp(argv[12],"--ground-probe") && strcmp(argv[12],"--motion-probe") && strcmp(argv[12],"--script-probe") && strcmp(argv[12],"--script-motion-probe"))) {fprintf(stderr,"Usage: %s level.scn 3dx-directory [Messiah.cmp ACTOR_ID model.dcr cache.000max [anim.idx anim.dta seed0 seed1 seed2 [--ground-probe|--motion-probe|--script-probe|--script-motion-probe [counter [ai-seed [script-flags [level-index [script-repetitions]]]]]]]]\n",argv[0]);fprintf(stderr,"Camera mode: %s level.scn 3dx-directory Messiah.cmp ACTOR_ID model.dcr cache.000max --camera-probe FRAMES DISTANCE HEIGHT\n",argv[0]);return 2;}
     if (argc>=13 && !strcmp(argv[12],"--script-motion-probe") && argc!=18) {
         fprintf(stderr,"--script-motion-probe requires counter, ai-seed, script-flags, level-index and repetitions snapshots\n");return 2;
     }
@@ -541,7 +611,7 @@ int main(int argc,char **argv) {
         if (!*argv[9+i] || *end || n>UINT32_MAX) return 2;
         random.words[i]=(uint32_t)n;
     }
-    size_t size=0,prepared=0,spawns=0;int result=1;
+    size_t size=0,prepared=0,spawns=0;int result=1;uint64_t camera_actor=0;
     uint8_t *data=read_blob(argv[1],&size);MessiahScn view={0};Scene *scenes=NULL;MessiahScnInitial *states=NULL;
     if (!data || messiah_scn_open(data,size,&view)) {
         fprintf(stderr,"SCN invalid or unreadable: %s\n",argv[1]);goto done;
@@ -624,6 +694,7 @@ int main(int argc,char **argv) {
                     uint64_t handle;
                     if (messiah_world_actor_spawn(actors,cmp,cmp_size,actor_id,actor_model,0,
                         (uint32_t)i+1,(uint32_t)spawns-1,point,4*1024*1024,&handle)) goto done;
+                    if (!camera_actor) camera_actor=handle;
                     MessiahWorldActor *a=messiah_world_actor_get(actors,handle);
                     if (argc>=12) {
                         const MessiahCmpAction *action=NULL;
@@ -650,6 +721,8 @@ int main(int argc,char **argv) {
     printf("PASS resource preflight: scenes=%u resolved=%u prepared=%zu spawn_points=%zu\n",
         view.count,view.count,prepared,spawns);
     printf("Owned prepared actors=%zu. Resources retained together until exit; scene postprocessing, actor activation and scheduler remain pending.\n",messiah_world_actor_count(actors));
+    if (camera_probe && camera_frames(actors,camera_actor,scenes,states,view.count,
+        camera_count,camera_distance,camera_height)) goto done;
     result=0;
 done:
     messiah_world_actors_destroy(actors);messiah_model_destroy(actor_model);
