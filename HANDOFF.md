@@ -1267,3 +1267,18 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next remaining resourcegroups/grid and postprocessing references, thenactual
   SCNloadbackend/world201integration. Parsers exposemoredata but doNOT claim
   fullyloadedruntime. Probe24ops/201 unchanged; noPS4PKG/hardwaregameplay.
+
+- Exposed optional3DXgrid via messiah_3dx_grid/grid_cell, original41d650.
+  Header84presence; after152Brecords+groupgraphs comes32Bgridheader then
+  productu32dimensions(+16/20/24)*4 cells. origin3float+0, integerparameter+12
+  (realfirstexample256, NOTfloat); +28originalrelocatedpointer ignored.
+  Group-pass reused tolocategridwithbounds/budget; dimensionsmultiplychecked,
+  cellsflatopaqueu32. Spatialaxisordering/cellmeaningnotinferred.1absent,
+  -1malformed,-2budget;outputfailureatomic. No runtime spatial query yet.
+- check_3dx_grid.py complete41d650 withONLYfile-readhook plusindependentlayout
+  walk PASS319files319grids3308619cells. Header/relocation/workcountandallflat
+  cellsverified. artifacts/3dx-grid-oracle.json. Nativeabsence/indexbounds/
+  truncation/dimensionoverflowatomicPASS;7ASan/UBSantests+PS4archivePASS.
+- Next actualruntimeconsumer ofgrid andremainingloaderpostprocess, thenfull
+  scene resources/worldintegration. Current additions aredecodedloaderdata,
+  notfinishedplayableport. Probe24ops/201stillunwired,noPS4PKG/hardwareplay.

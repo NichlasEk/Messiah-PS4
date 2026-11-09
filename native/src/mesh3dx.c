@@ -292,7 +292,7 @@ int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
 }
 
 static int group_pass(const Messiah3dx *view,Messiah3dxGroup *groups,
-    Messiah3dxGroupNode *nodes,size_t *budget,int write) {
+    Messiah3dxGroupNode *nodes,size_t *budget,int write,size_t *end) {
     const uint8_t *data=view->data;size_t cursor=128,start,global=0;
     size_t ng=u16(data+36),nn=u16(data+38);
     if (take(&cursor,view->size,u16(data+22),152,NULL) ||
@@ -318,7 +318,9 @@ static int group_pass(const Messiah3dx *view,Messiah3dxGroup *groups,
         }
         global+=count;
     }
-    return global==nn?0:-1;
+    if (global!=nn) return -1;
+    if (end) *end=cursor;
+    return 0;
 }
 int messiah_3dx_groups(const Messiah3dx *view,Messiah3dxGroup *groups,size_t group_capacity,
     Messiah3dxGroupNode *nodes,size_t node_capacity,size_t budget) {
@@ -326,10 +328,10 @@ int messiah_3dx_groups(const Messiah3dx *view,Messiah3dxGroup *groups,size_t gro
     size_t ng=u16(view->data+36),nn=u16(view->data+38);
     if (ng>group_capacity || nn>node_capacity) return -2;
     if ((ng && !groups) || (nn && !nodes)) return -1;
-    size_t remaining=budget;int status=group_pass(view,groups,nodes,&remaining,0);
+    size_t remaining=budget;int status=group_pass(view,groups,nodes,&remaining,0,NULL);
     if (status) return status;
     if (budget-remaining>remaining) return -2;
-    return group_pass(view,groups,nodes,&remaining,1);
+    return group_pass(view,groups,nodes,&remaining,1,NULL);
 }
 int messiah_3dx_group_link(const Messiah3dx *view,const Messiah3dxGroupNode *node,
     size_t index,size_t *target) {
@@ -338,4 +340,30 @@ int messiah_3dx_group_link(const Messiah3dx *view,const Messiah3dxGroupNode *nod
     uint32_t value=u32(view->data+node->links_offset+index*4);
     if (value>=u16(view->data+38)) return -1;
     *target=value;return 0;
+}
+
+int messiah_3dx_grid(const Messiah3dx *view,size_t budget,Messiah3dxGrid *out) {
+    if (!view || !view->data || view->size<128 || !out) return -1;
+    if (!u32(view->data+84)) return 1;
+    size_t cursor;int status=group_pass(view,NULL,NULL,&budget,0,&cursor);
+    if (status) return status;
+    Messiah3dxGrid next={0};next.count=1;
+    if (take(&cursor,view->size,1,32,&next.header_offset)) return -1;
+    const uint8_t *p=view->data+next.header_offset;
+    for (unsigned i=0;i<3;++i) {
+        next.origin[i]=f32(p+i*4);
+        if (!isfinite(next.origin[i])) return -1;
+        next.dimensions[i]=u32(p+16+i*4);
+        if (next.dimensions[i] && next.count>SIZE_MAX/next.dimensions[i]) return -1;
+        next.count*=next.dimensions[i];
+    }
+    next.parameter=u32(p+12);
+    if (take(&cursor,view->size,next.count,4,&next.cells_offset)) return -1;
+    *out=next;return 0;
+}
+int messiah_3dx_grid_cell(const Messiah3dx *view,const Messiah3dxGrid *grid,
+    size_t index,uint32_t *out) {
+    if (!view || !view->data || !grid || !out || index>=grid->count ||
+        grid->cells_offset>view->size || grid->count>(view->size-grid->cells_offset)/4) return -1;
+    *out=u32(view->data+grid->cells_offset+index*4);return 0;
 }

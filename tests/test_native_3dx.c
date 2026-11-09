@@ -108,6 +108,21 @@ static void group_boundaries(void) {
     assert(!memcmp(groups,old_groups,sizeof groups) && !memcmp(nodes,old_nodes,sizeof nodes));
     assert(messiah_3dx_groups(&view,groups,1,nodes,3,12)==-2);
 }
+static void grid_boundaries(void) {
+    uint8_t data[168]={0};Messiah3dx view={0};view.data=data;view.size=sizeof data;
+    put32(data+84,1);put32(data+140,256);put32(data+144,1);put32(data+148,2);put32(data+152,1);
+    put32(data+160,0xdeadbeef);put32(data+164,17);
+    Messiah3dxGrid grid;assert(!messiah_3dx_grid(&view,0,&grid));
+    assert(grid.count==2 && grid.cells_offset==160 && grid.parameter==256);
+    uint32_t value=0;assert(!messiah_3dx_grid_cell(&view,&grid,0,&value) && value==0xdeadbeef);
+    assert(messiah_3dx_grid_cell(&view,&grid,2,&value)==-1 && value==0xdeadbeef);
+    Messiah3dxGrid saved=grid;view.size=167;
+    assert(messiah_3dx_grid(&view,0,&grid)==-1 && !memcmp(&grid,&saved,sizeof grid));
+    view.size=sizeof data;put32(data+144,UINT32_MAX);put32(data+148,UINT32_MAX);put32(data+152,UINT32_MAX);
+    assert(messiah_3dx_grid(&view,0,&grid)==-1 && !memcmp(&grid,&saved,sizeof grid));
+    put32(data+84,0);
+    assert(messiah_3dx_grid(&view,0,&grid)==1 && !memcmp(&grid,&saved,sizeof grid));
+}
 static void corpus_file(const char *path) {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fseek(f,0,SEEK_END)==0);long n=ftell(f);assert(n>=128 && n<=1073741824);
@@ -191,6 +206,7 @@ int main(int argc,char **argv) {
     trigger_boundaries();
     binding_boundaries();
     group_boundaries();
+    grid_boundaries();
     test_spawn_point();
     local_sphere_test();
     {

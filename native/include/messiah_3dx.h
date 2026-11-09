@@ -111,4 +111,17 @@ int messiah_3dx_groups(const Messiah3dx *view,Messiah3dxGroup *groups,size_t gro
     Messiah3dxGroupNode *nodes,size_t node_capacity,size_t budget);
 int messiah_3dx_group_link(const Messiah3dx *view,const Messiah3dxGroupNode *node,
     size_t index,size_t *target);
+typedef struct {
+    size_t header_offset,cells_offset,count;
+    float origin[3];
+    uint32_t parameter,dimensions[3];
+} Messiah3dxGrid;
+/* Original41d650: optional32B header, then dimension product *4 cell bytes.
+ * Headerword12 retained as an integer parameter (not a float); meaning and
+ * spatial axis ordering are not yet inferred. Serialized+28 is never a pointer.
+ * 0 success,1 absent,-1 malformed,-2 group-scan budget exhausted. Output
+ * unchanged unless success. Cell accessor returns opaque u32 by flat index. */
+int messiah_3dx_grid(const Messiah3dx *view,size_t budget,Messiah3dxGrid *out);
+int messiah_3dx_grid_cell(const Messiah3dx *view,const Messiah3dxGrid *grid,
+    size_t index,uint32_t *out);
 #endif
