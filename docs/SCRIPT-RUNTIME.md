@@ -3037,3 +3037,34 @@ All8 host ASan/UBSan tests and PS4 archive pass.
 Next implement spread439db0 and angular fields43b366..43b8ed, then combine
 native transforms/resource lookup/allocation/list lifecycle and VM dispatch.
 HALO remains at type29. No PS4 executable/PKG or physical gameplay proof.
+
+### Native particle initial spread
+
+Added messiah_particle_init_spread reproducing full439db0. Six amplitude
+floats84..98 and mode bytesb4..b9 control position54 and direction78 deltas.
+Zero and unordered(NaN) amplitudes skip RNG, as originalfcomp/je; each active
+component consumes one shared439d30 in order. Position modes0/1 add/subtract a
+scaled random magnitude; other modes use centered distribution. Direction
+modes0/1 include the original one-third baseline; other modes use a signed
+gap around zero with an intermediatefloat rounding before adding that gap.
+Exact original float/double constants retained. All six deltas round to float
+before adding to existing positions/directions. No normalization/clamping.
+
+New tools/check_particle_init_spread.py executes complete439db0 +439d30,
+no hooks:4096exact whole516-byte+RNG comparisons,6133active components, all
+mode branches, positive/negative/zero/NaN amplitudes. Actual destination inputs
+are finite; infinity destination/amplitude behavior is not covered. Report
+artifacts/particle-init-spread-oracle.json. Native tests cover no-draw zeros,
+known centered offset, negative direction baseline, NaN skip and error atomicity.
+
+Full original constructor tool --library also captures439db0 entry/return and
+compares native spread before checking native size+tail stages. All32cases pass;
+16created and16explicit visibility rejects. Original still executes intervening
+angular/list/resource stages, so this is not a full native constructor comparison.
+Report artifacts/particle-constructor-native-spread.json. All8 ASan/UBSan tests
+and PS4 static archive pass.
+
+Next implement angular initialization43b31f..43b8ed, then integrate constructor
+transforms, resource cache/allocation/list publication and VM type29. Existing
+image resources and three verified numeric stages are ready for that integration.
+HALO still stops type29; no PS4 executable/PKG or physical gameplay proof.

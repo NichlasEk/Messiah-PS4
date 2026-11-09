@@ -15,4 +15,9 @@ int messiah_particle_init_tail(uint8_t *record,size_t size,
  * when1dd is nonzero. Preserves original zero-lifetime IEEE behavior; no clamp.
  * Same record/disjoint/error contract as init_tail; does not run init_tail. */
 int messiah_particle_init_size(uint8_t *record,size_t size,MessiahAnimationRandom *random);
+/* Original439db0: position54 and direction78 spread from amplitudes84..98
+ * and mode bytesb4..b9. One shared draw per nonzero ordered amplitude, in
+ * component order; rounded deltas added after all draws. No clamp/normalize.
+ * Same516-byte/disjoint/error contract; no allocation or list changes. */
+int messiah_particle_init_spread(uint8_t *record,size_t size,MessiahAnimationRandom *random);
 #endif

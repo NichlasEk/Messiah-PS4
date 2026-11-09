@@ -35,10 +35,15 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
     u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
     u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
     u.mem_write(0x4fda64,struct.pack('<I',allocator))
-    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[]
+    allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[];spread=[];spread_after=[]
     def hook(uc,address,size,unused):
         nonlocal heap,steps
         steps+=1;visited.add(address)
+        if address==0x439db0:
+            sp=uc.reg_read(UC_X86_REG_ESP);pointer=struct.unpack('<I',uc.mem_read(sp+4,4))[0]
+            spread.append((pointer,bytes(uc.mem_read(pointer,516)),bytes(uc.mem_read(0x4f70dc,12))))
+        if address==0x43b31f:
+            spread_after.append((bytes(uc.mem_read(spread[-1][0],516)),bytes(uc.mem_read(0x4f70dc,12))))
         if address==0x43b8ed:
             tail.append((bytes(uc.mem_read(uc.reg_read(UC_X86_REG_EBP),516)),bytes(uc.mem_read(0x4f70dc,12))))
         if address in [0x439d30,0x439db0,0x467020,0x467080,0x440610]:calls[hex(address)]=calls.get(hex(address),0)+1
@@ -78,6 +83,13 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
             assert not fn(record,516,frames,c.byref(state))
             assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
             report['native_size_tail_match']=True
+            assert len(spread)==len(spread_after)==1
+            state=Random.from_buffer_copy(spread[0][2]);record=c.create_string_buffer(spread[0][1])
+            spread_fn=lib.messiah_particle_init_spread
+            spread_fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Random)]
+            assert not spread_fn(record,516,c.byref(state))
+            assert record.raw[:516]==spread_after[0][0] and bytes(state)==spread_after[0][1]
+            report['native_spread_match']=True
     return report
 def audit(root,exe,library=None):
     rng=random.Random(43);phases=[]
@@ -95,7 +107,7 @@ def audit(root,exe,library=None):
             else:
                 assert not r['allocations'] and r['result']=='0x0' and r['rng']==seed
     return dict(result='PASS',cases=32,created=16,visibility_rejected=16,
-        native_size_tail_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
-        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional native size/final-stage comparison only; no full native constructor or actual scene visibility proof.')
+        native_spread_size_tail_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional native spread/size/final-stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

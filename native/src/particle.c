@@ -66,3 +66,38 @@ int messiah_particle_init_size(uint8_t *record,size_t size,MessiahAnimationRando
     }
     return 0;
 }
+int messiah_particle_init_spread(uint8_t *record,size_t size,MessiahAnimationRandom *random) {
+    if (!record || size!=516 || !random) return -1;
+    float delta[6]={0};
+    for (unsigned i=0;i<6;++i) {
+        long double source=real(record+0x84+i*4);
+        /* Original fcomp/je skips zero and unordered (NaN) amplitudes. */
+        if (source==0 || source!=source) continue;
+        uint32_t draw=messiah_animation_random_next(random);
+        unsigned mode=record[0xb4+i];
+        if (i<3) {
+            long double product=(source*0x1.0002p-15);
+            if (mode>1) product*=2;
+            product*=draw;
+            if (mode==0) delta[i]=(float)(0.0L+product);
+            else if (mode==1) delta[i]=(float)(0.0L-product);
+            else delta[i]=(float)((product-source)+0.0L);
+        } else if (mode<2) {
+            long double product=(0x1.5558000555600p-16*source)*draw;
+            long double baseline=source*0x1.555556p-2;
+            long double sum=product+baseline;
+            delta[i]=(float)(mode==0?sum+0.0L:0.0L-sum);
+        } else {
+            long double product=(0x1.5558000555600p-15*source)*draw;
+            long double deviation=product-0x1.5555555555555p-1*source;
+            float rounded=(float)(deviation+0.0L);
+            long double gap=source*0x1.555556p-2;
+            delta[i]=(float)(deviation>=0?(long double)rounded+gap:(long double)rounded-gap);
+        }
+    }
+    for (unsigned i=0;i<6;++i) {
+        unsigned offset=i<3?0x54+i*4:0x78+(i-3)*4;
+        putfloat(record+offset,(float)((long double)real(record+offset)+delta[i]));
+    }
+    return 0;
+}
