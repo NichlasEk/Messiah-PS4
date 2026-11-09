@@ -100,10 +100,31 @@ int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     if (result) return result;
     const uint8_t *descriptor=data+next.definition.descriptor_offset;
     next.core.header_flags|=4; /* Original442b25..442b3b. */
+    next.actor_flags=UINT32_C(0x2000000); /* Constructor4452f0..44530a after zeroing. */
     next.state=next.definition.field8; /* Original442b37..442b42. */
     next.initial_action=next.definition.field10;
     next.field18e=descriptor[13];next.rank=descriptor[12];
     /* Model allocation442588..44259e sets RGB to1 before script calls. */
     for (unsigned i=0;i<3;++i) next.model.ambient[i]=1;
     *instance=next;return 0;
+}
+
+int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mask,int32_t *value) {
+    uint32_t bits;
+    if (!actor || !value) return -1;
+    switch (id) {
+    case 1: bits=actor->core.header_flags&8;break;
+    case 2: bits=actor->core.header_flags&2;break;
+    case 4: bits=actor->core.flags&(uint32_t)mask;break;
+    case 7: bits=actor->state&(uint32_t)mask;break;
+    case 22: bits=actor->core.header_flags&(uint32_t)mask;break;
+    case 31: bits=actor->core.type;break;
+    case 45: *value=actor->definition.actor_id;return 0;
+    case 46: bits=actor->core.feet_radius?actor->core.feet_radius:actor->core.body_radius;break;
+    case 50: *value=actor->core.health;return 0;
+    case 67: bits=actor->actor_flags&(uint32_t)mask;break;
+    default:return -1;
+    }
+    *value=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
+    return 0;
 }

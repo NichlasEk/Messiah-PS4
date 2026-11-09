@@ -38,7 +38,7 @@ typedef struct {
     MessiahActorCore core;
     MessiahActorVariables variables;
     MessiahModelState model;
-    uint32_t state;
+    uint32_t state, actor_flags;
     uint16_t initial_action;
     uint8_t field18e, rank;
 } MessiahActorInstance;
@@ -48,4 +48,7 @@ typedef struct {
  * load model/animation resources. Reinitialization resets locals and state. */
 int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     MessiahActorInstance *instance);
+/* Integer queries backed by initialized fields only. IDs1,2,4,7,22,31,45,46,
+ * 50,67. Unknown/world/action-dependent queries fail without changing output. */
+int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mask,int32_t *value);
 #endif

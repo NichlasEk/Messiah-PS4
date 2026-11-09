@@ -9,7 +9,7 @@
 typedef struct CachedProgram {
     uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
 } CachedProgram;
-typedef struct { const uint8_t *data; size_t size; CachedProgram *head; } ProgramCache;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; const MessiahActorInstance *actor; } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
 }
@@ -41,8 +41,9 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
             (unsigned)id,report->failure,report->fault_command,report->fault_operation);
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
-    (void)context; (void)value;
-    fprintf(stderr,"Engine query unavailable: id=%d mask=%d (probe has no actor simulation)\n",(int)id,(int)mask);
+    ProgramCache *cache=context;
+    if (cache->actor && !messiah_actor_query(cache->actor,id,mask,value)) return 0;
+    fprintf(stderr,"Engine query unavailable: id=%d mask=%d (service not initialized or implemented)\n",(int)id,(int)mask);
     return -1;
 }
 
@@ -90,7 +91,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
-    ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0};
+    ProgramCache cache={data,size,NULL,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {
@@ -101,6 +102,7 @@ int main(int argc,char **argv) {
         actor.variables.data=locals;actor.variables.capacity=actor.variables.size;
         if (messiah_actor_instance_init(data,size,actor_id,&actor)) goto done;
         ordinal=actor.definition.program_ordinal;
+        cache.actor=&actor;
         fprintf(stderr,"Actor id=%d program=%zu state=%u action=%u rank=%u locals=%zu body_radius=%u health=%d\n",
             actor_id,ordinal,actor.state,actor.initial_action,actor.rank,actor.variables.count,actor.core.body_radius,actor.core.health);
     }

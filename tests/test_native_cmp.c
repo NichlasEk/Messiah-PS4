@@ -129,6 +129,16 @@ int main(int argc,char **argv) {
             assert(instance.definition.actor_id==-1 && instance.state==7 && instance.initial_action==9);
             assert(instance.core.flags==0x100 && (instance.core.header_flags&4));
             assert(instance.model.ambient[0]==1 && instance.model.ambient[1]==1 && instance.model.ambient[2]==1);
+            int32_t answer=123;
+            assert(instance.actor_flags==0x2000000);
+            assert(!messiah_actor_query(&instance,4,0x100,&answer) && answer==0x100);
+            assert(!messiah_actor_query(&instance,67,0x20,&answer) && answer==0);
+            assert(!messiah_actor_query(&instance,7,3,&answer) && answer==3);
+            assert(!messiah_actor_query(&instance,45,-1,&answer) && answer==-1);
+            instance.actor_flags=UINT32_C(0x80000020);
+            assert(!messiah_actor_query(&instance,67,-1,&answer) && answer==INT32_MIN+32);
+            answer=123;
+            assert(messiah_actor_query(&instance,59,-1,&answer)==-1 && answer==123);
             MessiahActorInstance previous=instance;
             assert(messiah_actor_instance_init(fixture,sizeof fixture,65535,&instance)==-1);
             assert(!memcmp(&instance,&previous,sizeof instance));

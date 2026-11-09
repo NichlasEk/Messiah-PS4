@@ -529,3 +529,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   next query4mask256 unsupported,1operationcompleted. artifacts/bob-after-print.log.
   Next inspect originalquery4 and wire initializedactorstate, thencontinue.
 - Sixsanitizertests,program266100invocations regression,viewer/PS4archivepass.
+
+- messiah_actor_query now handles1,2,4,7,22,31,45,46,50,67 frominitializedfields.
+  Added actor_flags runtime+188, initial0x2000000 from4452f0constructorprefix.
+  Probecontext carries actualinstance; unknownqueries stillfail.
+- Actual44e1f0 oracle10240comparisons10queries PASS; actor-query-oracle.json.
+  Sixsanitizertests,scalar266regression,viewer/PS4archivebuild pass.
+- BobcompletesPrint+CallSub2822(Sub_SqueezeCheck), nowquery59VActionList right1540,
+  command4,2completedops. artifacts/bob-after-actor-queries.log expectedexit1.
+  Nextaction/listrecords:44eaa2 resolvesrightoperand then440680 actionlookup;
+  record+2==255 list, +28signed16IDs. Need actualcurrentaction/listsemantics.

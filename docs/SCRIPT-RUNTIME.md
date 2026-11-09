@@ -722,3 +722,41 @@ after that print; declaration is Enemies/SharedPain.hxx:1315. Evidence
 Next establish query4's original actor field/mask semantics and connect it to
 actual initialized actor state. Six sanitizer tests, scalar266 regression and
 viewer/PS4 static archive builds pass. Full actor simulation/gameplay remains.
+
+
+## Initialized actor query services
+
+`messiah_actor_query` exposes only fields currently represented by the actor
+instance. The host probe supplies its actual initialized instance to this
+service; unknown/action/world queries remain failures. Actor flags+188 start
+at0x02000000 as explicitly set at4452f0..44530a after constructor zeroing.
+This is the implemented constructor prefix, not proof of all subsequent spawn
+services or future physics changes. The fields remain mutable runtime state.
+
+| IDs | Original field/operation |
+| --- | --- |
+| 1 / 2 | u16+180 AND8 / AND2, independent of supplied mask |
+| 4 VTrigger | u32+8 AND mask |
+| 7 | u32+194 state AND mask |
+| 22 | u16+180 AND mask |
+| 31 | u8+18d type |
+| 45 VActor | signed i16+17e |
+| 46 | u16+19e feet radius, or body+19c when zero |
+| 50 VHealth | signed i16+1dc |
+| 67 VActorFlag | u32+188 AND mask |
+
+`tools/check_actor_queries.py` executes original44e1f0 against explicit snapshots;
+10,240 comparisons across all10 queries pass, including signed boundaries,
+high-bit masks, independent state/trigger/actor flags and radius fallback.
+Evidence `artifacts/actor-query-oracle.json`. This checks reads, not complete
+field production by an animated actor. Unsupported query59 preserves output.
+
+Bob now completes Print and CallSub2822/Sub_SqueezeCheck, then stops on query59
+VActionList with right operand1540 at command4. Evidence
+`artifacts/bob-after-actor-queries.log`, expected exit1,2completed operations.
+Query59 enters44eaa2, resolves the original command's right operand through
+44d990 and looks up the action/list through440680; lists use record+2==255
+and signed16 IDs at+28. Initial action534 alone is not a list-membership result.
+Next decode the compiled action/list records and their relation to the current
+actor action; do not fake query59 from a guessed comparison. Six sanitizer
+tests, scalar266 regression, viewer and PS4 static archive builds pass.
