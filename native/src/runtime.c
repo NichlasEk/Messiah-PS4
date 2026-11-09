@@ -249,6 +249,10 @@ static int action(void *context,size_t node,int *value) {
             if (!r->calls || !r->calls->vector_operation ||
                 r->calls->vector_operation(r->calls->context,op,span.length,r->scope)) return -1;
         }
+        else if (op[0]==2) {
+            if (!r->calls || !r->calls->init_actor ||
+                r->calls->init_actor(r->calls->context,op,span.length,r->scope)) return -1;
+        }
         else if (op[0]==30) {
             if (!r->calls || !r->calls->light_operation ||
                 r->calls->light_operation(r->calls->context,op,span.length,r->scope)) return -1;

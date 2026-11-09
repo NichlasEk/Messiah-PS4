@@ -1730,3 +1730,36 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Next decode InitActor operands/branchpolicy into pending queue and connect
   scene gating thenactualactor constructor; do notassume3DXmesh isactor.
   Probe still24ops/201; gameplay,PS4executable/PKG/hardware remainopen.
+
+- InitActor identified type2: jump80aedc[2] ->451460. Resolves angles
+  descriptoru16op+8 selector2 first; actorID signedu16op+2 scalarselector4,
+  convertedbyoriginalSHLD/maskedshift. Raw signed32op+4<0 takes specialplayer
+  startup/restore; otherwise positiondescriptorlowu16op+4 selector1. Optional
+  op+12 scene string (serializedlength withflags&0x88==0x88) ->47de40; absent
+  usescurrentactor+234. Pendingconstructor kind1, has_script=(i16op+10!=0),
+  script rawi32op+16. Allsuccessbranches converge4515ca: anglepayloadY -=2048
+  using80b284float2048; original subtract happens AFTER constructor.
+- Added messiah_script_init_actor_decode and operation adapter in vector.c,
+  new MessiahScriptCalls.init_actor rawop/activeCallSub callback andtype2VM
+  dispatch. Regularpath invokesownedpendingconstructor thencommitsangleY;
+  namedscene requiresread-onlylookupservice; startup requiresseparateexplicit
+  service (must implementactualcreate/restore, NEVER fakependingenqueue).
+  Missingservices/capacity/type/nonfinite failures leavevariablesunchanged.
+  Completeworld/probe still hasnoinit_actor service oractualstartupbackend.
+- check_script_init_actor.py4096PASS:1024startupservice,1024namedpending,
+  2730CallSub cases. Runs451460..45ea56 real44db10/44d990/440cf0/420c40;
+  onlyallocator,scenelookup,immediate4450e0startupconstructor hooked. Compares
+  pendingfields andbothvariabletables' vectorpayloads afterYsubtract. Startup
+  constructor/saveinternals NOTverified bythisoracle. Initialhook assertion
+  corrected toinspectlowbyte oforiginalbytearguments; upperstackbytesundefined.
+- RealCMP inventory900type2ops:881pending/19startup,898named; allserialized
+  stringlength/terminationconditions accepted. Reportslocalartifacts/
+  script-init-actor-oracle.json andinit-actor-corpus.json. NativeVMfixture
+  actualtype2->adapter->queue; capacity/missingstartup/missinglookup failures
+  preserveangle/queue. SevenASan/UBSan+PS4staticarchivePASS.
+- Next actualSCNlookup:47de40 traverses715320 andcalls47dde0 comparison;
+  inspection shows CASE-SENSITIVE basenamecomparison stoppingatdot/NUL,
+  returnsmatchedlength(notboolean; emptybasename0). Don'treusecase-insensitive
+  hostfilename resolver as scriptlookup withouttracingloadernormalization.
+  Need realworldscene registry andstartup/restoreconstructor, thenpending
+  activation442120/441b30, actorregistration/201. NoPKG/hardwaregameplay.

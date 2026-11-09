@@ -2,6 +2,38 @@
 #define MESSIAH_VECTOR_H
 #include "messiah_actor.h"
 #include "messiah_light.h"
+#include "messiah_actor_pending.h"
+typedef struct {
+    float position[3],angles[3];
+    int32_t actor_id,script;
+    const uint8_t *scene_name;
+    size_t scene_length; /* Excludes NUL; borrowed serialized string. */
+    uint8_t startup,has_script;
+} MessiahScriptInitActor;
+/* Type2 InitActor451460. Negative raw position descriptor selects the special
+ * player startup/restore path; it does not read a position vector. Resolves
+ * angles selector2, actor ID signedword selector4, position selector1 when used.
+ * Serialized optional scene string is bounded; no original pointer is read.
+ * Decoding alone does not apply the original post-command angle Y -=2048. */
+int messiah_script_init_actor_decode(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,
+    const uint8_t *parameters,size_t parameter_count,MessiahScriptInitActor *out);
+typedef struct {
+    MessiahActorVariables *locals,*globals;
+    MessiahPendingActors *pending;
+    uint32_t current_scene;
+    void *context;
+    /* Read-only scene lookup; token0 may represent original null result. */
+    int (*scene_lookup)(void *,const uint8_t *name,size_t length,uint32_t *scene);
+    /* Must implement actual startup/restore, not substitute a pending enqueue.
+     * Must leave external state unchanged on failure and preserve variables. */
+    int (*startup)(void *,int32_t actor_id,const float angles[3]);
+} MessiahScriptInitActorContext;
+/* Script service adapter: pending creation or explicit startup service, then
+ * writes angle Y -=2048 in its original owned variable. Missing service/errors
+ * fail without angle writes. Caller services must not alter variable storage. */
+int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *active_scope);
 /* Owned local/global variable buffers; active CallSub parameter table is
  * borrowed. Type18 sub15 copies known current actor position into a vector;
  * sub25/26/27 copy vector X/Y/Z bits into a scalar descriptor. Returns -1

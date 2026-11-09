@@ -6,6 +6,12 @@ static float real(const uint8_t *p) {
     uint32_t bits=p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
     float f;memcpy(&f,&bits,4);return f;
 }
+static uint32_t dword(const uint8_t *p) {
+    return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+}
+static int32_t signed_dword(uint32_t value) {
+    return value<UINT32_C(0x80000000)?(int32_t)value:(int32_t)((int64_t)value-INT64_C(4294967296));
+}
 static int resolve(MessiahActorVariables *locals,MessiahActorVariables *globals,
     const uint8_t *parameters,size_t count,uint8_t flags,unsigned selector,
     size_t index,MessiahActorVariables **owner,size_t *resolved) {
@@ -20,6 +26,79 @@ static int resolve(MessiahActorVariables *locals,MessiahActorVariables *globals,
     MessiahActorVariables *v=global?globals:locals;
     if (!v || !v->data || v->size>v->capacity || v->count>v->size/8 || index>=v->count) return -1;
     *owner=v;*resolved=index;return 0;
+}
+int messiah_script_init_actor_decode(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,
+    const uint8_t *parameters,size_t parameter_count,MessiahScriptInitActor *out) {
+    if (!op || size<32 || op[0]!=2 || op[1]==255 || !out) return -1;
+    MessiahScriptInitActor next={0};
+    size_t length=dword(op+12);
+    if ((op[1]&0x88)==0x88) {
+        if (length!=size-32) return -1;
+        if (length) {
+            const uint8_t *end=memchr(op+32,0,length);
+            if (!end) return -1;
+            next.scene_name=op+32;next.scene_length=(size_t)(end-(op+32));
+        }
+    } else if (size!=32 || length) return -1;
+    if ((locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
+        (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;
+    next.startup=(dword(op+4)&UINT32_C(0x80000000))!=0;
+    next.has_script=word(op+10)!=0;next.script=signed_dword(dword(op+16));
+    MessiahActorVariables *owner;size_t index;uint8_t *payload;
+    if (resolve(locals,globals,parameters,parameter_count,op[1],2,word(op+8),&owner,&index) ||
+        messiah_actor_variable_vector(owner,index,&payload)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        next.angles[i]=real(payload+i*4);
+        if (!isfinite(next.angles[i])) return -1;
+    }
+    MessiahScalarScope scope={locals?locals->data:NULL,globals?globals->data:NULL,parameters,
+        locals?locals->count:0,globals?globals->count:0,parameter_count};
+    unsigned raw=word(op+2);int actor=raw<32768?(int)raw:(int)raw-65536;double value;
+    if (messiah_scalar_resolve(&scope,op[1],4,(float)actor,&value)) return -1;
+    uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    next.actor_id=signed_dword(result);
+    if (!next.startup) {
+        if (resolve(locals,globals,parameters,parameter_count,op[1],1,word(op+4),&owner,&index) ||
+            messiah_actor_variable_vector(owner,index,&payload)) return -1;
+        for (unsigned i=0;i<3;++i) {
+            next.position[i]=real(payload+i*4);
+            if (!isfinite(next.position[i])) return -1;
+        }
+    }
+    *out=next;return 0;
+}
+int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope) {
+    MessiahScriptInitActorContext *c=context;
+    if (!c || !scope || scope->locals!=(c->locals?c->locals->data:NULL) ||
+        scope->globals!=(c->globals?c->globals->data:NULL) ||
+        scope->local_count!=(c->locals?c->locals->count:0) ||
+        scope->global_count!=(c->globals?c->globals->count:0)) return -1;
+    MessiahScriptInitActor next;
+    if (messiah_script_init_actor_decode(op,size,c->locals,c->globals,scope->parameters,scope->parameter_count,&next)) return -1;
+    MessiahActorVariables *owner;size_t index;uint8_t *payload;
+    if (resolve(c->locals,c->globals,scope->parameters,scope->parameter_count,op[1],2,word(op+8),&owner,&index) ||
+        messiah_actor_variable_vector(owner,index,&payload)) return -1;
+    float new_y=(float)((long double)next.angles[1]-2048.0L);
+    if (!isfinite(new_y)) return -1;
+    if (next.startup) {
+        if (!c->startup || c->startup(c->context,next.actor_id,next.angles)) return -1;
+    } else {
+        uint32_t scene=c->current_scene;
+        if (next.scene_name && (!c->scene_lookup ||
+            c->scene_lookup(c->context,next.scene_name,next.scene_length,&scene))) return -1;
+        int result=messiah_actor_pending_create(c->pending,1,next.actor_id,next.position,next.angles,
+            NULL,scene,next.has_script,next.script);
+        if (result) return result;
+    }
+    memcpy(payload+4,&new_y,4);return 0;
 }
 int messiah_script_light_decode(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,

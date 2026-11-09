@@ -36,6 +36,45 @@ static void test_pending_actors(void) {
 }
 
 static void setfloat(uint8_t *p,float value) { memcpy(p,&value,4); }
+static void test_init_actor(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=2;
+    data[106]=42;data[112]=1;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    uint8_t variables[40]={0};variables[2]=2;variables[4]=16;variables[10]=5;variables[12]=28;
+    setfloat(variables+16,12);setfloat(variables+20,34);setfloat(variables+24,56);
+    setfloat(variables+32,100);
+    MessiahActorVariables locals={variables,40,2,40};
+    MessiahPendingActor entry;MessiahPendingActors queue={&entry,0,1,9};
+    MessiahScriptInitActorContext context={.locals=&locals,.pending=&queue,.current_scene=7};
+    MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.init_actor=messiah_script_init_actor_operation};
+    MessiahMutableScalarScope scope={variables,NULL,NULL,2,0,0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(report.operations==1 && queue.count==1 && queue.next_serial==10);
+    assert(entry.actor_id==42 && entry.serial==9 && entry.scene==7 && entry.position[1]==34);
+    float angle;memcpy(&angle,variables+32,4);assert(angle==-1948);
+    uint8_t before[40];memcpy(before,variables,40);MessiahPendingActor previous=entry;
+    budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(!memcmp(before,variables,40) && !memcmp(&previous,&entry,sizeof entry));
+    memset(data+108,255,4); /* Startup requires an explicit real-world service. */
+    budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(!memcmp(before,variables,40));
+    calls.init_actor=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    uint8_t named[37]={2,136};named[2]=42;named[8]=1;named[12]=5;memcpy(named+32,"S1r4",5);
+    MessiahScriptInitActor decoded={0},saved=decoded;
+    assert(!messiah_script_init_actor_decode(named,sizeof named,&locals,NULL,NULL,0,&decoded));
+    assert(decoded.scene_length==4 && decoded.actor_id==42);
+    decoded=saved;named[36]='x';
+    assert(messiah_script_init_actor_decode(named,sizeof named,&locals,NULL,NULL,0,&decoded)==-1);
+    assert(!memcmp(&decoded,&saved,sizeof saved));
+    named[36]=0;context.pending->count=0;
+    assert(messiah_script_init_actor_operation(&context,named,sizeof named,&scope)==-1);
+    assert(!queue.count && !memcmp(before,variables,40)); /* Missing scene service. */
+}
 static void test_script_light(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=30;
     data[106]=2;data[114]=1;setfloat(data+116,-1);setfloat(data+120,10);
@@ -401,6 +440,7 @@ static void test_vectors(void) {
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
 int main(void) {
+    test_init_actor();
     test_pending_actors();
     test_script_light();
     test_ai_update();
