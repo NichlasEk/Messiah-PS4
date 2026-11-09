@@ -49,7 +49,30 @@ static void test_action_resources(void) {
     assert(!messiah_action_animations_build(cmp,52,&action,&archive,&out));
     assert(!out.part_count && !out.group_count);
 }
+static void test_transition(void) {
+    uint8_t old[52]={1,0,3,8}, next[52]={2,0,5,8};
+    MessiahActionAnimationGroup a={0}, b={0};
+    a.sequence.field0=10;b.sequence.field0=20;
+    MessiahAnimationPlayback state={0};
+    state.action=old;state.group=&a;state.phase=5u<<16;state.model_flags=4;
+    MessiahAnimationTransitionEffect effect={0};
+    assert(!messiah_animation_transition(&state,next,&b,100,-10,&effect));
+    assert(state.phase==10u<<16 && state.previous_frame==5 && state.blend_left==5 && state.blend_total==5);
+    assert(state.group==&b && state.previous_group==&a && state.current_action==2);
+    assert(state.model_flags==5 && state.body_radius==100 && state.body_offset==-10 && !effect.rotate);
+    MessiahAnimationPlayback saved=state;
+    next[2]=255;
+    assert(messiah_animation_transition(&state,next,&b,100,-10,&effect)==-1);
+    assert(!memcmp(&saved,&state,sizeof(state)));
+    next[2]=5;state.group=NULL;saved=state;
+    assert(messiah_animation_transition(&state,next,&b,100,-10,&effect)==-1);
+    assert(!memcmp(&saved,&state,sizeof(state)));
+    next[3]=0;
+    assert(!messiah_animation_transition(&state,next,&b,100,-10,&effect));
+    assert(!state.phase);
+}
 int main(void) {
+    test_transition();
     test_action_resources();
     uint8_t data[32]={2,0,1,0,0,0,0,0,1,0,0,0,7,0,255,255,0,128,255,127,24,0,0,0,0,64,0,192,255,127,0,128};
     uint8_t idx[128]={0};

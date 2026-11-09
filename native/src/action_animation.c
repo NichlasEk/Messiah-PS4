@@ -1,5 +1,6 @@
 #include "messiah_action_animation.h"
 #include <string.h>
+#include <math.h>
 static uint32_t u32(const uint8_t *p) {
     return p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
 }
@@ -87,4 +88,67 @@ int messiah_action_animation_select(const MessiahActionAnimationGroup *groups, s
             (g->flag_filter==UINT32_MAX || (g->flag_filter&actor_flags)==g->flag_filter)) break;
     }
     *selected=i<count?i:SIZE_MAX;*ordinal=(uint8_t)i;return 0;
+}
+static int32_t signed32(uint32_t n) {
+    return n<=INT32_MAX ? (int32_t)n : -1-(int32_t)(UINT32_MAX-n);
+}
+static uint32_t original_integer(double value) {
+    uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t hi=(uint32_t)(bits>>32),lo=(uint32_t)bits,result=0;
+    unsigned exponent=(hi>>20)&0x7ff;
+    if (exponent>0x3fe)
+        result=((hi<<11)|(lo>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+    return hi&UINT32_C(0x80000000) ? 0-result : result;
+}
+static int16_t signed16(const uint8_t *p) {
+    uint32_t n=p[0]|(uint32_t)p[1]<<8;
+    return (int16_t)(n<32768 ? (int32_t)n : (int32_t)n-65536);
+}
+int messiah_animation_transition(MessiahAnimationPlayback *state, const uint8_t *next,
+    const MessiahActionAnimationGroup *group, uint16_t radius, int16_t offset,
+    MessiahAnimationTransitionEffect *effect) {
+    if (!state || !state->action || !next || !group || !effect || next[2]>=128) return -1;
+    MessiahAnimationPlayback value=*state;
+    MessiahAnimationTransitionEffect e={0};
+    if (value.group && !value.blend_left) {
+        /* Arithmetic right shift represented explicitly for negative phases. */
+        value.previous_frame=value.phase ? (uint16_t)(value.phase>>16) :
+                                            (uint16_t)(value.group->sequence.field0-1);
+        value.previous_group=value.group;
+        value.blend_left=value.blend_total=next[2];
+    }
+    if ((value.action[3]&8) && (next[3]&8)) {
+        if (!value.group || !value.group->sequence.field0) return -1;
+        uint32_t old_length=value.group->sequence.field0,new_length=group->sequence.field0;
+        uint32_t delta=value.phase-((uint32_t)value.action[4]<<16);
+        if (signed32(delta)<0) delta+=old_length<<16;
+        long double phase=(long double)signed32(delta)/old_length;
+        phase*=new_length;phase+=(uint32_t)next[4]<<16;
+        value.phase=original_integer((double)phase);
+        uint32_t end=new_length<<16;
+        if (signed32(value.phase)>signed32(end)) value.phase-=end;
+    } else value.phase=0;
+    if (next[20] && next[20]!=100) {
+        long double scaled=(long double)next[20]*(long double)0.009999999776482582f;
+        scaled*=radius;
+        value.body_radius=(uint16_t)original_integer((double)scaled);
+        int32_t difference=(int32_t)value.body_radius-radius;
+        int32_t factor=next[21]<128?next[21]:(int32_t)next[21]-256;
+        long double adjusted=(long double)difference*(long double)0.009999999776482582f;
+        adjusted*=factor;adjusted+=offset;
+        value.body_offset=(float)adjusted;
+    } else { value.body_radius=radius;value.body_offset=offset; }
+    int16_t rotation=signed16(next+6);
+    if (rotation && rotation!=signed16(value.action+6)) {
+        e.rotate=1;e.radians=(float)((long double)rotation*(long double)0.017453292519944444);
+        double sine=(double)sinl((long double)e.radians);
+        float cosine=(float)cosl((long double)e.radians);
+        memset(value.rotation,0,sizeof(value.rotation));
+        value.rotation[0]=value.rotation[8]=cosine;
+        value.rotation[2]=(float)-sine;value.rotation[6]=(float)sine;
+        value.rotation[4]=1;
+    }
+    value.action=next;value.group=group;value.model_flags|=1;
+    value.current_action=(uint16_t)(next[0]|(uint16_t)next[1]<<8);
+    *state=value;*effect=e;return 0;
 }

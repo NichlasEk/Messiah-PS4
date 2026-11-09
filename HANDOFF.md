@@ -763,3 +763,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next446710 transition state (phase+168,previousgroup+178,frame+174,counters
   +170/+172,bodyradius/offset,rotation+6) thenactualplayback/modelskinning. Existing
   decoder/resourcebuilder/selector nowavailable; avoidID-onlySpawnActionstub.
+
+- Positive446710transition implemented action_animation.c/h with standalone
+  AnimationPlayback: borrowedaction/group/previous_group,phaseu32,model_flags,
+  blend_left/total/previous_frame/current_action/body_radiusu16,body_offsetfloat,
+  rotationfloat12. TransitionEffect rotatebyte/radiansfloat also reported.
+  Inputs52validatedCMPbytes +selectedgroup +headerradius/offset. Atomicfailure.
+- Ifoldgroupandblend_left0: previousframe=phase>>16 oroldfield0-1whenphase0;
+  previousgroup=oldgroup;blendcounters=nexttype. Ifbothflags&8 proportionalphase
+  useswrapped signed delta,addoldlength<<16ifnegative, x87longdoublecompute,
+  storetodouble/customoriginalintconversion,onesignedendwrap. Elsephase0.
+  Nextpercent0/100=>headerdefaults;elseoriginalscale/bodyoffsetmath. Setsmodel
+  dirtybit1,currentaction/group/ID. Changednonzeroactioni16+6=>radiansfloat then
+  full420b80Ymatrix(cos,0,-sin;0,1,0;sin,0,cos;0,0,0), sinefirststoredasdouble.
+- check_animation_transition.py5000original446710comparisonsPASS:2500phasekept,
+  2319newblends1654rotations. Hooks440a70/440a10/440910only;420b80runsoriginal
+  withcapturehookthatdoesnotreplaceexecution. Bodyoffset/matrixbitwisehostPASS.
+  Localanimation-transition-oracle.json. PS4libmruntimeNOTverified.
+- Negativeactiontypesrejected(original4475f0notported);missing/zerooldgroupwhen
+  preservingphasefails. StandaloneplaybacknotyetattachedtoActorInstance/script.
+  NextwirecompletepositiveSpawnActionwithresourceownership/eligibilityandactor
+  fields, thenposeinterpolation/skinning/render. Do notclaimrenderedanimation.

@@ -276,3 +276,43 @@ state, not playback, boot-state equivalence or rendered motion.
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c -o build/native-host/libanimationselect.so
 .tools/vm-oracle/bin/python tools/check_animation_selection.py media/extracted/app/MessiahD3D.exe build/native-host/libanimationselect.so
 ```
+
+### Positive action transition state
+
+`MessiahAnimationPlayback` and `messiah_animation_transition` implement the
+nonnegative action-type path of 446710 after resources and the selected group
+are available. The state retains borrowed current/previous action and group
+references, fixed-point phase, previous frame, blend counters, current action
+ID, model dirty flags, body radius/offset, and the actor Y-rotation matrix.
+Action records must be validated 52-byte CMP records. Header radius and offset
+are supplied explicitly. Inputs and state must not overlap.
+
+When a prior group exists and its blend counter is zero, the transition records
+its frame/group and initializes the two counters from the new action type.
+Phase is preserved proportionally only when both action flags contain bit8;
+otherwise it resets. Original signed/wrapping arithmetic and double truncation
+are reproduced, including one-step phase wrap. Radius/offset updates use the
+header defaults or the new action's percentage and signed adjustment factor.
+A changed nonzero action rotation replaces the actor matrix using 420b80's
+Y-rotation layout; the effect output also reports the rotation and radians.
+The original model dirty bit is set.
+
+Negative action types and missing/zero-length old groups required for phase
+preservation fail atomically. This function does not load/select groups, execute
+SpawnAction's eligibility gates, interpolate skeleton poses, or update rendered
+geometry. The standalone playback state has not yet been attached to the actor
+script dispatcher. Original negative action types use a separate 4475f0 path.
+
+`tools/check_animation_transition.py` executes original 446710, supplying only
+prepared resources, combined class and selected-group service results. Original
+420b80 rotation runs unchanged. All 5,000 comparisons passed, including 2,500
+phase-preserving transitions, 2,319 new blends, and 1,654 matrix rotations. Float
+body offsets, rotation parameters and all twelve matrix components match
+bitwise on the host. This does not establish PS4 libm runtime accuracy; only the
+static-library cross-build is verified there. Local evidence:
+`artifacts/animation-transition-oracle.json`.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c -lm -o build/native-host/libanimationtransition.so
+.tools/vm-oracle/bin/python tools/check_animation_transition.py media/extracted/app/MessiahD3D.exe build/native-host/libanimationtransition.so
+```

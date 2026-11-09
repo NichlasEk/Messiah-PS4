@@ -36,4 +36,23 @@ uint32_t messiah_animation_random_next(MessiahAnimationRandom *);
 int messiah_action_animation_select(const MessiahActionAnimationGroup *, size_t,
     MessiahAnimationRandom *, uint32_t actor_class, uint32_t actor_flags,
     size_t *selected, uint8_t *ordinal);
+/* Positive-type transition after resources and group selection are resolved.
+ * Borrowed action records are 52 validated CMP bytes. State corresponds to
+ * actor animation/model fields, independent of host pointer layout. */
+typedef struct {
+    const uint8_t *action;
+    const MessiahActionAnimationGroup *group, *previous_group;
+    uint32_t phase, model_flags;
+    uint16_t blend_left, blend_total, previous_frame, current_action, body_radius;
+    float body_offset;
+    float rotation[12]; /* Original actor+d8 Y-rotation matrix. */
+} MessiahAnimationPlayback;
+typedef struct { uint8_t rotate; float radians; } MessiahAnimationTransitionEffect;
+/* On success applies timing/body/model-dirty fields and emits the original
+ * optional rotation and writes the actor rotation matrix when requested.
+ * Does not perform selection, load resources, interpolate a pose, or implement
+ * negative action types. -1 preserves state/effect on missing/invalid input. */
+int messiah_animation_transition(MessiahAnimationPlayback *, const uint8_t *next_action,
+    const MessiahActionAnimationGroup *next_group, uint16_t header_radius,
+    int16_t header_offset, MessiahAnimationTransitionEffect *);
 #endif
