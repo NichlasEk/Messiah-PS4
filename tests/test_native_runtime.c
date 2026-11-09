@@ -959,6 +959,24 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_size(void) {
+    uint8_t record[516]={0};MessiahAnimationRandom rng={{1,2,3}},before=rng;
+    setfloat(record+0x140,8);setfloat(record+0x144,12);record[0x15c]=4;record[0xd7]=1;
+    record[0xce]=1;setfloat(record+0x54,1);setfloat(record+0x78,2);
+    assert(!messiah_particle_init_size(record,sizeof record,&rng));
+    assert(!memcmp(&rng,&before,sizeof rng));
+    float x,y;memcpy(&x,record+0xd8,4);memcpy(&y,record+0xdc,4);assert(x==2 && y==3);
+    memcpy(&x,record+0x54,4);memcpy(&y,record+0x1b0,4);assert(x==17 && y==1);
+    record[0xd7]=2;record[0xf8]=4;record[0xf9]=8;record[0xce]=0;
+    assert(!messiah_particle_init_size(record,sizeof record,&rng));
+    memcpy(&x,record+0x140,4);memcpy(&y,record+0xd8,4);assert(x==4 && y==-1);
+    record[0x1dd]=1;setfloat(record+0x1d4,0);setfloat(record+0x1d8,0);
+    assert(!messiah_particle_init_size(record,sizeof record,&rng));
+    assert(memcmp(&rng,&before,sizeof rng));
+    uint8_t saved[516];memcpy(saved,record,sizeof record);before=rng;
+    assert(messiah_particle_init_size(record,515,&rng)==-1);
+    assert(!memcmp(saved,record,sizeof record) && !memcmp(&rng,&before,sizeof rng));
+}
 static void test_particle_tail(void) {
     uint8_t record[516]={0};MessiahAnimationRandom rng={{1,2,3}};
     record[0x108]=255;record[0x109]=255;record[0x10a]=255;
@@ -979,6 +997,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_size();
     test_particle_tail();
     test_particle_request();
     test_vector_angle();

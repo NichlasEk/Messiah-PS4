@@ -5295,3 +5295,32 @@ Next implement earlier numeric initialization (spread439db0, angular fields,
 scale/lifetime43b8ed..43b9e8), then native allocation/resource/list lifecycle
 and VM type29 integration. HALO still stops type29. No executable/PKG or
 physical PS4 gameplay proof.
+
+### Native particle size initialization
+
+Added messiah_particle_init_size, original43b8ed..43b9e8. Nonzero1dd consumes
+two shared animation RNG draws, setting140/144 from sources1d4/1d8 using exact
+double0x1.5558000555600p-16 and float0x1.555556p-2, preserving x87 order.
+Mode byte d7=1 sets d8/dc to size/signedword15c. Mode2 replaces140/144 with
+unsigned bytesf8/f9 and sets negative(old-size minus byte)/signedword15c.
+Other modes preserve derivative fields. Zero lifetime preserves original IEEE
+behavior (no invented clamp). Nonzeroce offsets position54 by size140*direction78,
+copies old position into1b0/1bc and new position into60. Record pointer slots
+remain opaque. This stage does not allocate, publish or run final init_tail.
+
+New tools/check_particle_init_size.py:4096 exact full516-byte+RNG comparisons
+against original43b8ed..43b9e8 and real439d30;2658random-size cases, modes0..3,
+positive/negative/zero lifetime and offset branch. No hooks. Report
+artifacts/particle-init-size-oracle.json. Native regression checks known sizes,
+derivatives/position, RNG consumption and invalid-size atomicity.
+
+Full constructor trace --library now captures at43b8ed, runs native size then
+native tail and compares to original returned instance+RNG. All32cases pass,
+16created with native stage comparison and16visibility-rejected. Report
+artifacts/particle-constructor-native-size-tail.json. Earlier original stages
+still supply native-stage inputs; this is not a full native constructor test.
+All8 host ASan/UBSan tests and PS4 archive pass.
+
+Next implement spread439db0 and angular fields43b366..43b8ed, then combine
+native transforms/resource lookup/allocation/list lifecycle and VM dispatch.
+HALO remains at type29. No PS4 executable/PKG or physical gameplay proof.

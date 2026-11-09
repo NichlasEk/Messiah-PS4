@@ -10,4 +10,9 @@
  * Buffers/state must be disjoint; record is exactly516bytes. */
 int messiah_particle_init_tail(uint8_t *record,size_t size,
     uint32_t image_frames,MessiahAnimationRandom *random);
+/* Original43b8ed..43b9e8: optional randomized sizes, signed lifetime
+ * derivatives and directional position offset. Consumes two shared draws only
+ * when1dd is nonzero. Preserves original zero-lifetime IEEE behavior; no clamp.
+ * Same record/disjoint/error contract as init_tail; does not run init_tail. */
+int messiah_particle_init_size(uint8_t *record,size_t size,MessiahAnimationRandom *random);
 #endif

@@ -39,7 +39,7 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
     def hook(uc,address,size,unused):
         nonlocal heap,steps
         steps+=1;visited.add(address)
-        if address==0x43b9e8:
+        if address==0x43b8ed:
             tail.append((bytes(uc.mem_read(uc.reg_read(UC_X86_REG_EBP),516)),bytes(uc.mem_read(0x4f70dc,12))))
         if address in [0x439d30,0x439db0,0x467020,0x467080,0x440610]:calls[hex(address)]=calls.get(hex(address),0)+1
         if address not in [allocator,0x43ef60]:return
@@ -69,11 +69,15 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
             assert len(tail)==1
             class Random(c.Structure):_fields_=[('words',c.c_uint32*3)]
             state=Random.from_buffer_copy(tail[0][1]);record=c.create_string_buffer(tail[0][0])
-            fn=c.CDLL(str(library.resolve())).messiah_particle_init_tail
+            lib=c.CDLL(str(library.resolve()))
+            size_fn=lib.messiah_particle_init_size
+            size_fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Random)]
+            assert not size_fn(record,516,c.byref(state))
+            fn=lib.messiah_particle_init_tail
             fn.argtypes=[c.c_void_p,c.c_size_t,c.c_uint32,c.POINTER(Random)]
             assert not fn(record,516,frames,c.byref(state))
             assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
-            report['native_tail_match']=True
+            report['native_size_tail_match']=True
     return report
 def audit(root,exe,library=None):
     rng=random.Random(43);phases=[]
@@ -91,7 +95,7 @@ def audit(root,exe,library=None):
             else:
                 assert not r['allocations'] and r['result']=='0x0' and r['rng']==seed
     return dict(result='PASS',cases=32,created=16,visibility_rejected=16,
-        native_tail_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
-        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional native final-stage comparison only; no full native constructor or actual scene visibility proof.')
+        native_size_tail_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional native size/final-stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))
