@@ -386,6 +386,20 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_camera_source(selection,one,&source_controls,3));
         assert(owned->update.desired_position[0]==x->position.positions[0][0]);
         assert(owned->update.reference[1]==x->position.positions[0][1]+50);
+        MessiahWorldFixedCamera fixed_camera={.matrix={1,0,0,0,1,0,0,0,1,10,0,0},.offset={1,2,3},.angle=45};
+        source_controls.mode=0;source_controls.fixed_source=&fixed_camera;
+        source=*owned;
+        assert(messiah_world_camera_source(selection,one,&source_controls,2)==-4);
+        assert(!memcmp(owned,&source,sizeof source));
+        source.view_known=1;source.width=640;source.height=480;
+        source.view[0]=source.view[4]=source.view[8]=1;source.update.motion.position[2]=33;
+        assert(!messiah_world_camera_restore(selection,&source));
+        assert(!messiah_world_camera_source(selection,one,&source_controls,2));
+        assert(owned->update.desired_position[0]==11 && owned->update.desired_position[2]==3);
+        assert(owned->update.desired_target[2]==503 && owned->update.properties.ground_clearance==0);
+        assert(owned->projection_known && owned->projection.angle_y==45);
+        assert(owned->planes[4][2]==1 && owned->planes[4][3]==-33);
+        assert(owned->update.motion.position[2]==33);
         /* The owned motion stage uses live selected actor flags, ignoring
          * a caller snapshot claiming no actor and flag20000. */
         memset(&source,0,sizeof source);source.script_controls.interpolate=1;source.update.properties.valid=31;source.update.property_speed=1;

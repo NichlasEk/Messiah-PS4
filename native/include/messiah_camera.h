@@ -44,6 +44,10 @@ int messiah_camera_actor_follow(const float position[3],const float orientation[
  * plus200Y. Reference and ground clearance retain previous values. */
 int messiah_camera_actor_linked(const float position[3],const float linked_matrix[12],
     MessiahCameraFollow *state);
+/* Fixed source4bfafc..4bfbaa: source9c transforms offset7fddbc into
+ * reference/position and offset+(0,0,500) into target; clearance becomes0. */
+int messiah_camera_fixed_source(const float offset[3],const float source[12],
+    MessiahCameraFollow *out);
 typedef struct { float angles[3],factor; } MessiahCameraOrbit;
 /* Common camera tail4bfbd5..4bfbdd: decay residual global7fdde8 angles and
  * rotate desired position around actor. Bypass is OR of7fddb8/b4/b0.

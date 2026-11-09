@@ -62,20 +62,27 @@ typedef struct {
     MessiahCameraOrbit orbit;
     MessiahCameraControls script_controls; /* Owned4f89d8/7fdd80/7fdb18. */
     float euler[3];
+    float view[12],planes[5][4];MessiahCameraProjection projection;
+    int32_t width,height;uint8_t view_known,projection_known;
 } MessiahWorldCamera;
 /* Original270 list order and resolved160->2c->20 link; zero target means
  * absent AI/group/target. Explicit snapshot, never registry slot order. */
 typedef struct { uint64_t actor,target; } MessiahWorldCameraLink;
+/* Actual resolved7fddc8+9c,7fddbc and4f89c0[mode], supplied by host. */
+typedef struct { float matrix[12],offset[3],angle; } MessiahWorldFixedCamera;
 typedef struct {
     int32_t mode;
     uint8_t fixed_smoothing,special_mode,alternative_bypass,hold_source,linked_lookup;
     uint8_t debug_enabled,debug_up,debug_down;
     float orbit_response;
+    const MessiahWorldFixedCamera *fixed_source;
     const MessiahWorldCameraLink *links;size_t link_count;uint8_t links_known;
 } MessiahWorldCameraSourceControls;
 /* Explicit snapshot restore, not invented original defaults. View is NULL
  * until restored; source update owns follow/orbit/finish and actor selection.
- * Supports negative ordinary mode and source hold/bypass. Other modes and
+ * Supports negative ordinary/held source and nonnegative fixed source. Fixed
+ * source projection/planes consume previous known view and current position,
+ * before orbit/finish. Other modes and
  * linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
  * No collision, view/projection, scheduling, or script-property wiring here. */

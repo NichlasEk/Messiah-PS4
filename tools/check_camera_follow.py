@@ -15,6 +15,7 @@ def check(exe, library):
     base=0x10000000;u.mem_map(base,65536)
     camera=base;actor=base+4096;stack=base+32768
     lib=c.CDLL(str(library.resolve()));fn=lib.messiah_camera_actor_follow
+    fixed=lib.messiah_camera_fixed_source;fixed.argtypes=[c.c_void_p]*3
     linked=lib.messiah_camera_actor_linked;linked.argtypes=[c.c_void_p]*3
     fn.argtypes=[c.c_void_p,c.c_void_p,c.c_uint16,c.c_void_p,c.c_void_p,c.c_void_p]
     rng=random.Random(0x4c0890)
@@ -58,6 +59,13 @@ def check(exe, library):
         restored=bytearray(linked_after)
         for a,n in [(0x4c,12),(0x70,12)]:restored[a:a+n]=after[a:a+n]
         assert restored==after
+        u.mem_write(other+0x9c,matrix);u.mem_write(0x7fddc8,struct.pack('<I',other));u.mem_write(0x7fddbc,pos)
+        u.reg_write(UC_X86_REG_EBP,camera);u.reg_write(UC_X86_REG_ESP,stack)
+        u.emu_start(0x4bfafc,0x4bfbaa,count=3000)
+        assert u.reg_read(UC_X86_REG_EIP)==0x4bfbaa
+        assert fixed(args[0],args[1],out)==0
+        fixed_after=bytes(u.mem_read(camera,512))
+        assert out.raw==b''.join(fixed_after[a:a+n] for a,n in [(0x34,12),(0x4c,12),(0x70,12),(0x1c4,4)]),('fixed',case)
     out=c.create_string_buffer(bytes([0x5a])*40,40)
     props=c.create_string_buffer(40)
     assert fn(args[0],args[1],height,args[3],props,out)==-1
@@ -65,7 +73,7 @@ def check(exe, library):
     props=args[4]
     bad=c.create_string_buffer(struct.pack('<3f',float('nan'),0,0))
     assert fn(bad,args[1],height,args[3],props,out)==-1 and out.raw==bytes([0x5a])*40
-    return dict(result='PASS',cases=4096,linked_cases=4096,scope='Linked4c07fb..4c0881 also exact including preserved reference/clearance. Original4c0890..4c0a0f with real420c40/420220/467020, no hooks; all40 output bytes exact and surrounding camera unchanged. Native alias and error checks. Two target branches only; full mode selection/common tail/frame lifecycle excluded.')
+    return dict(result='PASS',cases=4096,linked_cases=4096,fixed_cases=4096,scope='Fixed4bfafc..4bfbaa target calculation also exact. Linked4c07fb..4c0881 also exact including preserved reference/clearance. Original4c0890..4c0a0f with real420c40/420220/467020, no hooks; all40 output bytes exact and surrounding camera unchanged. Native alias and error checks. Three target branches only; full mode selection/common tail/frame lifecycle excluded.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--library',type=Path,required=True)

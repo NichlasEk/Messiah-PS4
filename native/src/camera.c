@@ -334,3 +334,12 @@ int messiah_camera_actor_linked(const float position[3],const float linked_matri
     if (!isfinite(next.target[1])) return -1;
     *state=next;return 0;
 }
+
+int messiah_camera_fixed_source(const float offset[3],const float source[12],
+    MessiahCameraFollow *out) {
+    if (!offset || !source || !out) return -1;
+    MessiahCameraFollow next={0};float target[3]={offset[0],offset[1],(float)((long double)offset[2]+500)};
+    if (messiah_collision_transform(offset,source,1,next.position) ||
+        messiah_collision_transform(target,source,1,next.target)) return -1;
+    memcpy(next.reference,next.position,sizeof next.reference);*out=next;return 0;
+}

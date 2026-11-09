@@ -4193,3 +4193,34 @@ archive builds. No whole-original-source/frame oracle claim.
 Remaining camera modes: nonnegative/fixed source,7fddb8 and7fddb0 paths and
 pre-collision overrides. Frame lifecycle, particle29 and rendering remain
 incomplete. No playable PS4 executable/PKG or physical console gameplay proof.
+
+
+### Nonnegative fixed camera source
+
+Added messiah_camera_fixed_source for4bfafc..4bfbaa. Actual source9c affine
+matrix transforms global7fddbc offset into both reference34 and desired4c;
+offset with float-stored Z+500 transforms into desired target70. Clearance0.
+Extended follow oracle runs original block with real467080, no hooks:4096
+fixed results match all40 output bytes; existing4096 ordinary and4096 linked
+cases continue to pass. This is target math parity, not entire source parity.
+
+WorldCamera snapshot now includes previous view, dimensions, projection and
+world planes with explicit known flags. Nonnegative mode accepts explicit
+resolved fixed source matrix/offset and selected4f89c0[mode] angle; no inferred
+source or unchecked table indexing. Unknown previous view rejects. Source
+computes targets,420ed0 projection then481250 planes using PREVIOUS view and
+CURRENT motion.position, before orbit and source-finish. Projection angle_y
+retains selected angle (original4f74e0). Local-plane scratch not represented.
+Nonnegative mode without fixed source remains-4. Negative7fddb8/7fddb0 modes
+remain unsupported; in fixed mode those flags correctly bypass residual orbit
+rather than preventing fixed source selection.
+
+Host integration verifies missing-view rollback, affine position/target,
+clearance0, projection availability, unchanged current position and fifth plane
+offset from currentZ33, not desiredZ3. All8 ASan/UBSan host tests pass; PS4 static
+archive builds. Host still supplies real source state and dimensions; no
+render-loop view recomputation or implicit complete frame introduced.
+
+Remaining source paths: nonnegative no-fixed-source4bfe5b, negative7fddb8 and
+7fddb0. Then pre-collision overrides and frame lifecycle/particle29/rendering.
+No playable PS4 executable/PKG or physical console gameplay proof.
