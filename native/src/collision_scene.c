@@ -245,3 +245,16 @@ int messiah_scene_ground_check(const Messiah3dx *view,const MessiahSceneMoveConf
     *collision=snapshot;
     return 0;
 }
+
+int messiah_scene_sight_ray(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked) {
+    if (!config || !start || !end || !result || !blocked || config->mode ||
+        config->iterations!=1 || (config->kind!=0 && config->kind!=1)) return -1;
+    MessiahCollisionMove next={0};
+    memcpy(next.sweep.start,start,sizeof next.sweep.start);
+    memcpy(next.sweep.end,end,sizeof next.sweep.end);
+    int status=messiah_scene_move(view,config,scene_workspace,object_workspace,&next);
+    if (status) return status;
+    *blocked=next.flags!=0;*result=next;return 0;
+}

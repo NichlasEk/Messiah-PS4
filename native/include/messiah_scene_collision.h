@@ -103,4 +103,13 @@ int messiah_scene_ground_check(const Messiah3dx *view,const MessiahSceneMoveConf
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     const float base[3],const float offset[3],uint16_t feet_radius,
     MessiahCollisionMove *result,MessiahCollisionState *collision);
+/* Single-scene sight ray using existing initial-pose collision. Requires
+ * mode=0, iterations=1, kind=0 or1; radius/lower/input flags start at0.
+ * Caller resolves the scene token (including global traversal) beforehand.
+ * result and blocked commit together on success; blocked reflects original
+ * ray hit flags, not a guessed distance/position comparison. No actor motion.
+ * Serialized poses/materials only: dynamic objects/cache remain unsupported. */
+int messiah_scene_sight_ray(const Messiah3dx *view,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked);
 #endif

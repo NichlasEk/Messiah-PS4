@@ -1136,3 +1136,20 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   trace42b0d0/42a270 zero-radius flags before integration. Global traversal needs
   realworldscene registry; existingcollision is serializedinitialposeonly.
   No201wiring yet,probe24ops. NoPS4executable/PKG/hardwareplay.
+
+- Added messiah_scene_sight_ray initial-single-scene adapter. Requireskind0/1,
+  mode0,iterations1; initializes radius/lower/flags0, runs existing scene_move,
+  commitsMove+blocked=(flags!=0) atomically. Failure preservesboth. No guessed
+  endpointdistance, noactor movement, no global scene resolution yet.
+- tools/check_sight_scene.py composes actualmessiah_ai_visibility endpoint
+  selection withactualnative scene collision via requiredRay callback.319local
+  3DXfiles3810rays1242blocked2568clear,3810visibilitychecksPASS. Bothpositionand
+  selectedboneendpoints exercised; missing/global scene servicefails explicitly.
+  Kind0versus1 changes12results. Rayscompared to directnative movement; thisis
+  nativecompositionevidence, NOT originalfullsceneoracle orlivegameplay.
+  artifacts/sight-scene-integration.json. Nativefixture hit/zero-length/error/
+  budget/failureatomicPASS.7ASan/UBSantests+PS4staticarchivePASS.
+- Next original42a270 NULLscene traversal (globalregistry/candidates/order) and
+  liveworld scene/actor registration, then201scheduling+search integration. Ray
+  backend currentlyserializedinitialpose; mustnotcall one-scene resolution a
+  completeglobal ray service. Probeunchanged24ops/201; noPKG/hardwaregameplay.

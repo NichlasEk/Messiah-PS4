@@ -278,6 +278,21 @@ int main(int argc,char **argv) {
             assert(!memcmp(&movement,&saved,sizeof saved));
         }
         {
+            MessiahSceneMoveConfig config={77,0,1,0,1,1,1,1};
+            MessiahCollisionMove movement={0},saved;int blocked=99;
+            assert(!messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked));
+            assert(blocked==1 && movement.contacts==1 && movement.queries==1);
+            saved=movement;config.object_budget=0;blocked=99;
+            assert(messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked)==-2);
+            assert(blocked==99 && !memcmp(&movement,&saved,sizeof saved));
+            config.object_budget=1;config.mode=1;
+            assert(messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked)==-1);
+            assert(blocked==99 && !memcmp(&movement,&saved,sizeof saved));
+            config.mode=0;
+            assert(!messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.start,&movement,&blocked));
+            assert(!blocked && !movement.queries);
+        }
+        {
             /* Turn the fixture into a floor and exercise query-26 production. */
             float base[3]={1.2f,5,3.2f},offset[3]={0};
             MessiahSceneMoveConfig config={77,3,0,1,1,1,1,1};
