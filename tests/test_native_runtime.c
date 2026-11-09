@@ -959,6 +959,20 @@ static void test_vector_copy_add(void) {
     assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
     assert(!memcmp(before,bytes,sizeof bytes));
 }
+static void test_particle_visibility(void) {
+    float position[3]={0,0,0};float camera[5][4]={{0,0,0,1},{0,0,0,1},{0,0,0,1},{0,0,0,1},{0,0,0,-2}};
+    float scene[4][4]={{0,0,0,1},{0,0,0,1},{0,0,0,1},{0,0,0,1}};int8_t visible=99;
+    assert(!messiah_particle_visibility(position,2,camera,NULL,&visible) && !visible);
+    assert(!messiah_particle_visibility(position,2,camera,scene,&visible) && visible);
+    scene[3][3]=-2;
+    assert(!messiah_particle_visibility(position,2,camera,scene,&visible) && !visible);
+    scene[3][3]=NAN;
+    assert(!messiah_particle_visibility(position,2,camera,scene,&visible) && !visible);
+    scene[3][3]=1;
+    assert(!messiah_particle_visibility(position,NAN,camera,scene,&visible) && !visible);
+    visible=99;
+    assert(messiah_particle_visibility(NULL,2,camera,scene,&visible)==-1 && visible==99);
+}
 static void test_particle_template_image(void) {
     uint8_t record[516]={0},before[516];record[0xd0]=26;record[0xf2]=7;
     MessiahParticleImageBinding source={123,456,0x42,99};
@@ -1163,6 +1177,7 @@ static void test_particle_tail(void) {
     float frame;memcpy(&frame,record+0xc4,4);assert(frame==0);
 }
 int main(void) {
+    test_particle_visibility();
     test_particle_template_image();
     test_particle_template_script();
     test_particle_identity();

@@ -544,3 +544,19 @@ int messiah_particle_spawn(MessiahParticleList *list,uint8_t *template_record,si
     result=messiah_particle_list_insert_script(list,prepared,516,image,script,random,out);
     return result==-2?-3:result;
 }
+
+int messiah_particle_visibility(const float position[3],float radius,
+    const float camera_planes[5][4],const float (*scene_planes)[4],int8_t *visible) {
+    if (!position || !camera_planes || !visible) return -1;
+    const float (*planes)[4]=scene_planes?scene_planes:camera_planes;
+    unsigned count=scene_planes?4:5;
+    long double threshold=-(double)radius;
+    for (unsigned i=0;i<count;++i) {
+        long double distance=(long double)position[2]*planes[i][2];
+        distance+=(long double)planes[i][1]*position[1];
+        distance+=(long double)planes[i][0]*position[0];
+        distance+=planes[i][3];
+        if (!(distance>threshold)) { *visible=0;return 0; }
+    }
+    *visible=1;return 0;
+}

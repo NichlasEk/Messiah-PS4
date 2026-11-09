@@ -3586,3 +3586,37 @@ resource paths remain unsupported. Next provide world-backed service adapters,
 persistent mutable template storage and stable tokens, then wire script type29
 and advance the real HALO diagnostic. Actual particle scheduling/update/render,
 playable PS4 executable/PKG and physical gameplay remain incomplete.
+
+
+### Native particle sphere visibility against clipping planes
+
+Added messiah_particle_visibility reproducing43ef60 with prepared planes and
+420200's extended z+y+x+d dot-product order. Null/current scene uses five camera
+planes e0..120. Secondary scene uses four cached clip planes4c..7c; original then
+evaluates camera120 but discards its result. Native omits that unused evaluation
+(no floating-environment side effects modeled). Each relevant distance must be
+strictly greater than -radius; equality and unordered comparisons reject. No
+plane normalization or radius clamping. Invalid pointers preserve output.
+
+New check_particle_visibility.py runs complete43ef60/420200 without hooks or
+substitutions:8192 cases, including null/current/secondary scenes, random finite
+planes and points, exact boundaries, negative radius, NaN/infinity and fifth-
+plane divergence.7745reject/447visible, all native results match. Secondary clip
+object is explicitly supplied; lazy47e040 construction is not implemented here.
+Report artifacts/particle-visibility-oracle.json. Native tests cover boundary,
+secondary fifth-plane bypass, NaN rejection and invalid-input preservation.
+
+Full constructor trace adds8 cases executing real43ef60 instead of replacing
+visibility: supplied camera planes make4visible and4rejected. For the4created
+cases native spawn's service invokes the new geometric implementation. Combined
+native whole-record/RNG comparison now covers20created cases (16 controlled
+visibility plus4actual geometric tests). Original rejection cases still have
+no native comparison in this Python audit; C tests cover native ordering/errors.
+Report artifacts/particle-native-spawn-visibility.json. All8 host ASan/UBSan tests
+and PS4 static archive pass.
+
+Next obtain live camera planes and implement secondary-scene clipping setup
+47e040, then supply world scene/resource adapters and wire type29. Geometry is
+verified on explicit plane inputs, not on an actual running game camera. Native
+constructor exists, but world activation, particle update/render and playable
+PS4 executable/PKG/physical verification remain incomplete.

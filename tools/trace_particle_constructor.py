@@ -4,7 +4,7 @@ Only host allocation and the visibility service are substituted; not gameplay pr
 import argparse,hashlib,json,struct,random,ctypes as c
 from pathlib import Path
 
-def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existing=False):
+def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existing=False,geometric_visibility=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UcError
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX,UC_X86_REG_EBP,UC_X86_REG_ESI
@@ -37,6 +37,11 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
     u.mem_write(actor+0x234,struct.pack('<I',scene));u.mem_write(scene+22,bytes(scene_flags))
     u.mem_write(matrix,struct.pack('<12f',1,0,0,0,1,0,0,0,1,0,0,0))
     u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
+    camera_planes=[0,0,0,1000000]*5
+    if not visible:camera_planes[3]=-1000000
+    if geometric_visibility:
+        camera=base+0xa000;u.mem_write(camera+0xe0,struct.pack('<20f',*camera_planes))
+        u.mem_write(0x4fda50,struct.pack('<I',camera));u.mem_write(0x71531c,struct.pack('<I',scene))
     u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
     u.mem_write(0x4fda64,struct.pack('<I',allocator))
     allocations=[];visibility=[];calls={};visited=set();steps=0;tail=[];spread=[];spread_after=[];vector_inputs=[];identity_inputs=[];script_inputs=[]
@@ -67,6 +72,7 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
             uc.reg_write(UC_X86_REG_EAX,heap);heap+=(count+15)&~15
         else:
             visibility.append(list(struct.unpack('<4I',uc.mem_read(sp+4,16))))
+            if geometric_visibility:return # Execute real43ef60 with supplied camera planes.
             uc.reg_write(UC_X86_REG_EAX,visible) # Explicit service result, not inferred visibility.
         uc.reg_write(UC_X86_REG_ESP,sp+4);uc.reg_write(UC_X86_REG_EIP,ret)
     u.hook_add(UC_HOOK_CODE,hook)
@@ -176,6 +182,10 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existin
                 def visible_service(context,token,point,radius,visible_out):
                     events.append('visible')
                     if token!=scene or list(point[:3])!=[1,2,3] or radius!=image_binding.radius:return -1
+                    if geometric_visibility:
+                        planes=(c.c_float*20)(*camera_planes)
+                        lib.messiah_particle_visibility.argtypes=[c.c_void_p,c.c_float,c.c_void_p,c.c_void_p,c.POINTER(c.c_int8)]
+                        return lib.messiah_particle_visibility(point,radius,planes,None,visible_out)
                     visible_out[0]=1;return 0
                 class Services(c.Structure):_fields_=[('context',c.c_void_p),('image',ImageCall),('scene',SceneCall),('visible',VisibleCall),('script',c.c_void_p)]
                 services=Services(None,image_service,scene_service,visible_service,None)
@@ -227,8 +237,15 @@ def audit(root,exe,library=None):
             assert r['completed'] and not r['error'] and r['result']=='0x0'
             assert not r['allocations'] and not r['visibility_calls']
             assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
-    return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
-        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),native_template_script_compared=bool(library),native_template_image_compared=bool(library),native_spawn_compared=bool(library),native_spawn_cases=16 if library else 0,phase_min=min(phases),phase_max=max(phases),
-        scope='Original constructor with explicit cached image/identity transform and substituted allocator/visibility. Optional native image-branch spawn compares16 created records and RNG from pristine CMP through owned instance, using controlled scene/image/visibility services. Reject cases exercise original only here; native rejection ordering covered by C tests. No actual scene visibility/world/VM/GPU proof.')
+    for i in range(4):
+        seed=[rng.getrandbits(32) for _ in range(3)]
+        for visible in [0,1]:
+            r=trace(root,exe,seed,visible,library,geometric_visibility=True)
+            assert r['completed'] and not r['error'] and len(r['visibility_calls'])==1
+            assert bool(r['allocations'])==bool(visible)
+            if not visible:assert r['result']=='0x0' and r['rng']==seed
+    return dict(result='PASS',geometric_visibility_cases=8,scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
+        native_numeric_compared=bool(library),native_owned_numeric_compared=bool(library),native_vectors_compared=bool(library),native_identity_compared=bool(library),native_template_script_compared=bool(library),native_template_image_compared=bool(library),native_spawn_compared=bool(library),native_spawn_cases=20 if library else 0,phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor with explicit cached image/identity transform and substituted allocator/visibility. Eight additional cases run actual43ef60 using supplied camera planes. Optional native image-branch spawn compares20 created records and RNG from pristine CMP through owned instance, using controlled scene/image/visibility services. Reject cases exercise original only here; native rejection ordering covered by C tests. No actual scene visibility/world/VM/GPU proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

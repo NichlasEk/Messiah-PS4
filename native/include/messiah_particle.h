@@ -232,4 +232,12 @@ typedef struct {
 int messiah_particle_spawn(MessiahParticleList *list,uint8_t *template_record,size_t size,
     const MessiahParticleSpawn *request,const MessiahParticleSpawnServices *services,
     MessiahAnimationRandom *random,uint32_t *rejected,const MessiahParticle **out);
+/* Original43ef60 with prepared clipping planes. Null scene_planes selects
+ * five camera planes (null/current scene); otherwise four scene planes apply
+ * and the camera fifth-plane result is discarded. No plane normalization or
+ * radius clamping. Boundary distance==-radius and unordered comparisons reject.
+ * 0 evaluated,-1 invalid pointers (output preserved). Does not build lazy
+ * scene clipping planes47e040 or infer the current camera/scene. */
+int messiah_particle_visibility(const float position[3],float radius,
+    const float camera_planes[5][4],const float (*scene_planes)[4],int8_t *visible);
 #endif
