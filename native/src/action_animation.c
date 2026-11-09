@@ -183,7 +183,9 @@ int messiah_actor_spawn_action(MessiahActorInstance *actor, MessiahAnimationPlay
 int messiah_animation_clock_step(MessiahAnimationClock *clock,
     const MessiahActionAnimationGroup *group,const uint8_t *action,
     MessiahAnimationClockEffect *effect) {
-    if (!clock || !group || !action || !effect) return -1;
+    if (!clock || !effect || (group && !action)) return -1;
+    /* 447dcd..447dd5: no group returns before phase or flag updates. */
+    if (!group) { *effect=(MessiahAnimationClockEffect){0};return 0; }
     MessiahAnimationClock next=*clock;MessiahAnimationClockEffect e={0};
     if (!(next.state&0x10000)) {
         double phase=(double)((int64_t)signed32(next.phase)+(int64_t)group->speed);

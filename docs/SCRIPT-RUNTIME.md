@@ -2642,3 +2642,12 @@ or writing the ordinal. The native selected index is SIZE_MAX; playback group
 is NULL. Resource budget and actor/RNG failure atomicity are tested. This does
 not relax `update_pose` or action transitions: rigid/zero-node actor updates
 still need their original path, and HALO is not yet spawned by the script VM.
+
+Null animation clock: full original447db0 returns at4487d1 when actor164 is
+NULL, before changing phase or flags. The native clock helper now accepts
+NULL group/action and clears only its output effect report. 1024 poisoned
+actor snapshots verified unchanged against the full original function, plus
+8192 prior nonempty clock cases. HALO's isolated script probe with action294,
+explicit S1R4 start position, frozen counter0 and no linked actor passes two
+invocations (8operations total). This is not a live type1 spawn or lifecycle
+proof; world rigid actor/model update remains unimplemented.

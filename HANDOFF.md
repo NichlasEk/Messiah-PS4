@@ -4734,3 +4734,30 @@ failure atomicity, unchanged RNG and refusal to run the unsupported rigid-actor
 pose update. OpenOrbis static archive builds. No PS4 executable or gameplay.
 This is constructor resource preparation only: empty-group clock/rigid update,
 parent animation source, live type1 creation and HALO lifecycle remain next.
+
+### Null-group clock and HALO diagnostic
+
+Original full animation updater447db0 tests actor164 at447dcd and returns via
+4487d1 before any actor mutation when NULL. `messiah_animation_clock_step`
+now accepts a NULL group (also NULL action) as an unchanged clock and zero
+effects. This deliberately preserves actor_flags10000 and constraint flags,
+not merely phase. Existing pose binding4492d0 already handles NULL resources.
+Oracle tools/check_animation_clock.py executes1024 full-function NULL-group
+cases without hooks, comparing all0x274 actor bytes plus native clock/effects;
+8192 nonempty clock cases remain passing. Local report:
+artifacts/animation-clock-null-oracle.json. Seven host sanitizer tests pass;
+OpenOrbis archive builds, no executable/PKG or physical test.
+
+script_probe now accepts empty initial action resources too. Actual command:
+build/native-host/messiah_script_probe media/extracted/app/Messiah.cmp --actor 1442 2 0 media/extracted/app/pc 1 2 3 media/extracted/app/pc/3dxprj/S1R4.3dx
+passes2 invocations,18commands,2conditions,8operations, action294 groups0.
+Log artifacts/halo-empty-action-script.log. Position explicitly comes from
+S1R4 metadata, NOT a live Bob constructor. Frozen counter/no linked parent
+means this exercises only the currently eligible HALO script branch, not its
+complete18-command lifecycle or live child behavior.
+
+Next: live child constructor/parent animation_source268 and rigid model update.
+Do not simply skip update_pose to claim integration. 461a8f calls binding4492d0,
+461aed calls model processing46fc40 (begins46d5f0 eligibility; model flags8
+skip), then448a20 motion. World update_pose still rejects NULL group/zero nodes.
+Bob script-motion iteration2 still stops at type1 creation service.

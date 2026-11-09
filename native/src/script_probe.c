@@ -216,8 +216,9 @@ static int animation_snapshot(ProgramCache *cache,const char *directory,const ui
     CachedAnimation *initial=animation(cache,cache->actor->current_action);if (!initial) return -1;
     size_t selected;
     if (messiah_action_animation_select(initial->resources.groups,initial->resources.group_count,&cache->random,
-        cache->actor->has_ai?cache->actor->ai_class:0,cache->actor->core.flags,&selected,&cache->animation_ordinal) || selected==SIZE_MAX) return -1;
-    cache->playback.action=initial->record;cache->playback.group=initial->resources.groups+selected;
+        cache->actor->has_ai?cache->actor->ai_class:0,cache->actor->core.flags,&selected,&cache->animation_ordinal) ||
+        (initial->resources.group_count && selected==SIZE_MAX)) return -1;
+    cache->playback.action=initial->record;cache->playback.group=initial->resources.group_count?initial->resources.groups+selected:NULL;
     cache->playback.current_action=cache->actor->current_action;
     cache->playback.body_radius=cache->actor->core.body_radius;cache->playback.body_offset=cache->actor->core.body_offset;
     cache->playback.rotation[0]=cache->playback.rotation[4]=cache->playback.rotation[8]=1;

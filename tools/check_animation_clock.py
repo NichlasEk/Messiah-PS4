@@ -38,6 +38,24 @@ def check(exe,library):
         assert bool(effect.release_constraint)==(get(child+0x188,'I')[0]==0)
         assert not effect.rotation_degrees
         ends+=effect.ended;skips+=bool(state&0x10000);releases+=effect.release_constraint
-    return dict(result='PASS',cases=8192,ends=ends,skipped_increments=skips,constraint_releases=releases,scope='Original4484cc..44873f no hooks, including direct constraint child and one-frame tail. Rotation zero; nonzero rotation is emitted but matrix application and null-constraint global search are not covered. No scheduler or wall-clock cadence proof.')
+    # Full function entry/return, absent group: no hooks and no action pointer.
+    # Poison all actor bytes to detect changes beyond the four modeled fields.
+    stop=stack+4096
+    for case in range(1024):
+        actor_bytes=bytearray(rng.randbytes(0x274))
+        struct.pack_into('<II',actor_bytes,0x160,0,0)
+        u.mem_write(actor,bytes(actor_bytes));put(stack,'II',stop,actor)
+        u.reg_write(UC_X86_REG_ESP,stack)
+        u.emu_start(0x447db0,stop,count=1000)
+        assert u.reg_read(UC_X86_REG_EIP)==stop
+        assert bytes(u.mem_read(actor,len(actor_bytes)))==actor_bytes
+        phase,=struct.unpack_from('<I',actor_bytes,0x168)
+        state,=struct.unpack_from('<I',actor_bytes,0x188)
+        core,=struct.unpack_from('<I',actor_bytes,8)
+        events,=struct.unpack_from('<H',actor_bytes,0x180)
+        clock=Clock(phase,state,core,events);before=bytes(clock);effect=Effect(1,1,123)
+        assert not lib.messiah_animation_clock_step(c.byref(clock),None,None,c.byref(effect))
+        assert bytes(clock)==before and not any(bytes(effect))
+    return dict(result='PASS',cases=8192,null_group_cases=1024,ends=ends,skipped_increments=skips,constraint_releases=releases,scope='Full447db0 no-group return plus original4484cc..44873f nonempty clock segment, no hooks, including direct constraint child and one-frame tail. Rotation zero; nonzero rotation is emitted but matrix application and null-constraint global search are not covered. No scheduler or wall-clock cadence proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))

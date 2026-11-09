@@ -90,6 +90,7 @@ int messiah_animation_pose_bind(MessiahAnimationPlayback *playback,
 typedef struct { uint32_t phase,state,core_flags;uint16_t events; } MessiahAnimationClock;
 typedef struct { uint8_t ended,release_constraint;int16_t rotation_degrees; } MessiahAnimationClockEffect;
 /* action points to52 validated bytes; both outputs disjoint, failure atomic. */
+/* A NULL group preserves the clock and emits no effects; action may be NULL. */
 int messiah_animation_clock_step(MessiahAnimationClock *clock,
     const MessiahActionAnimationGroup *group,const uint8_t *action,
     MessiahAnimationClockEffect *effect);

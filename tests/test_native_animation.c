@@ -39,8 +39,13 @@ static void test_clock(void) {
     group.sequence.field0=1;
     assert(!messiah_animation_clock_step(&clock,&group,action,&effect));
     assert(clock.core_flags==0x8000000 && !clock.phase);
-    MessiahAnimationClock saved=clock;MessiahAnimationClockEffect saved_effect=effect;
-    assert(messiah_animation_clock_step(&clock,NULL,action,&effect)==-1);
+    clock.state=0x10200;clock.phase=0xffffffff;clock.events=0x1234;
+    MessiahAnimationClock saved=clock;
+    assert(!messiah_animation_clock_step(&clock,NULL,NULL,&effect));
+    assert(!memcmp(&clock,&saved,sizeof clock));
+    assert(!effect.ended && !effect.release_constraint && !effect.rotation_degrees);
+    MessiahAnimationClockEffect saved_effect=effect;
+    assert(messiah_animation_clock_step(&clock,&group,NULL,&effect)==-1);
     assert(!memcmp(&clock,&saved,sizeof clock) && !memcmp(&effect,&saved_effect,sizeof effect));
 }
 static void test_action_resources(void) {
