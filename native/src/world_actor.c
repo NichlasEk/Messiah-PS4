@@ -658,7 +658,7 @@ int messiah_world_actor_check_triggers(MessiahWorldActors *w,uint64_t handle,
     memcpy(actor.normal,a->trigger_normal,sizeof actor.normal);
     actor.body_offset[0]=a->body_offset_xz[0];actor.body_offset[1]=a->actor.core.body_offset;
     actor.body_offset[2]=a->body_offset_xz[1];actor.body_radius=a->actor.core.body_radius;
-    for (unsigned i=0;i<3;++i) actor.facing[i]=a->orientation[1+i*3];
+    for (unsigned i=0;i<3;++i) actor.facing[i]=a->orientation[2+i*3];
     actor.core_flags=a->actor.core.flags;actor.actor_flags=a->actor.actor_flags;actor.is_player=handle==player;
     MessiahTriggerPass next=*pass;next.header_flags=a->actor.core.header_flags;
     int status=messiah_trigger_scene_check_objects(scene,&actor,&next,controls,target,budget,report,objects);

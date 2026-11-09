@@ -3787,7 +3787,7 @@ Updated ctypes CallSub service layout for the new callback field.
 messiah_world_actor_check_triggers validates actor/player handles and selected
 scene token, then evaluates the owned trigger set using live world fields:
 position18=positions[0], previous3c=positions[3], body radius=core.body_radius,
-body Y=core.body_offset, facing80/8c/98=orientation[1/4/7]. Added owned body X/Z
+body Y=core.body_offset, facing80/8c/98=orientation[2/5/8]. Added owned body X/Z
 and trigger normal6c, initially zero, matching allocation4452aa..4452ca. Header
 copy442a85..442a91 writes body Y; SpawnAction already updates core radius/Y.
 Possession44cb4e..44cb8c copies full radius/offset and remains unimplemented.
@@ -3855,3 +3855,44 @@ actor transform fields78..98, checks candidate type/scene-enabled and AI masks,
 then distance; full effects remain to reconstruct. Do not replace this with a
 success stub or silently assume no candidates. Full gameplay, spawned population,
 object animation playback, PS4 executable/package and hardware test remain open.
+
+
+### Correct world trigger facing column; Call0 research
+
+Corrected a concrete adapter bug from eacb8ad: actor orientation begins at78,
+not7c. Therefore original80/8c/98 are orientation[2/5/8], not[1/4/7]. Evidence:
+constructor445388..4453a0 puts diagonal ones at78/88/98; existing original pose
+oracles check_pose_end_rotation.py and check_pose_action_transform.py write the
+whole matrix at actor78. The earlier world fixture matched the erroneous mapping
+and did not independently catch it. Replaced it with distinct distracting values
+in the wrong column and positive/negative directional tests for all three axes.
+
+Seven sanitizer tests and PS4 static archive pass. Reran real Bob diagnostic:
+artifacts/world-original-trigger-facing.log. CheckTriggers still visits16/hits1,
+status0; full script still stops Call0 CMP6461074 after35operations109conditions.
+No claim that its one hit specifically exercises directional triggering.
+
+Call0 /44a0d0 next implementation evidence (not implemented yet):
+- Handler451640 passes signedword8, signedword10, NULL exclusion. Actual4,128.
+- List5d25b0 links actor270. Skip self; candidate byte18d must contain full
+  requested mask; candidate234 scene must exist and byte16 be nonzero.
+- Observer AI258->160 is read. For nonplayer observers, candidate AI168 mask
+  if nonzero must overlap it. Candidate without AI passes this filter.
+- Search point from actor matrix78, height50 (100 if mask exactly160):
+  x=posX-20*m0-65*m1+height*m2;
+  y=posY-20*m3-65*m4+height*m5;
+  z=posZ+20*m6+65*m7-height*m8; each point component spills double.
+- Initial best squared distance14400, strict less; equal ties retain first.
+  Mask bit10 or exact160 also compares pointY+65 and takes smaller distance.
+  Distance spills double. Excluded pointer argument is NULL for Call0. Height
+  adjustment flag is assigned before exclusion check (relevant to other callers).
+- No candidate returns without actor effects. Selected candidate requires actual
+ 42b0d0 kind1 ray from float-spilled query point (including65 adjustment) to
+ candidate position. Nonzero query flags block subsequent effects.
+- Clear ray allocates candidate228 vector and22c matrix if absent, resets vector
+  zero and matrix identity. Then header category0d drives behavior, including
+  actor25c counters, header119 increments, globals71451c/714524, runtime186 bits,
+  core/header flags, actor230 possession chains and4479b0 attachment service.
+  Some branches invoke4466f0 and4465a0. These services are not reconstructed.
+Implement actual ordered selection and ray service before effect branches;
+never turn a selected candidate into an unconditional successful no-op.

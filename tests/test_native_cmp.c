@@ -453,7 +453,8 @@ static void actor_model_spec_boundaries(void) {
         before_pose=*a;
         a->actor.core.body_radius=1;a->actor.core.body_offset=10;
         a->body_offset_xz[0]=20;a->body_offset_xz[1]=30;
-        a->orientation[1]=1;a->orientation[4]=a->orientation[7]=0;
+        a->orientation[1]=-1;a->orientation[4]=a->orientation[7]=9;
+        a->orientation[2]=1;a->orientation[5]=a->orientation[8]=0;
         a->actor.actor_flags=0x2006;a->actor.state=0x12345678;
         MessiahTriggerNode nodes[2]={{SIZE_MAX,0,0x810,0,0},{SIZE_MAX,0,0x2001,0,0}};
         MessiahTriggerContact contacts[2]={0};
@@ -475,6 +476,17 @@ static void actor_model_spec_boundaries(void) {
         assert(report.operations==1 && c.report.hits==1 && (nodes[0].state&0x8000));
         assert(a->actor.actor_flags==2 && a->actor.state==0x12345678 && (a->actor.core.flags&0x2000000));
         assert(c.pass.header_flags==a->actor.core.header_flags);
+        /* Original matrix begins78:80/8c/98 are indices2/5/8. Test each
+         * component with distracting values in the previously wrong column. */
+        for (unsigned axis=0;axis<3;++axis) {
+            for (unsigned j=0;j<3;++j) {a->orientation[2+j*3]=0;contacts[0].direction[j]=0;}
+            a->orientation[2+axis*3]=axis==2?-1:1;contacts[0].direction[axis]=1;
+            assert(!world_script_triggers(&c) && (nodes[0].state&0x8000));
+            a->orientation[2+axis*3]=axis==2?1:-1;
+            assert(!world_script_triggers(&c) && !(nodes[0].state&0x8000));
+        }
+        a->orientation[2]=1;a->orientation[5]=a->orientation[8]=0;
+        contacts[0].direction[0]=1;contacts[0].direction[1]=contacts[0].direction[2]=0;
         assert(!memcmp(a->contact.normal,before_pose.contact.normal,sizeof a->contact.normal));
         /* Wrong scene fails before any mutation; missing script service is explicit. */
         MessiahWorldActor saved=*a;c.token++;
