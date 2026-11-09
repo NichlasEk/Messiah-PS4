@@ -16,4 +16,24 @@ int messiah_pik_frame(const uint8_t *data,size_t size,size_t frame,
  * or blend state. Disjoint buffers, failure atomic, no allocation. */
 int messiah_pik_palette_rgb(const uint8_t *palette,size_t palette_size,
     const uint8_t *indices,size_t count,uint8_t *rgb,size_t capacity);
+typedef struct MessiahPikImage MessiahPikImage;
+typedef struct {
+    MessiahPikInfo info;
+    const uint8_t *rgb;
+    size_t bytes;
+} MessiahPikFrameView;
+/* Own all decoded frames and RGB pixels; source buffers may be freed on return.
+ * Unwritten compressed pixels initialize to palette index0 by explicit policy.
+ * Budget covers peak object+RGB+temporary index buffer (not borrowed inputs).
+ * 0 success,-1 invalid,-2 budget/size overflow,-3 allocation; preserves *out
+ * on failure. No atlas/GPU/blend state or automatic global resource caching. */
+int messiah_pik_image_create(const uint8_t *data,size_t size,
+    const uint8_t *palette,size_t palette_size,size_t budget,MessiahPikImage **out);
+/* Single-threaded reference ownership; each successful retain needs release.
+ * Views remain valid while any owning reference survives; never free views. */
+int messiah_pik_image_retain(MessiahPikImage *image);
+void messiah_pik_image_release(MessiahPikImage *image);
+/* 0 success,-1 invalid index/input, preserving view on failure. */
+int messiah_pik_image_frame(const MessiahPikImage *image,size_t frame,
+    MessiahPikFrameView *view);
 #endif

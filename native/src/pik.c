@@ -59,3 +59,49 @@ int messiah_pik_palette_rgb(const uint8_t *palette,size_t palette_size,
     }
     return 0;
 }
+
+/* Immutable decoded storage can be shared by many live particle instances. */
+#include <stdlib.h>
+struct MessiahPikImage {
+    size_t references,frame_bytes;
+    MessiahPikInfo info;
+    uint8_t rgb[];
+};
+int messiah_pik_image_create(const uint8_t *data,size_t size,
+    const uint8_t *palette,size_t palette_size,size_t budget,MessiahPikImage **out) {
+    if (!data || size<16 || !palette || palette_size!=512 || !out) return -1;
+    uint32_t frames=u32(data),width=u32(data+4),height=u32(data+8);
+    if (!frames || !width || !height || width>INT32_MAX || height>INT32_MAX ||
+        frames>(size-16)/2 || height>SIZE_MAX/width) return -1;
+    size_t pixels=(size_t)width*height;
+    if (pixels>SIZE_MAX/3 || frames>(SIZE_MAX-sizeof(MessiahPikImage))/(pixels*3)) return -2;
+    size_t allocation=sizeof(MessiahPikImage)+(size_t)frames*pixels*3;
+    if (allocation>budget || pixels>budget-allocation) return -2;
+    MessiahPikImage *image=malloc(allocation);
+    if (!image) return -3;
+    uint8_t *indices=malloc(pixels);
+    if (!indices) {free(image);return -3;}
+    image->references=1;image->frame_bytes=pixels*3;
+    for (uint32_t i=0;i<frames;++i) {
+        memset(indices,0,pixels);
+        if (messiah_pik_frame(data,size,i,indices,pixels,&image->info) ||
+            messiah_pik_palette_rgb(palette,palette_size,indices,pixels,
+                image->rgb+(size_t)i*image->frame_bytes,image->frame_bytes)) {
+            free(indices);free(image);return -1;
+        }
+    }
+    free(indices);*out=image;return 0;
+}
+int messiah_pik_image_retain(MessiahPikImage *image) {
+    if (!image || image->references==SIZE_MAX) return -1;
+    ++image->references;return 0;
+}
+void messiah_pik_image_release(MessiahPikImage *image) {
+    if (image && !--image->references) free(image);
+}
+int messiah_pik_image_frame(const MessiahPikImage *image,size_t frame,
+    MessiahPikFrameView *view) {
+    if (!image || !view || frame>=image->info.frames) return -1;
+    MessiahPikFrameView next={image->info,image->rgb+frame*image->frame_bytes,image->frame_bytes};
+    *view=next;return 0;
+}

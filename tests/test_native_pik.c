@@ -4,7 +4,33 @@
 static void put32(uint8_t *p,uint32_t n) {
     for (unsigned i=0;i<4;++i) p[i]=(uint8_t)(n>>(i*8));
 }
+static void test_owned_image(void) {
+    uint8_t data[26]={2,0,0,0,2,0,0,0,1,0,0,0,20,0,0,0,0,0,3,0,
+        2,1,2,2,2,1};
+    uint8_t palette[512]={0};palette[2]=31;palette[5]=124;
+    MessiahPikImage *image=NULL;
+    assert(messiah_pik_image_create(data,sizeof data,palette,512,1,&image)==-2 && !image);
+    assert(!messiah_pik_image_create(data,sizeof data,palette,512,4096,&image));
+    assert(!messiah_pik_image_retain(image));
+    MessiahPikImage *saved=image;
+    /* Invalid later frame must free partial work and preserve the live object. */
+    assert(messiah_pik_image_create(data,sizeof data-1,palette,512,4096,&image)==-1 && image==saved);
+    memset(data,0,sizeof data);memset(palette,0,sizeof palette);
+    messiah_pik_image_release(saved); /* The second owning reference survives. */
+    MessiahPikFrameView view;
+    assert(!messiah_pik_image_frame(image,0,&view));
+    assert(view.info.frames==2 && view.info.width==2 && view.info.height==1 && view.bytes==6);
+    assert(!memcmp(view.rgb,(uint8_t[]){0,0,248,248,0,0},6));
+    assert(!messiah_pik_image_frame(image,1,&view));
+    assert(!memcmp(view.rgb,(uint8_t[]){248,0,0,0,0,248},6));
+    MessiahPikFrameView before=view;
+    assert(messiah_pik_image_frame(image,2,&view)==-1);
+    assert(!memcmp(&view,&before,sizeof view));
+    messiah_pik_image_release(image);messiah_pik_image_release(NULL);
+    assert(messiah_pik_image_retain(NULL)==-1);
+}
 int main(void) {
+    test_owned_image();
     uint8_t data[28]={1,0,0,0,4,0,0,0,2,0,0,0,18};
     memcpy(data+18,(uint8_t[]){2,7,8,254,9,252,3},7);
     uint8_t pixels[8];memset(pixels,0xa5,sizeof pixels);MessiahPikInfo info={0};

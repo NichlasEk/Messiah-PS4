@@ -1,5 +1,6 @@
 /* Host model/instance/pose/position skinning check; no rendering. */
 #include "messiah_dcr_model.h"
+#include "messiah_pik.h"
 #include "messiah_model_loader.h"
 #include "messiah_world_actor.h"
 #include <dirent.h>
@@ -231,7 +232,46 @@ static int check_child_script(MessiahWorldActors *world,uint64_t handle,const ui
 done:
     free(globals.data);free(program.records);free(program.links);free(program.commands);free(program.operations);return rc;
 }
+static int check_particle_image(const char *cmp_path,const char *root,size_t template_index) {
+    size_t size=0,count=0,image_size=0,palette_size=0;
+    uint8_t *cmp=read_blob(cmp_path,&size),*bytes=NULL,*palette=NULL;
+    char *relative=NULL,*path=NULL,*palette_path=NULL;MessiahPikImage *image=NULL;
+    MessiahCmpSpan table,header;int result=1;
+    if (!cmp || messiah_cmp_particles(cmp,size,&table,&count) || template_index>=count) goto done;
+    const uint8_t *record=cmp+table.offset+template_index*516;
+    unsigned id=record[0xd0]|(unsigned)record[0xd1]<<8;
+    if (!id || messiah_cmp_find_header(cmp,size,(uint16_t)id,&header) || header.length<=542) goto done;
+    const uint8_t *name=cmp+header.offset+542,*end=memchr(name,0,header.length-542);
+    if (!end || end==name) goto done;
+    size_t length=(size_t)(end-name);relative=malloc(length+1);if (!relative) goto done;
+    for (size_t i=0;i<length;++i) relative[i]=name[i]=='\\'?'/':(char)name[i];
+    relative[length]=0;path=resource_file(root,relative);
+    palette_path=resource_file(root,"pc/fx/palette/Explo.PAL");
+    if (!path || !palette_path) goto done;
+    bytes=read_blob(path,&image_size);palette=read_blob(palette_path,&palette_size);
+    if (messiah_pik_image_create(bytes,image_size,palette,palette_size,16*1024*1024,&image)) goto done;
+    free(bytes);bytes=NULL;free(palette);palette=NULL; /* Prove resource owns its data. */
+    MessiahPikFrameView view;
+    if (messiah_pik_image_frame(image,0,&view)) goto done;
+    uint32_t frames=view.info.frames,width=view.info.width,height=view.info.height;
+    size_t total=0;
+    for (uint32_t i=0;i<frames;++i) {
+        if (messiah_pik_image_frame(image,i,&view)) goto done;
+        total+=view.bytes;
+    }
+    printf("particle image template=%zu header=%u file=%s frames=%u size=%ux%u RGB_bytes=%zu (owned CPU resource, no instance/GPU)\n",
+        template_index,id,path,frames,width,height,total);result=0;
+done:
+    messiah_pik_image_release(image);free(cmp);free(bytes);free(palette);
+    free(relative);free(path);free(palette_path);return result;
+}
 int main(int argc,char **argv) {
+    if (argc==5 && !strcmp(argv[1],"--particle")) {
+        char *end;unsigned long index=strtoul(argv[3],&end,0);
+        if (!*argv[3] || *end || index>UINT32_MAX) return 2;
+        return check_particle_image(argv[2],argv[4],(size_t)index);
+    }
+
     if ((argc==4 || argc==6 || argc==7 || argc==8 || argc==11) && !strcmp(argv[1],"--spawn-pair")) {
         uint32_t snapshots[2]={0,0};
         int32_t view_mode=0;
@@ -352,7 +392,7 @@ int main(int argc,char **argv) {
     }
 
     int shared=argc==5 && !strcmp(argv[1],"--shared");
-    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT [COUNTER STATE [VIEW_MODE [CAMERA_OVERRIDE_BYTE [RNG0 RNG1 RNG2]]]]\n",argv[0]);return 2;}
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --particle Messiah.cmp TEMPLATE_INDEX INSTALL_ROOT or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT [COUNTER STATE [VIEW_MODE [CAMERA_OVERRIDE_BYTE [RNG0 RNG1 RNG2]]]]\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;
     void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
     MessiahModel *model=NULL;int status;

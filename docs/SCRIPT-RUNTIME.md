@@ -2910,3 +2910,33 @@ Visual inspection shows the eight orange starburst frames. Pixel buffers were
 explicitly zero-initialized. This is PC RGB decoding, not alpha/additive blend,
 GPU upload or particles in-world. Original atlas layout42b1b0 and cache resource
 representation, then43af10 constructor/update remain next. No PS4 executable/PKG.
+
+### Owned PIK resources and real HALO resource chain
+
+Added opaque MessiahPikImage with create/retain/release/frame view. Owns all
+RGB frames independently of source/palette buffers; immutable shared storage,
+single-threaded reference count with overflow guard. Budget checks cover peak
+object+allRGB+one temporary index buffer. Invalid later frame frees partial
+work and preserves *out. No implicit global cache or GPU atlas. Unwritten PIK
+pixels explicitly start at palette index0; not a claim about original allocator
+contents. Separate frames retain complete source data without guessing atlas
+packing. Constructor needs its own lifecycle integration.
+
+New native lifetime tests free/mutate original data, retain/release and verify
+both frames, invalid later frame preserving live object, bad frame unchanged
+view, budget. tools/check_pik_image.py integrates verified codecs across41
+images/218frames, verifies retained owned pixels after source destruction;
+hurly.pik remains rejected. artifacts/pik-image-check.json. This is an ownership
+integration check, not another independent original-code oracle.
+All8 host ASan/UBSan tests and PS4 static archive build pass.
+
+Added host model_probe --particle CMP TEMPLATE_INDEX INSTALL_ROOT. Resolves
+actual template wordd0 -> header -> bounded image path -> case-insensitive local
+file and shared Explo.PAL; creates owned image then frees input buffers before
+viewing every frame. Actual command:
+build/native-host/messiah_model_probe --particle media/extracted/app/Messiah.cmp 41 media/extracted/app
+Result:template41/header26/Twink6.PIK,8frames16x16,6144RGBbytes.
+Log artifacts/halo-particle-image.log. This is a resource diagnostic, not VM
+success or original resource eligibility/atlas behavior. Next integrate image
+cache with43af10 particle creation/update and actual scene/model transforms.
+HALO script still stops type29. No executable/PKG or physical PS4 proof.
