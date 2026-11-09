@@ -1,6 +1,7 @@
-/* Host resource integration check; no actor instance, pose or rendering. */
+/* Host model/instance/pose integration check; no skinning or rendering. */
 #include "messiah_dcr_model.h"
 #include "messiah_model_instance.h"
+#include "messiah_pose.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,8 +14,52 @@ static void *read_blob(const char *path,size_t *size) {
     if (!bytes || fread(bytes,1,(size_t)length,f)!=(size_t)length) {free(bytes);fclose(f);return NULL;}
     fclose(f);*size=(size_t)length;return bytes;
 }
+static int check_poses(const MessiahModelView *model,const char *idx_path,
+                       const char *data_path,const char *prefix) {
+    size_t is=0,ds=0;void *ib=read_blob(idx_path,&is),*db=read_blob(data_path,&ds);
+    MessiahAnimationArchive archive;int result=1;
+    float *poses=NULL;
+    if (messiah_animation_archive_open(&archive,ib,is,db,ds) || !model->node_count) goto done;
+    size_t floats=model->node_count*12;
+    poses=malloc(floats*sizeof *poses);if (!poses) goto done;
+    size_t matched=0,evaluated=0,frames=0,single_row=0;uint64_t hash=UINT64_C(14695981039346656037);
+    size_t prefix_length=strlen(prefix);
+    if (!prefix_length || prefix_length>=120) goto done;
+    for (size_t offset=0;offset<is;offset+=128) {
+        const char *name=(const char *)ib+offset;
+        if (strncmp(name,prefix,prefix_length)) continue;
+        ++matched;MessiahAnimation animation;MessiahAnimationSequence sequence;
+        if (messiah_animation_find(&archive,name,&animation) ||
+            messiah_animation_sequence_open(&sequence,&animation,1) ||
+            sequence.sample_count!=model->node_count) goto done;
+        if (sequence.track_count<2) {++single_row;continue;}
+        MessiahPoseState state={0};state.flags=1;
+        state.world[0]=state.world[4]=state.world[8]=1;
+        /* Runtime flags0, scale1 and identity world are explicit probe inputs.
+         * Evaluate both integer and fractional times including clamped end. */
+        for (uint32_t frame=0;frame<=(uint32_t)sequence.field0;++frame) {
+            for (unsigned half=0;half<2;++half) {
+                state.packed_frame=(frame<<16)|(half?0x8000:0);
+                if (messiah_pose_evaluate(model->geometry+model->node_offset,
+                    model->geometry_size-model->node_offset,model->node_count,
+                    &sequence,0,1,NULL,0,1,NULL,1024*1024,&state,poses,floats,NULL,0)) {
+                    fprintf(stderr,"pose failed at archive entry %zu frame %u/%u\n",offset/128,frame,half);goto done;
+                }
+                const unsigned char *bytes=(const unsigned char *)poses;
+                for (size_t j=0;j<floats*sizeof *poses;++j) hash=(hash^bytes[j])*UINT64_C(1099511628211);
+                ++frames;
+            }
+        }
+        ++evaluated;
+    }
+    printf("pose corpus: matched=%zu evaluated=%zu single-row-unsupported=%zu frames=%zu matrix-hash=%016llx (runtime flags0, scale1; no skinning/draw)\n",
+        matched,evaluated,single_row,frames,(unsigned long long)hash);
+    result=(!matched || !evaluated);
+done:
+    free(poses);free(ib);free(db);return result;
+}
 int main(int argc,char **argv) {
-    if (argc!=3) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max\n",argv[0]);return 2;}
+    if (argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX]\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;void *model_bytes=read_blob(argv[1],&model_size),*cache=read_blob(argv[2],&cache_size);
     MessiahModel *model=NULL;
     int status=messiah_model_create_cached(model_bytes,model_size,cache,cache_size,1,8,0x40,0,1000000,&model);
@@ -34,5 +79,6 @@ int main(int argc,char **argv) {
     MessiahModelInstanceView *state=messiah_model_instance_get(instance);
     printf("private instance: records=%zu vectors=%zu indices=%zu (default capacities; no pose or draw)\n",
         state->record_capacity,state->vector_capacity,state->index_capacity);
-    messiah_model_instance_destroy(instance);messiah_model_destroy(model);return 0;
+    if (argc==6) status=check_poses(v,argv[3],argv[4],argv[5]);
+    messiah_model_instance_destroy(instance);messiah_model_destroy(model);return status;
 }

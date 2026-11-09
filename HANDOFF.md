@@ -2084,3 +2084,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   PASS. Next run realBob animation/model corpus, implement missing overrides
   andbounds, trace vertex skinning andconnect renderer. Host world startup
   remains incomplete; no PS4 executable/PKG or gameplay proof.
+
+- model_probe optional archive/prefix arguments now run owned prepared model
+  nodes through actual sequence decoding and stateful pose evaluation. Command:
+  build/native-host/messiah_model_probe
+    media/extracted/app/pc/actors/bob/Mod/Test/bob.dcr
+    media/extracted/app/pc/actors/bob/Mod/Test/BOB.000max
+    media/extracted/app/pc/anim.idx media/extracted/app/pc/anim.dta
+    'PC\ACTORS\BOB\'
+  (join command lines). Exact case-sensitive prefix; identityworld, scale1,
+  runtimeflags0 explicit, each integer/half frame including clampend; first
+  delta suppressed, history retained. 100matched,99evaluated,1single-row
+  unsupported,11040poses PASS ASan/UBSan, matrixhash d5a6120a99096e19.
+  Bob still25nodes/7textures/12419vertexslots. No skinning/drawing implied.
+- check_pose_evaluate.py --bob-pc media/extracted/app/pc uses local actualBob
+  translations/hierarchy and99archive animations. All396casesPASS vs COMPLETE
+  original4699e0 nohooks: first/middle/last/clamped fractionalframes plus random
+  paired animation blends, scales, world/view matrices andruntimeflags. Local
+  pose-bob-oracle.json. Single-rowresource explicitlyexcluded. Node translations
+  use rawDCR atscale1 (equivalent to prepared); unused boundsfields unexamined.
+  Expanded oracle arenas separate25nodes/fullanimationtables to avoid overlap.
+  Synthetic1024cases stillPASS; sevennative sanitizer testsPASS. Only hostprobe
+  andoracle changed this turn; PS4library unchanged from previous verifiedbuild.
+- Next skinning/renderer consumer tracing. 46d758 calls4699e0; optionalglobal
+  callback5d31a8 then receives actor/modelinstance/worldposes/viewposes at46d77b.
+  Caller computes first scale=modelheader+8 / animationfield4(float at+4),
+  second analogously. Need mapcallback/actualvertexconsumer, not assume simple
+  one-bone skinning from provisional vertex fields. No PS4 executable/PKG or
+  gameplay proof; goal remainsactive.
