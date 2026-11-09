@@ -893,3 +893,35 @@ actor+190. Its producer needs investigation before wiring a lifecycle: stores
 at441d2e,44af77,44b0ae and4b8e18 are useful starting points. No counter is faked
 or automatically advanced by repeated probe invocations. Viewer and PS4 static
 archive builds pass; no executable/PKG/physical-console result yet.
+
+### Active-time and short counter state
+
+`MessiahActorInstance` now holds u32 active_time (original+190) and u16 field214.
+New actors start with both zero:4452bf..4452ca clears the new0x274-byte allocation.
+Query16 reads active_time as an integer bit pattern; query52 zero-extends field214.
+`messiah_actor_advance_counters` reproduces the bounded counter stage with32/16-bit
+wraparound. It is not a scheduler and is not automatically called by the script
+probe. A caller must reach the corresponding completed actor update first.
+
+The paths44af11/44b048 execute461460 before motion/service calls447db0/447870/
+4492d0 and the counter increments44af55/44b08c. A further path increments both
+at462f70 after its actor services. Skipped actors and failures are not equivalent
+to completing these stages. Restore code441d2b reads active_time from a saved
+record+1c; it is not a reset. Some other raw+190 references belong to different
+object layouts (e.g. coordinates), so they must not be treated as actor clocks.
+
+`tools/check_actor_counters.py` verifies original new-allocation zeroing and all
+three isolated increment blocks.6,144 comparisons pass, including wraparound;
+unrelated native fields remain unchanged. It does not execute the surrounding
+scheduler or services. `check_actor_queries.py` now covers12 queries/12,288 exact
+comparisons; the677 action-state constructor cases also pass with the extended
+instance ABI. Evidence: actor-counter-oracle.json and actor-query-oracle.json.
+
+Bob now reads VActiveTime0 and enters CallSub2585/program489,
+Sub_ChangeStateToNormal. It stops on that routine's first operation:type8flags0,
+mode38,mask0x200000,serialized6371950 (caller command29/op33,5completedops).
+The probe now reports nested operation type/offset rather than only its CallSub
+site. Evidence: `artifacts/bob-after-active-time.log`, expectedexit1. Next is
+State/type8 handler458f00, which clears field214 before operand resolution.
+No full actor frame is simulated yet. Six sanitizer tests, scalar266 regression,
+viewer and PS4 static archive builds pass; no PS4 executable/PKG/hardware proof.

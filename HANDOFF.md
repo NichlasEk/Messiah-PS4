@@ -600,3 +600,20 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   expectedexit1. Query44e387 readsactor+190. Nextinvestigateproducerbeforewiring:
   stores441d2e/44af77/44b0ae/4b8e18; counterneedsrealspawn/updateordering.
   NoPS4executable/PKG/physicalverification.
+
+- active_time u32(+190) andfield214 u16 addedtoInstance,zeroonnewallocation;
+  query16and52 supported. advance_counters primitive incrementsmod32/16bits;
+  NOTautomaticallycalledbyprobe andNOTscheduler/physics/animationcompletion.
+- Original44af11/44b048 script461460 precedes447db0/447870/4492d0 thenincrements
+  44af55/44b08c; alternate462f70incrementstage. Newallocation4452bf..4452ca zero.
+  Restore441d2b copies saved+1c.43e17b/4b8e18 areotherobjectcoordinatecontexts,
+  doNOTinferactorresetfromraw+190matches.
+- check_actor_counters.py6144comparisons3originalincrementblocks+newallocation
+  zeroingPASS; queryoracleexpanded12queries12288comparisonsPASS;677actionstate
+  ctorcasesPASS. Instancectypesupdated. Sixsanitizertests,scalar266regression,
+  viewer/PS4archivebuildpass. NoPKG/executable/physicaltest.
+- BobnowCallSub2585/program489 Sub_ChangeStateToNormal; nestedtype8flags0mode38
+  mask200000 at6371950,callercommand29/op33,5completedops. Improvednestedfault
+  logsprintactualoperationoffset. bob-after-active-time.logexpectedexit1.
+  NextState/type8handler458f00 resetsfield214 beforeoperanddecode; followbranch
+  mutationsandaddexplicitservice,thencontinueBob. Counter advancementnotwired.

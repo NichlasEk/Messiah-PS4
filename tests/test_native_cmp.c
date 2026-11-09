@@ -51,6 +51,18 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
 }
 int main(int argc,char **argv) {
     {
+        MessiahActorInstance actor={0};int32_t value=-1;
+        assert(!messiah_actor_query(&actor,16,123,&value) && value==0);
+        assert(!messiah_actor_advance_counters(&actor));
+        assert(actor.active_time==1 && actor.field214==1);
+        assert(!messiah_actor_query(&actor,16,0,&value) && value==1);
+        actor.active_time=UINT32_MAX;actor.field214=UINT16_MAX;
+        assert(!messiah_actor_query(&actor,16,0,&value) && value==-1);
+        assert(!messiah_actor_query(&actor,52,-1,&value) && value==65535);
+        assert(!messiah_actor_advance_counters(&actor) && !actor.active_time && !actor.field214);
+        assert(messiah_actor_advance_counters(NULL)==-1);
+    }
+    {
         uint8_t bytes[]={7,0,255,255,9,0,255,255};
         MessiahCmpAction actions[]={{0,0,2,0,10,255},{0,4,2,16,7,5}};
         MessiahActorInstance actor={0};actor.current_action=9;actor.initial_action=123;
@@ -192,9 +204,10 @@ int main(int argc,char **argv) {
         assert(actor.header_id==65535 && actor.actor_id==-1 && actor.field8==7 && actor.field10==9);
         {
             MessiahActorInstance instance={0};
-            instance.core.flags=99;instance.state=99;
+            instance.core.flags=99;instance.state=99;instance.active_time=99;instance.field214=99;
             assert(!messiah_actor_instance_init(fixture,sizeof fixture,-1,&instance));
             assert(instance.definition.actor_id==-1 && instance.state==7 && instance.initial_action==9);
+            assert(!instance.active_time && !instance.field214);
             assert(instance.current_action==9 && !instance.has_ai && instance.ai_class==0);
             assert(instance.core.flags==0x100 && (instance.core.header_flags&4));
             assert(instance.model.ambient[0]==1 && instance.model.ambient[1]==1 && instance.model.ambient[2]==1);

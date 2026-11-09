@@ -36,9 +36,17 @@ static const MessiahCmpProgram *lookup(void *context,uint16_t id) {
     return p;
 }
 static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report) {
-    (void)context;
+    ProgramCache *cache=context;
     fprintf(stderr,"CallSub fault id=%u stage=%d command=%zu operation=%zu\n",
             (unsigned)id,report->failure,report->fault_command,report->fault_operation);
+    for (CachedProgram *entry=cache->head;entry;entry=entry->next) {
+        if (entry->id!=id || report->failure!=2 || report->fault_operation>=entry->program.operation_count) continue;
+        MessiahCmpSpan span=entry->program.operations[report->fault_operation];
+        if (span.offset<=cache->size && cache->size-span.offset>=32)
+            fprintf(stderr,"Nested operation type=%u flags=%u serialized_offset=%zu\n",
+                cache->data[span.offset],cache->data[span.offset+1],span.offset);
+        break;
+    }
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     ProgramCache *cache=context;

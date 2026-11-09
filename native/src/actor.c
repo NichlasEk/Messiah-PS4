@@ -100,6 +100,7 @@ int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     if (result) return result;
     const uint8_t *descriptor=data+next.definition.descriptor_offset;
     next.core.header_flags|=4; /* Original442b25..442b3b. */
+    /* New allocation4452bf..4452ca zeroes active_time(+190)/field214 too. */
     next.actor_flags=UINT32_C(0x2000000); /* Constructor4452f0..44530a after zeroing. */
     next.state=next.definition.field8; /* Original442b37..442b42. */
     next.initial_action=next.definition.field10;
@@ -122,11 +123,13 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     case 2: bits=actor->core.header_flags&2;break;
     case 4: bits=actor->core.flags&(uint32_t)mask;break;
     case 7: bits=actor->state&(uint32_t)mask;break;
+    case 16: bits=actor->active_time;break;
     case 22: bits=actor->core.header_flags&(uint32_t)mask;break;
     case 31: bits=actor->core.type;break;
     case 45: *value=actor->definition.actor_id;return 0;
     case 46: bits=actor->core.feet_radius?actor->core.feet_radius:actor->core.body_radius;break;
     case 50: *value=actor->core.health;return 0;
+    case 52: bits=actor->field214;break;
     case 67: bits=actor->actor_flags&(uint32_t)mask;break;
     default:return -1;
     }
@@ -158,5 +161,12 @@ int messiah_actor_direction(MessiahActorInstance *actor,uint32_t *linked_flags,
     else if (mode==42) *linked_flags|=mask;
     else if (mode==43) *linked_flags&=~mask;
     else if (mode==44) actor->core.flags|=*linked_flags;
+    return 0;
+}
+
+int messiah_actor_advance_counters(MessiahActorInstance *actor) {
+    if (!actor) return -1;
+    ++actor->active_time;
+    actor->field214=(uint16_t)(actor->field214+1u);
     return 0;
 }

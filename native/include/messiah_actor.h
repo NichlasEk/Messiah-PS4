@@ -44,6 +44,8 @@ typedef struct {
     uint32_t ai_class;
     uint16_t current_action;
     uint8_t has_ai;
+    uint32_t active_time;
+    uint16_t field214;
 } MessiahActorInstance;
 /* Initialize definition/core/own locals and descriptor-derived script state.
  * Caller supplies variables.data/capacity. On -2 only required variable counts
@@ -51,8 +53,8 @@ typedef struct {
  * load model/animation resources. Reinitialization resets locals and state. */
 int messiah_actor_instance_init(const uint8_t *data,size_t size,int32_t id,
     MessiahActorInstance *instance);
-/* Integer queries backed by initialized fields only. IDs1,2,4,7,22,31,45,46,
- * 50,67. Unknown/world/action-dependent queries fail without changing output. */
+/* Integer queries backed by initialized fields only. IDs1,2,4,7,16,22,31,45,46,
+ * 50,52,67. Unknown/world/action-dependent queries fail without changing output. */
 int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mask,int32_t *value);
 /* VActionList for an actor with initialized AI class and current-action ID.
  * Uses a validated immutable CMP action index. Missing AI/list data fails;
@@ -67,4 +69,8 @@ int messiah_actor_flag(MessiahActorInstance *actor,uint16_t mode,uint32_t mask);
  * for42..44. Unknown modes are original no-ops. Missing target leaves state. */
 int messiah_actor_direction(MessiahActorInstance *actor,uint32_t *linked_flags,
     uint16_t mode,uint32_t mask);
+/* Counter stage only: increments active_time and field214 modulo32/16 bits.
+ * Call once after the appropriate actor update completes, not on script failure
+ * or for skipped actors. Does not run scripts, physics or animation itself. */
+int messiah_actor_advance_counters(MessiahActorInstance *actor);
 #endif
