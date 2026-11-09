@@ -492,6 +492,27 @@ static void test_camera_obstacle(void) {
     assert(!messiah_camera_motion_step(&motion,corrected,target,reference,&controls,&snapped));
     assert(!snapped && motion.position[2]==5 && motion.target[0]==10);
 }
+static void test_camera_follow(void) {
+    const float position[3]={10,20,30},euler[3]={0,0,0};
+    const float orientation[12]={1,0,0,0,1,0,0,0,1,999,999,999};
+    MessiahCameraState properties={0};MessiahCameraControls controls={0};
+    assert(!messiah_camera_pair(&properties,&controls,15,-100,60));
+    assert(!messiah_camera_pair(&properties,&controls,16,0,40));
+    MessiahCameraFollow follow;
+    assert(!messiah_camera_actor_follow(position,orientation,7,euler,&properties,&follow));
+    assert(follow.reference[0]==10 && follow.reference[1]==70 && follow.reference[2]==30);
+    assert(follow.position[0]==10 && follow.position[1]==80 && follow.position[2]==-70);
+    assert(follow.target[0]==10 && follow.target[1]==60 && follow.target[2]==30);
+    assert(follow.ground_clearance==67);
+    MessiahCameraMotion motion={0};MessiahCameraMotionControls motion_controls={0};uint8_t snapped;
+    assert(!messiah_camera_motion_step(&motion,follow.position,follow.target,follow.reference,&motion_controls,&snapped));
+    assert(snapped && !memcmp(motion.position,follow.position,sizeof motion.position));
+    float view[12],up[3]={0,1,0};
+    assert(!messiah_camera_view(motion.position,motion.target,up,view));
+    MessiahCameraFollow saved=follow;properties.valid=0;
+    assert(messiah_camera_actor_follow(position,orientation,7,euler,&properties,&follow)==-1);
+    assert(!memcmp(&follow,&saved,sizeof saved));
+}
 static void test_camera_motion(void) {
     MessiahCameraMotion motion={0};
     MessiahCameraMotionControls controls={.interpolate=1,.fixed_smoothing=1};
@@ -1286,6 +1307,7 @@ int main(void) {
     test_spawn_action();
     test_camera_pairs();
     test_camera_motion();
+    test_camera_follow();
     test_camera_obstacle();
     test_camera_clearance();
     test_state();

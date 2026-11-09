@@ -1,5 +1,6 @@
 #include "messiah_camera.h"
 #include "messiah_pose.h"
+#include "messiah_collision.h"
 #include <math.h>
 #include <string.h>
 int messiah_camera_ground_clearance(MessiahCameraState *camera,float value) {
@@ -247,4 +248,41 @@ int messiah_camera_obstacle_clearance(const float desired[3],const float referen
     if (status) return status;
     memcpy(corrected,result,sizeof result);memcpy(adjusted_target,target,sizeof target);
     *flags=contact.flags|ray_flags;return 0;
+}
+
+int messiah_camera_actor_follow(const float position[3],const float orientation[12],
+    uint16_t height,const float euler[3],const MessiahCameraState *properties,
+    MessiahCameraFollow *out) {
+    if (!position || !orientation || !euler || !properties || !out) return -1;
+    unsigned required=MESSIAH_CAMERA_CURRENT_PAIR|MESSIAH_CAMERA_CURRENT_TARGET_PAIR;
+    if ((properties->valid&required)!=required) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(position[i])) return -1;
+    for (unsigned i=0;i<9;++i) if (!isfinite(orientation[i])) return -1;
+    float rotation[12],combined[12]={0},offset[3];
+    if (messiah_collision_rotation(euler,rotation)) return -1;
+    /* 420220(orientation,rotation): row products, reverse summation order. */
+    for (unsigned r=0;r<3;++r) for (unsigned c=0;c<3;++c) {
+        combined[r*3+c]=(float)(((long double)orientation[r*3+2]*rotation[6+c]+
+            (long double)orientation[r*3+1]*rotation[3+c])+
+            (long double)orientation[r*3]*rotation[c]);
+        if (!isfinite(combined[r*3+c])) return -1;
+    }
+    MessiahCameraFollow next;
+    float local[3]={0,properties->current_angle,properties->current_distance};
+    if (messiah_collision_transform(local,combined,0,offset)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        next.reference[i]=position[i];
+        next.position[i]=(float)((long double)position[i]+offset[i]);
+    }
+    next.reference[1]=(float)((long double)position[1]+50.0L);
+    local[1]=properties->current_target_angle;local[2]=properties->current_target_distance;
+    if (messiah_collision_transform(local,combined,0,offset)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        next.target[i]=(float)((long double)position[i]+offset[i]);
+        if (!isfinite(next.reference[i]) || !isfinite(next.position[i]) ||
+            !isfinite(next.target[i])) return -1;
+    }
+    next.ground_clearance=(float)((long double)height+properties->current_angle);
+    if (!isfinite(next.ground_clearance)) return -1;
+    *out=next;return 0;
 }

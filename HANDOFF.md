@@ -6236,3 +6236,29 @@ pass; PS4 static archive builds. No new whole-original-frame oracle is claimed.
 Next supply actual actor-driven target selection4bfad0 and source override state,
 then connect owned camera updates into game frame lifecycle and particle29.
 Playable executable/PKG and physical PS4 gameplay remain incomplete.
+
+
+### Ordinary actor-driven camera targets
+
+Implemented messiah_camera_actor_follow for original4c0890..4c0a0f.
+Inputs are actor position18, orientation78 (translation ignored), unsigned
+height19c, camera Euler94 and valid CURRENT camera/target pairs. Builds
+420c40 Euler rotation, then420220(orientation,rotation). Transforms offsets
+(0,current_angle,current_distance) and (0,current_target_angle,current_target_distance)
+with467020, adding actor position after each float vector store. Thus pair
+angle fields are vertical offsets in this branch, not angular rotations.
+Reference is actor position with Y+50; clearance is unsigned height+current_angle.
+Finite used inputs/results only, staged output supports aliasing/atomic errors.
+
+New tools/check_camera_follow.py executes original block with real helpers,
+no hooks. 4096 cases match all40 output bytes exactly; unrelated camera bytes
+remain unchanged. Includes zero Euler cases, arbitrary orientation matrices,
+full uint16 height range, negative offsets and native alias/error checks.
+Host integration drives follow from type15/16 setters into motion and view;
+all8 ASan/UBSan tests pass. PS4 static archive builds.
+
+Scope remains ordinary branch only: caller must select it. Full4bfad0 mode
+selection, linked-actor override and common tail4bfbd5 are not implemented here.
+Next inspect common tail and integrate actual world-owned camera source state,
+then frame lifecycle and particle29. No playable executable/PKG or physical
+PS4 gameplay proof.

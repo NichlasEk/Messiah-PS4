@@ -27,6 +27,18 @@ int messiah_camera_ground_clearance(MessiahCameraState *camera,float value);
  * No smoothing step or view transform is performed here. */
 int messiah_camera_pair(MessiahCameraState *camera,MessiahCameraControls *controls,
     uint8_t type,float distance,float angle);
+typedef struct {
+    float reference[3],position[3],target[3],ground_clearance;
+} MessiahCameraFollow;
+/* Ordinary actor-follow branch4c0890..4c0a0f only. Actor position18,
+ * orientation78 (translation ignored), unsigned height19c; camera Euler94
+ * and CURRENT camera/target pairs. Angles in the pairs are vertical offsets,
+ * not Euler angles. Caller selects the ordinary branch; no special-source
+ * selection, common tail, collision, smoothing or frame lifecycle here.
+ * Finite used inputs/results required; atomic output, alias supported. */
+int messiah_camera_actor_follow(const float position[3],const float orientation[12],
+    uint16_t height,const float euler[3],const MessiahCameraState *properties,
+    MessiahCameraFollow *out);
 /* Original420820: origin(camera40), target64, up88 -> view at camera b0.
  * Row-major3x3 followed by translation. Preserves zero/parallel degeneracy;
  * does not invent a fallback axis. Finite inputs/results required, 0/-1;
