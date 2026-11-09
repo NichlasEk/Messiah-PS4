@@ -5,6 +5,7 @@
 #include "messiah_action_animation.h"
 #include "messiah_pose.h"
 #include "messiah_scene_collision.h"
+#include "messiah_trigger_scene.h"
 #include "messiah_runtime.h"
 #include "messiah_game.h"
 #include "messiah_keyboard.h"
@@ -42,6 +43,9 @@ typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {
     MessiahActorInstance actor;
     MessiahActorPosition position;
+    /* Original1a0/1a8 and6c. Allocation initializes zero; body Y is live
+     * actor.core.body_offset. Possession must copy the complete body geometry. */
+    float body_offset_xz[2],trigger_normal[3];
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
     uint64_t nearby_selected; /* original23c, zero absent */
     MessiahAIState ai;
@@ -81,6 +85,16 @@ typedef struct {
     float contact_fraction;
     uint8_t contact_count;
 } MessiahWorldActor;
+/* Caller resolves actor234 to this actual scene and its owned trigger set.
+ * Validates scene token and player handle; uses live core radius/body Y,
+ * body X/Z, position18, previous3c and orientation80/8c/98. Updates core8,
+ * actor188 and trigger normal6c even for a partially completed pass.
+ * Camera selection must belong to this scene; cross-scene restoration remains
+ * caller work. Does not create scene state, advance time or execute playback. */
+int messiah_world_actor_check_triggers(MessiahWorldActors *world,uint64_t actor,
+    uint64_t player,uint32_t scene_token,MessiahTriggerScene *scene,
+    MessiahTriggerPass *pass,MessiahTriggerCameraControls *controls,float target[3],
+    const MessiahTriggerObjectBindings *objects,size_t budget,MessiahTriggerSceneReport *report);
 /* Fixed capacity; registry_limit bounds its allocation. Each spawn separately
  * bounds locals + private model allocation with actor_limit. No total-world
  * asset budget implied. 0 success,-1 invalid,-2 capacity/budget,-3 allocation.

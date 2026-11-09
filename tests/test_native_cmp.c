@@ -21,6 +21,16 @@ static const MessiahCmpProgram *world_script_lookup(void *context,uint16_t id) {
 static int world_script_clearance(void *context,float value) {
     ScriptExternal *external=context;external->clearance=value;return 0;
 }
+typedef struct {
+    MessiahWorldActors *world;uint64_t actor,player;uint32_t token;
+    MessiahTriggerScene *scene;MessiahTriggerPass pass;
+    MessiahTriggerCameraControls controls;float target[3];MessiahTriggerSceneReport report;
+} TriggerWorldTest;
+static int world_script_triggers(void *context) {
+    TriggerWorldTest *c=context;
+    return messiah_world_actor_check_triggers(c->world,c->actor,c->player,c->token,c->scene,
+        &c->pass,&c->controls,c->target,NULL,100,&c->report);
+}
 typedef struct { size_t scene;float start[3],end[3];int fail,hit; } SightRay;
 static int sight_ray(void *context,size_t scene,int32_t kind,const float start[3],const float end[3],int *hit) {
     SightRay *r=context;assert(kind==1);r->scene=scene;memcpy(r->start,start,12);memcpy(r->end,end,12);
@@ -438,6 +448,53 @@ static void actor_model_spec_boundaries(void) {
         assert(a->contact.queries.angle==old.queries.angle && a->contact.queries.face_angle==old.queries.face_angle);
         assert(!memcmp(a->contact.normal,old.normal,sizeof old.normal));
         value=123;assert(messiah_world_actor_collision_query(world,first,999,-1,&value)==-1 && value==123);
+    }
+    {
+        before_pose=*a;
+        a->actor.core.body_radius=1;a->actor.core.body_offset=10;
+        a->body_offset_xz[0]=20;a->body_offset_xz[1]=30;
+        a->orientation[1]=1;a->orientation[4]=a->orientation[7]=0;
+        a->actor.actor_flags=0x2006;a->actor.state=0x12345678;
+        MessiahTriggerNode nodes[2]={{SIZE_MAX,0,0x810,0,0},{SIZE_MAX,0,0x2001,0,0}};
+        MessiahTriggerContact contacts[2]={0};
+        for (unsigned j=0;j<3;++j) contacts[0].position[j]=a->position.positions[0][j];
+        contacts[0].position[0]+=20;contacts[0].position[1]+=10;contacts[0].position[2]+=30;
+        contacts[0].direction[0]=1;contacts[0].radius=1;contacts[1]=contacts[0];
+        MessiahTriggerAnimationLink links[2]={{SIZE_MAX,0},{SIZE_MAX,0}};
+        MessiahTriggerScene scene={0};scene.count=1;scene.nodes=nodes;scene.contacts=contacts;scene.links=links;
+        TriggerWorldTest c={.world=world,.actor=first,.player=first,.token=a->scene,.scene=&scene,
+            .pass={0,0,SIZE_MAX,0,0}};
+        uint8_t bytes[136]={0},records[32];bytes[56]=1;bytes[75]=255;bytes[88]=1;
+        bytes[104]=4;bytes[108]=35;bytes[106]=255;bytes[112]=255; /* ignored operands */
+        MessiahCommandLinks link;MessiahCmpCommand command;MessiahCmpSpan operation;
+        MessiahCmpProgram program={records,&link,&command,&operation,1,1,0,0,{0,0}};
+        assert(!messiah_cmp_load_program(bytes,sizeof bytes,0,&program));
+        MessiahScriptCalls calls={.context=&c,.max_call_depth=1,.check_triggers=world_script_triggers};
+        MessiahScalarRun report;size_t budget=100;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,&calls,&budget,&report));
+        assert(report.operations==1 && c.report.hits==1 && (nodes[0].state&0x8000));
+        assert(a->actor.actor_flags==2 && a->actor.state==0x12345678 && (a->actor.core.flags&0x2000000));
+        assert(c.pass.header_flags==a->actor.core.header_flags);
+        assert(!memcmp(a->contact.normal,before_pose.contact.normal,sizeof a->contact.normal));
+        /* Wrong scene fails before any mutation; missing script service is explicit. */
+        MessiahWorldActor saved=*a;c.token++;
+        assert(world_script_triggers(&c)==-1 && !memcmp(a,&saved,sizeof saved));c.token--;
+        budget=100;assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,NULL,NULL,&budget,&report)==-1);
+        assert(!report.operations);
+        /* A reached later unsupported branch retains the earlier real effect. */
+        scene.count=2;nodes[0].next=1;a->actor.actor_flags=0;
+        assert(world_script_triggers(&c)==-3 && c.report.visited==2 && c.report.stopped_index==1);
+        assert(a->actor.actor_flags==2 && (nodes[0].state&0x8000) && !(nodes[1].state&0x8000));
+        /* Plane crossing uses previous3c, and writes6c independently of contact1f4. */
+        scene.count=1;nodes[0].next=SIZE_MAX;nodes[0].flags=0x20;contacts[0].has_planes=1;
+        memset(contacts[0].planes,0,sizeof contacts[0].planes);
+        contacts[0].planes[0][0]=1;contacts[0].planes[0][3]=-a->position.positions[0][0];
+        for (unsigned j=1;j<5;++j) contacts[0].planes[j][3]=-1;
+        a->position.positions[3][0]=a->position.positions[0][0]+1;
+        a->position.positions[2][0]=a->position.positions[0][0]-1;
+        assert(!world_script_triggers(&c) && c.report.hits==1 && a->trigger_normal[0]==1);
+        assert(!memcmp(a->contact.normal,saved.contact.normal,sizeof a->contact.normal));
+        *a=before_pose;
     }
     {
         uint8_t bytes[136]={0},records[32],global_data[8]={0};

@@ -1690,3 +1690,42 @@ Next bind real world actor geometry and scene-owned trigger/object identities to
 Call35; spawning flag1+2000, payload messages, object playback and shared-list
 consumers still need work. Bob's full script remains stopped at CheckTriggers;
 no PS4 executable/package or physical gameplay proof added.
+
+
+### World actor geometry adapter and Call35 service
+
+Added explicit CheckTriggers callback to script runtime and world forwarding.
+Original453010..45302e reads the current actor and actor234->1c and calls4400b0;
+it does not decode any operation operands. Missing service remains an error.
+Updated ctypes CallSub service layout for the new callback field.
+
+messiah_world_actor_check_triggers validates actor/player handles and selected
+scene token, then evaluates the owned trigger set using live world fields:
+position18=positions[0], previous3c=positions[3], body radius=core.body_radius,
+body Y=core.body_offset, facing80/8c/98=orientation[1/4/7]. Added owned body X/Z
+and trigger normal6c, initially zero, matching allocation4452aa..4452ca. Header
+copy442a85..442a91 writes body Y; SpawnAction already updates core radius/Y.
+Possession44cb4e..44cb8c copies full radius/offset and remains unimplemented.
+Trigger normal6c is distinct from collision publication normal1f4 in contact.
+
+Adapter publishes core8, actor188 and trigger6c on success or partial visited
+failure; state194 is untouched. Camera header flags come from the actual actor.
+Caller still resolves actual scene owner, object identities/shared queue, player
+and camera state; scene-token validation cannot prove a fabricated association.
+No automatic scene registration/cross-scene camera restore or scheduler added.
+
+Native integration test runs an actual Call35 operation through script/world
+forwarding into this adapter and owned scene evaluation. Deliberately different
+body X/Y/Z, orientation and previous-position slots catch mapping mistakes.
+Covers sphere/directional hit, plane crossing/normal, ignored operands, wrong
+scene, missing service and prior effects retained before later unsupported branch.
+All seven sanitizer tests and PS4 static archive pass. Existing original CallSub
+oracle also passes with updated service layout (artifacts/callsub-trigger-service-
+oracle.json); that oracle is CallSub regression, not new Call35 geometry proof.
+
+Next wire world_probe original-script service with retained trigger scene and
+known camera state. Script camera fields use validity bits, so do not invent zero
+camera defaults to bypass missing initialization. Full Bob diagnostic is still
+at its prior CheckTriggers stop until that wiring is installed and rerun. Spawn
+interaction/messages, object playback, shared object-list consumers, complete
+world scheduler and PS4 executable/package/hardware gameplay remain outstanding.

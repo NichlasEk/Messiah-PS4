@@ -196,6 +196,8 @@ static int query_assignment(Runtime *r,const uint8_t *op) {
     return messiah_scalar_operation(assignment,32,r->scope);
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==35)
+        return r->calls && r->calls->check_triggers?r->calls->check_triggers(r->calls->context):-1;
     if (op[0]==4 && u32(op+4)==157) {
         if (!r->calls || !r->calls->ai_vision) return -1;
         MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,

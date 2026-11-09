@@ -644,3 +644,27 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
     next.animation_events=clock.events;next.poses=poses;next.pose_count=model->node_count;
     ++next.pose_updates;free(a->poses);*a=next;return 0;
 }
+
+int messiah_world_actor_check_triggers(MessiahWorldActors *w,uint64_t handle,
+    uint64_t player,uint32_t scene_token,MessiahTriggerScene *scene,
+    MessiahTriggerPass *pass,MessiahTriggerCameraControls *controls,float target[3],
+    const MessiahTriggerObjectBindings *objects,size_t budget,MessiahTriggerSceneReport *report) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->position.valid || a->scene!=scene_token || !scene || !pass ||
+        !controls || !target || !report || (player && !messiah_world_actor_get(w,player))) return -1;
+    MessiahTriggerActor actor={0};
+    memcpy(actor.position,a->position.positions[0],sizeof actor.position);
+    memcpy(actor.previous,a->position.positions[3],sizeof actor.previous);
+    memcpy(actor.normal,a->trigger_normal,sizeof actor.normal);
+    actor.body_offset[0]=a->body_offset_xz[0];actor.body_offset[1]=a->actor.core.body_offset;
+    actor.body_offset[2]=a->body_offset_xz[1];actor.body_radius=a->actor.core.body_radius;
+    for (unsigned i=0;i<3;++i) actor.facing[i]=a->orientation[1+i*3];
+    actor.core_flags=a->actor.core.flags;actor.actor_flags=a->actor.actor_flags;actor.is_player=handle==player;
+    MessiahTriggerPass next=*pass;next.header_flags=a->actor.core.header_flags;
+    int status=messiah_trigger_scene_check_objects(scene,&actor,&next,controls,target,budget,report,objects);
+    if (!status || report->visited) {
+        a->actor.core.flags=actor.core_flags;a->actor.actor_flags=actor.actor_flags;
+        memcpy(a->trigger_normal,actor.normal,sizeof a->trigger_normal);*pass=next;
+    }
+    return status;
+}

@@ -87,6 +87,8 @@ typedef struct {
     int (*nearby)(void *context,const MessiahScriptNearby *request);
     int (*ai_vision)(void *context,uint8_t enabled);
     int (*ai_update)(void *context);
+    /* Call35 uses current actor/scene; no operands are evaluated. */
+    int (*check_triggers)(void *context);
     int (*ai_target_check)(void *context,const MessiahScriptTargetCheck *request);
     /* Type30: host resolves owned vector payloads and creates/skips light.
      * A successful intentional skip returns0; missing service is an error. */
