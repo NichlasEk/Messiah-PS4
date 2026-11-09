@@ -4,6 +4,7 @@
 #include "messiah_dcr_model.h"
 #include "messiah_model_instance.h"
 #include "messiah_pose.h"
+#include "messiah_skin.h"
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
@@ -275,6 +276,32 @@ static void model_instance_lifecycle(void) {
     assert(((uint8_t *)v->vectors)[v->vector_capacity*12-1]==0x5a);
     messiah_model_instance_destroy(first);messiah_model_instance_destroy(NULL);
     messiah_model_destroy(model);assert(!messiah_model_instance_get(NULL));
+}
+static void skin_boundaries(void) {
+    uint8_t record[10]={0};put16(record+2,1);put16(record+4,65535);record[6]=255;record[7]=73;
+    MessiahDcrVertex vertices[2]={{{2,4,6},0.25f,0,{0}},{{4,8,12},0.75f,1,{0}}};
+    float poses[24]={1,0,0,0,1,0,0,0,1,8,0,0,1,0,0,0,1,0,0,0,1,0,4,0};
+    MessiahSkinPoint point;
+    assert(!messiah_skin_record(record,10,vertices,2,poses,2,1,&point));
+    assert(point.position[0]==5.5f && point.position[1]==10 && point.position[2]==10.5f);
+    assert(point.uv[0]==255 && point.uv[1]==73);
+    assert(!messiah_skin_record(record,10,vertices,2,poses,2,0,&point));
+    assert(point.position[0]==10 && point.position[1]==4 && point.position[2]==6);
+    MessiahSkinPoint saved=point;
+    put16(record+2,65534);
+    assert(messiah_skin_record(record,10,vertices,2,poses,2,1,&point)==-1);
+    assert(!memcmp(&point,&saved,sizeof point));
+    /* Unweighted intentionally ignores extra references and weight. */
+    vertices[0].weight=NAN;
+    assert(!messiah_skin_record(record,10,vertices,2,poses,2,0,&point));
+    assert(messiah_skin_record(record,10,vertices,2,poses,2,1,&point)==-1);
+    assert(!memcmp(&point,&saved,sizeof point));
+    vertices[0].weight=1;vertices[0].node=2;
+    assert(messiah_skin_record(record,10,vertices,2,poses,2,0,&point)==-1);
+    vertices[0].node=0;poses[0]=INFINITY;
+    assert(messiah_skin_record(record,10,vertices,2,poses,2,0,&point)==-1);
+    assert(messiah_skin_record(record,9,vertices,2,poses,2,0,&point)==-1);
+    assert(!memcmp(&point,&saved,sizeof point));
 }
 static void pose_math_boundaries(void) {
     float identity[12]={1,0,0,0,1,0,0,0,1,0,0,0};
@@ -878,6 +905,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    skin_boundaries();
     pose_math_boundaries();
     pose_interpolation_boundaries();
     pose_frame_boundaries();

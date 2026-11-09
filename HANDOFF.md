@@ -2112,3 +2112,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   second analogously. Need mapcallback/actualvertexconsumer, not assume simple
   one-bone skinning from provisional vertex fields. No PS4 executable/PKG or
   gameplay proof; goal remainsactive.
+
+- Added messiah_skin_record (skin.c/messiah_skin.h), original46a820 weighted
+  and46a8e0 unweighted deformation. Prepared10B record first3signed16 values
+  reference expanded32B vertex slots, NOT triangle corners. Each slot node+16
+  selects48B pose; position XYZ transforms z,y,x then translation, timesweight
+  +12, adds to result, rounds each contribution tofloat. Up to3 contributions;
+  optional -1 skips, first must be valid. No weight normalization/clamping.
+  Unweighted ignores extra references/weight, first transformedposition only.
+  byteUV+6/+7 become floatUV. Normal/shading fields untouched byoriginal.
+  Bounded indices/node ids, finite usedinputs/results, stagedfailureatomicoutput.
+- tools/check_skin_record.py COMPLETE46a820/46a8e0, nohooks:8192casesPASS exact
+  XYZ/UV, verifies untouchedoriginal84Brecord fields. Negative/zero/>1weights,
+  missing/repeated influences, randomaffinematrices. Native boundarytests
+  failureatomic/index/node/nonfinite/ignoredweight PASS. SevenASan/UBSan tests
+  andPS4staticarchive PASS. Local artifacts/skin-record-oracle.json.
+- Runtime selection at46d61a: instanceflags0x200 selects unweighted46a8e0,
+  elseweighted46a820, storedglobal5d319c. Previous5d31a8 callback isNULL inPE,
+  onlyone directaddressreference; do not assume it isvertexconsumer.
+- model_probe now additionally skins all9287records atfirstpose ofeach99Bob
+  animations:919413pointsPASS ASan/UBSan; all11040poses stillPASS unchangedhash.
+  Explicitweighted probe route; no normals/topology/draw. Evidence local
+  artifacts/bob-model-pose-skin.log. Next follow5d319c callsites/record streams
+  to reconstruct surface topology, normals/materials andrender realBob.
+  No PS4 executable/PKG/gameplay proof; goal remainsactive.

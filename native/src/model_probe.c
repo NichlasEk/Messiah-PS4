@@ -1,7 +1,8 @@
-/* Host model/instance/pose integration check; no skinning or rendering. */
+/* Host model/instance/pose/position skinning check; no rendering. */
 #include "messiah_dcr_model.h"
 #include "messiah_model_instance.h"
 #include "messiah_pose.h"
+#include "messiah_skin.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,7 +23,7 @@ static int check_poses(const MessiahModelView *model,const char *idx_path,
     if (messiah_animation_archive_open(&archive,ib,is,db,ds) || !model->node_count) goto done;
     size_t floats=model->node_count*12;
     poses=malloc(floats*sizeof *poses);if (!poses) goto done;
-    size_t matched=0,evaluated=0,frames=0,single_row=0;uint64_t hash=UINT64_C(14695981039346656037);
+    size_t matched=0,evaluated=0,frames=0,single_row=0,skin_points=0;uint64_t hash=UINT64_C(14695981039346656037);
     size_t prefix_length=strlen(prefix);
     if (!prefix_length || prefix_length>=120) goto done;
     for (size_t offset=0;offset<is;offset+=128) {
@@ -47,13 +48,25 @@ static int check_poses(const MessiahModelView *model,const char *idx_path,
                 }
                 const unsigned char *bytes=(const unsigned char *)poses;
                 for (size_t j=0;j<floats*sizeof *poses;++j) hash=(hash^bytes[j])*UINT64_C(1099511628211);
+                if (!frame && !half) for (size_t g=0;g<model->spans.group_count;++g) {
+                    const MessiahDcrGroup *group=model->groups+g;
+                    for (size_t r=0;r<group->record_count;++r) {
+                        size_t at=group->records_offset+r*10;MessiahSkinPoint point;
+                        if (messiah_skin_record(model->geometry+at,model->geometry_size-at,
+                            model->vertices,model->spans.vertex_count,poses,model->node_count,1,&point)) {
+                            fprintf(stderr,"weighted skin failed entry %zu group %zu record %zu\n",offset/128,g,r);goto done;
+                        }
+                        ++skin_points;
+                    }
+                }
                 ++frames;
             }
         }
         ++evaluated;
     }
-    printf("pose corpus: matched=%zu evaluated=%zu single-row-unsupported=%zu frames=%zu matrix-hash=%016llx (runtime flags0, scale1; no skinning/draw)\n",
+    printf("pose corpus: matched=%zu evaluated=%zu single-row-unsupported=%zu frames=%zu matrix-hash=%016llx (runtime flags0, scale1; no draw)\n",
         matched,evaluated,single_row,frames,(unsigned long long)hash);
+    printf("weighted skin corpus: points=%zu (first pose per animation; no normals/topology/draw)\n",skin_points);
     result=(!matched || !evaluated);
 done:
     free(poses);free(ib);free(db);return result;
