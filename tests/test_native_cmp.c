@@ -1,5 +1,6 @@
 #include "messiah_cmp.h"
 #include "messiah_particle.h"
+#include "messiah_vector.h"
 #include "messiah_actor.h"
 #include "messiah_ai.h"
 #include "messiah_world_actor.h"
@@ -1181,6 +1182,50 @@ static int particle_image_test_load(void *context,const uint8_t *cmp,size_t size
     assert(!messiah_pik_image_create(data,sizeof data,palette,512,4096,out));
     return state->fail;
 }
+static void particle_vector_vm(void) {
+    uint8_t cmp[72+28+24+24]={0};cmp[20]=1;cmp[50]=7;cmp[58]=3;
+    cmp[74]=1;cmp[82]=2;cmp[90]=5;
+    MessiahParticleScriptResource *resource=NULL;MessiahParticleScriptState *a=NULL,*b=NULL;
+    assert(!messiah_particle_script_resource_create(cmp,sizeof cmp,7,4096,&resource));
+    assert(!messiah_particle_script_state_create(resource,&a));
+    assert(!messiah_particle_script_state_create(resource,&b));
+    messiah_particle_script_resource_release(resource);
+    uint8_t *table,*other,*v1,*v2;size_t count,ordinal;
+    assert(!messiah_particle_script_table(a,&table,&count,&ordinal));
+    assert(!messiah_particle_script_table(b,&other,&count,&ordinal));
+    assert(!messiah_particle_script_vector(a,1,&v1));
+    assert(!messiah_particle_script_vector(a,2,&v2));
+    float x[3]={1,2,3},y[3]={4,5,6};memcpy(v1,x,12);memcpy(v2,y,12);
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;
+    data[104]=18;data[105]=3;data[106]=2;data[112]=1;data[114]=10;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahParticleVectorContext context={a,NULL,NULL};
+    MessiahMutableScalarScope scope={table,NULL,NULL,3,0,0};
+    MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.vector_operation=messiah_particle_vector_operation};
+    MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(report.operations==1 && !report.failure);
+    assert(!messiah_particle_script_vector(b,1,&v1));memcpy(x,v1,12);
+    assert(x[0]==5 && x[1]==7 && x[2]==9);
+    data[114]=25;data[108]=0;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    float scalar;memcpy(&scalar,table+4,4);assert(scalar==5);
+    memcpy(&scalar,other+4,4);assert(scalar==0);
+    /* Parameter remap to global vector, then copy into local shared vector. */
+    uint8_t globals[20]={0,0,2,0,8},params[12]={1,0,0,0,128,63,32,0,0,0,0,0};
+    memcpy(globals+8,y,12);MessiahActorVariables global={globals,20,1,20};
+    context.globals=&global;scope.globals=globals;scope.global_count=1;
+    scope.parameters=params;scope.parameter_count=2;
+    data[105]=3;data[106]=1;data[112]=0;data[114]=32;
+    assert(!messiah_particle_vector_operation(&context,data+104,32,&scope));
+    assert(!memcmp(v1,y,12));
+    scope.locals=other;uint8_t saved[12];memcpy(saved,v1,12);
+    assert(messiah_particle_vector_operation(&context,data+104,32,&scope)==-1);
+    assert(!memcmp(saved,v1,12));
+    messiah_particle_script_state_destroy(a);messiah_particle_script_state_destroy(b);
+}
 static void particle_script_sharing(void) {
     uint8_t cmp[72+28+3*8+24]={0};cmp[20]=1;cmp[44+6]=7;cmp[44+14]=3;
     size_t locals=72;cmp[locals+2]=1;cmp[locals+4]=23;
@@ -1252,6 +1297,7 @@ static void particle_cache_lifetime(void) {
     messiah_particle_list_destroy(list);
 }
 int main(int argc,char **argv) {
+    particle_vector_vm();
     particle_script_sharing();
     particle_cache_lifetime();
     model_dependency_chain();

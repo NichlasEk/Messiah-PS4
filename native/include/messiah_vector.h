@@ -47,6 +47,18 @@ int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t s
 int messiah_vector_operation(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,
     const uint8_t *parameters,size_t parameter_count,const MessiahActorPosition *position);
+struct MessiahParticleScriptState;
+typedef struct {
+    struct MessiahParticleScriptState *state;
+    MessiahActorVariables *globals;
+    const MessiahActorPosition *position;
+} MessiahParticleVectorContext;
+/* vector_operation service for particle split-storage locals. Active scalar
+ * scope must match state's descriptor table and provided globals. CallSub
+ * parameter remapping is honored; globals retain ordinary actor layout.
+ * Executes the same supported type18 subset as messiah_vector_operation. */
+int messiah_particle_vector_operation(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope);
 typedef struct {
     uint32_t template_index;
     float vectors[2][3]; /* word10 selector1, word2 selector2, before transforms. */

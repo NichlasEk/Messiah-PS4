@@ -3319,3 +3319,40 @@ archive pass; no script execution or console evidence is claimed.
 Next integrate shared script-resource identity and split vector storage with VM,
 then complete constructor pre-vector owner fields/eligibility and type29 world
 service. No native executable/PKG or physical PS4 gameplay proof yet.
+
+
+### Particle vector VM service for split storage
+
+Added messiah_particle_vector_operation with explicit particle state, ordinary
+global variables and optional known position. It validates the active scalar
+scope matches the state's private descriptor table and supplied globals, then
+uses the existing parameter remapping and vector arithmetic with a storage
+resolver. Particle locals resolve through shared resource vector storage;
+globals retain normal actor layout. Existing messiah_vector_operation is a
+wrapper over the same implementation with its original storage resolver.
+No public struct ABI changes to ActorVariables or ScriptCalls were needed.
+
+Supported type18 suboperations remain10/15/25/26/27/32/33. All operand ordering,
+sequential alias behavior, float rounding and angle arithmetic are unchanged.
+This does not yet adapt InitActor, light or nested particle operand decoders to
+split-storage locals, and does not implement a particle scheduler or full VM
+engine context. Unsupported operations still fail explicitly.
+
+New native integration loads a synthetic CMP program and runs it through
+messiah_run_script_calls with actual owned particle script state: vector add
+writes shared payload visible to a sibling, then vector-X-to-scalar affects only
+the active instance's descriptor. Parameter remapping from a global vector to a
+local shared vector also passes; wrong active scope preserves vector bytes.
+All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Regression against original after shared implementation refactor:8192 vector
+cases (5461 parameter cases) and4096 angle/vector33 cases pass exactly. Reports
+artifacts/vector-split-storage-regression.json and
+artifacts/vector-angle-split-storage-regression.json. These original comparisons
+exercise normal actor storage; split-storage VM integration is established by
+the native test, not claimed as original full particle script execution.
+
+Next integrate resource identity, program ownership and remaining constructor
+fields/eligibility into particle world service/type29. Actual activation,
+particle update/render, PS4 executable/package and physical gameplay remain
+incomplete. This adds a VM service, not an automatically scheduled particle.

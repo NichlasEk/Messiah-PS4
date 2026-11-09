@@ -1,4 +1,5 @@
 #include "messiah_vector.h"
+#include "messiah_particle.h"
 #include <string.h>
 #include <math.h>
 static unsigned word(const uint8_t *p) { return p[0]|(unsigned)p[1]<<8; }
@@ -176,15 +177,17 @@ int messiah_script_light_operation(void *context,const uint8_t *op,size_t size,
     if (!rc) ++c->next_id;
     return rc==1?0:rc;
 }
-int messiah_vector_operation(const uint8_t *op,size_t size,
+typedef int (*VectorPayload)(void *,MessiahActorVariables *,size_t,uint8_t **);
+static int vector_operation_resolved(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,
-    const uint8_t *parameters,size_t count,const MessiahActorPosition *position) {
+    const uint8_t *parameters,size_t count,const MessiahActorPosition *position,
+    VectorPayload payload,void *context) {
     if (!op || size!=32 || op[0]!=18 || op[1]==255) return -1;
     unsigned code=word(op+10);
     if (code!=10 && code!=32 && code!=33 && code!=15 && (code<25 || code>27)) return -1;
     MessiahActorVariables *source;size_t index;uint8_t *vector;
     if (resolve(locals,globals,parameters,count,op[1],1,word(op+8),&source,&index) ||
-        messiah_actor_variable_vector(source,index,&vector)) return -1;
+        payload(context,source,index,&vector)) return -1;
     if (code==33) {
         if ((locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
             (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;
@@ -210,7 +213,7 @@ int messiah_vector_operation(const uint8_t *op,size_t size,
     if (code==10 || code==32) {
         MessiahActorVariables *other;size_t other_index;uint8_t *input;
         if (resolve(locals,globals,parameters,count,op[1],2,word(op+2),&other,&other_index) ||
-            messiah_actor_variable_vector(other,other_index,&input)) return -1;
+            payload(context,other,other_index,&input)) return -1;
         /* Original reads/writes components sequentially, including overlaps. */
         for (unsigned i=0;i<3;++i) {
             if (code==32) {uint8_t bits[4];memcpy(bits,input+i*4,4);memcpy(vector+i*4,bits,4);}
@@ -230,4 +233,32 @@ int messiah_vector_operation(const uint8_t *op,size_t size,
     uint8_t *entry=destination->data+target*8;
     if (entry[2]!=1 && entry[2]!=4) return -1;
     memmove(entry+4,vector+(code-25)*4,4);return 0;
+}
+
+static int actor_vector_payload(void *context,MessiahActorVariables *owner,size_t index,uint8_t **out) {
+    (void)context;return messiah_actor_variable_vector(owner,index,out);
+}
+int messiah_vector_operation(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,
+    const uint8_t *parameters,size_t count,const MessiahActorPosition *position) {
+    return vector_operation_resolved(op,size,locals,globals,parameters,count,position,actor_vector_payload,NULL);
+}
+typedef struct { MessiahActorVariables *locals;MessiahParticleScriptState *state; } ParticleVectors;
+static int particle_vector_payload(void *context,MessiahActorVariables *owner,size_t index,uint8_t **out) {
+    ParticleVectors *vectors=context;
+    return owner==vectors->locals?messiah_particle_script_vector(vectors->state,index,out):
+        messiah_actor_variable_vector(owner,index,out);
+}
+int messiah_particle_vector_operation(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope) {
+    MessiahParticleVectorContext *c=context;
+    uint8_t *table;size_t count,ordinal;
+    if (!c || !scope || messiah_particle_script_table(c->state,&table,&count,&ordinal) ||
+        scope->locals!=table || scope->local_count!=count ||
+        scope->globals!=(c->globals?c->globals->data:NULL) ||
+        scope->global_count!=(c->globals?c->globals->count:0)) return -1;
+    MessiahActorVariables locals={table,count*8,count,count*8};
+    ParticleVectors vectors={&locals,c->state};
+    return vector_operation_resolved(op,size,&locals,c->globals,scope->parameters,
+        scope->parameter_count,c->position,particle_vector_payload,&vectors);
 }
