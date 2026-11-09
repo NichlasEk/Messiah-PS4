@@ -141,3 +141,53 @@ int messiah_camera_interpolate_properties(MessiahCameraState *camera,float speed
     next.current_target_angle=(float)(((long double)camera->target_angle-camera->current_target_angle)/divisor+camera->current_target_angle);
     *camera=next;return 0;
 }
+
+int messiah_camera_motion_step(MessiahCameraMotion *motion,
+    const float desired_position[3],const float desired_target[3],
+    const float reference_position[3],const MessiahCameraMotionControls *controls,
+    uint8_t *snapped) {
+    if (!motion || !desired_position || !desired_target || !reference_position || !controls || !snapped) return -1;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(motion->position[i]) || !isfinite(motion->target[i]) ||
+            !isfinite(desired_position[i]) || !isfinite(desired_target[i]) ||
+            !isfinite(reference_position[i])) return -1;
+    }
+    if (!isfinite(controls->threshold_scale) || !isfinite(controls->threshold_time)) return -1;
+    uint8_t snap=!controls->interpolate || controls->fixed_source ||
+        (controls->special_mode && (controls->special_flags&1));
+    MessiahCameraMotion next=*motion;
+    if (snap) {
+        memcpy(next.position,desired_position,sizeof next.position);
+        memcpy(next.target,desired_target,sizeof next.target);
+    } else {
+        float divisor=6.0f;
+        if (!controls->fixed_smoothing) {
+            long double dx=(long double)motion->position[0]-reference_position[0];
+            long double dy=(long double)motion->position[1]-reference_position[1];
+            long double dz=(long double)motion->position[2]-reference_position[2];
+            long double distance=(dz*dz+dy*dy)+dx*dx;
+            if (distance!=0) distance=sqrtl(distance);
+            double coefficient=13.0;
+            if (distance>(long double)controls->threshold_scale*controls->threshold_time) {
+                dx=(long double)motion->position[0]-desired_position[0];
+                dy=(long double)motion->position[1]-desired_position[1];
+                dz=(long double)motion->position[2]-desired_position[2];
+                long double value=13.0L-((dz*dz+dy*dy)+dx*dx)*(float)0.00033333332976326346;
+                coefficient=(double)value;
+                if (5.0L>value) coefficient=5.0;
+            }
+            if (controls->actor_present) {
+                if (!(controls->actor_flags&0x20000)) coefficient=13.0;
+                else if (coefficient>9.0) coefficient=9.0;
+            }
+            divisor=(float)coefficient;
+        }
+        /* Original43ec70 uses one extended reciprocal, not direct division. */
+        long double reciprocal=1.0L/divisor;
+        for (unsigned i=0;i<3;++i) {
+            next.position[i]=(float)(((long double)desired_position[i]-motion->position[i])*reciprocal+motion->position[i]);
+            next.target[i]=(float)(((long double)desired_target[i]-motion->target[i])*reciprocal+motion->target[i]);
+        }
+    }
+    *motion=next;*snapped=snap;return 0;
+}

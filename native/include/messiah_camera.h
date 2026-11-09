@@ -54,4 +54,20 @@ int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
  * All desired/current pair validity bits required; 0 applied/no-op,-1 unknown.
  * Caller selects original non-snap branch. No motion/collision/VM scheduling. */
 int messiah_camera_interpolate_properties(MessiahCameraState *camera,float speed);
+typedef struct { float position[3],target[3]; } MessiahCameraMotion;
+typedef struct {
+    uint32_t interpolate,fixed_source,special_mode,special_flags,fixed_smoothing;
+    uint32_t actor_present,actor_flags;
+    float threshold_scale,threshold_time;
+} MessiahCameraMotionControls;
+/* Original4bedff..4befa6, AFTER camera collision resolves desired_position.
+ * Controls map to4f89d8,7fddc8 presence,7fddb0,7fdd5c,7fddb8,715398 presence/
+ * actor08,5b1968/5b1934. reference_position is camera34; desired_target camera70.
+ * Updates camera40/64 and returns original snap flag used by later property
+ * smoothing. Finite vectors/threshold inputs required; 0/-1, atomic outputs.
+ * Does not select a target, run collisions or apply final camera translation. */
+int messiah_camera_motion_step(MessiahCameraMotion *motion,
+    const float desired_position[3],const float desired_target[3],
+    const float reference_position[3],const MessiahCameraMotionControls *controls,
+    uint8_t *snapped);
 #endif

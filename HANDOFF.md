@@ -6069,3 +6069,33 @@ explicit world context, then integrate camera frame ownership and particle29.
 The4bebb0 vector smoother43ec70 uses reciprocal-multiply unlike scalar43ec40
 (direct division), so do not share a rounding-changing implementation. No
 playable native executable/PKG or physical gameplay proof yet.
+
+
+### Camera position/target motion branch4bedff..4befa6
+
+Added MessiahCameraMotion/Controls and messiah_camera_motion_step with actual
+branch selection after caller resolves camera collision desired position.
+Direct copy if interpolation disabled, fixed source present, or special_mode
+and special_flags bit0. Otherwise fixed_smoothing chooses divisor6; normal path
+compares distance(position-reference34) to extended5b1968*5b1934. At/below
+threshold divisor13; above threshold use13-squared(position-desired)*float
+0.00033333332976326346, min5, with original double spill. Present actor lacking
+flag20000 forces13; actor with flag caps at9. Convert divisor tofloat before
+original43ec70 reciprocal-multiply updates both position40 and target64.
+Returned snap byte matches stack9c used to skip subsequent property smoothing.
+No clamps replacing original behavior. Finite vectors/threshold controls required;
+null/nonfinite inputs fail before output publication. Inputs are explicit world
+snapshots, not invented defaults or a replacement for target/collision logic.
+
+New check_camera_motion.py executes original4bedff..4befa6 with real43ec70,
+no hooks.8192cases compare entire512 camera bytes and snap flag.5120smooth,
+3072snap. Divisor coverage:6=1024,5=991,13=2210,9=599,adaptive=296. Includes
+zero movement, exact zero-threshold equality and all three direct-copy causes.
+Report artifacts/camera-motion-oracle.json. Native ASan/UBSan integration feeds
+updated position/target into camera_view, checks direct copy and error atomicity.
+All8 host tests pass; PS4 static archive builds.
+
+Next implement prior4bebb0 collision path42b0d0 and target selection4bfad0 with
+real world context; preserve its post-motion input overrides/property stage/
+optional translation. This is not full camera update, game scheduler or a
+playable PS4 executable/PKG. No physical gameplay proof.

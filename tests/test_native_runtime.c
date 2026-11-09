@@ -470,6 +470,22 @@ static int camera_pair(void *context,uint8_t type,float distance,float angle) {
     CameraContext *c=context;
     return messiah_camera_pair(&c->camera,&c->controls,type,distance,angle);
 }
+static void test_camera_motion(void) {
+    MessiahCameraMotion motion={0};
+    MessiahCameraMotionControls controls={.interpolate=1,.fixed_smoothing=1};
+    const float desired[3]={60,0,0},target[3]={60,0,60},reference[3]={0,0,0},up[3]={0,1,0};
+    uint8_t snapped=99;float view[12];
+    assert(!messiah_camera_motion_step(&motion,desired,target,reference,&controls,&snapped));
+    assert(!snapped && motion.position[0]==10 && motion.target[0]==10 && motion.target[2]==10);
+    assert(!messiah_camera_view(motion.position,motion.target,up,view));
+    assert(view[8]==1 && view[9]==10 && view[11]==0);
+    controls.interpolate=0;
+    assert(!messiah_camera_motion_step(&motion,desired,target,reference,&controls,&snapped));
+    assert(snapped==1 && !memcmp(motion.position,desired,sizeof desired) && !memcmp(motion.target,target,sizeof target));
+    MessiahCameraMotion saved=motion;snapped=99;
+    assert(messiah_camera_motion_step(&motion,NULL,target,reference,&controls,&snapped)==-1);
+    assert(!memcmp(&motion,&saved,sizeof saved) && snapped==99);
+}
 static void test_camera_pairs(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;
     data[104]=15;data[108]=250;data[112]=70;
@@ -1247,6 +1263,7 @@ int main(void) {
     test_vectors();
     test_spawn_action();
     test_camera_pairs();
+    test_camera_motion();
     test_camera_clearance();
     test_state();
     test_direction();
