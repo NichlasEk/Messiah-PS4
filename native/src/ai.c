@@ -293,6 +293,34 @@ int messiah_ai_target_schedule_dispatch(MessiahAITimers *timers,MessiahAIWorkQue
     *random_state=next.random_state;*out=next;return 0;
 }
 
+int messiah_actor_nearby(const MessiahNearbyActor *actors,size_t count,
+    const float observer[3],int32_t enabled,float radius,uint8_t set_target,
+    size_t budget,MessiahNearbyState *state) {
+    if (!state) return -1;
+    MessiahNearbyState next=*state;
+    if (set_target) next.selected=SIZE_MAX;
+    if (!enabled) {next.header_class=next.type=next.rank=0;*state=next;return 0;}
+    if ((count && !actors) || !observer || !isfinite(radius)) return -1;
+    double limit=(double)((long double)radius*radius);
+    for (size_t i=0;i<count;++i) {
+        if (!budget) return -2;
+        --budget;
+        const MessiahNearbyActor *a=actors+i;
+        if (!(a->actor_flags&0x100)) continue;
+        long double d[3];
+        for (unsigned j=0;j<3;++j) {
+            if (!isfinite(observer[j]) || !isfinite(a->position[j]) || !isfinite(a->offset[j])) return -1;
+            d[j]=((long double)a->position[j]-observer[j])+a->offset[j];
+        }
+        long double distance=(d[1]*d[1]+d[2]*d[2])+d[0]*d[0];
+        if (distance>=limit) continue;
+        next.header_class=a->header_class;next.type=a->type;next.rank=a->rank;
+        if (set_target) next.selected=i;
+        *state=next;return 0;
+    }
+    *state=next;return 0;
+}
+
 static uint16_t get16(const uint8_t *p) {return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
 static int hostile(uint32_t mask,const MessiahAIState *ai) {
     uint32_t cls=get32(ai->record+0x160);

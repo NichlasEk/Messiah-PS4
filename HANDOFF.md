@@ -3130,3 +3130,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   separate geometry occlusion integration test remains desirable.
 - Unchanged eight-level motion sequence rerun PASS960steps/24syntheticqueries;
   artifacts/world-motion-search-regression.json. No nativePS4executable/PKG/hardwareproof.
+
+- Identified Call83 table80aae0+83*4 ->454220: args raw signedword+8
+  enabled, raw signedword+10 convertedfloat radius, raw word+2!=0 set_target;
+  opflags ignored (no scalar resolution). Calls44c4b0. Bob operation4854063
+  requests enabled1/radius100/set_target0. Script/world dispatch still missing.
+- Implemented messiah_actor_nearby for complete44c4b0 semantics: ordered FIRST
+  qualifying AI-list actor, actor_flags194 bit100, strict squaredradius compare
+  against candidate.pos18-observer.pos18+candidate.offset54. Includes observer
+  itself; not nearest. x87 ordering (dy²+dz²)+dx², radius² roundeddouble.
+  Hit updates shared headerclass5d257c/type5d2580/rank5d2584. enabled0 clears
+  sharedfields; enabled miss leaves previousglobals intact. set_target clears
+  observer23c first, stores hit only when nonzero; represented as native index
+  with SIZE_MAX absence. Used nonfinite inputs fail atomically, bounded traversal.
+- tools/check_nearby_actor.py executes full44c4b0 without hooks:8192cases PASS,
+  1444hits, compares all shared fields and retained/cleared/selected pointer
+  mapped to native index. Covers negative radii, exact boundaries, offsets,
+  disabled and misses. artifacts/nearby-actor-oracle.json. Shared oracle build
+  uses ai.c+collision_math.c -shared -fPIC -O2 -ffp-contract=off -lm.
+- Native tests first-vs-nearest, self-position, strict boundary, offset, retained
+  globals on miss, reset, traversal/nonfinite rollback. All7host sanitizer tests
+  and PS4static build PASS. Need world-owned shared proximity result/selected
+  handle and correct actor+54 offset lifecycle before connecting83; do not silently
+  substitute zero offset or reuse previous collision position. NativeWorldActor
+  does not currently represent that vector. Original script still stops83.

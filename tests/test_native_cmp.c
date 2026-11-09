@@ -653,6 +653,28 @@ static void actor_model_spec_boundaries(void) {
     assert(messiah_actor_model_spec((const uint8_t *)&out,sizeof out,7,&out)==-1);
     assert(!memcmp(&out,&before,sizeof out));
 }
+static void nearby_actor(void) {
+    MessiahNearbyActor actors[3]={0};float observer[3]={0};
+    actors[0].position[0]=9;actors[1].position[0]=1;
+    for (unsigned i=0;i<3;++i) {actors[i].actor_flags=0x100;actors[i].header_class=10+i;actors[i].type=8+i;actors[i].rank=20+i;}
+    MessiahNearbyState state={77,88,99,2};
+    assert(!messiah_actor_nearby(actors,3,observer,1,10,1,3,&state));
+    assert(state.selected==0 && state.header_class==10 && state.rank==20); /* First, not nearest. */
+    assert(!messiah_actor_nearby(actors,3,observer,1,1,0,3,&state));
+    assert(state.selected==0 && state.header_class==12); /* Boundary excluded; self allowed. */
+    MessiahNearbyState saved=state;
+    assert(messiah_actor_nearby(actors,3,observer,1,1,1,2,&state)==-2 && !memcmp(&state,&saved,sizeof state));
+    actors[2].position[0]=1;
+    assert(!messiah_actor_nearby(actors,3,observer,1,-1,1,3,&state));
+    assert(state.selected==SIZE_MAX && state.header_class==12); /* Miss retains globals. */
+    actors[0].offset[0]=-9;
+    assert(!messiah_actor_nearby(actors,3,observer,1,1,1,3,&state) && state.selected==0);
+    saved=state;actors[0].offset[0]=NAN;
+    assert(messiah_actor_nearby(actors,3,observer,1,1,1,3,&state)==-1 && !memcmp(&state,&saved,sizeof state));
+    assert(!messiah_actor_nearby(NULL,100,NULL,0,NAN,0,0,&state));
+    assert(!state.header_class && !state.type && !state.rank && state.selected==0);
+    assert(!messiah_actor_nearby(NULL,0,NULL,0,0,1,0,&state) && state.selected==SIZE_MAX);
+}
 static void ground_response(void) {
     MessiahActorGroundMotion state={0},saved;
     state.velocity[0]=3;state.velocity[1]=-5;state.velocity[2]=4;
@@ -678,6 +700,7 @@ static void ground_response(void) {
 }
 int main(int argc,char **argv) {
     ground_response();
+    nearby_actor();
     actor_model_spec_boundaries();
     search_boundaries();
     visibility_boundaries();

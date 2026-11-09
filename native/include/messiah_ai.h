@@ -98,6 +98,23 @@ int messiah_ai_target_schedule_dispatch(MessiahAITimers *timers,MessiahAIWorkQue
     uint32_t *random_state,size_t actor,uint32_t kind,uint32_t key,uint32_t actor_time,
     int32_t interval,uint8_t force,MessiahAIWorkRun run,void *context,
     MessiahAITargetSchedule *out);
+typedef struct {
+    float position[3],offset[3]; /* original18 and54 */
+    uint32_t actor_flags,header_class;
+    uint8_t type,rank;
+} MessiahNearbyActor;
+typedef struct {
+    uint32_t header_class,type,rank; /* shared5d257c/80/84 */
+    size_t selected; /* original observer23c as index; SIZE_MAX absent */
+} MessiahNearbyState;
+/* Original44c4b0, ordered first qualifying actor (including observer), NOT nearest.
+ * Enabled0 clears shared fields; otherwise miss retains them. set_target clears
+ * selected first, and stores a hit only when nonzero. Eligibility actor_flags100;
+ * strict radius squared against candidate.position-observer+candidate.offset.
+ * Finite used inputs, explicit budget. 0 success,-1 invalid,-2 budget; atomic. */
+int messiah_actor_nearby(const MessiahNearbyActor *actors,size_t count,
+    const float observer[3],int32_t enabled,float radius,uint8_t set_target,
+    size_t budget,MessiahNearbyState *state);
 /* Original4478f0: horizontal observer-minus-target, normalized against
  * (rotation[2],-rotation[8]) from actor+0x78. Bone argument is unused in
  * the original. Returns original signed angle units (4096 per revolution),

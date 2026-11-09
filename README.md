@@ -238,3 +238,8 @@ the queue becomes empty. This single-actor search finds no contacts. The origina
 script reaches28operations/33conditions and stops at call83. A separate two-actor
 test verifies a visible contact and rollback on invalid scene data. Full scene
 population, dynamic collision handling and normal scheduler order remain pending.
+
+The core of call83 is now implemented and matches8192original-code cases. It
+returns the first eligible nearby actor, can include the caller, and retains
+previous shared results on a miss. World integration still needs the original
+actor+0x54 offset and shared result storage; the script probe still stops at83.
