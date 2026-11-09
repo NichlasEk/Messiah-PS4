@@ -70,6 +70,8 @@ typedef struct {
     int (*camera_ground_clearance)(void *context,float value);
     int (*camera_pair)(void *context,uint8_t type,float distance,float angle);
     int (*spawn_action)(void *context,uint32_t id);
+    int (*vector_operation)(void *context,const uint8_t *op,size_t size,
+                            const MessiahMutableScalarScope *active_scope);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.

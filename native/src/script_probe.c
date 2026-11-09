@@ -3,6 +3,7 @@
 #include "messiah_actor.h"
 #include "messiah_camera.h"
 #include "messiah_game.h"
+#include "messiah_vector.h"
 #include "messiah_action_animation.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,6 +23,7 @@ typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahA
     uint16_t previous_action;uint8_t animation_ordinal;
     uint8_t *animation_index,*animation_data;
     uint16_t header_radius;int16_t header_offset;
+    MessiahActorVariables *local_variables,*global_variables;
 } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
@@ -158,6 +160,16 @@ static int animation_snapshot(ProgramCache *cache,const char *directory,const ui
     fprintf(stderr,"Explicit animation snapshot: input RNG=%u,%u,%u initial_group=%zu phase=0 blend=0 rotation=identity; no linked actors, scheduler or pose playback\n",seeds[0],seeds[1],seeds[2],selected);
     return 0;
 }
+static int vector_operation(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope) {
+    ProgramCache *cache=context;
+    if (!cache->local_variables || !cache->global_variables ||
+        scope->locals!=cache->local_variables->data || scope->globals!=cache->global_variables->data) return -1;
+    if (size==32 && op[10]==15 && !op[11])
+        fprintf(stderr,"Vector settoactorpos unavailable: actor world position not initialized\n");
+    return messiah_vector_operation(op,size,cache->local_variables,cache->global_variables,
+        scope->parameters,scope->parameter_count,NULL);
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -212,7 +224,7 @@ int main(int argc,char **argv) {
     }
     MessiahCameraState camera={0};
     MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair,NULL};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair,NULL,vector_operation};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {
@@ -269,6 +281,7 @@ int main(int argc,char **argv) {
     if (messiah_global_variables_from_cmp(data,size,stats.programs-1,&global_variables)) goto done;
     if (!program.records || !program.links || !program.commands || !program.operations || !locals || !globals ||
         messiah_cmp_load_program(data,size,ordinal,&program)) goto done;
+    cache.local_variables=actor_mode?&actor.variables:&local_variables;cache.global_variables=&global_variables;
     MessiahMutableScalarScope scope={locals,globals,NULL,info.variable_count,global.variable_count,0};
     MessiahModelState model={{1,1,1}}; /* Explicit diagnostic initial state, not an actor default claim. */
     if (actor_mode) model=actor.model;

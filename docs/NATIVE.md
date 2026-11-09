@@ -463,3 +463,41 @@ build pass. Vector opcodes and authentic level spawn placement remain pending.
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/actor.c native/src/cmp.c native/src/program.c -lm -o build/native-host/libvariables.so
 .tools/vm-oracle/bin/python tools/check_global_variables.py media/extracted/app/MessiahD3D.exe media/extracted/app/Messiah.cmp build/native-host/libvariables.so
 ```
+
+### Vector position and component operations
+
+`messiah_vector_operation` implements type18 sub15 (actor position into vector)
+and sub25/26/27 (vector X/Y/Z into scalar), using owned local/global buffers and
+the active six-byte CallSub parameter table. Descriptor resolution follows
+44db10: global selection uses `selector << 4`, including when testing a mapped
+parameter's kind. Source selector1 reads operation+8; component destination
+selector2 reads operation+4. Copies preserve all bits, including signed zero and
+NaN payloads. Position reads require an explicit valid `MessiahActorPosition`.
+
+The bounded implementation rejects unsupported subcodes, malformed offsets,
+out-of-range indices, immediate parameter destinations and nonscalar component
+destinations without writes. Parameter indices outside0..65535 fail rather
+than reproducing unsafe original wrapping/access. These are supported vector
+operations, not a complete vector VM.
+
+`MessiahScriptCalls.vector_operation` receives the active mutable scalar scope,
+so nested calls expose their own parameter table. The host callback verifies
+its local/global tables against the owned buffers. It deliberately supplies no
+position until world placement is established; Bob still completes21 operations
+and reports `actor world position not initialized` at sub15. The previous
+unsupported-op stop has become a specific missing-state stop. No origin or
+synthetic placement is substituted.
+
+`tools/check_vector.py` executes original45a100,44db10 and all four handlers
+without hooks. All4,096 cases passed, including2,730 parameter cases, all source/
+destination table combinations and arbitrary IEEE bit patterns. Full tables and
+payloads are compared after pointer normalization. Local evidence:
+`artifacts/vector-copy-oracle.json`. Sanitizer tests execute type18 through the
+runtime callback and verify position/component copies and malformed/missing
+state failure. The seven native tests, CallSub31 cases, scalar266 for100 calls,
+Bob's expected missing-position stop, host probe and PS4 archive builds pass.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/vector.c native/src/actor.c native/src/cmp.c native/src/program.c -lm -o build/native-host/libvector.so
+.tools/vm-oracle/bin/python tools/check_vector.py media/extracted/app/MessiahD3D.exe build/native-host/libvector.so
+```

@@ -867,3 +867,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   query26allPASSexpectedoutcomesunderASan. HostprobeandPS4archivebuildPASS.
   Nexttype18scope/vectorops nowhaveownedglobalpayloads;authenticspawnposition
   stillmustcomefromlevel/worldrecord. NoadditionalBobopsorPS4playabilityyet.
+
+- Addednativevector.c/messiah_vector.h+CMake. Type18sub15copiesvalidActorPosition
+  positions[0]toownedvector;sub25/26/27copiesX/Y/Zbitstotype1/4scalar. Bounds/
+  offset/type/parameterfailatomic. Paramsglobal=(kind&(selector<<4)), NOTalways
+  bit16(forselector2bit32!). Local/globaldirectviaopflags(selector<<4). Source
+  u16op+8selector1;componentdestu16op+4selector2. Parameterindices0..65535only;
+  immediatedestinationsrejected. Original44db10wrapnotreproducedunsafe.
+- ScriptCallsappendedvector_operation(ctx,op,size,activeMutableScalarScope*).
+  RuntimepassesactivescopeincludingnestedCallSubparams. Cinitializersand
+  check_callsub.pyctypesupdated. Probeownsfullbufferpointersincacheandverifies
+  scopebasepointers;positionNULLuntilauthenticworldinputexists. Nooriginfake.
+- check_vector.py4096original45a100+44db10sub15/25/26/27nohooksPASS(2730params),
+  arbitraryfloatbits,fulltables/payloads normalizedpointers. artifacts/vector-
+  copy-oracle.json. Native runtimetestactualcallbackposition/component+invalid
+  payload/missingposition/immediateparamchecks. SevenASan/UBSantestsPASS,
+  CallSub31PASS,scalar266100callsPASS,host+PS4archivebuildPASS.
+- Bobstill21ops,butnowexplicitVector settoactorpos unavailable: actor world
+  position not initialized. artifacts/bob-after-vector-service.logexpected1.
+  Nextauthenticworldplacementtracefrom4450e0caller/levelrecord; position API
+  andrequiredvectorcopiesready. AlternativeparallelprojectworkNOTauthorized;
+  stayMessiah. NoPS4executable/PKG/visibleBobanimationyet.

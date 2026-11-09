@@ -241,6 +241,10 @@ static int action(void *context,size_t node,int *value) {
         else if (op[0]==38) { if (camera_clearance_operation(r,op,span.length)) return -1; }
         else if (op[0]==8) { if (state_operation(r,op,span.length)) return -1; }
         else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }
+        else if (op[0]==18) {
+            if (!r->calls || !r->calls->vector_operation ||
+                r->calls->vector_operation(r->calls->context,op,span.length,r->scope)) return -1;
+        }
         else if (op[0]==7) { if (spawn_action_operation(r,op,span.length)) return -1; }
         else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }
         else if (op[0]==4) { if (model_operation(r,op)) return -1; }
