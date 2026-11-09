@@ -29,7 +29,10 @@ against measured script/engine coverage, not assumed from a successful renderer.
   cross-compiles for OpenOrbis and passes differential corpus checks.
 - A standalone C SDL/OpenGL host renderer uses that library and matches the
   Python reference screenshot exactly for Acs02. No PS4 rendering yet.
-- Next: quantify script/character runtime requirements, establish world
+- CMP serialization is structurally decoded to EOF; source includes/call shapes
+  are cataloged. VM semantics and execution remain unimplemented. See
+  `SCRIPT-RUNTIME.md`; next map dispatch/relocation and a small host program.
+- Next: quantify character runtime requirements, establish world
   placement/visibility, and select/link the PS4 graphics backend.
 - Scene SCN records are a catalog of 3DX references. Their remaining fields have
   not been identified as world transforms. Resolve placement/visibility before

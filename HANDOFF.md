@@ -12,7 +12,7 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   original installer SHA-256: `artifacts/installer.sha256`. All remain local.
 - IDX/DTA and SCN readers now validate all supplied files; see `docs/FORMATS.md`.
 - Local evidence: `artifacts/formats.json`, `artifacts/pe-imports.txt`.
-- Thirty-two synthetic tests pass. All 122 TGA images decode with local Pillow.
+- Forty synthetic Python tests pass. All 122 TGA images decode with local Pillow.
 - 3DX local-space geometry reader and PC preview/OBJ exporter implemented.
   All 319 files pass structural checks; see `docs/3DX.md`.
 - Preview: `artifacts/duct03x.png`; mesh: `artifacts/duct03x.obj`.
@@ -59,3 +59,12 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   placement and choose/link a PS4 renderer backend. No console executable yet.
 - Full native/Python STM comparison passed: 67 files / 26,485 identical frames
   (`artifacts/native-stm-comparison.json`).
+- CMP structural reader consumes all 6,572,584 bytes: 84,276 command nodes and
+  79,822 arguments. No execution or opcode semantics yet. See `docs/SCRIPT-RUNTIME.md`.
+- Source inventory: 128 files, 107 possible entry-closure files, 271 distinct
+  call-shaped names; includes resolve. Conditional compilation is not evaluated.
+- Next runtime step: map original dispatch/relocation to a small deterministic
+  program and implement its host execution. Do not infer VM semantics from counts.
+- Additional isolated Wine probes did not verify gameplay. Startup dialogs vary;
+  inspect captures before input. Black frames/EGL errors remain unresolved.
+  All temporary probe processes were stopped.
