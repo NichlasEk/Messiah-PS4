@@ -698,6 +698,32 @@ static void actor_model_spec_boundaries(void) {
         MessiahSceneMoveConfig camera_config={.iterations=1};uint32_t camera_flags;uint8_t camera_snap;
         assert(!messiah_world_camera_advance(selection,NULL,0,0,&camera_config,NULL,NULL,&advance,&camera_flags,&camera_snap));
         assert(!camera_snap && !camera_flags && messiah_world_camera(selection)->update.motion.position[0]==5);
+        {
+            /* Live view follows translated CURRENT motion, never desired.
+             * Source-built planes/projection must not be recomputed here. */
+            source=*messiah_world_camera(selection);source.update.desired_target[2]=65;
+            source.update.translation_mode=1;source.update.translation[0]=2;
+            for (unsigned i=0;i<5;++i) source.planes[i][3]=(float)i+17;
+            source.projection_known=1;
+            assert(!messiah_world_camera_restore(selection,&source));
+            const float up[3]={0,1,0};float expected[12];
+            assert(!messiah_world_camera_advance_view(selection,NULL,0,0,&camera_config,NULL,NULL,
+                &advance,up,&camera_flags,&camera_snap));
+            const MessiahWorldCamera *result=messiah_world_camera(selection);
+            assert(result->view_known && !camera_snap && !camera_flags);
+            assert(!messiah_camera_view(result->update.motion.position,result->update.motion.target,up,expected));
+            assert(!memcmp(expected,result->view,sizeof expected));
+            assert(result->update.motion.position[0]!=result->update.desired_position[0]);
+            assert(!memcmp(source.planes,result->planes,sizeof source.planes));
+            assert(!memcmp(&source.projection,&result->projection,sizeof source.projection));
+            source=*result;MessiahWorldCollisionCarry carry=*messiah_world_collision_carry(selection);
+            float invalid_up[3]={0,NAN,0};camera_flags=77;camera_snap=99;
+            assert(messiah_world_camera_advance_view(selection,NULL,0,0,&camera_config,NULL,NULL,
+                &advance,invalid_up,&camera_flags,&camera_snap)==-1);
+            assert(!memcmp(&source,result,sizeof source));
+            assert(!memcmp(&carry,messiah_world_collision_carry(selection),sizeof carry));
+            assert(camera_flags==77 && camera_snap==99);
+        }
         assert(!messiah_world_actor_remove(selection,one));
         assert(!player->player && !player->selected);
         assert(messiah_world_player_select(selection,one,100)==-1);

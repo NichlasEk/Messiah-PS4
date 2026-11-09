@@ -1846,7 +1846,16 @@ int main(int argc,char **argv) {
                     MessiahWorldCamera owned_camera={0};owned_camera.update=camera;
                     assert(!messiah_world_camera_restore(owned_world,&owned_camera));
                     control.alternative_bypass=0;
-                    assert(!messiah_world_camera_advance(owned_world,registry,1,3,&camera_config,&a,&b,&control,&flags,&snapped));
+                    MessiahWorldCollisionCarry before_view=*messiah_world_collision_carry(owned_world);
+                    float invalid_view_up[3]={NAN,1,0},view_up[3]={0,1,0};flags=77;snapped=99;
+                    assert(messiah_world_camera_advance_view(owned_world,registry,1,3,&camera_config,&a,&b,
+                        &control,invalid_view_up,&flags,&snapped)==-1);
+                    assert(!memcmp(&owned_camera,messiah_world_camera(owned_world),sizeof owned_camera));
+                    assert(!memcmp(&before_view,messiah_world_collision_carry(owned_world),sizeof before_view));
+                    assert(flags==77 && snapped==99);
+                    assert(!messiah_world_camera_advance_view(owned_world,registry,1,3,&camera_config,&a,&b,
+                        &control,view_up,&flags,&snapped));
+                    assert(messiah_world_camera(owned_world)->view_known);
                     assert(flags && snapped && messiah_world_camera(owned_world)->update.motion.position[1]>obstacle_end[1]);
                     MessiahWorldCollisionCarry shared=*messiah_world_collision_carry(owned_world);
                     assert(shared.scale>0 && shared.contacts>0);

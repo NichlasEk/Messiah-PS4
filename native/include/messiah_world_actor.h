@@ -205,6 +205,16 @@ int messiah_world_camera_advance(MessiahWorldActors *world,
     const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
     MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
     uint32_t *flags,uint8_t *snapped);
+/* Original44405e/44406b and47ac50/47ac58 order: advance, then420820 view.
+ * Uses post-motion/post-translation camera positions and explicit camera88 up.
+ * Commits camera including view_known, carry and outputs only if BOTH succeed.
+ * Existing projection/planes are preserved (original source builds them earlier).
+ * No source recomputation, scene selection, renderer or full frame implied. */
+int messiah_world_camera_advance_view(MessiahWorldActors *world,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
+    const float up[3],uint32_t *flags,uint8_t *snapped);
 typedef struct MessiahWorldActionResource MessiahWorldActionResource;
 typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {

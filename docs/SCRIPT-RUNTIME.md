@@ -4828,7 +4828,7 @@ tests pass; PS4 static archive builds. No executable/PKG or console gameplay.
 Next concrete camera step: owned secondary lock and post-motion toggle/capture
 4befa6..4beff0. The input4fe1e6 is consumed only under debug4fdb50; enabling
 captures CURRENT40 position before property smoothing/translation. Debug vertical
-motion4bf0ba and collision-disable715324 remain outside the composed update.
+motion4bf0ba and absent-scene-registry715324 guard remain outside the composed update.
 Full frame scheduling, dynamic actor collision, particles, rendering/audio/input
 and playable PS4 integration remain outstanding. Original assets stay local.
 
@@ -4858,8 +4858,42 @@ without stale-snapshot reactivation, pending key under disabled debug gate,
 and rollback after a later invalid translation. All8 host ASan/UBSan tests pass;
 PS4 static archive builds. No playable executable/PKG or physical-console proof.
 
-Next: collision-enable715324 bypass and debug vertical motion4bf0ba; then compose
+Next: inspect absent-scene-registry715324 guard and debug vertical motion4bf0ba; then compose
 source/advance/view stages into frame orchestration alongside actor activation,
 particles and rendering/audio/input. Input owner still must dispatch and consume
 actual events; this milestone supplies camera semantics, not controller input.
 Original assets remain local.
+
+
+### Post-motion view integration and absent-registry correction
+
+Corrected interpretation of715324: it is the allocated scene registry pointer,
+NOT a camera collision-enable switch. 480024 reads its count;480042 frees it;
+48005c and4802b6 clear it. The zero guard at4bec7f skips directly to4bedff before
+copying desired camera4c to local esp38. A snap then copies prior stack38 bytes
+into current camera40. check_camera_absent_registry.py runs two no-hook original
+cases with identical camera state but different prior scratch vectors, proving
+different resulting positions. This is an undefined-input original path, not a
+feature to emulate. Native empty-registry behavior remains defined (uses desired
+position), and must not be described as exact original absent-registry behavior.
+Earlier next-step references to a collision toggle have been corrected.
+
+Added messiah_world_camera_advance_view following original44405e/44406b and
+47ac50/47ac58: collision/motion/properties/translation, then420820 view. It uses
+explicit camera88 up and FINAL current position/target, publishes view_known,
+and preserves source-built planes/projection. Shared implementation retains
+existing advance-only API. Camera, collision carry, flags/snap and view commit
+only after both stages succeed; a failed view does not consume a pending lock
+request or advance motion. Scratch collision workspaces remain expendable.
+
+Host tests exercise interpolated/translated view inputs, unchanged earlier
+planes/projection, and invalid-up rollback. Geometry fixture also verifies view
+failure after actual floor collision preserves owned camera/carry/outputs,
+then successful collision plus view publication. All8 ASan/UBSan tests pass;
+PS4 static archive builds. No new whole-original-frame equivalence claim.
+
+Next: connect source plus advance/view to bounded frame orchestration and actual
+actor/scene scheduling. Debug vertical motion4bf0ba remains separate. Dynamic
+collision poses, particle activation, renderer/audio/input and a playable PS4
+executable/PKG remain outstanding. No physical-console gameplay proof; original
+assets remain local.

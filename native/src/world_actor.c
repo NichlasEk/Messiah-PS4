@@ -510,11 +510,11 @@ int messiah_world_camera_source_collision(MessiahWorldActors *w,uint64_t actor,
     if (rc) return rc;
     carry_from(&w->collision,&context.last);return 0;
 }
-int messiah_world_camera_advance(MessiahWorldActors *w,
+static int camera_advance(MessiahWorldActors *w,
     const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
     const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
     MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
-    uint32_t *flags,uint8_t *snapped) {
+    const float *up,uint32_t *flags,uint8_t *snapped) {
     if (!w || !w->camera_valid || !controls || !flags || !snapped) return -1;
     MessiahCameraUpdateControls selected=*controls;
     selected.motion.interpolate=w->camera.script_controls.interpolate;
@@ -533,8 +533,28 @@ int messiah_world_camera_advance(MessiahWorldActors *w,
     int rc=messiah_world_camera_step(scenes,count,scene_budget,config,scene_workspace,
         object_workspace,&next,&selected,&last,&bits,&snap);
     if (rc) return rc;
+    float view[12];
+    if (up && messiah_camera_view(next.motion.position,next.motion.target,up,view)) return -1;
     w->camera.update=next;carry_from(&w->collision,&last);
+    if (up) {memcpy(w->camera.view,view,sizeof view);w->camera.view_known=1;}
     *flags=bits;*snapped=snap;return 0;
+}
+int messiah_world_camera_advance(MessiahWorldActors *w,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
+    uint32_t *flags,uint8_t *snapped) {
+    return camera_advance(w,scenes,count,scene_budget,config,scene_workspace,object_workspace,
+        controls,NULL,flags,snapped);
+}
+int messiah_world_camera_advance_view(MessiahWorldActors *w,
+    const MessiahCollisionScene *scenes,size_t count,size_t scene_budget,
+    const MessiahSceneMoveConfig *config,MessiahCollisionWorkspace *scene_workspace,
+    MessiahCollisionWorkspace *object_workspace,const MessiahCameraUpdateControls *controls,
+    const float up[3],uint32_t *flags,uint8_t *snapped) {
+    if (!up) return -1;
+    return camera_advance(w,scenes,count,scene_budget,config,scene_workspace,object_workspace,
+        controls,up,flags,snapped);
 }
 int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
