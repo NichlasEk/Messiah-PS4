@@ -47,3 +47,6 @@ Requires NumPy, Pillow, PyOpenGL, SDL2 (2.0.18+), and desktop OpenGL 2.1.
 [Texture playback](docs/TEXTURE-PLAYBACK.md) is available with an explicit
 `--animation-fps` test rate, pause and frame stepping. Original timing and
 transparency remain under investigation.
+
+The [full-port mission](docs/MISSION.md) is active. A [native C asset library](docs/NATIVE.md)
+now builds for Linux and OpenOrbis; it is not yet a PS4 executable.

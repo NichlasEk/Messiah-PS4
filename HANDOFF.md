@@ -1,6 +1,7 @@
 # Messiah-PS4 handoff
 
-Initial research scaffold, 2026-11-08. No engine or PS4 build yet.
+Active full-port assignment accepted 2026-11-09; see `docs/MISSION.md`.
+Native asset library now cross-builds for PS4; no playable runtime or PS4 executable yet.
 
 - Separate repository; parent and sibling worktrees left unchanged.
 - `tools/inventory.py` inventories local data without execution or extraction.
@@ -45,3 +46,10 @@ Initial research scaffold, 2026-11-08. No engine or PS4 build yet.
 - Keep original assets/scripts/executables local. Stage explicit project files.
 - Use the public ScummVM checkout as a reference, not its private history.
 - No console connection or package installation was attempted.
+
+- Native C99 STM library and CMake host/OpenOrbis builds added (`docs/NATIVE.md`).
+  Sanitized host synthetic test passes. Native asset archive cross-compiles.
+- Next implementation milestone: native 3DX reader with differential corpus
+  checks, then native rendering; also investigate script/character runtime needs.
+- Full native/Python STM comparison passed: 67 files / 26,485 identical frames
+  (`artifacts/native-stm-comparison.json`).
