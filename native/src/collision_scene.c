@@ -1,4 +1,5 @@
 #include "messiah_scene_collision.h"
+#include "messiah_camera.h"
 #include <string.h>
 #include <math.h>
 
@@ -341,4 +342,28 @@ int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
         scene_workspace,object_workspace,&next);
     if (status) return status;
     *blocked=next.flags!=0;*result=next;return 0;
+}
+
+typedef struct {
+    const MessiahCollisionScene *scenes;size_t count,budget;
+    const MessiahSceneMoveConfig *config;
+    MessiahCollisionWorkspace *scene_workspace,*object_workspace;
+} CameraClearanceWorld;
+static int camera_clearance_ray(void *context,const float start[3],const float end[3],
+    float response[3],uint32_t *flags) {
+    CameraClearanceWorld *world=context;MessiahCollisionMove move={0};
+    memcpy(move.sweep.start,start,sizeof move.sweep.start);
+    memcpy(move.sweep.end,end,sizeof move.sweep.end);move.flags=*flags;
+    int status=messiah_world_move(world->scenes,world->count,SIZE_MAX,world->budget,
+        world->config,world->scene_workspace,world->object_workspace,&move);
+    if (status) return status;
+    memcpy(response,move.position,sizeof move.position);*flags=move.flags;return 0;
+}
+int messiah_world_camera_clearance(const MessiahCollisionScene *scenes,size_t count,
+    size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float desired[3],float clearance,uint8_t skip_zero,float corrected[3],uint32_t *flags) {
+    if (!config || config->kind!=1 || config->mode || config->iterations!=1) return -1;
+    CameraClearanceWorld context={scenes,count,scene_budget,config,scene_workspace,object_workspace};
+    return messiah_camera_clearance(desired,clearance,skip_zero,camera_clearance_ray,&context,corrected,flags);
 }

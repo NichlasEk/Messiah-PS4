@@ -141,4 +141,12 @@ int messiah_world_sight_ray(const MessiahCollisionScene *scenes,size_t count,
     size_t selected,size_t scene_budget,const MessiahSceneMoveConfig *config,
     MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
     const float start[3],const float end[3],MessiahCollisionMove *result,int *blocked);
+/* Camera regular clearance through actual initial-pose all-scene collision.
+ * kind1,mode0,iterations1 required; scene_budget applies per ray. Carries first
+ * ray flags into second response. Output correction/flags atomic; scene scratch
+ * expendable. Same dynamic-pose/cache limitations as world_move. */
+int messiah_world_camera_clearance(const MessiahCollisionScene *scenes,size_t count,
+    size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    const float desired[3],float clearance,uint8_t skip_zero,float corrected[3],uint32_t *flags);
 #endif

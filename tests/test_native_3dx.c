@@ -1658,6 +1658,29 @@ int main(int argc,char **argv) {
                     before.start,before.end,&world,&blocked));
                 assert(!blocked && !world.contacts);
             }
+            {
+                /* Rotate the fixture triangle into a horizontal floor and run
+                 * the camera's two-ray sequence through real world collision. */
+                uint8_t floor_data[sizeof scene_data];memcpy(floor_data,scene_data,sizeof floor_data);
+                put32(floor_data+128+204,0); /* Use full transform, not translation-only flag. */
+                for (unsigned i=0;i<3;++i) putf(floor_data+128+48+36+4*i,(float)(i+1));
+                const float rotation[9]={1,0,0,0,0,1,0,-1,0};
+                for (unsigned i=0;i<9;++i) putf(floor_data+128+48+4*i,rotation[i]);
+                Messiah3dx floor;MessiahMesh floor_mesh[1];MessiahTexture floor_texture[1];
+                assert(!messiah_3dx_open(&floor,floor_data,sizeof floor_data,floor_mesh,1,floor_texture,1));
+                MessiahCollisionScene registry[1]={{&floor,77,0,1,1}};
+                const float desired[3]={1.2f,4,3.2f};float corrected[3]={91,92,93};uint32_t flags=77;
+                assert(!messiah_world_camera_clearance(registry,1,3,&config,&a,&b,desired,4,0,corrected,&flags));
+                assert(flags && corrected[0]==desired[0] && corrected[2]==desired[2] && corrected[1]<desired[1]);
+                registry[0].enabled=0;
+                assert(!messiah_world_camera_clearance(registry,1,3,&config,&a,&b,desired,4,0,corrected,&flags));
+                assert(!flags && !memcmp(corrected,desired,sizeof desired));
+                registry[0].enabled=1;flags=77;float prior[3];memcpy(prior,corrected,sizeof prior);
+                assert(messiah_world_camera_clearance(registry,1,0,&config,&a,&b,desired,4,0,corrected,&flags)==-2);
+                assert(flags==77 && !memcmp(prior,corrected,sizeof prior));
+                assert(!messiah_world_camera_clearance(registry,1,0,&config,&a,&b,desired,0,1,corrected,&flags));
+                assert(!flags && !memcmp(corrected,desired,sizeof desired));
+            }
             saved=movement;config.object_budget=0;blocked=99;
             assert(messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked)==-2);
             assert(blocked==99 && !memcmp(&movement,&saved,sizeof saved));

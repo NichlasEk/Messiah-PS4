@@ -70,4 +70,17 @@ int messiah_camera_motion_step(MessiahCameraMotion *motion,
     const float desired_position[3],const float desired_target[3],
     const float reference_position[3],const MessiahCameraMotionControls *controls,
     uint8_t *snapped);
+/* Ray service for original camera clearance. All-scene kind1/radius0/mode0
+ * query; flags are in/out and persist between the two calls. Return0 success.
+ * Response must be populated even on miss. Callback side effects are owned by
+ * caller; a failed second call cannot undo them. */
+typedef int (*MessiahCameraRay)(void *context,const float start[3],const float end[3],
+    float response[3],uint32_t *flags);
+/* Original4beca1..4bedff regular clearance branch. Zero clearance skips only
+ * when skip_zero (global5d2574) is set. First miss preserves desired position;
+ * first hit triggers reverse ray, then subtracts5 from response Y regardless
+ * of second hit. Finite input/response required; outputs atomic on failure.
+ * Does not select the negative camera-mode alternative collision branch. */
+int messiah_camera_clearance(const float desired[3],float clearance,uint8_t skip_zero,
+    MessiahCameraRay ray,void *context,float corrected[3],uint32_t *flags);
 #endif

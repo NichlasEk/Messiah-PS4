@@ -191,3 +191,28 @@ int messiah_camera_motion_step(MessiahCameraMotion *motion,
     }
     *motion=next;*snapped=snap;return 0;
 }
+
+int messiah_camera_clearance(const float desired[3],float clearance,uint8_t skip_zero,
+    MessiahCameraRay ray,void *context,float corrected[3],uint32_t *flags) {
+    if (!desired || !corrected || !flags || !isfinite(clearance)) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(desired[i])) return -1;
+    float result[3];memcpy(result,desired,sizeof result);uint32_t bits=0;
+    if (!(skip_zero && clearance==0)) {
+        if (!ray) return -1;
+        float end[3],response[3];memcpy(end,desired,sizeof end);
+        end[1]=(float)((long double)desired[1]-clearance);
+        if (!isfinite(end[1])) return -1;
+        int status=ray(context,desired,end,response,&bits);if (status) return status;
+        for (unsigned i=0;i<3;++i) if (!isfinite(response[i])) return -1;
+        if (bits) {
+            memcpy(end,response,sizeof end);
+            end[1]=(float)((long double)response[1]+clearance);
+            if (!isfinite(end[1])) return -1;
+            status=ray(context,response,end,result,&bits);if (status) return status;
+            for (unsigned i=0;i<3;++i) if (!isfinite(result[i])) return -1;
+            result[1]=(float)((long double)result[1]-5.0L);
+            if (!isfinite(result[1])) return -1;
+        }
+    }
+    memcpy(corrected,result,sizeof result);*flags=bits;return 0;
+}

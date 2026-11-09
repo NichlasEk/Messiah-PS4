@@ -3812,3 +3812,40 @@ Next implement prior4bebb0 collision path42b0d0 and target selection4bfad0 with
 real world context; preserve its post-motion input overrides/property stage/
 optional translation. This is not full camera update, game scheduler or a
 playable PS4 executable/PKG. No physical gameplay proof.
+
+
+### Regular camera clearance with real world collision adapter
+
+Added messiah_camera_clearance matching4beca1..4bedff regular branch. Starts
+from desired camera4c; ray endY=desiredY-clearance1c4. A first miss preserves
+original desired position (does not adopt miss response). A first hit starts a
+second ray at first response, endY=responseY+clearance; always uses second
+response minus5Y, regardless of another hit. Both are all-scene kind1/radius0/
+mode0 queries. Flag pointer persists across queries; original42a270 ORs contact
+bits into it. Zero clearance skips only when original5d2574 control is enabled.
+Finite inputs/responses required; missing callback or late error preserves
+corrected output and flags, while callback side effects cannot be rolled back.
+
+Added messiah_world_camera_clearance using existing messiah_world_move with
+actual scene registry, workspaces and budgets. Requires kind1/mode0/iterations1;
+per-ray scene budget, carries first query flags to second. Initial serialized
+geometry/material scope remains: dynamic poses/cache/linked objects unsupported.
+This is the regular camera-mode branch; negative-mode alternative4bf336 onward
+and prior source-position overrides are not silently folded into it.
+
+New check_camera_clearance.py compares original branch with ONLY42b0d0 scripted.
+4096cases match exact start/end/scene/kind/mode arguments, incoming/returned
+flags, output position and skip gate.512zero-call,1195one-ray,2389two-ray cases.
+Second-query failure preserves outputs in native test. It is orchestration
+proof, not proof of original geometry internals. Report camera-clearance-oracle.json.
+
+Native ASan/UBSan integration exercises actual world collision on a rotated3DX
+triangle floor, with first hit/reverse query, disabled-scene miss, budget failure
+atomicity and zero-clearance bypass. Fixture must clear translation-only flag
+200000 and supply matrix translation when rotating; this was corrected after
+initial fixture miss. All8 host tests pass; PS4 static archive builds.
+
+Next combine camera source selection/regular-vs-negative collision gates,
+motion and property stages using actual world camera ownership, then advance
+particle type29. No full camera-follow update, playable executable/PKG or
+physical PS4 gameplay proof is implied.
