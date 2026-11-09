@@ -2,6 +2,7 @@
 #define MESSIAH_SCENE_COLLISION_H
 #include "messiah_3dx.h"
 #include "messiah_collision.h"
+#include "messiah_camera.h"
 /* Test one decoded face in its serialized initial pose. No scene traversal,
  * material filtering, moving-object pose, edge/vertex tests or actor response.
  * Object token is caller-owned, never a serialized pointer. Triangle runtime
@@ -162,4 +163,30 @@ int messiah_world_camera_obstacle_clearance(const MessiahCollisionScene *scenes,
     const float desired[3],const float reference[3],const float offset[3],const float current_target[3],
     float clearance,uint8_t skip_zero,MessiahCollisionMove *last_query,
     float corrected[3],float adjusted_target[3],uint32_t *flags);
+typedef struct {
+    MessiahCameraMotion motion;
+    MessiahCameraState properties;
+    float reference[3],desired_position[3],desired_target[3];
+    float obstacle_offset[3],translation[3],property_speed;
+    uint8_t translation_mode;
+} MessiahCameraUpdate;
+typedef struct {
+    MessiahCameraMotionControls motion;
+    int32_t mode; /* original4f89d0 */
+    uint8_t alternative_bypass,skip_zero_clearance; /* 7fddb4,5d2574 presence */
+} MessiahCameraUpdateControls;
+/* Compose camera collision selection -> motion -> non-snap property smoothing
+ * -> optional translation (camera1f0==1,1e0 vector). Inputs already reflect
+ * source/target selection and pre-collision overrides. Debug/input toggle at
+ * 4befa6 must be handled by caller; this stage does not update that global state.
+ * Requires known clearance and, when smoothing, current/desired properties.
+ * Motion thresholds use LAST collision scale/fraction, not controls.motion's
+ * threshold fields. kind0/1 and iterations1 required; config.mode ignored.
+ * Atomic camera/last_query/flags/snap outputs; scratch expendable. No view,
+ * projection, rendering, target-selection or frame scheduling implied. */
+int messiah_world_camera_step(const MessiahCollisionScene *scenes,size_t count,
+    size_t scene_budget,const MessiahSceneMoveConfig *config,
+    MessiahCollisionWorkspace *scene_workspace,MessiahCollisionWorkspace *object_workspace,
+    MessiahCameraUpdate *camera,const MessiahCameraUpdateControls *controls,
+    MessiahCollisionMove *last_query,uint32_t *flags,uint8_t *snapped);
 #endif

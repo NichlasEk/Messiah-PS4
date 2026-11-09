@@ -1719,6 +1719,41 @@ int main(int argc,char **argv) {
                     still,still_reference,zero,zero,4,0,&last,corrected,adjusted,&flags)==-2);
                 assert(flags==77 && !memcmp(&last,&last_before,sizeof last));
                 assert(!memcmp(corrected,corrected_before,sizeof corrected_before) && !memcmp(adjusted,adjusted_before,sizeof adjusted_before));
+                {
+                    MessiahCameraUpdate camera={0};MessiahCameraUpdateControls control={0};
+                    camera.properties.valid=31;camera.property_speed=1;camera.properties.distance=80;
+                    camera.reference[0]=-10;camera.desired_position[0]=65;camera.desired_target[0]=65;
+                    camera.translation_mode=1;camera.translation[0]=2;
+                    control.motion.interpolate=1;control.skip_zero_clearance=1;
+                    last.sweep.scale=100;last.sweep.upper=1;uint8_t snapped=99;
+                    assert(!messiah_world_camera_step(NULL,0,0,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped));
+                    /* Controls threshold defaults0, actual prior query says100:
+                     * divisor13 must apply, then translation2, not adaptive5. */
+                    assert(!snapped && !flags && camera.motion.position[0]==7 && camera.motion.target[0]==7);
+                    assert(camera.properties.current_distance==10);
+                    MessiahCameraUpdate saved_camera=camera;last_before=last;flags=77;snapped=99;
+                    camera.properties.valid=MESSIAH_CAMERA_GROUND_CLEARANCE;
+                    saved_camera=camera;
+                    assert(messiah_world_camera_step(NULL,0,0,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped)==-1);
+                    assert(!memcmp(&camera,&saved_camera,sizeof camera) && !memcmp(&last,&last_before,sizeof last));
+                    assert(flags==77 && snapped==99);
+                    /* Direct copy needs no known smoothing properties. The
+                     * negative mode selects sphere collision unless bypassed. */
+                    memset(&camera,0,sizeof camera);camera.properties.valid=MESSIAH_CAMERA_GROUND_CLEARANCE;
+                    memcpy(camera.desired_position,obstacle_end,sizeof obstacle_end);
+                    memcpy(camera.reference,reference,sizeof reference);
+                    memset(&control,0,sizeof control);control.mode=-1;control.skip_zero_clearance=1;
+                    last.sweep.upper=1;
+                    assert(!messiah_world_camera_step(registry,1,3,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped));
+                    assert(snapped && flags && camera.motion.position[1]>obstacle_end[1]);
+                    control.alternative_bypass=1;
+                    assert(!messiah_world_camera_step(registry,1,0,&camera_config,&a,&b,
+                        &camera,&control,&last,&flags,&snapped));
+                    assert(snapped && !flags && !memcmp(camera.motion.position,obstacle_end,sizeof obstacle_end));
+                }
             }
             saved=movement;config.object_budget=0;blocked=99;
             assert(messiah_scene_sight_ray(&scene,&config,&a,&b,before.start,before.end,&movement,&blocked)==-2);

@@ -6201,3 +6201,38 @@ Next integrate regular/alternative mode gates, desired-position overrides,
 motion/property stages and final offset into an owned world camera update.
 Actual target selection4bfad0 and frame lifecycle/particle29 still incomplete.
 No playable executable/PKG or physical PS4 gameplay proof.
+
+
+### Composed native world camera core step
+
+Added MessiahCameraUpdate (motion, script properties, reference/desired pair,
+obstacle offset, translation/mode and property speed), controls and
+messiah_world_camera_step. Selects alternative collision iff signed mode<0 and
+7fddb8/b4/b0 controls are allzero; otherwise regular clearance. Uses owned staged
+query context for either path. Motion receives LAST query scale/fraction, not
+stale/pre-query controls thresholds. Then updates script properties only when
+motion did not snap, then adds camera1e0 translation only for1f0==1. Entire camera,
+last query, combinedflags and snap output publish together; scratch expendable.
+Ground-clearance validity required; other script-pair validity required only
+when smoothing executes. config.mode is selected per sphere/ray; actual caller
+material kind and one iteration remain required.
+
+This is the core sequence, not whole4bebb0 or a frame scheduler. Caller must
+supply already-selected desired/reference/target and pre-collision overrides.
+Debug/input freeze toggle4befa6 and its globals are outside this step. No view
+or projection recomputation is silently inserted (original order matters).
+Camera state is explicitly caller-owned; it is not yet the active world camera.
+
+Native ASan/UBSan integration verifies previous query scale100/fraction1 drives
+divisor13 despite control threshold0; position/target advance0->5 then final
+translation2 gives7, and desired script distance80 advances current0->10. Missing
+smoothing property validity fails late while preserving camera/query/output
+flags. Actual floor negative-mode sphere path hits and snaps with only clearance
+property known; alternative bypass chooses regular zero-clearance/no-query path
+and snaps directly to desired position. Existing tests retain both real sphere/
+ray paths, material modes, sticky state and collision errors. All8 host tests
+pass; PS4 static archive builds. No new whole-original-frame oracle is claimed.
+
+Next supply actual actor-driven target selection4bfad0 and source override state,
+then connect owned camera updates into game frame lifecycle and particle29.
+Playable executable/PKG and physical PS4 gameplay remain incomplete.
