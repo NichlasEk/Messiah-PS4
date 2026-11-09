@@ -2739,3 +2739,13 @@ Read live flags through material_get; ModelView.material_flags is initial only.
 Dynamic renderer updates/global resource-cache sharing across independent
 loads are not implemented. HALO's explicit state/camera diagnostic proceeds
 to query6 after Call23; random-state semantics are the next missing service.
+
+Query6 now uses shared script RNG state4f70f4/f8/fc. It performs original4408d0
+XOR/add/subtract updates modulo32 and returns the selected byte times100/256.
+The animation and CRT AI generators remain separate. State is explicitly
+initialized; unknown state fails before consumption. A full-original oracle
+passes8192consecutive-draw comparisons, including all state words and all100
+output values. --spawn-pair can take RNG0 RNG1 RNG2 after the camera override
+snapshot. Using original PE initial words explicitly advances HALO to scalar
+operation31 at CMP4680636. No initialization/activation lifecycle is inferred
+from those diagnostic snapshots.

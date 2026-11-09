@@ -4987,3 +4987,31 @@ past Call23. Next missing query6 with mask50, command12. Original query6 at
 state/source before implementing; do not replace with unrelated host RNG.
 Log artifacts/halo-call23.log. State/camera snapshots still explicit, not an
 implemented activation transition. No live type1 creation or PS4 gameplay.
+
+### Query6 script random generator
+
+Implemented shared script RNG snapshot in MessiahGameState, physical word
+order4f70f4/f8/fc, and world setters/query. Original4408d0 updates three words
+with XOR/add/subtract modulo32; query6 uses the low byte of signed result>>16,
+multiplies100 and divides256. Result0..99. This generator is independent of
+animation439d30 (4f70dc/e0/e4) and CRT AI RNG. Query6 ignores mask and consumes
+one draw; unknown snapshot/invalid output does not advance. World script now
+routes6 to the shared generator. Game ctypes layouts updated.
+
+New tools/check_script_random.py executes full44e1f0 query6 +4408d0 without
+hooks:2048seeds x4consecutive draws, all3 next words and result exact;8192PASS,
+all100 outputs observed, sentinel animation RNG preserved. Report
+artifacts/script-random-oracle.json. All7 host ASan/UBSan tests and OpenOrbis
+static archive pass. Query6 now consumes RNG even in short-circuit conditions
+when original traversal actually evaluates it.
+
+--spawn-pair optional args append RNG0 RNG1 RNG2 after camera override byte.
+Diagnostic command:
+build/native-host/messiah_model_probe --spawn-pair media/extracted/app/Messiah.cmp media/extracted/app 1 0x10000 -1 0 4148550645 2265708939 1169538886
+These3 values are original PE initial data, supplied explicitly; no claim that
+they are live/new-game state after other RNG consumers. HALO reaches command14,
+operation13, CMP4680636 type17 flags1 sub31, with7completed operations and
+7conditions. Log artifacts/halo-script-random.log. Next reverse scalar op31,
+then vector33/type29/deletion/light paths as encountered. Original state10000
+activation, live type1 constructor and rigid update remain unimplemented.
+No executable/PKG or physical PS4 gameplay proof.

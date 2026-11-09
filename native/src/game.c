@@ -78,3 +78,17 @@ int messiah_game_level_index_initialize(MessiahGameState *game,int8_t index) {
     game->script_flags=UINT32_C(1)<<((uint32_t)(int32_t)index&31);
     game->valid|=MESSIAH_GAME_LEVEL_INDEX|MESSIAH_GAME_SCRIPT_FLAGS;return 0;
 }
+
+int messiah_game_random_set(MessiahGameState *game,const uint32_t words[3]) {
+    if (!game || !words) return -1;
+    for (unsigned i=0;i<3;++i) game->script_random[i]=words[i];
+    game->valid|=MESSIAH_GAME_SCRIPT_RANDOM;return 0;
+}
+int messiah_game_random_query(MessiahGameState *game,int32_t *value) {
+    if (!game || !value || !(game->valid&MESSIAH_GAME_SCRIPT_RANDOM)) return -1;
+    uint32_t a=game->script_random[1],b=game->script_random[2];
+    uint32_t next=(a^b)+game->script_random[0];
+    a-=b^next;b+=a+next;
+    game->script_random[0]=next;game->script_random[1]=a;game->script_random[2]=b;
+    *value=(int32_t)(((a>>16)&255)*100/256);return 0;
+}
