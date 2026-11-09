@@ -104,14 +104,18 @@ copied action metadata and animation group/part arrays; archive bytes remain
 shared until registry destruction. With seeds1,2,3, Bob's initial action534
 selects group0, one part,51 rows,25 nodes, height ratio0.822774 and packed
 speed52428. All eight level preparations pass. This differs from the model
-viewer's manually selected idle clip. Persistent world updates, action transitions and gameplay remain pending.
+viewer's manually selected idle clip. Action transitions and gameplay remain pending.
 
-The animation-enabled world probe now evaluates120 diagnostic steps from phase
-zero through the clock, actor-to-model binding, skeletal pose and skinned mesh.
+The animation-enabled world probe now calls120 persistent actor pose updates
+from an explicit phase-zero snapshot through the clock, actor-to-model binding,
+skeletal pose and skinned mesh. The registry retains playback, orientation and
+owned skeletal matrices between calls.
 It uses the selected group's packed speed and animation flags at the actual
 spawn position, with an explicit identity orientation. City1 produces95 changed
 poses and18626 triangles per step. All eight level starts pass (960 evaluations)
 under ASan/UBSan. End-action rotations now compose with the current orientation; linked-actor
-constraint releases still fail explicitly until their world service is connected. This is a local snapshot:
-it does not move the registered actor, run scripts or establish scheduler cadence.
+constraint releases still fail explicitly until their world service is connected.
+Each update commits all pose-stage changes together; budget/evaluation errors
+retain the previous state and matrices. These stages do not move the actor,
+run scripts, advance actor counters or establish scheduler cadence.
 The clock and model-binding stages each match8192 original-code cases.

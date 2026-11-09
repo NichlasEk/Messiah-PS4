@@ -2546,3 +2546,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next move clock/pose state into persistent owned actor updates and implement
   constraint-release links, original update ordering/root-motion/world collision.
   No PS4 executable/PKG or physical-console gameplay proof yet.
+
+
+- Persistent actor pose stage implemented: MessiahWorldActor now owns playback,
+  pose binding/state, node matrices/count, update count and animation events.
+  prepare_animation explicitly initializes phase0/no-blend/first-delta-suppressed
+  snapshot; not full original constructor/scheduler claim. Removal frees poses.
+- messiah_world_actor_update_pose stages entire actor state, clocks using current
+  actor state/core flags, applies end rotation, binds current/previous sequences,
+  computes both height ratios and evaluates into new matrices. Commits all only
+  on success and frees previous poses. Constraint release returns-4 until linked
+  world service exists. Budget bounds additional output+pose scratch, excludes
+  already retained assets/matrices. No position/scripts/collision/counter tick.
+  No view-transform or actor.core.scale integration claimed.
+- world_probe now calls persistent API120times, retaining registry state and
+  poses while producing full meshes per step. All8SCNs/960evaluations under
+  ASan/UBSan match each prior local snapshot pose hash byte-for-byte. Local
+  artifacts/world-persistent-corpus.json and per-scene logs. City1 finalupdates120,
+  phase2949024,events8,95changes,hash63e0536750ded5b2. Actor position unchanged.
+- Synthetic owned-actor fixture upgraded to valid2-row/1-node animation; tests
+  successful updates, budget rollback, unavailable constraint-service rollback,
+  evaluator failure rollback including previously retained pose bytes, recovery,
+  unchanged actor counters and cleanup of posed actors. All7tests and PS4static
+  build PASS. Next integrate actual script services/constraint links/root motion
+  and collision with eligible actor update ordering, then visible world rendering.
+  No PS4 executable/PKG or physical-console gameplay proof yet.

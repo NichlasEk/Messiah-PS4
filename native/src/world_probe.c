@@ -75,47 +75,29 @@ static int prepare(Scene *scene) {
     return 0;
 }
 
-/* Integration diagnostic, not original constructor orientation or tick order. */
-static int pose_snapshot(const MessiahWorldActor *a,uint64_t handle,
-    const MessiahActionAnimationGroup *g) {
+/* Explicit120-stage integration run; eligibility/game-tick order is external. */
+static int pose_snapshot(MessiahWorldActors *actors,uint64_t handle) {
+    MessiahWorldActor *a=messiah_world_actor_get(actors,handle);
     const MessiahModel *resource=messiah_model_instance_get(a->model_instance)->model;
     const MessiahModelView *model=messiah_model_get(resource);
     size_t bytes=model->node_count*12*sizeof(float);
-    float *poses=calloc(1,bytes),*previous=calloc(1,bytes);
-    int result=-1;unsigned ends=0,changes=0;size_t points=0,triangles=0;
-    uint64_t hash=UINT64_C(14695981039346656037);
-    if (!poses || !previous) goto done;
-    MessiahAnimationClock clock={0,a->actor.state,a->actor.core.flags,0};
-    MessiahAnimationPlayback playback={0};playback.group=g;
-    MessiahAnimationPoseBinding binding={0};MessiahPoseState pose={0};
-    pose.flags=1;memcpy(pose.world,a->orientation,sizeof pose.world);
-    float rotation[12];memcpy(rotation,a->action_rotation,sizeof rotation);
-    memcpy(pose.world+9,a->position.positions[0],3*sizeof(float));
+    float *previous=calloc(1,bytes);int result=-1;unsigned changes=0;
+    size_t points=0,triangles=0;uint64_t hash=UINT64_C(14695981039346656037);
+    if (!previous) goto done;
     for (unsigned step=0;step<120;++step) {
-        MessiahAnimationClockEffect effect;
-        if (messiah_animation_clock_step(&clock,g,a->action_record,&effect)) goto done;
-        if (effect.release_constraint) {
-            fprintf(stderr,"Pose diagnostic needs world boundary-effect services\n");goto done;
-        }
-        if (messiah_pose_end_rotation(effect.rotation_degrees,pose.world,rotation)) goto done;
-        ends+=effect.ended;playback.phase=clock.phase;
-        if (messiah_animation_pose_bind(&playback,&binding)) goto done;
-        pose.packed_frame=binding.packed_frame;pose.second_frame=binding.second_frame;pose.blend=binding.blend;
-        if (messiah_pose_evaluate(model->geometry+model->node_offset,model->geometry_size-model->node_offset,
-            model->node_count,&binding.first->sequence,binding.first->flags,a->animation_scale,
-            NULL,0,1,NULL,1024*1024,&pose,poses,model->node_count*12,NULL,0)) goto done;
-        if (step && memcmp(poses,previous,bytes)) ++changes;
-        memcpy(previous,poses,bytes);
-        for (size_t j=0;j<bytes;++j) hash=(hash^((const uint8_t *)poses)[j])*UINT64_C(1099511628211);
+        if (messiah_world_actor_update_pose(actors,handle,1024*1024)) goto done;
+        if (step && memcmp(a->poses,previous,bytes)) ++changes;
+        memcpy(previous,a->poses,bytes);
+        for (size_t j=0;j<bytes;++j) hash=(hash^((const uint8_t *)a->poses)[j])*UINT64_C(1099511628211);
         MessiahModelMesh *mesh=NULL;
-        if (messiah_model_mesh_create(resource,poses,model->node_count,1,16*1024*1024,&mesh)) goto done;
+        if (messiah_model_mesh_create(resource,a->poses,a->pose_count,1,16*1024*1024,&mesh)) goto done;
         points=mesh->point_count;triangles=mesh->triangle_count;messiah_model_mesh_destroy(mesh);
     }
-    printf("pose_snapshot actor=%" PRIu64 " steps=120 phase=%u ends=%u changed=%u nodes=%zu points=%zu triangles=%zu hash=%016" PRIx64 "; identity orientation, no movement/scheduler\n",
-        handle,clock.phase,ends,changes,model->node_count,points,triangles,hash);
+    printf("persistent_pose actor=%" PRIu64 " updates=%u phase=%u events=%u changed=%u nodes=%zu points=%zu triangles=%zu hash=%016" PRIx64 "; no movement/scheduler\n",
+        handle,a->pose_updates,a->playback.phase,a->animation_events,changes,a->pose_count,points,triangles,hash);
     result=0;
 done:
-    free(previous);free(poses);return result;
+    free(previous);return result;
 }
 
 int main(int argc,char **argv) {
@@ -205,7 +187,7 @@ int main(int argc,char **argv) {
                         printf("prepared_animation actor=%" PRIu64 " action=%u group=%zu parts=%zu rows=%u samples=%u scale=%g speed=%u\n",
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
-                        if (pose_snapshot(a,handle,g)) goto done;
+                        if (pose_snapshot(actors,handle)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,
