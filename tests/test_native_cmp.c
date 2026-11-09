@@ -430,7 +430,16 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_camera_timeline_control(selection,1,0x23,3));
         assert(owned->timeline.flags==2);
         assert(!messiah_world_camera_timeline_control(selection,1,8,0));
-        assert(!messiah_world_camera_timeline_control(selection,2,2000,999));
+        {
+            uint8_t script[136]={0};script[56]=1;script[75]=255;script[88]=1;
+            script[104]=4;script[108]=94;script[112]=2;script[114]=0xd0;script[115]=7;
+            uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+            MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+            assert(!messiah_cmp_load_program(script,sizeof script,0,&program));
+            MessiahScalarRun report;size_t budget=100;
+            assert(!messiah_world_actor_run_script(selection,one,script,sizeof script,&program,NULL,NULL,&budget,&report));
+            assert(report.operations==1);
+        }
         assert(owned->timeline.step==2);
         MessiahCameraTracks tracks={.fixed={{16,17,18},{20,21,22}}};
         source_controls.mode=-1;source_controls.hold_source=1;source_controls.tracks=&tracks;

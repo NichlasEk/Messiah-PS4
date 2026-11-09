@@ -438,6 +438,30 @@ static void test_state(void) {
     calls.state=NULL;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && actor.field214==9);
 }
+static int timeline_control(void *context,int32_t selector,int32_t mode,uint32_t value) {
+    return messiah_camera_timeline_control(context,selector,mode,value);
+}
+static void test_camera_timeline_call(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;
+    data[104]=4;data[108]=94;data[112]=2;data[114]=0xd0;data[115]=7;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahCameraTimeline timeline={.step=1,.flags=7,.active=1};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    MessiahScriptCalls calls={.context=&timeline,.max_call_depth=1,.camera_timeline=timeline_control};
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(timeline.step==2 && timeline.flags==7 && report.operations==1);
+    data[112]=1;data[114]=0x26;data[115]=0;data[106]=2;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(timeline.flags==5 && timeline.step==2);
+    calls.camera_timeline=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(timeline.flags==5 && timeline.step==2);
+    int32_t selector=9,mode=10;uint32_t value=11;
+    assert(messiah_script_camera_timeline_decode(data+104,31,NULL,&selector,&mode,&value)==-1);
+    assert(selector==9 && mode==10 && value==11);
+}
 static int camera_clearance(void *context,float value) {
     return messiah_camera_ground_clearance(context,value);
 }
@@ -1333,6 +1357,7 @@ int main(void) {
     test_camera_follow();
     test_camera_obstacle();
     test_camera_clearance();
+    test_camera_timeline_call();
     test_state();
     test_direction();
     test_actor_flags();

@@ -60,6 +60,17 @@ static int integer_operand(const MessiahScalarScope *scope,uint8_t flags,uint8_t
     }
     *mask=result;return 0;
 }
+int messiah_script_camera_timeline_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,int32_t *selector,int32_t *mode,uint32_t *value) {
+    if (!op || size!=32 || op[0]!=4 || u32(op+4)!=94 || op[1]==255 ||
+        !selector || !mode || !value) return -1;
+    unsigned a=u16(op+8),b=u16(op+10),v=u16(op+2);
+    int32_t operand=b<32768?(int32_t)b:(int32_t)b-65536;uint32_t resolved;
+    if (integer_operand(scope,op[1],2,(uint32_t)operand,&resolved)) return -1;
+    *selector=a<32768?(int32_t)a:(int32_t)a-65536;
+    *mode=resolved<0x80000000u?(int32_t)resolved:(int32_t)((int64_t)resolved-4294967296LL);
+    *value=(uint32_t)(v<32768?(int32_t)v:(int32_t)v-65536);return 0;
+}
 int messiah_script_target_check_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,MessiahScriptTargetCheck *out) {
     if (!op || size!=32 || op[0]!=4 || u32(op+4)!=201 || op[1]==255 || !out) return -1;
@@ -269,6 +280,14 @@ static int model_operation(Runtime *r,const uint8_t *op) {
         MessiahScriptNearby request;
         if (!r->calls || !r->calls->nearby || messiah_script_nearby_decode(op,32,&request)) return -1;
         return r->calls->nearby(r->calls->context,&request);
+    }
+    if (op[0]==4 && u32(op+4)==94) {
+        if (!r->calls || !r->calls->camera_timeline) return -1;
+        MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+            r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+        int32_t selector,mode;uint32_t value;
+        if (messiah_script_camera_timeline_decode(op,32,&scope,&selector,&mode,&value)) return -1;
+        return r->calls->camera_timeline(r->calls->context,selector,mode,value);
     }
     if (op[0]==4 && u32(op+4)==201) {
         if (!r->calls || !r->calls->ai_target_check) return -1;

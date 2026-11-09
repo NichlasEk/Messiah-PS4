@@ -112,7 +112,12 @@ typedef struct {
     int (*reset_offset)(void *context);
     int (*scalar_random)(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope);
     int (*material_effect)(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope);
+    int (*camera_timeline)(void *context,int32_t selector,int32_t mode,uint32_t value);
 } MessiahScriptCalls;
+/* Call94: raw signed selector word8/value word2; resolved signed word10,
+ * scalar selector2 and original integer conversion supply mode. */
+int messiah_script_camera_timeline_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,int32_t *selector,int32_t *mode,uint32_t *value);
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.
  * A failing nested call is reported at its caller's CallSub operation.

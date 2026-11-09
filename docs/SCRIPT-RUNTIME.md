@@ -4418,3 +4418,32 @@ need faithful integration. Do not replace this with a guessed mode assignment.
 Next remains scene-owned sequences/name selection, activation and VM dispatch,
 then remaining camera source/frame/particle/render work. No playable PS4
 executable/PKG or physical-console proof. Original files remain local.
+
+
+### Call94 reaches owned camera timeline
+
+Resolved Call94 by original call table80aae0 +94*4 ->4548f0. Added atomic
+messiah_script_camera_timeline_decode: raw signed word8 selector, raw signed
+word2 value sign-extended to32 bits; signed word10 resolved with scalar selector2
+then the existing exact SHLD/masked-shift integer conversion. Native VM dispatch
+requires the appended ScriptCalls.camera_timeline service. World bridge defaults
+to owned timeline control; explicit external callback takes precedence. Unknown
+owned timeline still errors instead of inventing initialization. Updated ctypes
+ScriptCalls layout in check_callsub.py.
+
+check_camera_control.py now also runs4096 complete original4548f0..45ea56
+cases with real44d990 resolution and450bd0, no hooks: immediate/local/global
+integer/float operands, signed selectors/value, flag modes, out-of-range integer
+conversion and exact whole timeline state. Prior4096 direct handler cases also
+pass. CallSub ABI regression passes31 original comparisons.
+
+Native VM tests exercise speed and flags, missing service failure and malformed
+length preserving decoded outputs. World sequence test now sets step2 through
+an actual Call94 script then observes time10 ->12 ->14 and expiry restore.
+All8 ASan/UBSan tests pass; PS4 static archive builds. No playable executable,
+PKG, frame scheduler or physical-console gameplay proof.
+
+Remaining camera activation requires scene-owned sequence storage and the
+original name lookup/cache/mode transition. Script control now connects to the
+same owned timeline used by source and advance, but does not choose a sequence.
+Original data stay local. Continue activation before claiming scene playback.
