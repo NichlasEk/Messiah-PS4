@@ -27,4 +27,11 @@ int messiah_camera_ground_clearance(MessiahCameraState *camera,float value);
  * No smoothing step or view transform is performed here. */
 int messiah_camera_pair(MessiahCameraState *camera,MessiahCameraControls *controls,
     uint8_t type,float distance,float angle);
+/* Original420820: origin(camera40), target64, up88 -> view at camera b0.
+ * Row-major3x3 followed by translation. Preserves zero/parallel degeneracy;
+ * does not invent a fallback axis. Finite inputs/results required, 0/-1;
+ * staged output supports aliasing and remains unchanged on failure.
+ * Does not choose/follow a game target, smooth motion or build camera planes. */
+int messiah_camera_view(const float origin[3],const float target[3],
+    const float up[3],float view[12]);
 #endif

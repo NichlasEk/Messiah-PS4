@@ -3650,3 +3650,37 @@ Next connect persistent scene clip caches and camera state to world services,
 identify when original invalidates/recomputes model70, and wire particle type29.
 No world activation, particle update/render, playable PS4 executable/PKG or
 physical gameplay verification is implied by these geometry tests.
+
+
+### Camera view construction and scene clip refresh evidence
+
+Original47ad9d calls47e040 unconditionally for each enabled/loaded scene in the
+render scene loop (47acf0..47ad9d), reusing the allocated model70 clip object.
+Thus cached planes are not permanently tied to their first camera snapshot.
+Particle43ef60 only calls47e040 when model70 is null (43f042..43f058); otherwise
+it consumes the last prepared planes. Native frame integration must preserve
+that producer/consumer ordering, not automatically recompute on every particle.
+The4810e1 zero write occurs in scene loading/initialization, not evidence of a
+per-frame invalidation policy. Other model70-looking writes require type/context
+inspection before being treated as scene clip lifecycle operations.
+
+Added messiah_camera_view matching complete420820: camera40 origin,64 target,
+88 up produce twelve floats atb0. Normalize target-origin; normalize cross of
+forward/up; use forward cross side as vertical; assemble transposed basis and
+compose negative-origin translation through existing4670e0 native math. Zero
+and parallel vectors preserve original degeneracy, without a fabricated axis.
+Finite inputs/results required; invalid inputs preserve output; alias supported.
+This is separate from script-visible MessiahCameraState and does not invent
+follow-camera defaults or derive a target from actors.
+
+New tools/check_camera_view.py executes full420820/math helpers without hooks:
+4096 finite cases, all48 output bytes exact, surrounding camera bytes preserved.
+Covers coincident origin/target, parallel and zero up, arbitrary finite values,
+and native input/output alias plus invalid-pointer/NaN output preservation.
+Each generated view then feeds full original47e040 and native scene planes;
+all64 plane bytes match too. Report artifacts/camera-view-oracle.json.
+All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Next trace camera plane producer e0..120 and camera-follow/target selection,
+then connect explicit frame camera/scene state and particle VM type29 services.
+No live game-camera integration, playable executable/PKG or physical PS4 proof.
