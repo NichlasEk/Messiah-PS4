@@ -35,5 +35,17 @@ int main(void) {
     records[10]=0x10; budget=2;
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.operations==0 && !budget);
+    memset(data+136,0,32); data[136]=4; data[140]=30;
+    data[144]=255; data[146]=128; data[138]=64;
+    MessiahModelState model={{1,1,1}}; budget=100;
+    assert(messiah_run_script(data,sizeof(data),&program,&scope,&model,&budget,&report)==0);
+    assert(model.ambient[0]==1.0f && model.ambient[1]==(float)(128.0L*(1.0f/255.0f)));
+    assert(model.ambient[2]==(float)(64.0L*(1.0f/255.0f)));
+    model.ambient[0]=.2f;
+    assert(messiah_model_ambient(&model,-4,-7,-7)==0 && model.ambient[0]==.2f);
+    assert(messiah_model_ambient(NULL,1,1,1)==-1);
+    budget=100;
+    assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
+    assert(report.failure==2 && report.fault_operation==0);
     return 0;
 }

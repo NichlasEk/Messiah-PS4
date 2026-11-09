@@ -316,7 +316,7 @@ native tests and OpenOrbis archive compilation pass.
 
 ```sh
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
-  native/src/program.c native/src/cmp.c native/src/runtime.c \
+  native/src/program.c native/src/cmp.c native/src/runtime.c native/src/model.c \
   -o build/native-host/libruntime-compare.so
 .tools/vm-oracle/bin/python tools/check_scalar_runtime.py \
   media/extracted/app/MessiahD3D.exe build/native-host/libruntime-compare.so
@@ -364,12 +364,56 @@ cmake --build build/script-probe
 build/script-probe/messiah_script_probe media/extracted/app/Messiah.cmp 266 100
 ```
 
-The standalone run passes. Program 0 instead stops before any operation writes:
-command 1, operation 0, serialized offset 841,208, operation type 4 and u32 +4
-value 30. This identifies the next dispatcher case to trace; no fallback runs.
+The standalone run passes. Program 0 originally stopped at command 1, operation
+0, serialized offset 841,208, operation type 4 and u32 +4 value 30. That service
+is now implemented below, advancing the probe to its next unsupported operation.
 Native metadata tests cover owned/inherited/global cases and missing programs;
 all 642 programs pass metadata/load traversal under ASan/UBSan. PS4 archive
 cross-compilation passes; the probe executable itself is host-only.
+
+### ModelAmbient service
+
+Local script `MessiahScripts/Defines.h:487` names engine call 30 `ModelAmbient`.
+The source sequence in `Enemies/bird.hxx:81` matches program 0's first calls:
+ModelAmbient followed by CallSub. Original table `0x80aae0 + 30*4` selects
+`0x452a60`; it resolves signed-word operands at +8/+10/+2 with selectors 1/2/4,
+truncates to int32, then calls `0x44e0e0`. That routine writes model RGB fields
+at +0x8c/+0x90/+0x94 through the actor's model pointer at +0x10.
+
+`messiah_model_ambient` implements both paths without clamping:
+
+- First argument positive: each argument multiplied by float32 1/255.
+- Otherwise: if any current RGB value is less than or equal to double 0.3,
+  return unchanged. Otherwise (including unordered comparisons), each is multiplied by float32 0.001 and its
+  corresponding argument plus 1000. The integer addition preserves 32-bit wrap.
+
+`messiah_run_script` accepts explicit caller-owned `MessiahModelState` and
+dispatches this service. `messiah_run_scalar` retains its previous scalar-only
+contract. Nonfinite/out-of-range argument conversions fail rather than use an
+unsafe integer cast. The host probe explicitly initializes diagnostic RGB to
+1,1,1; this is not a claim about actual actor defaults. Model state is not yet
+connected to a renderer or a fully constructed actor.
+
+All 2,056 direct original/native ModelAmbient comparisons pass, including
+threshold branches, negative inputs, extended range, overflow-wrap cases and
+seeded random inputs. The comparison checks all 256 bytes around the original
+model fields for unintended writes (`artifacts/model-ambient-oracle.json`).
+Native integration tests exercise decoded call dispatch and scalar-only rejection.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/model.c -o build/native-host/libmodel-compare.so
+.tools/vm-oracle/bin/python tools/check_model_ambient.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libmodel-compare.so
+```
+
+Program 0 now completes its first operation, setting diagnostic RGB to about
+8.03137 per channel, then stops at command 2 / operation 1. The next operation
+is type 32 (CallSub), u32 +4 = 2134, at file offset 841,272. The corresponding
+source sequence suggests `BackGroundTriggerChecks`; confirm the numeric
+subroutine lookup and caller/local parameter semantics before executing it.
+Five sanitized tests, the original-program-266 regression and PS4 archive
+cross-build pass. Neither model rendering nor console behavior has been tested.
 
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a

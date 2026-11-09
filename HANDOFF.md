@@ -142,3 +142,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   implement its actual semantics; do not silently skip unsupported operations.
 - Native metadata API and all 642 program loads pass ASan/UBSan, five native
   tests pass, and OpenOrbis archive cross-build passes. Probe is host-only.
+- Call 30 identified as ModelAmbient using local Defines.h and original table.
+  Native RGB-state update and explicit-model runtime dispatch implemented;
+  2,056 direct original/native comparisons pass (`artifacts/model-ambient-oracle.json`).
+  Renderer is not connected. Probe uses explicit diagnostic initial RGB 1,1,1.
+- Program 0 now executes its ModelAmbient operation, then stops at command 2 /
+  operation 1: CallSub type 32, identifier 2134, file offset 841,272. Source
+  bird.hxx suggests BackGroundTriggerChecks; next verify ID lookup and scope/
+  parameter binding. No operation is silently skipped.
+- Five sanitizer tests, original program-266 regression and PS4 archive build
+  pass. Shared runtime bridge now requires `native/src/model.c` as well.

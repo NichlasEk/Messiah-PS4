@@ -1,6 +1,7 @@
 #ifndef MESSIAH_RUNTIME_H
 #define MESSIAH_RUNTIME_H
 #include "messiah_cmp.h"
+#include "messiah_model.h"
 typedef struct {
     size_t conditions, operations, fault_command, fault_operation;
     int value, failure; /* failure: 0 success, 1 condition, 2 operation, 3 traversal/input */
@@ -13,4 +14,10 @@ typedef struct {
  */
 int messiah_run_scalar(const uint8_t *data, size_t size, const MessiahCmpProgram *program,
                        MessiahMutableScalarScope *scope, size_t *budget, MessiahScalarRun *report);
+/* Adds supported model property services; model is explicit caller-owned state.
+ * NULL model retains scalar-only behavior. Other engine services still fail.
+ */
+int messiah_run_script(const uint8_t *data, size_t size, const MessiahCmpProgram *program,
+                       MessiahMutableScalarScope *scope, MessiahModelState *model,
+                       size_t *budget, MessiahScalarRun *report);
 #endif

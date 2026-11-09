@@ -50,12 +50,14 @@ int main(int argc,char **argv) {
     if (!program.records || !program.links || !program.commands || !program.operations || !locals || !globals ||
         messiah_cmp_load_program(data,size,ordinal,&program)) goto done;
     MessiahMutableScalarScope scope={locals,globals,NULL,info.variable_count,global.variable_count,0};
+    MessiahModelState model={{1,1,1}}; /* Explicit diagnostic initial state, not an actor default claim. */
     size_t operations=0,conditions=0;
     for (size_t i=0;i<invocations;++i) {
         size_t budget=1000000; MessiahScalarRun report;
-        if (messiah_run_scalar(data,size,&program,&scope,&budget,&report)) {
+        if (messiah_run_script(data,size,&program,&scope,&model,&budget,&report)) {
             fprintf(stderr,"Stopped invocation=%zu stage=%d command=%zu operation=%zu completed_operations=%zu\n",
-                i,report.failure,report.fault_command,report.fault_operation,report.operations); goto done;
+                i,report.failure,report.fault_command,report.fault_operation,report.operations);
+            fprintf(stderr,"ModelAmbient=%g,%g,%g (probe starts at 1,1,1)\n",model.ambient[0],model.ambient[1],model.ambient[2]); goto done;
         }
         operations+=report.operations; conditions+=report.conditions;
     }
