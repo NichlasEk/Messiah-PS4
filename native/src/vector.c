@@ -100,6 +100,35 @@ int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t s
     }
     memcpy(payload+4,&new_y,4);return 0;
 }
+int messiah_script_particle_decode(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,
+    const uint8_t *parameters,size_t count,MessiahScriptParticle *out) {
+    if (!op || size!=32 || op[0]!=29 || op[1]==255 || !out ||
+        (locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
+        (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;
+    MessiahScriptParticle next={0};next.template_index=dword(op+4);next.mode=op[16];
+    unsigned selector=word(op+8);
+    next.transform_selector=(int16_t)(selector<32768?(int)selector:(int)selector-65536);
+    for (unsigned i=0;i<2;++i) {
+        MessiahActorVariables *owner;size_t index;uint8_t *payload;
+        if (resolve(locals,globals,parameters,count,op[1],1u<<i,word(op+(i?2:10)),&owner,&index) ||
+            messiah_actor_variable_vector(owner,index,&payload)) return -1;
+        memcpy(next.vectors[i],payload,12);
+    }
+    MessiahScalarScope scope={locals?locals->data:NULL,globals?globals->data:NULL,parameters,
+        locals?locals->count:0,globals?globals->count:0,count};
+    double value;
+    if (messiah_scalar_resolve(&scope,op[1],4,(float)signed_dword(dword(op+12)),&value)) return -1;
+    /* Original4600a4 integer conversion, including masked x86 shifts. */
+    uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    next.override_value=signed_dword(result);*out=next;return 0;
+}
 int messiah_script_light_decode(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,
     const uint8_t *parameters,size_t parameter_count,MessiahScriptLight *out) {

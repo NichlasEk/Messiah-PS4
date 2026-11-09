@@ -911,6 +911,23 @@ static void test_timed_create(void) {
     assert(!messiah_actor_timed_create(&timers,7,UINT32_C(0x80000000),&flags,NULL,NULL));
     assert(flags==0xfbffffff); /* Signed equality skips. */
 }
+static void test_particle_request(void) {
+    uint8_t bytes[48]={0},op[32]={29,1};bytes[2]=2;bytes[4]=24;
+    bytes[10]=5;bytes[12]=36;bytes[18]=1;
+    MessiahActorVariables vars={bytes,sizeof bytes,3,sizeof bytes};
+    op[2]=1;op[4]=41;op[16]=3;memset(op+12,255,4);
+    for (unsigned i=0;i<6;++i) setfloat(bytes+24+i*4,(float)i+1);
+    MessiahScriptParticle out;
+    assert(!messiah_script_particle_decode(op,32,&vars,NULL,NULL,0,&out));
+    assert(out.template_index==41 && out.override_value==-1 && out.transform_selector==0 && out.mode==3);
+    assert(out.vectors[0][0]==1 && out.vectors[1][2]==6);
+    op[1]=5;memset(op+12,0,4);op[12]=2;setfloat(bytes+20,-9.75f);
+    assert(!messiah_script_particle_decode(op,32,&vars,NULL,NULL,0,&out));
+    assert(out.override_value==-9);
+    MessiahScriptParticle before=out;op[2]=3;
+    assert(messiah_script_particle_decode(op,32,&vars,NULL,NULL,0,&out)==-1);
+    assert(!memcmp(&before,&out,sizeof out));
+}
 static void test_vector_angle(void) {
     uint8_t bytes[24]={0},op[32]={18,1};bytes[2]=2;bytes[4]=8;op[10]=33;
     MessiahActorVariables vars={bytes,sizeof bytes,1,sizeof bytes};
@@ -942,6 +959,7 @@ static void test_vector_copy_add(void) {
     assert(!memcmp(before,bytes,sizeof bytes));
 }
 int main(void) {
+    test_particle_request();
     test_vector_angle();
     test_vector_copy_add();
     test_timed_create();

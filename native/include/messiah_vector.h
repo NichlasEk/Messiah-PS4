@@ -49,6 +49,20 @@ int messiah_vector_operation(const uint8_t *op,size_t size,
     const uint8_t *parameters,size_t parameter_count,const MessiahActorPosition *position);
 typedef struct {
     uint32_t template_index;
+    float vectors[2][3]; /* word10 selector1, word2 selector2, before transforms. */
+    int32_t override_value;
+    int16_t transform_selector; /* 0 root, positive bone; negative special modes. */
+    uint8_t mode;
+} MessiahScriptParticle;
+/* Type29 raw operands only. Caller must honor model/camera eligibility before
+ * decoding, apply transform selection and execute43af10; this creates nothing.
+ * Signed dword12 is converted to float before scalar selector4 resolution.
+ * Returns0 or-1, preserving output on invalid spans/references/types. */
+int messiah_script_particle_decode(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,
+    const uint8_t *parameters,size_t parameter_count,MessiahScriptParticle *out);
+typedef struct {
+    uint32_t template_index;
     float selector,position[3],color[3],direction[3],radius;
 } MessiahScriptLight;
 /* Type30 operands at45ba40: vectors selectors1/2/4, scalar radius selector8.

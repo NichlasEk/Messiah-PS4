@@ -5072,3 +5072,41 @@ not a successful whole script. Next decode/type29 service integration, then
 actual downstream deletion/light behavior. Actual activation transition,
 live type1 constructor and rigid update remain missing. No playable PS4
 executable/PKG or physical-console verification.
+
+### Type29 particle request operands
+
+Added messiah_script_particle_decode in vector.c/h: template dword4, first
+vector word10 selector1, second vector word2 selector2, signed transform
+word8, byte16 mode, override from SIGNED INTEGER dword12 converted to float
+before scalar selector4 resolution and original masked-shift integer conversion.
+This API only decodes raw operands; it does not bypass constructor eligibility,
+transform selection or create a particle. Not wired as a successful VM service.
+
+Original45b9b0 resolves both vector descriptors, checks types2/5, then:
+- transform>0 requires actor10 model and model5c bone matrices; matrix index*48.
+- transform0 requires actor10 model, uses model4c root matrix.
+- negatives branch460120: -3 camera-linked transform, -2 special basis path,
+  other negatives use global5cdfd8 scene index. These transforms remain missing.
+Nonnegative branches call43af10(template,vector1,vector2,matrix,actor,override,
+transform,word0,mode). Missing model/bone storage skips before override resolution.
+
+New tools/check_particle_request.py executes45b9b0 through43af10 entry with
+real vector/scalar resolvers, no hooks,4096 exact comparisons. Checks arbitrary
+vector bit patterns, local/global references, signed integer-to-float rounding,
+root/bone matrix pointer selection and output atomicity on invalid references.
+Does not execute particle constructor or negative transform branches; no CallSub
+parameter cases yet. Report artifacts/particle-request-oracle.json. Native
+regressions cover template/vector mapping, override-1, fractional truncation,
+invalid-source output preservation. All7 ASan/UBSan tests and PS4 archive pass.
+
+Actual HALO op4680732: template41, localvector5, globalvector26, transform0,
+override-1, mode0. CMP has90 particle templates, each516bytes immediately after
+header[0]*264 records at44; template41 begins537056. Original43af10 uses runtime
+templates5c1e30 with same0x204 stride; creates and links instances through5c1e2c,
+with scene visibility checks, template resource caches and further services.
+Original43bf30 mode0 gate tests signed template15c>2, otherwise globalfloat4f7124
+against float809978 and may increment skipped counter5c1e20. Do not replace
+actual allocation/update/render work with an unconditional success/skip.
+Next implement particle template loading and43af10 lifecycle, starting from
+HALO41 then shared transforms/update/drawing. HALO probe remains stopped at
+operation16 type29; no new full-script success or PS4 executable/PKG proof.
