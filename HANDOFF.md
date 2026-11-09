@@ -1113,3 +1113,26 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   stubs; this is NOT fullworld visibility proof.7ASan/UBSantests+PS4archivePASS.
 - AI standalone sharedlibrary now links native/src/collision_math.c too.
   Next4b8e60 visibility, thenactualscene/worldservices201. Probe24ops unchanged.
+
+- Implemented messiah_ai_visibility full4b8e60 control/endpoint selection with
+  required ray service. BOTH model+5c arrays must exist for either actor to use
+  bones. Then nonzeroheader118 uses selected bone translation; zero usesactor
+  position. If eitherarraymissing BOTH useposition. Same scene token retained,
+  different scenes->SIZE_MAX global; rayradius0,iterations1,othermodeflags0.
+  Nonzerohit normalized1. Missing/failedservice or nonfinite selectedendpoint
+  fails atomically. No pose synthesis or assumption of clear visibility.
+- Important discovered global5b1930 is query.kind used by42a270, not justdebug.
+  4b7ab0 sets1; each4b8e60 sets1 foritsray then resets0, so subsequentdirect
+  object rays use0 after anyAIvisibilitycall. API object_blocked now accepts
+  int32 query_kind afterscene. Search tracks localray_kind; visibilitypasses1.
+  Original oracle checks kind on eachray, notjust endpoints/scenes/hit.
+- check_ai_search.py --real-angle --real-visibility executes real4478f0 and
+  real4b8e60 (only42b0d0ray/logging stubbed).2048worlds6698contacts11712angles,
+  304AIvisibilitycalls900rays,4fulllistsPASS. artifacts/ai-search-visibility-oracle.json.
+  Nativeallfourmatrixpresencecases,bone0,same/diffscene,nonzerohitnormalization,
+  missing/failedserviceatomicPASS.7ASan/UBSantests+PS4archivePASS.
+- Next connect ray service to scene collision: existing scene_move supports
+  radius0 onlymode0, iterations1. Must forward explicit query_kind (1or0above),
+  trace42b0d0/42a270 zero-radius flags before integration. Global traversal needs
+  realworldscene registry; existingcollision is serializedinitialposeonly.
+  No201wiring yet,probe24ops. NoPS4executable/PKG/hardwareplay.

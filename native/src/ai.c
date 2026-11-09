@@ -313,6 +313,7 @@ int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
     long double squared=(long double)range*range;
     double fourth=(double)(squared*squared);
     int field=get16(r+0xac);if (field>=32768) field-=65536;
+    int32_t ray_kind=1;
     MessiahAISearchResult next={0};
     next.previous_flags=r[0xb3];next.elapsed=get32(r+0x18);
     for (unsigned list=0;list<2;++list) {
@@ -344,7 +345,7 @@ int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
                 if (visual && enemy && (target==SIZE_MAX || target==i)) {
                     if (!services->ai_blocked ||
                         services->ai_blocked(services->context,observer,i,&blocked)) return -1;
-                    visual=!blocked;kind=1;
+                    ray_kind=0;visual=!blocked;kind=1;
                 }
                 if (!visual) {
                     long double radius=(own->body_radius+(uint32_t)candidate->body_radius)*
@@ -360,7 +361,7 @@ int messiah_ai_search(const MessiahAISearchActor *world,size_t count,
                 visual=visual && candidate->has_sight_point;
                 if (visual) {
                     if (!services->object_blocked || services->object_blocked(services->context,
-                        own->scene==candidate->scene?own->scene:SIZE_MAX,
+                        own->scene==candidate->scene?own->scene:SIZE_MAX,ray_kind,
                         candidate->sight_point,own->position,&blocked)) return -1;
                     visual=!blocked;
                 }
@@ -392,4 +393,18 @@ int messiah_ai_sight_angle(const float observer[3],const float target[3],
         messiah_collision_normalize(facing,&length) ||
         messiah_collision_angle(delta,facing,&angle)) return -1;
     *out=signed32(integer_bits(angle));return 0;
+}
+
+int messiah_ai_visibility(const MessiahAISearchActor *observer,
+    const MessiahAISearchActor *target,const MessiahAISearchServices *services,
+    int *blocked) {
+    if (!observer || !target || !services || !services->object_blocked || !blocked) return -1;
+    int both=observer->has_sight_point && target->has_sight_point;
+    const float *start=both && observer->sight_bone?observer->sight_point:observer->position;
+    const float *end=both && target->sight_bone?target->sight_point:target->position;
+    for (unsigned i=0;i<3;++i) if (!isfinite(start[i]) || !isfinite(end[i])) return -1;
+    int hit=0;
+    if (services->object_blocked(services->context,
+        observer->scene==target->scene?observer->scene:SIZE_MAX,1,start,end,&hit)) return -1;
+    *blocked=hit!=0;return 0;
 }

@@ -6,6 +6,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct { size_t scene;float start[3],end[3];int fail,hit; } SightRay;
+static int sight_ray(void *context,size_t scene,int32_t kind,const float start[3],const float end[3],int *hit) {
+    SightRay *r=context;assert(kind==1);r->scene=scene;memcpy(r->start,start,12);memcpy(r->end,end,12);
+    *hit=r->hit;return r->fail;
+}
+static void visibility_boundaries(void) {
+    MessiahAISearchActor a={0},b={0};a.scene=7;b.scene=8;
+    a.position[0]=1;b.position[0]=2;a.sight_point[0]=3;b.sight_point[0]=4;
+    a.sight_bone=b.sight_bone=1;
+    SightRay ray={0};MessiahAISearchServices services={&ray,NULL,NULL,sight_ray};int blocked=99;
+    for (unsigned matrices=0;matrices<4;++matrices) {
+        a.has_sight_point=(matrices&1)!=0;b.has_sight_point=(matrices&2)!=0;
+        assert(!messiah_ai_visibility(&a,&b,&services,&blocked));
+        assert(!blocked && ray.scene==SIZE_MAX);
+        assert(ray.start[0]==(matrices==3?3:1) && ray.end[0]==(matrices==3?4:2));
+    }
+    a.sight_bone=0;b.scene=7;ray.hit=-7;
+    assert(!messiah_ai_visibility(&a,&b,&services,&blocked));
+    assert(blocked==1 && ray.scene==7 && ray.start[0]==1 && ray.end[0]==4);
+    ray.fail=1;blocked=99;
+    assert(messiah_ai_visibility(&a,&b,&services,&blocked)==-1 && blocked==99);
+    services.object_blocked=NULL;
+    assert(messiah_ai_visibility(&a,&b,&services,&blocked)==-1 && blocked==99);
+}
 static int search_angle(void *context,size_t own,size_t other,uint8_t bone,int32_t *out) {
     (void)context;assert(own==0 && other==1 && bone==0);*out=0;return 0;
 }
@@ -133,6 +157,7 @@ static void test_global_variables(void) {
 }
 int main(int argc,char **argv) {
     search_boundaries();
+    visibility_boundaries();
     {
         float a[3]={0},b[3]={0,0,1},rotation[12]={0};int32_t angle=99;
         rotation[8]=1;

@@ -10,10 +10,10 @@ class Result(c.Structure):
     _fields_=[('contacts',Contact*20),('count',c.c_size_t),('elapsed',c.c_uint32),('flags',c.c_uint8),('previous_flags',c.c_uint8)]
 Angle=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.c_size_t,c.c_uint8,c.POINTER(c.c_int32))
 Blocked=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.c_size_t,c.POINTER(c.c_int))
-Ray=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.POINTER(c.c_float),c.POINTER(c.c_float),c.POINTER(c.c_int))
+Ray=c.CFUNCTYPE(c.c_int,c.c_void_p,c.c_size_t,c.c_int32,c.POINTER(c.c_float),c.POINTER(c.c_float),c.POINTER(c.c_int))
 class Services(c.Structure):
     _fields_=[('context',c.c_void_p),('angle',Angle),('ai_blocked',Blocked),('object_blocked',Ray)]
-def check(exe,library,real_angle=False):
+def check(exe,library,real_angle=False,real_visibility=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_EAX,UC_X86_REG_ESP,UC_X86_REG_EIP
@@ -33,10 +33,12 @@ def check(exe,library,real_angle=False):
         out[0]=angles[i];return 0
     @Blocked
     def blocked(ctx,own,i,out):
-        native_log.append(('ai',own,i));out[0]=blocks[i];return 0
+        native_log.append(('ai',own,i))
+        if real_visibility:return visibility(c.byref(world[own]),c.byref(world[i]),c.byref(services),out)
+        out[0]=blocks[i];return 0
     @Ray
-    def ray(ctx,scene,start,end,out):
-        native_log.append(('ray',scene,tuple(start[j] for j in range(3)),tuple(end[j] for j in range(3))))
+    def ray(ctx,scene,kind,start,end,out):
+        native_log.append(('ray',scene,kind,tuple(start[j] for j in range(3)),tuple(end[j] for j in range(3))))
         out[0]=ray_block;return 0
     services=Services(None,angle,blocked,ray)
     def hook(uc,address,size,unused):
@@ -48,14 +50,19 @@ def check(exe,library,real_angle=False):
                 original_log.append(('angle',own,i,read32(sp+12)))
                 if real_angle:return
                 value=angles[i]
-            else:original_log.append(('ai',own,i));value=blocks[i]
+            else:
+                original_log.append(('ai',own,i))
+                if real_visibility:return
+                value=blocks[i];put32(0x5b1930,0)
         elif address==0x42b0d0:
             scene=read32(sp+8);start=struct.unpack('<3f',u.mem_read(read32(sp+12),12));end=struct.unpack('<3f',u.mem_read(read32(sp+16),12))
             assert read32(sp+20)==0 and read32(sp+24)==1
-            original_log.append(('ray',scene if scene else maximum,start,end));put32(read32(sp+32),ray_block)
+            original_log.append(('ray',scene if scene else maximum,read32(0x5b1930),start,end));put32(read32(sp+32),ray_block)
         uc.reg_write(UC_X86_REG_EAX,value&0xffffffff);uc.reg_write(UC_X86_REG_EIP,read32(sp));uc.reg_write(UC_X86_REG_ESP,sp+4)
     u.hook_add(UC_HOOK_CODE,hook)
     lib=c.CDLL(str(library.resolve()));fn=lib.messiah_ai_search
+    visibility=lib.messiah_ai_visibility
+    visibility.argtypes=[c.POINTER(Actor),c.POINTER(Actor),c.POINTER(Services),c.POINTER(c.c_int)]
     sight=lib.messiah_ai_sight_angle
     sight.argtypes=[c.POINTER(c.c_float)]*3+[c.POINTER(c.c_int32)]
     fn.argtypes=[c.POINTER(Actor),c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t,c.POINTER(c.c_size_t),c.c_size_t,c.c_size_t,c.c_size_t,c.c_size_t,c.c_int32,c.c_size_t,c.POINTER(Services),c.POINTER(c.c_uint8),c.POINTER(c.c_uint8),c.POINTER(Result)]
@@ -108,6 +115,6 @@ def check(exe,library,real_angle=False):
         contacts+=out.count;full+=out.count==20
         for _,kind in actual:kinds[kind]+=1
         for event in native_log:calls[event[0]]+=1
-    return dict(result='PASS',cases=2048,contacts=contacts,full_lists=full,kinds=kinds,calls=calls,real_angle=real_angle,scope=('Real4478f0 used without substitution. ' if real_angle else '')+'Complete4b7ab0 policy with controlled AIvisibility4b8e60, ray42b0d0 and logging; angle substituted unless real_angle. Visibility services and live world integration are NOT validated here.')
+    return dict(result='PASS',cases=2048,contacts=contacts,full_lists=full,kinds=kinds,calls=calls,real_visibility=real_visibility,real_angle=real_angle,scope=('Real4478f0 used without substitution. ' if real_angle else '')+'Complete4b7ab0 policy with controlled AIvisibility4b8e60, ray42b0d0 and logging; angle substituted unless real_angle. 4b8e60 substituted unless real_visibility; ray service and live world integration are NOT validated here.')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);p.add_argument('--real-angle',action='store_true');a=p.parse_args();print(json.dumps(check(a.exe,a.library,a.real_angle),indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);p.add_argument('--real-angle',action='store_true');p.add_argument('--real-visibility',action='store_true');a=p.parse_args();print(json.dumps(check(a.exe,a.library,a.real_angle,a.real_visibility),indent=2))

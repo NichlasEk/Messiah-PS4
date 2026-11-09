@@ -96,7 +96,7 @@ int messiah_ai_sight_angle(const float observer[3],const float target[3],
  * separate index arrays; objects may have no AI. No original pointer bytes. */
 typedef struct {
     const MessiahAIState *ai;
-    float position[3], sight_point[3]; /* object bone translation, if present */
+    float position[3], sight_point[3]; /* selected bone translation, if present */
     uint32_t flags,state;
     size_t scene;
     uint16_t body_radius,object_range;
@@ -112,14 +112,27 @@ typedef struct {
 /* Services return 0 on success. angle supplies original 4478f0 signed angle;
  * ai_blocked supplies 4b8e60's nonzero result; object_blocked supplies the
  * 42b0d0 ray hit flag. scene=SIZE_MAX requests global scene traversal.
+ * query_kind carries original global5b1930 explicitly: search starts at1;
+ * after any AI visibility call, later object rays use0. AI visibility rays
+ * themselves always use1. This affects material filtering.
  * Services must be read-only: no world, queue or script state mutations. */
 typedef struct {
     void *context;
     int (*angle)(void *,size_t observer,size_t candidate,uint8_t bone,int32_t *angle);
     int (*ai_blocked)(void *,size_t observer,size_t candidate,int *blocked);
-    int (*object_blocked)(void *,size_t scene,const float start[3],
+    int (*object_blocked)(void *,size_t scene,int32_t query_kind,const float start[3],
         const float end[3],int *blocked);
 } MessiahAISearchServices;
+/* Original4b8e60 endpoint selection and ray result. has_sight_point represents
+ * presence of the model bone-matrix array. Only when BOTH arrays exist may
+ * a nonzero sight_bone use its translation; otherwise BOTH use position.
+ * A zero sight_bone uses position even with a matrix array. Requires the
+ * object_blocked ray service (radius0, iterations1, remaining mode flags0).
+ * Returns0 success, -1 invalid/missing/failed service; output failureatomic.
+ * Ray nonzero hit flags are normalized to blocked=1. No global mode mutation. */
+int messiah_ai_visibility(const MessiahAISearchActor *observer,
+    const MessiahAISearchActor *target,const MessiahAISearchServices *services,
+    int *blocked);
 /* Parent/target use SIZE_MAX for absent. The ordered lists must not contain
  * duplicate indices. AI list entries require valid AI. Scratch and seen each
  * hold count bytes and must not alias each other, inputs or result. Scratch is
