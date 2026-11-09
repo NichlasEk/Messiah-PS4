@@ -85,6 +85,19 @@ typedef struct {
 int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t key,
     uint32_t actor_time,int32_t interval,uint8_t force,uint32_t random_state,
     MessiahAITargetSchedule *out);
+/* Original4b79b0 scheduling plus dispatch. kind is the caller's target-search
+ * work token; queued work stores interval as its argument. Due unforced checks
+ * enqueue/deduplicate; forced checks require a successful immediate run service.
+ * Timer/queue capacity is checked before any effects; failures preserve timers,
+ * queue, random and out. run must preserve its own state on failure and must
+ * neither read nor mutate timers/queue/random/out (original search does not).
+ * Inputs/outputs must be disjoint. Queue may be NULL for skipped/forced checks.
+ * 0 handled (inspect out.due/immediate), -1 invalid/service failure, -2 capacity.
+ * Queuing is not execution; host must process work with actual target search. */
+int messiah_ai_target_schedule_dispatch(MessiahAITimers *timers,MessiahAIWorkQueue *queue,
+    uint32_t *random_state,size_t actor,uint32_t kind,uint32_t key,uint32_t actor_time,
+    int32_t interval,uint8_t force,MessiahAIWorkRun run,void *context,
+    MessiahAITargetSchedule *out);
 /* Original4478f0: horizontal observer-minus-target, normalized against
  * (rotation[2],-rotation[8]) from actor+0x78. Bone argument is unused in
  * the original. Returns original signed angle units (4096 per revolution),

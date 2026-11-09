@@ -620,6 +620,31 @@ int main(int argc,char **argv) {
         assert(messiah_ai_sight_angle(NULL,b,rotation,&angle)==-1 && angle==1024);
     }
     {
+        MessiahAITimer entries[2]={{0}};MessiahAITimers timers={entries,0,2};
+        MessiahAIWork jobs[1]={{0}},seen={0};MessiahAIWorkQueue queue={jobs,0,1};
+        uint32_t rng=1;MessiahAITargetSchedule result={0},expected;
+        assert(!messiah_ai_target_schedule_prepare(&timers,7,0,10,0,rng,&expected));
+        assert(!messiah_ai_target_schedule_dispatch(&timers,&queue,&rng,42,201,7,0,10,0,NULL,NULL,&result));
+        assert(result.due && !result.immediate && rng==expected.random_state && entries[0].deadline==expected.deadline);
+        assert(queue.count==1 && jobs[0].actor==42 && jobs[0].argument==10 && jobs[0].kind==201);
+        uint32_t saved_rng=rng;MessiahAITimer saved_entries[2];memcpy(saved_entries,entries,sizeof entries);
+        MessiahAITargetSchedule saved_result=result;
+        assert(messiah_ai_target_schedule_dispatch(&timers,&queue,&rng,43,201,8,0,20,0,NULL,NULL,&result)==-2);
+        assert(timers.count==1 && rng==saved_rng && !memcmp(entries,saved_entries,sizeof entries) && !memcmp(&result,&saved_result,sizeof result));
+        /* Duplicate queued actor retains its original argument/kind at capacity. */
+        assert(!messiah_ai_target_schedule_dispatch(&timers,&queue,&rng,42,202,8,0,20,0,NULL,NULL,&result));
+        assert(timers.count==2 && queue.count==1 && jobs[0].argument==10 && jobs[0].kind==201);
+        saved_rng=rng;memcpy(saved_entries,entries,sizeof entries);saved_result=result;
+        assert(messiah_ai_target_schedule_dispatch(&timers,NULL,&rng,42,201,7,0,30,1,ai_work_fail,&seen,&result)==-1);
+        assert(rng==saved_rng && !memcmp(entries,saved_entries,sizeof entries) && !memcmp(&result,&saved_result,sizeof result));
+        assert(messiah_ai_target_schedule_dispatch(&timers,NULL,&rng,42,201,9,0,30,1,ai_work_run,&seen,&result)==-2 && !seen.actor);
+        assert(!messiah_ai_target_schedule_dispatch(&timers,NULL,&rng,42,201,7,0,30,1,ai_work_run,&seen,&result));
+        assert(result.immediate && seen.actor==42 && seen.argument==30 && queue.count==1);
+        assert(!messiah_ai_timer_set(&timers,7,100));saved_rng=rng;
+        assert(!messiah_ai_target_schedule_dispatch(&timers,NULL,&rng,42,201,7,100,10,0,NULL,NULL,&result));
+        assert(!result.due && rng==saved_rng && queue.count==1);
+    }
+    {
         MessiahAITimer entry={7,10};MessiahAITimers timers={&entry,1,1};
         MessiahAITargetSchedule out,before;
         assert(!messiah_ai_target_schedule_prepare(&timers,7,10,10,0,1,&out));

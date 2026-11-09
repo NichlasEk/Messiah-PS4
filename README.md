@@ -212,3 +212,9 @@ Call201 now decodes and dispatches target-check requests to an explicit service.
 The decoder matches8192original-code cases. Bob requests key5450, interval10,
 force0 (deferred search). The probe still returns an error because world target
 scheduling/search is not connected; dispatch alone does not execute a search.
+
+AI scheduling now combines timer/RNG updates with queued or immediate dispatch.
+The complete scheduling path matches4096original-code cases, including duplicate
+queued actors. Capacity and service failures preserve scheduler state. Immediate
+search still requires an implementation callback, and queued work requires later
+execution. Persistent world queue ownership and search integration remain pending.

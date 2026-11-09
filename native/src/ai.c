@@ -265,6 +265,34 @@ int messiah_ai_target_schedule_prepare(const MessiahAITimers *timers,uint32_t ke
     *out=next;return 0;
 }
 
+int messiah_ai_target_schedule_dispatch(MessiahAITimers *timers,MessiahAIWorkQueue *queue,
+    uint32_t *random_state,size_t actor,uint32_t kind,uint32_t key,uint32_t actor_time,
+    int32_t interval,uint8_t force,MessiahAIWorkRun run,void *context,
+    MessiahAITargetSchedule *out) {
+    if (!random_state || !out) return -1;
+    MessiahAITargetSchedule next;
+    int rc=messiah_ai_target_schedule_prepare(timers,key,actor_time,interval,force,*random_state,&next);
+    if (rc) return rc;
+    if (!next.due) {*out=next;return 0;}
+    int existing=0;
+    for (size_t i=0;i<timers->count;++i) if (timers->entries[i].key==key) {existing=1;break;}
+    if (!existing && timers->count==timers->capacity) return -2;
+    MessiahAIWork work={actor,interval,kind};
+    if (next.immediate) {
+        if (!run || run(context,&work)) return -1;
+    } else {
+        if (!work_valid(queue)) return -1;
+        int queued=0;
+        for (size_t i=0;i<queue->count;++i) if (queue->entries[i].actor==actor) {queued=1;break;}
+        if (!queued && queue->count==queue->capacity) return -2;
+        /* Validated and no callback runs on the queued path. */
+        rc=messiah_ai_work_push(queue,&work);if (rc) return rc;
+    }
+    /* Preflight guarantees capacity; the service cannot alter scheduler state. */
+    rc=messiah_ai_timer_set(timers,key,next.deadline);if (rc) return rc;
+    *random_state=next.random_state;*out=next;return 0;
+}
+
 static uint16_t get16(const uint8_t *p) {return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
 static int hostile(uint32_t mask,const MessiahAIState *ai) {
     uint32_t cls=get32(ai->record+0x160);

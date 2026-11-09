@@ -3053,3 +3053,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   artifacts/world-original-target-check.log. Next wire timer/RNG/queue commit
   and eventual search against explicit world snapshots; never treat accepting
   an unprocessed queued job as completed search or gameplay.
+
+- Added messiah_ai_target_schedule_dispatch combining existing original timer
+  gate/jitter/deadline with queue insertion or immediate search service. Caller
+  owns timers,queue,RNG,actor token/work kind. Skipped check consumes no randomness
+  and permits absent queue/service. Due unforced enqueues (or preserves existing
+  actor job regardless kind); forced invokes actual required callback. Capacity
+  preflight prevents partial timer/RNG/queue changes. Callback must neither read
+  nor mutate scheduler inputs and must leave its own state intact on failure;
+  commit after callback intentionally supports native failure rollback.
+- Unit coverage initial queue, fullqueue rollback, duplicate actor at capacity
+  preserving old argument/kind, failed immediate search rollback, fulltimer
+  rejection before callback, forced success retaining preexisting queued job,
+  equal-deadline skip. All7host sanitizer tests and PS4static library build PASS.
+- tools/check_ai_dispatch.py executes full original4b79b0 through timer writes,
+  actual RNG and actual4b7870 queue. Only allocation and immediate4b7ab0 search
+  callback replaced.4096cases PASS:2036immediate/804queued/1256skipped. Compares
+  callback actor/interval, complete timer/queue lists and final RNG, including
+  existing same/other actor queue entries. artifacts/ai-dispatch-oracle.json.
+  Shared oracle: cc -shared -fPIC -O2 -ffp-contract=off -I native/include
+  native/src/ai.c native/src/collision_math.c -lm -o build/native-host/libai-dispatch-compare.so.
+- This does not itself implement perception or make the world script succeed:
+  world_probe still reports missing201 service. Next give world actors persistent
+  timers and world shared CRT seed/queue, then real search execution using live
+  scene/actor snapshots; pending work must not be represented as a completed search.
