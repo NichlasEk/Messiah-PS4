@@ -132,6 +132,25 @@ static void light_selection(void) {
         assert(!messiah_light_tick(&registry,record,103,owners,2,scratch,3,100,&stats));
         assert(stats.visited==3 && stats.eligible==2 && stats.removed==0);
         assert(entries[1].runtime.remaining==1 && entries[1].runtime.light.prepared.color[0]==0);
+        {
+            MessiahLight packed[3];MessiahPreparedLight prepared[3];size_t indices[3];
+            MessiahLightWorkspace workspace={prepared,indices,3,{{0},{0},0}};
+            float matrix[12]={1,0,0,0,1,0,0,0,1,0,0,0},query[3]={0,0,1},out[3]={0};
+            MessiahLightRegistryRefreshContext context={&registry,matrix,128,100,packed,3,&workspace};
+            memcpy(saved_random,registry.random,sizeof saved_random);
+            assert(!messiah_light_registry_refresh(&context,query,0,out));
+            assert(out[0]>0 && entries[0].id==3 && entries[2].id==1);
+            assert(entries[0].runtime.remaining==1 && !memcmp(saved_random,registry.random,sizeof saved_random));
+            entries[2].runtime.light.prepared.color[0]=NAN;
+            memcpy(saved,entries,sizeof saved);float old[3];memcpy(old,out,sizeof old);
+            MessiahLightProjection old_point=workspace.point;
+            assert(messiah_light_registry_refresh(&context,query,0,out)==-1);
+            assert(!memcmp(saved,entries,sizeof saved) && !memcmp(old,out,sizeof old));
+            assert(!memcmp(&old_point,&workspace.point,sizeof old_point));
+            context.capacity=2;
+            assert(messiah_light_registry_refresh(&context,query,0,out)==-2);
+            assert(!memcmp(saved,entries,sizeof saved) && !memcmp(old,out,sizeof old));
+        }
         assert(!messiah_light_tick(&registry,record,103,owners,2,scratch,3,100,&stats));
         assert(stats.visited==3 && stats.eligible==2 && stats.removed==3 && registry.count==0);
     }

@@ -343,3 +343,25 @@ int messiah_light_tick(MessiahLightRegistry *registry,const uint8_t *templates,
     for (unsigned i=0;i<3;++i) registry->random[i]=random[i];
     *stats=next;return 0;
 }
+
+int messiah_light_registry_evaluate(MessiahLightRegistry *registry,uint32_t owner,
+    const float position[3],float radius,const float matrix[12],float projection,
+    size_t budget,MessiahLight *scratch,size_t capacity,
+    MessiahLightWorkspace *workspace,float out[3]) {
+    if (!light_registry_valid(registry) || (registry->count && !scratch)) return -1;
+    if (capacity<registry->count || budget<registry->count) return -2;
+    for (size_t i=0;i<registry->count;++i) scratch[i]=registry->entries[i].runtime.light;
+    int rc=messiah_light_evaluate(scratch,registry->count,owner,position,radius,
+        matrix,projection,budget,workspace,out);
+    if (rc) return rc;
+    for (size_t i=0;i<registry->count;++i)
+        registry->entries[i].runtime.light.prepared=scratch[i].prepared;
+    return 0;
+}
+int messiah_light_registry_refresh(void *context,const float position[3],
+    float radius,float contribution[3]) {
+    MessiahLightRegistryRefreshContext *c=context;
+    if (!c) return -1;
+    return messiah_light_registry_evaluate(c->registry,0,position,radius,c->matrix,
+        c->projection,c->budget,c->scratch,c->capacity,c->workspace,contribution);
+}

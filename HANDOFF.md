@@ -1602,3 +1602,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   stride differs; no casts). Then script/actor creation andSCNowners: current
   registry is tested withexplicitowner snapshots, notthe liveworldscheduler.
   Fullgameplay/world201/PS4executable/package/hardware remainunfinished.
+
+- Connected registry to evaluation via messiah_light_registry_evaluate and
+  registry_refresh gridcallback. Callerpackedlight scratch avoids invalid
+  runtime-arraystride casts; evaluate inregistryorder, commitpreparedcaches
+  onlyonsuccess. IDs/runtime/RNG untouched; output/query/cache failureatomic,
+  scratchmaychange. Queryselection doesNOTskipineligibleowners (original
+  update gating and evaluation selection differ). Registryrefresh usesowner0.
+- Extended check_light_registry.py:1024worlds6144ticks AND6144full4ce3c0
+  evaluations afterticks, realconstructor/update/deletion/evaluation callees,
+  onlyalloc/freehooks.18694visits6202removals; RGBoutputs/preparationcaches,
+  evolvingruntime/listorder/RNG exact. Owner-filtered andglobalqueries. Query
+  depthnonzero; zero-depthalreadycoveredseparateevaluateoracle. Localreport
+  artifacts/light-registry-oracle.json. Unit registrycallback, cachecommit,
+  lateinvalidcolor rollbackofregistry/query/output andcapacity PASS;
+  7ASan/UBSan+PS4archivePASS. Still explicitowner snapshots, notlivegameworld.
+- Next actualscriptcreation: original460729 passesactor+234sceneowner,
+  templateindex fromresolvedoperand+4, computedpositionstack,-float4colorptr,
+  optionaldirectionptr andresolvedradiusfloat to4cdd70. Adjacent46079d/460807
+  alternateposition paths. Templatebyte66 participates ingating4606e0 (previously
+  opaque), examine fullcommanddispatch beforeimplementation. Othercallers
+  4c15f7/4c1a25/4c534c appear particle/effect lighting, notyetconfirmedscriptops:
+  4c15f7 uses fixedtemplate1,flags|0x20, storesnewhead at effect+18, subsequent
+  callsupdateexistinglightpos/basepos/color/basecolor/radius ratherthancreate.
+  Need identify actualscriptopcode/operandsemantics andruntimeengine service
+  binding; world201/gameplay/PS4PKG/hardware remain pending.

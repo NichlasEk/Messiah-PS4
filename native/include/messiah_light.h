@@ -120,4 +120,26 @@ int messiah_light_insert(MessiahLightRegistry *registry,const uint8_t *templates
 int messiah_light_tick(MessiahLightRegistry *registry,const uint8_t *templates,
     size_t bytes,const MessiahLightOwner *owners,size_t owner_count,
     MessiahLightEntry *scratch,size_t capacity,size_t budget,MessiahLightTick *stats);
+/* Evaluate current registry in order using caller-owned packed-light scratch.
+ * Successful preparation caches copied back; runtime/IDs/RNG unchanged.
+ * No owner-eligibility filtering here, matching original4ce2d0. Scratch may
+ * change on failure, registry/workspace.point/output do not. Disjoint storage
+ * required. 0 success,-1 invalid,-2 budget/capacity exhausted. */
+int messiah_light_registry_evaluate(MessiahLightRegistry *registry,uint32_t owner,
+    const float position[3],float radius,const float matrix[12],float projection,
+    size_t budget,MessiahLight *scratch,size_t capacity,
+    MessiahLightWorkspace *workspace,float out[3]);
+typedef struct {
+    MessiahLightRegistry *registry;
+    const float *matrix;
+    float projection;
+    size_t budget;
+    MessiahLight *scratch;
+    size_t capacity;
+    MessiahLightWorkspace *workspace;
+} MessiahLightRegistryRefreshContext;
+/* Grid callback adapter for registry evaluation, owner0 as original. Cache
+ * commits remain external service effects under the grid-light API contract. */
+int messiah_light_registry_refresh(void *context,const float position[3],
+    float radius,float contribution[3]);
 #endif
