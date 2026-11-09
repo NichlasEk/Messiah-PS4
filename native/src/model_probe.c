@@ -1,6 +1,7 @@
 /* Host model/instance/pose/position skinning check; no rendering. */
 #include "messiah_dcr_model.h"
 #include "messiah_pik.h"
+#include "messiah_particle.h"
 #include "messiah_model_loader.h"
 #include "messiah_world_actor.h"
 #include <dirent.h>
@@ -233,17 +234,14 @@ done:
     free(globals.data);free(program.records);free(program.links);free(program.commands);free(program.operations);return rc;
 }
 static int check_particle_image(const char *cmp_path,const char *root,size_t template_index) {
-    size_t size=0,count=0,image_size=0,palette_size=0;
+    size_t size=0,image_size=0,palette_size=0;
     uint8_t *cmp=read_blob(cmp_path,&size),*bytes=NULL,*palette=NULL;
     char *relative=NULL,*path=NULL,*palette_path=NULL;MessiahPikImage *image=NULL;
-    MessiahCmpSpan table,header;int result=1;
-    if (!cmp || messiah_cmp_particles(cmp,size,&table,&count) || template_index>=count) goto done;
-    const uint8_t *record=cmp+table.offset+template_index*516;
-    unsigned id=record[0xd0]|(unsigned)record[0xd1]<<8;
-    if (!id || messiah_cmp_find_header(cmp,size,(uint16_t)id,&header) || header.length<=542) goto done;
-    const uint8_t *name=cmp+header.offset+542,*end=memchr(name,0,header.length-542);
-    if (!end || end==name) goto done;
-    size_t length=(size_t)(end-name);relative=malloc(length+1);if (!relative) goto done;
+    MessiahParticleImageSpec spec;int result=1;
+    if (!cmp || messiah_particle_image_spec(cmp,size,template_index,&spec)) goto done;
+    unsigned id=spec.header_id;
+    const uint8_t *name=cmp+spec.image_path.offset;
+    size_t length=spec.image_path.length;relative=malloc(length+1);if (!relative) goto done;
     for (size_t i=0;i<length;++i) relative[i]=name[i]=='\\'?'/':(char)name[i];
     relative[length]=0;path=resource_file(root,relative);
     palette_path=resource_file(root,"pc/fx/palette/Explo.PAL");

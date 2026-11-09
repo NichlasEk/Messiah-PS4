@@ -1,4 +1,5 @@
 #include "messiah_cmp.h"
+#include "messiah_particle.h"
 #include "messiah_actor.h"
 #include "messiah_ai.h"
 #include "messiah_world_actor.h"
@@ -1551,6 +1552,35 @@ int main(int argc,char **argv) {
         assert(!memcmp(&table,&saved,sizeof table) && count==2);
         assert(!messiah_cmp_particles(data,72,&table,&count));
         assert(table.offset==44 && table.length==0 && count==0);
+    }
+    {
+        uint8_t fixture[72+516+542+6]={0};fixture[4]=1;fixture[12]=1;
+        size_t h=44+516;fixture[h]=6;fixture[h+4]=26;fixture[h+6]=0x42;
+        fixture[h+0x20]=123;memcpy(fixture+h+542,"a.pik",6);
+        fixture[44+0xd0]=26;
+        MessiahParticleImageSpec spec={0};
+        assert(!messiah_particle_image_spec(fixture,sizeof fixture,0,&spec));
+        assert(spec.header_id==26 && spec.header_flags==0x42 && spec.radius==123);
+        assert(spec.template_record.offset==44 && spec.template_record.length==516);
+        assert(spec.image_path.offset==h+542 && spec.image_path.length==5);
+        MessiahParticleImageSpec saved=spec;
+        fixture[h+6]=0x72;
+        assert(messiah_particle_image_spec(fixture,sizeof fixture,0,&spec)==1);
+        assert(!memcmp(&spec,&saved,sizeof spec));fixture[h+6]=0x42;
+        fixture[44+0xce]=1;
+        assert(messiah_particle_image_spec(fixture,sizeof fixture,0,&spec)==-2);
+        fixture[44+0xd2]=1;
+        assert(!messiah_particle_image_spec(fixture,sizeof fixture,0,&spec));
+        fixture[h+547]='x';
+        assert(messiah_particle_image_spec(fixture,sizeof fixture,0,&spec)==-1);
+        assert(!memcmp(&spec,&saved,sizeof spec));fixture[h+547]=0;
+        fixture[44+0xd0]=25;
+        assert(messiah_particle_image_spec(fixture,sizeof fixture,0,&spec)==-1);
+        fixture[44+0xd0]=0;
+        assert(messiah_particle_image_spec(fixture,sizeof fixture,0,&spec)==-2);
+        assert(messiah_particle_image_spec(fixture,sizeof fixture,1,&spec)==-1);
+        assert(messiah_particle_image_spec(fixture,sizeof fixture-1,0,&spec)==-1);
+        assert(!memcmp(&spec,&saved,sizeof spec));
     }
     MessiahCmpProgramInfo info={0};
     assert(messiah_cmp_program_info(data,72,0,&info)==0);

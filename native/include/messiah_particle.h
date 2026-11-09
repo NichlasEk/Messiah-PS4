@@ -2,6 +2,7 @@
 #define MESSIAH_PARTICLE_H
 #include "messiah_action_animation.h"
 #include "messiah_pik.h"
+#include "messiah_cmp.h"
 /* Original43b9e8..43baa3 final numeric initialization stage on a516-byte
  * particle record. Legacy pointer slots are opaque and never dereferenced.
  * Caller passes resolved image frame count; required only for random frame
@@ -35,6 +36,17 @@ int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_fra
  * history fields. Disjoint inputs; no RNG/resources/list changes. */
 int messiah_particle_init_vectors(uint8_t *record,size_t size,
     const float position[3],const float direction[3],const float *matrix);
+typedef struct {
+    MessiahCmpSpan template_record,header,image_path; /* Borrowed CMP spans. */
+    uint16_t header_id,header_flags,radius;
+} MessiahParticleImageSpec;
+/* Resolve the image branch of43af10 from immutable CMP data. Validates the
+ * entire CMP, ignores serialized pointer slots. 0 resolved,1 rejected by
+ * header flags30, -2 non-image/zero-ID branch needing another resource path,
+ * -1 invalid/missing data. Output unchanged unless0. Disjoint input/output.
+ * No resource loading, caching, template mutation or eligibility decisions. */
+int messiah_particle_image_spec(const uint8_t *cmp,size_t size,size_t index,
+    MessiahParticleImageSpec *out);
 /* Host/PS4 ownership container. Prepared records are at439db0 entry, after
  * eligibility/transforms/resource resolution. This is not the full43af10 entry.
  * Legacy pointer slots remain opaque; native pointers are stored separately.

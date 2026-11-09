@@ -232,3 +232,24 @@ int messiah_particle_init_vectors(uint8_t *record,size_t size,
     }
     return 0;
 }
+
+int messiah_particle_image_spec(const uint8_t *cmp,size_t size,size_t index,
+    MessiahParticleImageSpec *out) {
+    MessiahCmpSpan table;size_t count;
+    if (!out || messiah_cmp_particles(cmp,size,&table,&count) || index>=count) return -1;
+    const uint8_t *record=cmp+table.offset+index*516;
+    if ((record[0xce] && !record[0xd2]) || !word(record+0xd0)) return -2;
+    MessiahParticleImageSpec next={0};
+    next.template_record=(MessiahCmpSpan){table.offset+index*516,516};
+    next.header_id=(uint16_t)word(record+0xd0);
+    if (messiah_cmp_find_header(cmp,size,next.header_id,&next.header)) return -1;
+    const uint8_t *header=cmp+next.header.offset;
+    next.header_flags=(uint16_t)word(header+6);
+    if (next.header_flags&0x30) return 1;
+    if (next.header.length<=542) return -1;
+    const uint8_t *path=header+542,*end=memchr(path,0,next.header.length-542);
+    if (!end || end==path) return -1;
+    next.image_path=(MessiahCmpSpan){next.header.offset+542,(size_t)(end-path)};
+    next.radius=(uint16_t)word(header+0x20);
+    *out=next;return 0;
+}

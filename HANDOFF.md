@@ -5462,3 +5462,37 @@ Next: template cache binding and pre-vector constructor fields, auxiliary
 override arrays, scene eligibility, then native world/VM type29 integration.
 Matrix selection (root/bone/special modes) remains the caller's responsibility;
 this stage executes a selected matrix only and does not fabricate one.
+
+
+### Native particle image metadata resolution
+
+Added messiah_particle_image_spec: validates the entire CMP, resolves template
+index -> wordd0 header ID -> bounded NUL-terminated header payload path, returns
+borrowed template/header/path spans plus header flags and header20 radius.
+Original image branch is selected when ce==0 or d2!=0. Non-image branch and
+zero ID return-2 explicitly; missing/malformed input returns-1; header flags30
+reject with1. All nonzero returns preserve output. Legacy cached pointer slots
+are ignored; no runtime cache or template mutation is claimed. Full image loader
+and scene eligibility must follow this resource resolution in constructor order.
+
+model_probe --particle now uses this native resolver instead of duplicating
+path/header parsing. Real template41 still resolves header26 Twink6.PIK,8frames,
+16x16 and6144 decodedRGB bytes. Native CMP tests cover image/non-image branch,
+flags rejection, missing ID/header, unterminated path, invalid index/truncation
+and output preservation. All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+New tools/check_particle_image_spec.py checks all90 supplied CMP templates:
+81 image specifications match original43af8e..43b068 with real440610 header
+lookup, including header identity, low flags byte, radius, cached-image handle
+and path. Nine non-image/zero-ID branches are classified unsupported by this
+resolver and excluded from original image-binding execution. No rejected/missing
+headers in actual81 image cases; synthetic native tests cover those paths.
+Original execution explicitly starts with cold template cache slots and supplied
+cached image handles; it does not execute42b1b0 file loading/atlas allocation.
+Report artifacts/particle-image-spec-oracle.json. Original data remain local.
+
+Next implement owned header-keyed image cache (shared across templates), then
+pre-vector constructor fields/auxiliary arrays and VM/world integration. The
+nine other-resource cases need their own original path. HALO type29 remains
+unimplemented as a complete operation; no native executable/PKG or physical PS4
+gameplay proof yet.
