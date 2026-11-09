@@ -94,4 +94,11 @@ int messiah_dcr_image_decode(const MessiahDcrImage *view,uint8_t *pixels,
 int messiah_dcr_uv_prepare(const void *prepared,size_t size,
     const MessiahDcrMaterialPart *parts,size_t part_count,unsigned flags,size_t budget,
     void *destination,size_t capacity);
+/* Original renderer404d30 palette conversion: exactly256 RGB24 or RGB555
+ * entries to numeric0xFFRRGGBB. RGB555 expands by shifting, not replication;
+ * bit15 is ignored. All entries including black/index0 remain opaque here.
+ * Transparency belongs to later upload/draw state, not this conversion.
+ * Disjoint buffers; return0/-1invalid/-2capacity; unchanged output on error. */
+int messiah_dcr_palette_argb(const void *data,size_t size,unsigned depth,
+    uint32_t *out,size_t capacity);
 #endif

@@ -1016,6 +1016,21 @@ static void topology_seam_boundaries(void) {
     assert(vertices[4].entry==0 && vertices[4].closing);
     assert(triangles[0].index[0]==2 && triangles[0].index[1]==1 && triangles[0].index[2]==0);
 }
+static void dcr_palette_boundaries(void) {
+    uint8_t input[768]={0};uint32_t out[256],saved[256];
+    memset(out,0xa5,sizeof out);memcpy(saved,out,sizeof out);
+    assert(messiah_dcr_palette_argb(input,767,24,out,256)==-1);
+    assert(messiah_dcr_palette_argb(input,768,8,out,256)==-1);
+    assert(messiah_dcr_palette_argb(input,768,24,out,255)==-2);
+    assert(messiah_dcr_palette_argb(out,sizeof out,24,out,256)==-1);
+    assert(!memcmp(out,saved,sizeof out));
+    input[3]=1;input[4]=128;input[5]=255;
+    assert(!messiah_dcr_palette_argb(input,768,24,out,256));
+    assert(out[0]==0xff000000u && out[1]==0xff0180ffu);
+    put16(input,0xffff);put16(input+2,0x8000);put16(input+4,0x7c00);
+    assert(!messiah_dcr_palette_argb(input,512,16,out,256));
+    assert(out[0]==0xfff8f8f8u && out[1]==0xff000000u && out[2]==0xfff80000u);
+}
 int main(int argc,char **argv) {
     dcr_boundaries();
     dcr_geometry_boundaries();
@@ -1026,6 +1041,7 @@ int main(int argc,char **argv) {
     dcr_uv_boundaries();
     dcr_model_lifecycle();
     model_instance_lifecycle();
+    dcr_palette_boundaries();
     topology_seam_boundaries();
     topology_join_boundaries();
     topology_row_boundaries();

@@ -414,3 +414,19 @@ int messiah_dcr_uv_prepare(const void *prepared,size_t size,
     if (!result) memcpy(destination,staged,size);
     free(staged);return result;
 }
+
+int messiah_dcr_palette_argb(const void *data,size_t size,unsigned depth,
+    uint32_t *out,size_t capacity) {
+    size_t bytes=depth==24?768:512;
+    if (!data || !out || (depth!=24 && depth!=16) || size<bytes ||
+        overlap(data,bytes,out,256*sizeof *out)) return -1;
+    if (capacity<256) return -2;
+    const uint8_t *p=data;
+    for (size_t i=0;i<256;++i) {
+        uint32_t r,g,b;
+        if (depth==24) {r=p[i*3];g=p[i*3+1];b=p[i*3+2];}
+        else {uint16_t x=u16(p+i*2);r=(x&0x7c00)>>7;g=(x&0x3e0)>>2;b=(x&31)<<3;}
+        out[i]=0xff000000u|(r<<16)|(g<<8)|b;
+    }
+    return 0;
+}

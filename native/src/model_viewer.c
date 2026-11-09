@@ -52,12 +52,19 @@ int main(int argc,char **argv) {
         const MessiahDcrMaterialTexture *tex=v->textures+t;size_t count=(size_t)tex->width*tex->height;
         if (!count || tex->pixel_offset>v->cache_size || count>v->cache_size-tex->pixel_offset ||
             tex->palette_offset>v->cache_size || v->cache_size-tex->palette_offset<768) goto done;
-        uint8_t *rgb=malloc(count*3);if (!rgb) goto done;
-        for (size_t i=0;i<count;++i) memcpy(rgb+i*3,v->cache+tex->palette_offset+v->cache[tex->pixel_offset+i]*3,3);
+        uint32_t palette[256];
+        if (messiah_dcr_palette_argb(v->cache+tex->palette_offset,
+            v->cache_size-tex->palette_offset,24,palette,256)) goto done;
+        uint8_t *rgb=malloc(count*4);if (!rgb) goto done;
+        for (size_t i=0;i<count;++i) {
+            uint32_t color=palette[v->cache[tex->pixel_offset+i]];
+            rgb[i*4]=(uint8_t)(color>>16);rgb[i*4+1]=(uint8_t)(color>>8);
+            rgb[i*4+2]=(uint8_t)color;rgb[i*4+3]=(uint8_t)(color>>24);
+        }
         glBindTexture(GL_TEXTURE_2D,textures[t]);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
-        glTexImage2D(GL_TEXTURE_2D,0,GL_RGB,tex->width,tex->height,0,GL_RGB,GL_UNSIGNED_BYTE,rgb);free(rgb);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,tex->width,tex->height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgb);free(rgb);
     }
     glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);glDisable(GL_CULL_FACE);
     MessiahPoseState state={0};state.flags=1;state.world[0]=state.world[4]=state.world[8]=1;

@@ -2295,3 +2295,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Seven native tests and PS4 static archive PASS. No PS4 executable/PKG or
   physical gameplay proof. Next trace original transparency/material rules,
   investigate remaining arm geometry, then world actor/model binding.
+
+- Traced native renderer callback registration for transparency investigation:
+  4712f0 returns callback table5d319c. 472416 initializes it; +1c (5d31b8)
+  is471500, which delegates palette conversion through global4fda28. Renderer
+  initializer4084e0 sets state+84=404d30 at4085be (state is4fd9a4). +80=405000
+  at4085cb is texture upload. This avoids guessing a black/index0 color key.
+- New messiah_dcr_palette_argb in dcr.c reproduces complete404d30 RGB24 and
+  RGB555 conversion to numeric0xFFRRGGBB. RGB555 is shifted, not replicated;
+  bit15 ignored. Every entry including black/index0 gets alpha255. Bounds,
+  capacity and overlap rejection leave output unchanged. Viewer now uploads
+  RGBA via this tested conversion; this does NOT fix transparency yet.
+- tools/check_dcr_palette.py: complete original404d30, allocator only stubbed,
+  2048 random/zero/white cases, 524288 entries byte-exact; immutable input,
+  descriptor depth32 and new pointer checked. artifacts/dcr-palette-oracle.json.
+  All7 sanitizer tests and PS4 static archive PASS. Headless one-frame viewer
+  exits0/noGLerror; artifacts/bob-palette-0.bmp is pixel-identical to prior
+  bob-seams-0.bmp. No visual improvement claimed for this palette step.
+- Next trace upload405000 ->40bb00 and actual texture descriptor flags:
+  471520 uses atlas pools714510 (descriptorflag8, source depth24) or714514,
+  merges atlas flags masked0x131f with descriptor flags at4715e5; conditional
+  global4fda7c &&5bc100 adds0x100. Draw4648c9..464926 additionally propagates
+  instance+84 flags to model textures (first material flags &~0x100 plus
+  existinginstance0x2040). Thus cache flags alone do not prove final blending.
+  405000 branches on GPUobject+18 flags0x208/0x800/0x100; passes upload mode
+  via arguments4/6 to40bb00. Need decode this and final draw alpha/color-key
+  state before implementing transparency. Bob wing cache texture6 contains
+  40512 pixels at index0 RGB(0,0,0); this is asset evidence, not an alpha rule.
+  No PS4 executable/PKG/hardware gameplay proof; full goal remains active.
