@@ -133,7 +133,7 @@ int main(int argc,char **argv) {
     }
     MessiahCameraState camera={0};
     MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair};
+    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={lookup,&cache,32,call_fault,unavailable_query,script_print,0,actor_flag,direction,state,camera_clearance,camera_pair,NULL};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
     if (actor_mode) {

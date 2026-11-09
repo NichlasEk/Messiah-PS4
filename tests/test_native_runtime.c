@@ -1,3 +1,4 @@
+#include "messiah_action_animation.h"
 #include "messiah_runtime.h"
 #include "messiah_collision.h"
 #include "messiah_actor.h"
@@ -33,7 +34,7 @@ static void test_callsub(void) {
     assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
     uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
     MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
-    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL,NULL,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL}; MessiahScalarRun report; size_t budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
     float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
     assert(scope.parameters==prior && scope.parameter_count==1);
@@ -56,7 +57,7 @@ static void test_print(void) {
     assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
     MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
     unsigned count=0;
-    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL,NULL,NULL,NULL};
+    MessiahScriptCalls calls={NULL,&count,1,NULL,NULL,print_sink,0,NULL,NULL,NULL,NULL,NULL,NULL};
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(count==1 && report.operations==1);
     calls.print=NULL;budget=100;
@@ -71,6 +72,51 @@ static void test_print(void) {
     saved=output;data[137]='x';
     assert(messiah_script_print_decode(data+104,34,NULL,&output)==-1);
     assert(!memcmp(&output,&saved,sizeof output));
+}
+typedef struct {
+    MessiahActorInstance actor;
+    MessiahAnimationPlayback playback;
+    MessiahAnimationRandom random;
+    MessiahActionAnimations resources;
+    uint8_t next[52];uint16_t previous;uint8_t ordinal;
+} SpawnContext;
+static int spawn_action(void *context,uint32_t id) {
+    SpawnContext *s=context;
+    return messiah_actor_spawn_action(&s->actor,&s->playback,&s->random,id,s->next,
+        &s->resources,0,100,-10,&s->previous,&s->ordinal);
+}
+static void test_spawn_action(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=7;data[108]=2;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    SpawnContext context={0};uint8_t old[52]={1};
+    MessiahActionAnimationGroup group={0};group.sequence.field0=10;group.threshold=255;
+    group.class_filter=group.flag_filter=UINT32_MAX;
+    context.next[0]=2;context.next[2]=3;context.actor.current_action=1;
+    context.playback.action=old;context.playback.current_action=1;
+    context.resources.groups=&group;context.resources.group_count=context.resources.group_capacity=1;
+    MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.spawn_action=spawn_action};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(context.actor.current_action==2 && context.previous==1 && context.actor.actor_flags==0x10000);
+    assert(context.playback.group==&group && context.playback.action==context.next && context.playback.model_flags==1);
+    assert(context.actor.core.body_radius==100 && context.actor.core.body_offset==-10 && report.operations==1);
+    budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(context.previous==2);
+    calls.spawn_action=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    data[108]=0;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    data[108]=3;context.next[0]=3;context.next[44]=1;calls.spawn_action=spawn_action;budget=100;
+    SpawnContext saved=context;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(!memcmp(&saved,&context,sizeof context));
+    uint32_t id=123;
+    assert(messiah_script_spawn_action_decode(data+104,31,NULL,&id)==-1 && id==123);
+    data[105]=1;
+    assert(messiah_script_spawn_action_decode(data+104,32,NULL,&id)==-1 && id==123);
 }
 static int actor_flags(void *context,uint16_t mode,uint32_t mask) {
     return messiah_actor_flag(context,mode,mask);
@@ -239,6 +285,7 @@ static void test_camera_pairs(void) {
     assert(!messiah_camera_pair(&c.camera,&c.controls,15,123,45) && c.controls.override_distance==0 && c.camera.current_distance==123);
 }
 int main(void) {
+    test_spawn_action();
     test_camera_pairs();
     test_camera_clearance();
     test_state();
@@ -290,7 +337,7 @@ int main(void) {
     assert(messiah_run_scalar(data,sizeof(data),&program,&scope,&budget,&report)==-1);
     assert(report.failure==2 && report.fault_operation==0);
     MessiahCollisionState collision={45,-90,UINT32_C(0x80000001),7};
-    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL,NULL,NULL,NULL};
+    MessiahScriptCalls services={NULL,&collision,1,NULL,query,NULL,0,NULL,NULL,NULL,NULL,NULL,NULL};
     int32_t answer=123;
     assert(messiah_collision_query(&collision,44,-1,&answer)==0 && answer==-90);
     assert(messiah_collision_query(&collision,26,-1,&answer)==0 && answer==INT32_MIN+1);

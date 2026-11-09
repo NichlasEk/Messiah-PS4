@@ -2,6 +2,7 @@
 #define MESSIAH_ACTION_ANIMATION_H
 #include "messiah_animation.h"
 #include "messiah_cmp.h"
+#include "messiah_actor.h"
 typedef struct {
     MessiahAnimationSequence sequence;
     size_t first_part, part_count;
@@ -55,4 +56,15 @@ typedef struct { uint8_t rotate; float radians; } MessiahAnimationTransitionEffe
 int messiah_animation_transition(MessiahAnimationPlayback *, const uint8_t *next_action,
     const MessiahActionAnimationGroup *next_group, uint16_t header_radius,
     int16_t header_offset, MessiahAnimationTransitionEffect *);
+/* Actor-side positive SpawnAction service. Supplies a prepared matching action
+ * and its groups, shared random snapshot and combined linked-actor class.
+ * Previous action/ordinal are separate original actor fields +184/+16c.
+ * 0 success (including original no-ops), -1 unsupported/missing service/data.
+ * Constraint-bearing and negative-type actions require additional services and
+ * fail explicitly. On errors actor/playback/random/previous/ordinal stay intact.
+ * Selected resources must outlive current and previous playback references. */
+int messiah_actor_spawn_action(MessiahActorInstance *, MessiahAnimationPlayback *,
+    MessiahAnimationRandom *, uint32_t requested, const uint8_t *next_action,
+    const MessiahActionAnimations *, uint32_t combined_class, uint16_t header_radius,
+    int16_t header_offset, uint16_t *previous_action, uint8_t *ordinal);
 #endif

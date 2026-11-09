@@ -152,3 +152,30 @@ int messiah_animation_transition(MessiahAnimationPlayback *state, const uint8_t 
     value.current_action=(uint16_t)(next[0]|(uint16_t)next[1]<<8);
     *state=value;*effect=e;return 0;
 }
+int messiah_actor_spawn_action(MessiahActorInstance *actor, MessiahAnimationPlayback *playback,
+    MessiahAnimationRandom *random, uint32_t requested, const uint8_t *next,
+    const MessiahActionAnimations *resources, uint32_t combined_class, uint16_t radius,
+    int16_t offset, uint16_t *previous, uint8_t *ordinal) {
+    if (!actor || !previous || !ordinal) return -1;
+    if (!requested || ((actor->state&0x400000) && actor->core.health>0)) return 0;
+    if (requested==actor->current_action) { *previous=actor->current_action;return 0; }
+    if (!next || requested!=(uint32_t)(next[0]|(uint32_t)next[1]<<8) || u32(next+44)) return -1;
+    uint32_t mask=u32(next+8),cls=actor->has_ai?actor->ai_class:0;
+    if (mask && (!(mask&~UINT32_C(0x6000)&cls) || !(mask&UINT32_C(0x6000)&cls))) {
+        *previous=actor->current_action;return 0;
+    }
+    if (!playback || !random || !resources || resources->group_count>resources->group_capacity ||
+        !resources->group_count || !resources->groups || next[2]>=128 ||
+        playback->current_action!=actor->current_action) return -1;
+    MessiahAnimationPlayback value=*playback;
+    MessiahAnimationRandom rng=*random;
+    uint8_t index=*ordinal;size_t selected;
+    if (messiah_action_animation_select(resources->groups,resources->group_count,&rng,
+        combined_class,actor->core.flags,&selected,&index) || selected==SIZE_MAX) return -1;
+    MessiahAnimationTransitionEffect effect;
+    if (messiah_animation_transition(&value,next,resources->groups+selected,radius,offset,&effect)) return -1;
+    *previous=actor->current_action;*ordinal=index;*playback=value;*random=rng;
+    actor->current_action=value.current_action;actor->core.body_radius=value.body_radius;
+    actor->core.body_offset=value.body_offset;actor->actor_flags|=0x10000;
+    return 0;
+}

@@ -784,3 +784,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   preservingphasefails. StandaloneplaybacknotyetattachedtoActorInstance/script.
   NextwirecompletepositiveSpawnActionwithresourceownership/eligibilityandactor
   fields, thenposeinterpolation/skinning/render. Do notclaimrenderedanimation.
+
+- Type7scriptdecode/callback added. Calls appended spawn_action(ctx,uint32id),
+  Cinitializers+check_callsub.pyctypesupdated. Zerooprequiresnoservice. Shared
+  integer_operand preservesoriginalsigned32->float->resolveddouble/customint.
+- ActorpositiveSpawnAction servicein action_animation.c/h: callerpassesactor,
+  playback,sharedrng,requestedID,next52record,preparedResources,combinedclass,
+  headerradius/offset,previousIDptr,ordinalptr. Zero/guard/sameaction noops,
+  classgatebothcomponents required;validclassrejectwritespreviousID. Transition
+  publishesplayback/rng/ordinal andactorcurrent/corebody/actorflagsOR10000.
+  Erroratomic unlikeoriginalpartialwrites;unsupportedconstraint+44/negative/
+  missingresource/nomatchinggroup/inconsistentcurrentplaybackexplicitfail.
+- check_spawn_action.py original458d70 +real440910/439d30/446710/420b80;
+  hooksresourcepreparation440a70 andcombinedclass440a10only.3000casesPASS492
+  switched2508skipped;1500additionaloperandcasesPASSincludingnonfinite/local/
+  globals. ExplicitstopHOOK458df2neededaftercachedfullblocks (until-addressalone
+  letUnicornrunpastbound). artifacts/spawn-action-oracle.jsonlocal.
+- Native runtimetestexecutesactualtype7throughpositiveactorservice+transition,
+  assertsactor/playbackanderroratomicity;sevenASan/UBSanPASS,CallSub31PASS,
+  hostprobe+PS4archivebuildPASS. OriginalActorInstanceABIunchanged (previousID/
+  ordinal/playbackexternal);ScriptCallsABIappendedcallback.
+- HostBobprobe stillcallbackNULL: nextprovideownedcachedresources+explicit
+  initializedplayback/sharedPRNG,wirecallback; doNOTimplicitinventbootstate.
+  CanofferexplicitdiagnosticsnapshotCLI asgamecounterdoes,ortraceinitialctor
+  toderiveinitialgroup/phase. Thenfollownextscriptblockerandposeplayback. Current
+  buildnotrenderingBob,notPS4executable/PKG;fullgoalremainsactive.

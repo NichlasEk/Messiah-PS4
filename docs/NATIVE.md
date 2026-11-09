@@ -316,3 +316,46 @@ static-library cross-build is verified there. Local evidence:
 cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c -lm -o build/native-host/libanimationtransition.so
 .tools/vm-oracle/bin/python tools/check_animation_transition.py media/extracted/app/MessiahD3D.exe build/native-host/libanimationtransition.so
 ```
+
+### Positive SpawnAction actor service and script dispatch
+
+Type7 now resolves its signed immediate/local/global operand using the original
+integer conversion and calls `MessiahScriptCalls.spawn_action`. Zero is a no-op
+without requiring the service. The callback accepts the full uint32 result; it
+does not silently truncate invalid/missing action IDs. ScriptCalls ctypes and C
+initializers were extended. A sanitizer integration test executes a real type7
+command through dispatch, actor service, selection and transition.
+
+`messiah_actor_spawn_action` implements positive unconstrained action switching
+using caller-prepared resources and shared animation state. It honors zero,
+the state0x400000/positive-health guard, same-action behavior (including previous
+ID assignment), and the original two-part class-mask gate. On a switch it runs
+group selection and the real transition, publishes playback/random/ordinal,
+updates actor current action and body fields, and sets actor_flags bit0x10000.
+Previous action and group ordinal are explicit external fields corresponding to
+actor+184/+16c. Linked-class collection and resource ownership remain caller
+responsibilities. Prepared resources must outlive current/previous references.
+
+Constraints at action+44, negative action types, missing resources, unmatched
+groups or inconsistent initial playback fail without mutating actor state.
+This deliberately avoids the original's partial writes/crashes on unavailable
+services. Successful no-ops retain original previous-ID semantics. Constraint
+handlers, negative types and host initialization are still required before a
+complete SpawnAction implementation can be claimed. The existing actor probe
+leaves the callback unset until animation resources and startup/snapshot state
+are supplied; it still stops at Bob's action rather than fabricating playback.
+
+`tools/check_spawn_action.py` compares 3,000 original 458d70 dispatch cases,
+with original selection, PRNG, 446710 and rotation running. Only resource
+preparation and linked-class lookup are supplied. 492 transitions and 2,508
+no-ops matched actor/playback fields and PRNG state. Another 1,500 comparisons
+verify operand conversion through original 458df2 with immediate/local/global
+values including nonfinite/high-bit inputs. The operand-only stage uses a stop
+hook because Unicorn can retain a translated block across earlier dispatches.
+CallSub's 31 original-code cases still pass after the callback ABI extension.
+Seven sanitizer tests, the host probe build and PS4 archive build pass.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c native/src/runtime.c native/src/program.c native/src/cmp.c native/src/model.c -lm -o build/native-host/libspawnaction.so
+.tools/vm-oracle/bin/python tools/check_spawn_action.py media/extracted/app/MessiahD3D.exe build/native-host/libspawnaction.so
+```

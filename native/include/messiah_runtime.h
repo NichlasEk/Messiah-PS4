@@ -34,6 +34,8 @@ int messiah_script_print_decode(const uint8_t *op,size_t size,
 /* Type50 ActorFlag operand. The original signed-int -> float -> scalar ->
  * custom x86 integer conversion is preserved, including high-bit masks.
  * Unknown modes still resolve the operand; actor mutation treats them as no-op. */
+int messiah_script_spawn_action_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint32_t *id);
 int messiah_script_actor_flag_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint16_t *mode,uint32_t *mask);
 /* Type9 Direction has the same operand conversion but separate mutations. */
@@ -67,6 +69,7 @@ typedef struct {
     int (*state)(void *context,uint16_t mode,uint32_t mask,uint32_t replacement);
     int (*camera_ground_clearance)(void *context,float value);
     int (*camera_pair)(void *context,uint8_t type,float distance,float angle);
+    int (*spawn_action)(void *context,uint32_t id);
 } MessiahScriptCalls;
 /* Lookup results must remain alive throughout the run. Subroutines inherit
  * locals/globals/model and replace the parameter view for that call only.
