@@ -77,4 +77,15 @@ typedef struct { float position[3];size_t next; } MessiahTriggerCameraPoint;
 int messiah_trigger_camera_nearest(const MessiahTriggerCameraPoint *points,size_t count,
     size_t head,const float actor_position[3],MessiahTriggerCameraControls *controls,
     float target[3],size_t budget);
+/* Object e4 animation fields written by original43f1c0. */
+typedef struct { uint8_t state,mode;uint16_t frame; } MessiahTriggerAnimation;
+typedef struct { size_t animation;uint8_t has_mesh; } MessiahTriggerAnimationLink;
+/* Start at supplied head (caller passes current trigger.next). Process only
+ * consecutive flag2 nodes; first non-flag2 terminates, not skips. SIZE_MAX
+ * animation denotes a mesh with no animation. Shared animation indices allowed.
+ * Missing mesh, bad links/cycles or budget failure preserve all animations. */
+int messiah_trigger_activate_chain(const MessiahTriggerNode *nodes,
+    const MessiahTriggerAnimationLink *links,size_t count,size_t head,
+    MessiahTriggerAnimation *animations,size_t animation_count,uint16_t frame,
+    uint8_t mode,uint8_t state,size_t budget);
 #endif

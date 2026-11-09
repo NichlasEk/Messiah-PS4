@@ -508,6 +508,20 @@ static void test_vectors(void) {
     table[4]=16;uint8_t parameter[6]={0};scope.parameters=parameter;scope.parameter_count=1;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static void test_trigger_activation(void) {
+    MessiahTriggerNode nodes[3]={{1,0,2,0,0},{2,0,2,0,0},{SIZE_MAX,0,0,0,0}};
+    MessiahTriggerAnimationLink links[3]={{0,1},{SIZE_MAX,1},{99,0}};
+    MessiahTriggerAnimation animations[2]={{7,8,9},{10,11,12}},before[2];
+    assert(!messiah_trigger_activate_chain(nodes,links,3,0,animations,2,65535,255,128,3));
+    assert(animations[0].state==128 && animations[0].mode==255 && animations[0].frame==65535 && animations[1].frame==12);
+    memcpy(before,animations,sizeof before);links[1].has_mesh=0;
+    assert(messiah_trigger_activate_chain(nodes,links,3,0,animations,2,1,1,1,3)==-1 && !memcmp(before,animations,sizeof before));
+    links[1].has_mesh=1;nodes[1].next=0;
+    assert(messiah_trigger_activate_chain(nodes,links,3,0,animations,2,1,1,1,4)==-1 && !memcmp(before,animations,sizeof before));
+    nodes[1].next=2;
+    assert(messiah_trigger_activate_chain(nodes,links,3,0,animations,2,1,1,1,1)==-2 && !memcmp(before,animations,sizeof before));
+    assert(!messiah_trigger_activate_chain(NULL,NULL,0,SIZE_MAX,NULL,0,1,1,1,0));
+}
 static void test_trigger_camera_nearest(void) {
     MessiahTriggerCameraPoint points[2]={{{-1,0,0},1},{{1,0,0},SIZE_MAX}};
     MessiahTriggerCameraControls controls={0};float position[3]={0},target[3]={4,5,6};
@@ -590,6 +604,7 @@ int main(void) {
     test_trigger_contact();
     test_trigger_camera();
     test_trigger_camera_nearest();
+    test_trigger_activation();
     {
         float p[3]={0,0,0},previous[3]={1,0,0};
         float planes[5][4]={{1,0,0,0},{0,1,0,-1},{0,-1,0,-1},{0,0,1,-1},{0,0,-1,-1}};

@@ -1468,3 +1468,32 @@ Camera data and selection stage are now available, but mutable scene ownership,
 composition with entry gates/contact effects and interaction branches remain
 before CheckTriggers wiring. Original Bob still stops call35. This step provides
 actual game camera data, not PS4 executable/package/hardware proof.
+
+### Linked trigger animation activation
+
+Implemented messiah_trigger_activate_chain for complete43f1c0. Caller passes the
+current trigger's next link; consecutive flag2 nodes are processed until the first
+non-flag2 node (stop, not skip). Each node's mesh38->animatione4, if present,
+receives byte0 state, word10 frame and byte2 mode. Arbitrary byte/word values are
+preserved; no boolean normalization. Shared animation indices are supported and
+receive the same ordered writes. Mesh-without-animation is skipped; missing mesh
+is rejected instead of reproducing the original null dereference.
+
+Native uses explicit links and a minimal animation field snapshot. Complete
+chain/capacity/budget preflight preserves all animation fields on invalid mesh,
+cycle, index or budget failure. Does not implement playback or infer mesh animation
+availability. Added tests for missing animation, early termination, untouched
+unreferenced state, full byte/word values and rollback on late invalid links.
+
+check_trigger_activation.py executes original43f1c0 with no hooks in4,096 cases,
+including random linked order, terminating node, empty chain and shared animation
+references.15,478animation records changed; compares complete32-byte original
+records with only the three native-owned fields substituted, proving other bytes
+unchanged. artifacts/trigger-activation-oracle.json PASS. Seven sanitizer tests
+and PS4 static archive pass.
+
+Next compose this stage into43f720 interaction branches1/4 and supply actual
+mutable mesh animation state from scene resources. Trigger geometry/contact,
+camera stages and activation are now separately verified, but Call35 world
+service remains unwired until its required ownership/effects are real. Bob still
+stops CheckTriggers; no executable/package/physical PS4 proof added.

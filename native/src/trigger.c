@@ -157,3 +157,23 @@ int messiah_trigger_camera_nearest(const MessiahTriggerCameraPoint *points,size_
     if (selected!=SIZE_MAX) memcpy(target,points[selected].position,3*sizeof(float));
     controls->locked=1;return 0;
 }
+
+int messiah_trigger_activate_chain(const MessiahTriggerNode *nodes,
+    const MessiahTriggerAnimationLink *links,size_t count,size_t head,
+    MessiahTriggerAnimation *animations,size_t animation_count,uint16_t frame,
+    uint8_t mode,uint8_t state,size_t budget) {
+    size_t visited=0;
+    for (size_t i=head;i!=SIZE_MAX;i=nodes[i].next) {
+        if (!nodes || i>=count || visited>=count) return -1;
+        if (visited++>=budget) return -2;
+        if (!(nodes[i].flags&2)) break;
+        if (!links || !links[i].has_mesh) return -1;
+        size_t index=links[i].animation;
+        if (index!=SIZE_MAX && (!animations || index>=animation_count)) return -1;
+    }
+    for (size_t i=head;i!=SIZE_MAX && (nodes[i].flags&2);i=nodes[i].next) {
+        size_t index=links[i].animation;
+        if (index!=SIZE_MAX) animations[index]=(MessiahTriggerAnimation){state,mode,frame};
+    }
+    return 0;
+}
