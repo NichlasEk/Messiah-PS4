@@ -105,6 +105,12 @@ typedef struct {
     float time,previous_time,end,step;uint32_t flags,active;
     MessiahCameraMotion saved;
 } MessiahCameraTimeline;
+/* Activation45d97a..45da5f after scene/mode/record selection: bounds are
+ * record18/1c (position) and38/3c (target), not inferred from key counts.
+ * Saves explicitly supplied main camera4fd7ec/4fd810; resets flags0, step1,
+ * time/previous=min(starts), end=max(ends), active1. Atomic finite inputs. */
+int messiah_camera_timeline_begin(const float position_bounds[2],const float target_bounds[2],
+    const MessiahCameraMotion *main_camera,MessiahCameraTimeline *timeline);
 typedef struct {
     const MessiahCameraKey *position_keys,*target_keys;size_t position_count,target_count;
     MessiahCameraMotion fixed;

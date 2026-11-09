@@ -415,9 +415,14 @@ static void actor_model_spec_boundaries(void) {
         assert(owned->update.desired_target[2]==x->position.positions[4][2]-100);
         assert(owned->update.properties.ground_clearance==0);
         x->attached_next=0;
-        source=*owned;source.timeline_known=1;
-        source.timeline=(MessiahCameraTimeline){.time=10,.end=10,.step=1,.active=1,.saved={{222,0,0},{0,0,444}}};
+        source=*owned;source.timeline_known=1;source.timeline.flags=3;source.timeline.step=12;
         assert(!messiah_world_camera_restore(selection,&source));
+        const float position_bounds[2]={10,10},target_bounds[2]={12,9};
+        const MessiahCameraMotion main_snapshot={{222,0,0},{0,0,444}};
+        assert(!messiah_world_camera_timeline_begin(selection,position_bounds,target_bounds,&main_snapshot));
+        assert(owned->timeline.active && owned->timeline.time==10 && owned->timeline.previous_time==10);
+        assert(owned->timeline.end==10 && owned->timeline.step==1 && !owned->timeline.flags);
+        assert(!memcmp(&owned->timeline.saved,&main_snapshot,sizeof main_snapshot));
         MessiahCameraTracks tracks={.fixed={{16,17,18},{20,21,22}}};
         source_controls.mode=-1;source_controls.hold_source=1;source_controls.tracks=&tracks;
         assert(!messiah_world_camera_source(selection,one,&source_controls,2));

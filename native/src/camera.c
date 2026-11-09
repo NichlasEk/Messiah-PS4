@@ -440,3 +440,15 @@ int messiah_camera_timeline_step(MessiahCameraTimeline *timeline,const MessiahCa
     if (!isfinite(next.time)) return -1;
     *timeline=next;*current=motion;*desired=target;return 0;
 }
+
+int messiah_camera_timeline_begin(const float position_bounds[2],const float target_bounds[2],
+    const MessiahCameraMotion *main_camera,MessiahCameraTimeline *timeline) {
+    if (!position_bounds || !target_bounds || !main_camera || !timeline) return -1;
+    for (unsigned i=0;i<2;++i) if (!isfinite(position_bounds[i]) || !isfinite(target_bounds[i])) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(main_camera->position[i]) || !isfinite(main_camera->target[i])) return -1;
+    float start=position_bounds[0],end=position_bounds[1];
+    if (start>target_bounds[0]) start=target_bounds[0];
+    if (target_bounds[1]>end) end=target_bounds[1];
+    MessiahCameraTimeline next={.time=start,.previous_time=start,.end=end,.step=1,.flags=0,.active=1,.saved=*main_camera};
+    *timeline=next;return 0;
+}

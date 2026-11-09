@@ -4323,3 +4323,38 @@ Prepared track parsing/tangent construction and original sequence activation
 still need wiring. Remaining negative7fddb8 source, pre-collision overrides,
 frame lifecycle, particle29 and rendering remain. No playable executable/PKG
 or physical PS4 gameplay proof.
+
+
+### Camera timeline activation values after record selection
+
+Added messiah_camera_timeline_begin + owned world wrapper for45d97a..45da5f.
+Caller supplies actual record position start/end18/1c and target start/end38/3c,
+and explicit MAIN camera snapshot4fd7ec/4fd810 (not assumed same as current
+owned camera). Start=min(starts) using original strict comparisons, end=max(ends),
+time/previous=start, step1,flags0,active1,saved=main. Does not derive bounds from
+key counts or enforce start<=end. Finite used inputs; atomic result. World
+requires restored camera and marks timeline known only after success.
+
+New check_camera_begin.py executes original block without hooks, constructing
+actor->scene->model->6c record path and main-camera globals.4096 cases match
+all48 represented timeline bytes exactly, both range orderings and signed zero.
+Original scene7fdd78 and record7fdd7c writes checked, but native wrapper does NOT
+yet own corresponding scene/track registry handles. Global start7fdd54 is reflected
+in initial time/previous, not retained as an extra later-query field.
+Host test now runs actual begin -> source at end boundary -> expiry restore,
+proving initial flags/step are replaced and saved main camera is distinct from
+current camera. All8 ASan/UBSan tests pass; PS4 static archive builds.
+
+Activation command before45d97a: scene model camera sequences at6c, count1c,
+80-byte records; commandflags byte1&88 triggers name search using op+0c via
+4e6f10, on match caches ordinal op+4 and clears88/frees name. When mode4f89d0
+>=0 it calls449c70(actor,-1,0) before activation. These name/cache/mode side
+effects and actual sequence loading/tangents remain unimplemented. Existing
+3DX camera point parser is DIFFERENT header1a/16-byte point list, not this
+header1c/80-byte sequence list. Do not reuse point array as tracks.
+450bd0 has timeline flags ops for first arg1: mode8 assign,24 OR,26 clear,23 AND.
+No new VM dispatch/flags handler claimed this turn.
+
+Next resolve sequence loader and command dispatch/449c70 transition so real
+scene scripts can call activation. Remaining7fddb8 source, frame lifecycle,
+particle29/rendering still pending. No playable executable/PKG or PS4 gameplay.
