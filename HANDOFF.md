@@ -152,3 +152,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   parameter binding. No operation is silently skipped.
 - Five sanitizer tests, original program-266 regression and PS4 archive build
   pass. Shared runtime bridge now requires `native/src/model.c` as well.
+- Native CallSub ID lookup, cached host callee loading and bounded nested
+  execution implemented. Thirty-one original/native cases verify real lazy
+  lookup, parameter binding/restoration and scalar callees (`artifacts/callsub-oracle.json`).
+  Missing calls/depth exhaustion stop explicitly; earlier writes remain.
+- Program 0 now enters ID 2134 / ordinal 637. Nested failure: command 1 /
+  operation 0, offset 6,451,890, type 17 subcode 9 (_seti), query ID 18 VColAngle.
+  Source CharMain.hxx:1734 confirms BackGroundTriggerChecks. Next trace query
+  dispatcher 0x44e1f0 and actual collision-state source; no constant fallback.
+- Five sanitizer tests, 100-invocation program-266 probe and PS4 archive build
+  pass. Nested faults now print their callee ID and local command/operation.

@@ -6,8 +6,14 @@ typedef struct {
     const MessiahCmpProgram *program; MessiahMutableScalarScope *scope;
     size_t *budget; MessiahScalarRun *report;
     MessiahModelState *model;
+    const MessiahScriptCalls *calls; unsigned depth;
 } Runtime;
+static int run(const uint8_t *,size_t,const MessiahCmpProgram *,MessiahMutableScalarScope *,
+               MessiahModelState *,const MessiahScriptCalls *,unsigned,int,size_t *,MessiahScalarRun *);
 static unsigned u16(const uint8_t *p) { return p[0] | (unsigned)p[1]<<8; }
+static uint32_t u32(const uint8_t *p) {
+    return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
+}
 static float f32(const uint8_t *p) {
     uint32_t bits=(uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
     float value; memcpy(&value,&bits,4); return value;
@@ -44,6 +50,7 @@ static int condition(void *context,size_t node,int *truth) {
 static int action(void *context,size_t node,int *value) {
     Runtime *r=context; const MessiahCmpCommand *command=r->program->commands+node;
     r->report->fault_command=node; r->report->failure=2;
+    int chain_value=1;
     if (command->first_operation>r->program->operation_count ||
         command->operation_count>r->program->operation_count-command->first_operation) return -1;
     for (size_t i=0;i<command->operation_count;++i) {
@@ -53,28 +60,58 @@ static int action(void *context,size_t node,int *value) {
         if (!*r->budget || span.offset>r->size || span.length>r->size-span.offset || span.length<32) return -1;
         --*r->budget;
         const uint8_t *op=r->data+span.offset;
-        if (op[0]==4) { if (model_operation(r,op)) return -1; }
+        if (op[0]==32) {
+            uint32_t parameters=u32(op+16);
+            if (op[1] || parameters>(span.length-32)/6 || span.length-32!=(size_t)parameters*6 ||
+                !r->calls || !r->calls->lookup || r->depth>=r->calls->max_call_depth) return -1;
+            const MessiahCmpProgram *callee=r->calls->lookup(r->calls->context,(uint16_t)u16(op+4));
+            if (!callee) return -1;
+            MessiahMutableScalarScope scope=*r->scope;
+            scope.parameters=parameters?op+32:NULL; scope.parameter_count=parameters;
+            MessiahScalarRun nested;
+            int status=run(r->data,r->size,callee,&scope,r->model,r->calls,r->depth+1,chain_value,r->budget,&nested);
+            r->report->operations+=nested.operations; r->report->conditions+=nested.conditions;
+            if (status) {
+                if (r->calls->fault) r->calls->fault(r->calls->context,(uint16_t)u16(op+4),&nested);
+                return -1;
+            }
+            chain_value=nested.value;
+        } else if (op[0]==4) { if (model_operation(r,op)) return -1; }
         else if (messiah_scalar_operation(op,span.length,r->scope)) return -1;
         ++r->report->operations;
     }
-    *value=1; r->report->failure=0;
+    *value=chain_value; r->report->failure=0;
     r->report->fault_command=r->report->fault_operation=SIZE_MAX;
     return 0;
 }
-int messiah_run_script(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
-                       MessiahMutableScalarScope *scope,MessiahModelState *model,
-                       size_t *budget,MessiahScalarRun *report) {
+static int run(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+               MessiahMutableScalarScope *scope,MessiahModelState *model,const MessiahScriptCalls *calls,
+               unsigned depth,int initial,size_t *budget,MessiahScalarRun *report) {
     if (!report) return -1;
-    *report=(MessiahScalarRun){0,0,SIZE_MAX,SIZE_MAX,1,3,SIZE_MAX};
+    *report=(MessiahScalarRun){0,0,SIZE_MAX,SIZE_MAX,initial,3,SIZE_MAX};
     if (!data || !scope || !budget || !program || program->command_count>SIZE_MAX/32 ||
         program->command_count>program->command_capacity || program->operation_count>program->operation_capacity ||
         (program->command_count && (!program->records || !program->links || !program->commands)) ||
         (program->operation_count && !program->operations)) return -1;
-    Runtime runtime={data,size,program,scope,budget,report,model}; report->failure=0;
+    Runtime runtime={data,size,program,scope,budget,report,model,calls,depth}; report->failure=0;
     int status=messiah_program_run(program->records,program->command_count*32,program->links,
         program->command_count?0:SIZE_MAX,0,budget,&runtime,condition,action,&report->value,&report->returned);
     if (status && !report->failure) report->failure=3;
     return status;
+}
+int messiah_run_script_calls(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+                             MessiahMutableScalarScope *scope,MessiahModelState *model,
+                             const MessiahScriptCalls *calls,size_t *budget,MessiahScalarRun *report) {
+    if (calls && (!calls->max_call_depth || calls->max_call_depth>64)) {
+        if (report) *report=(MessiahScalarRun){0,0,SIZE_MAX,SIZE_MAX,1,3,SIZE_MAX};
+        return -1;
+    }
+    return run(data,size,program,scope,model,calls,0,1,budget,report);
+}
+int messiah_run_script(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
+                       MessiahMutableScalarScope *scope,MessiahModelState *model,
+                       size_t *budget,MessiahScalarRun *report) {
+    return messiah_run_script_calls(data,size,program,scope,model,NULL,budget,report);
 }
 int messiah_run_scalar(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
                        MessiahMutableScalarScope *scope,size_t *budget,MessiahScalarRun *report) {

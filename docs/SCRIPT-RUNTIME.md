@@ -415,6 +415,45 @@ subroutine lookup and caller/local parameter semantics before executing it.
 Five sanitized tests, the original-program-266 regression and PS4 archive
 cross-build pass. Neither model rendering nor console behavior has been tested.
 
+### CallSub execution
+
+Original type-32 handling at `0x45bc30` lazily resolves u16 ID +4 via `0x43ee40`
+(`0x460820`), saves parameter context `0x5ce328`, replaces it with the operation's
+six-byte parameter array, executes the subroutine with the same actor, and
+restores the prior parameter context. The header-6 record's first u16 is the
+lookup ID; original list traversal selects the first match.
+
+`messiah_cmp_find_subroutine` implements bounded ID lookup. The new
+`messiah_run_script_calls` takes an explicit program lookup service; the host
+probe caches loaded callees. Execution shares locals/globals/model and the
+instruction budget, replaces only a copied scope's parameter view, and limits
+call depth to a configured maximum (hard ceiling 64). No-parameter calls clear
+the inherited parameter view for the call. Failed callees stop their callers;
+the optional fault callback reports the nested location while the top-level
+report identifies the failing CallSub. Earlier writes are retained.
+
+All 31 original/native cases pass for actual lazy ID lookup, real scalar callee
+execution, local/global destination parameters, immediate/local/global source
+parameters and no-parameter calls. Variable bytes, return state and restored
+parameter contexts agree (`artifacts/callsub-oracle.json`). Native tests add
+missing lookup, bounded recursion and preservation on failure. The reader's
+ID lookup does not assume that IDs equal program ordinals.
+
+```sh
+.tools/vm-oracle/bin/python tools/check_callsub.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libruntime-compare.so
+```
+
+The original probe resolves ID 2134 to ordinal 637 and enters that program.
+Its next unsupported instruction is command 1 / operation 0 at offset
+6,451,890: scalar type 17, subcode 9 (`_seti`), querying numeric ID 18. The local
+source `CharMain.hxx:1734` identifies this sequence as BackGroundTriggerChecks;
+its first query is `VColAngle`. Implement original query dispatch `0x44e1f0`
+and this scalar assignment path next, with actual actor/collision state rather
+than invented constant query results. Program 266 still completes 100 calls.
+Five sanitizer tests and the PS4 archive cross-build pass; gameplay remains
+unverified and no physical console execution is claimed.
+
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a
 bounded host interpreter before implementing gameplay engine services. Actor

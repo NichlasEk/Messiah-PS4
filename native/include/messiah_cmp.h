@@ -54,4 +54,6 @@ typedef struct {
  */
 int messiah_cmp_program_info(const uint8_t *data, size_t size, size_t ordinal,
                              MessiahCmpProgramInfo *info);
+/* First matching active header-6 record, matching original u16 ID lookup. */
+int messiah_cmp_find_subroutine(const uint8_t *data,size_t size,uint16_t id,size_t *ordinal);
 #endif

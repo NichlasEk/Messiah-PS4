@@ -6,6 +6,7 @@ typedef struct {
     MessiahCmpStats *stats; MessiahCmpVisitor visit; void *context;
     MessiahCmpProgramInfo current, *info;
     size_t ordinal;
+    uint16_t sub_id; size_t *sub_ordinal;
 } Reader;
 static uint32_t u32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
@@ -34,6 +35,8 @@ static int variables(Reader *r, uint32_t count) {
 static int program(Reader *r, uint32_t count) {
     size_t start=r->at;
     if (r->info && r->stats->programs==r->ordinal) *r->info=r->current;
+    if (r->sub_ordinal && *r->sub_ordinal==SIZE_MAX && r->current.owner_kind==6 &&
+        u16(r->data+r->current.owner_offset)==r->sub_id) *r->sub_ordinal=r->stats->programs;
     if (count > (r->size-r->at)/32) return -1;
     for (uint32_t i=0;i<count;++i) {
         size_t command_start=r->at;
@@ -64,10 +67,12 @@ static int program(Reader *r, uint32_t count) {
     return event(r,MESSIAH_CMP_PROGRAM,start,count);
 }
 static int scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
-                MessiahCmpVisitor visitor, void *context, size_t ordinal, MessiahCmpProgramInfo *info) {
+                MessiahCmpVisitor visitor, void *context, size_t ordinal, MessiahCmpProgramInfo *info,
+                uint16_t sub_id,size_t *sub_ordinal) {
     if (!data || !stats || size<44) return -1;
     memset(stats,0,sizeof(*stats));
-    Reader r={.data=data,.size=size,.stats=stats,.visit=visitor,.context=context,.info=info,.ordinal=ordinal};
+    Reader r={.data=data,.size=size,.stats=stats,.visit=visitor,.context=context,.info=info,.ordinal=ordinal,
+              .sub_id=sub_id,.sub_ordinal=sub_ordinal};
     const uint8_t *header=take(&r,44);
     for (unsigned i=0;i<11;++i) stats->header[i]=u32(header+i*4);
     const uint32_t *h=stats->header;
@@ -116,14 +121,20 @@ static int scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
 }
 int messiah_cmp_scan(const uint8_t *data,size_t size,MessiahCmpStats *stats,
                      MessiahCmpVisitor visitor,void *context) {
-    return scan(data,size,stats,visitor,context,0,NULL);
+    return scan(data,size,stats,visitor,context,0,NULL,0,NULL);
 }
 int messiah_cmp_program_info(const uint8_t *data,size_t size,size_t ordinal,
                              MessiahCmpProgramInfo *info) {
     if (!info) return -1;
     MessiahCmpStats stats; MessiahCmpProgramInfo found={0};
-    if (scan(data,size,&stats,NULL,NULL,ordinal,&found) || ordinal>=stats.programs) return -1;
+    if (scan(data,size,&stats,NULL,NULL,ordinal,&found,0,NULL) || ordinal>=stats.programs) return -1;
     *info=found; return 0;
+}
+int messiah_cmp_find_subroutine(const uint8_t *data,size_t size,uint16_t id,size_t *ordinal) {
+    if (!ordinal) return -1;
+    size_t found=SIZE_MAX; MessiahCmpStats stats;
+    if (scan(data,size,&stats,NULL,NULL,0,NULL,id,&found) || found==SIZE_MAX) return -1;
+    *ordinal=found; return 0;
 }
 
 typedef struct {

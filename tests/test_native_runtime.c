@@ -3,7 +3,38 @@
 #include <string.h>
 
 static void setfloat(uint8_t *p,float value) { memcpy(p,&value,4); }
+static const MessiahCmpProgram *lookup(void *context,uint16_t id) {
+    return id==8?context:NULL;
+}
+static void test_callsub(void) {
+    uint8_t data[262]={0}; data[24]=2;
+    data[44]=7; data[56]=1; data[72+16]=1;
+    data[104]=32; data[108]=8; data[120]=1; data[136]=1;
+    data[142]=8; data[154]=1; data[170+16]=1;
+    data[202]=17; data[203]=1; data[212]=10; setfloat(data+206,2);
+    uint8_t records[2][32]; MessiahCommandLinks links[2]; MessiahCmpCommand command[2]; MessiahCmpSpan operation[2];
+    MessiahCmpProgram programs[2];
+    for (unsigned i=0;i<2;++i) {
+        programs[i]=(MessiahCmpProgram){records[i],links+i,command+i,operation+i,1,1,0,0,{0,0}};
+        assert(messiah_cmp_load_program(data,sizeof(data),i,programs+i)==0);
+    }
+    size_t ordinal=99;
+    assert(messiah_cmp_find_subroutine(data,sizeof(data),8,&ordinal)==0 && ordinal==1);
+    assert(messiah_cmp_find_subroutine(data,sizeof(data),9,&ordinal)==-1 && ordinal==1);
+    uint8_t local[8]={0,0,1,0}, prior[6]={0}; setfloat(local+4,4); setfloat(prior+2,77);
+    MessiahMutableScalarScope scope={local,NULL,prior,1,0,1};
+    MessiahScriptCalls calls={lookup,programs+1,4,NULL}; MessiahScalarRun report; size_t budget=100;
+    assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==0);
+    float value; memcpy(&value,local+4,4); assert(value==6 && report.operations==2);
+    assert(scope.parameters==prior && scope.parameter_count==1);
+    calls.context=programs; calls.max_call_depth=2; budget=100;
+    assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==-1);
+    assert(scope.parameters==prior && report.fault_operation==0);
+    calls.lookup=NULL; budget=100;
+    assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==-1);
+}
 int main(void) {
+    test_callsub();
     uint8_t data[232]={0}, records[96], local[8]={0,0,1,0}, global[8]={0,0,1,0};
     data[56]=3;
     data[73]=1; data[74]=1; data[75]=255; data[82]=0x10; setfloat(data+84,1);

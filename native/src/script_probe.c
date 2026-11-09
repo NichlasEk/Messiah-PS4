@@ -5,6 +5,41 @@
 #include <string.h>
 #include <errno.h>
 
+typedef struct CachedProgram {
+    uint16_t id; MessiahCmpProgram program; struct CachedProgram *next;
+} CachedProgram;
+typedef struct { const uint8_t *data; size_t size; CachedProgram *head; } ProgramCache;
+static void release_program(MessiahCmpProgram *p) {
+    free(p->records); free(p->links); free(p->commands); free(p->operations);
+}
+static const MessiahCmpProgram *lookup(void *context,uint16_t id) {
+    ProgramCache *cache=context;
+    for (CachedProgram *entry=cache->head;entry;entry=entry->next)
+        if (entry->id==id) return &entry->program;
+    size_t ordinal;
+    if (messiah_cmp_find_subroutine(cache->data,cache->size,id,&ordinal)) return NULL;
+    CachedProgram *entry=calloc(1,sizeof(*entry)); if (!entry) return NULL;
+    MessiahCmpProgram *p=&entry->program;
+    int query=messiah_cmp_load_program(cache->data,cache->size,ordinal,p);
+    if (query!=0 && query!=-2) { free(entry); return NULL; }
+    p->command_capacity=p->command_count; p->operation_capacity=p->operation_count;
+    p->records=malloc(p->command_count*32+1); p->links=malloc(p->command_count*sizeof(*p->links)+1);
+    p->commands=malloc(p->command_count*sizeof(*p->commands)+1);
+    p->operations=malloc(p->operation_count*sizeof(*p->operations)+1);
+    if (!p->records || !p->links || !p->commands || !p->operations ||
+        messiah_cmp_load_program(cache->data,cache->size,ordinal,p)) {
+        release_program(p); free(entry); return NULL;
+    }
+    entry->id=id; entry->next=cache->head; cache->head=entry;
+    fprintf(stderr,"Resolved CallSub id=%u program=%zu\n",(unsigned)id,ordinal);
+    return p;
+}
+static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report) {
+    (void)context;
+    fprintf(stderr,"CallSub fault id=%u stage=%d command=%zu operation=%zu\n",
+            (unsigned)id,report->failure,report->fault_command,report->fault_operation);
+}
+
 static int number(const char *text,size_t *out) {
     if (!*text || *text=='-') return -1;
     char *end; errno=0; unsigned long long value=strtoull(text,&end,10);
@@ -33,6 +68,7 @@ int main(int argc,char **argv) {
     if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
     fclose(file);
     int result=1; uint8_t *locals=NULL,*globals=NULL;
+    ProgramCache cache={data,size,NULL}; MessiahScriptCalls calls={lookup,&cache,32,call_fault};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     if (messiah_cmp_scan(data,size,&stats,NULL,NULL) ||
         messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5 ||
@@ -54,7 +90,7 @@ int main(int argc,char **argv) {
     size_t operations=0,conditions=0;
     for (size_t i=0;i<invocations;++i) {
         size_t budget=1000000; MessiahScalarRun report;
-        if (messiah_run_script(data,size,&program,&scope,&model,&budget,&report)) {
+        if (messiah_run_script_calls(data,size,&program,&scope,&model,&calls,&budget,&report)) {
             fprintf(stderr,"Stopped invocation=%zu stage=%d command=%zu operation=%zu completed_operations=%zu\n",
                 i,report.failure,report.fault_command,report.fault_operation,report.operations);
             fprintf(stderr,"ModelAmbient=%g,%g,%g (probe starts at 1,1,1)\n",model.ambient[0],model.ambient[1],model.ambient[2]); goto done;
@@ -65,6 +101,10 @@ int main(int argc,char **argv) {
            ordinal,invocations,program.command_count,conditions,operations);
     puts("Scalar probe only; this is not gameplay or PS4 execution."); result=0;
  done:
+    while (cache.head) {
+        CachedProgram *next=cache.head->next; release_program(&cache.head->program);
+        free(cache.head); cache.head=next;
+    }
     free(program.records); free(program.links); free(program.commands); free(program.operations);
     free(locals); free(globals); free(data); return result;
 }
