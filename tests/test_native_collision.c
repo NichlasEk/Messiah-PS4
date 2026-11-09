@@ -54,6 +54,18 @@ static void tree_tests(void) {
 }
 
 int main(void) {
+    {
+        float base[3]={1,30,3},offset[3]={4,5,6};
+        MessiahCollisionGroundSweep out,before;
+        assert(!messiah_collision_ground_sweep(base,offset,65535,&out));
+        assert(out.start[0]==5 && out.start[1]==35 && out.start[2]==9);
+        assert(out.end[0]==5 && out.end[1]==15 && out.end[2]==9 && out.radius==65535);
+        before=out;offset[2]=NAN;
+        assert(messiah_collision_ground_sweep(base,offset,0,&out)==-1 && !memcmp(&out,&before,sizeof out));
+        offset[2]=base[2]=FLT_MAX;
+        assert(messiah_collision_ground_sweep(base,offset,0,&out)==-1 && !memcmp(&out,&before,sizeof out));
+        assert(messiah_collision_ground_sweep(0,offset,0,&out)==-1);
+    }
     tree_tests();
     {
         MessiahCollisionMove movement={0},saved;

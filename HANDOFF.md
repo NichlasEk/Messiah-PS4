@@ -911,3 +911,17 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   realspawn23ops/legacyunknown21ops/missingfilePASSexpectedexit1. NativePS4
   archive+hostbuildPASS. Localspawn-point-oracle.json. Nextattachactorworld
   collisionusingactualselectedset+position,thenrendererpose/skinning;noPKG.
+
+- Ground-check input traced: original448a9f..448b18 computes start from actor+30
+  plus vector+1ac (three subtracted double constants all zero), rounds floats,
+  endY=startY-20. Radius=u16actor+19e*1.0. Added collision_ground_sweep API,
+  bounded finite inputs/overflow/atomic output. Original448b63..448bca args:
+  scene=actor+234,kind0,iterations1,mode1; remaining optional state still caller.
+- check_ground_sweep.py nohooks4096cases geometry+args PASS; localreport
+  artifacts/ground-sweep-oracle.json. SevenASan/UBSantests and PS4archive PASS.
+- Actual query26 producer448bed..448bfc copies5b1990=>actor+1cc; also461dc3 and
+  4628de movement paths. Action+3flag10 skips solver in ground-check path; must
+  model gate and upstream vector+1ac before live integration. +30 and+18position
+  slots agree at construction only. Do not claim ground sweep alone moves Bob.
+  Probe unchanged23ops/query26. Next run verifiedgroundinput throughscene solver
+  and apply correctactor state; complete runtime/rendering/PS4 still pending.

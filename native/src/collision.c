@@ -1,4 +1,23 @@
 #include "messiah_collision.h"
+#include <float.h>
+#include <math.h>
+
+int messiah_collision_ground_sweep(const float base[3],const float offset[3],
+    uint16_t feet_radius,MessiahCollisionGroundSweep *out) {
+    MessiahCollisionGroundSweep next;
+    if (!base || !offset || !out) return -1;
+    for (unsigned i=0;i<3;++i) {
+        long double value;
+        if (!isfinite(base[i]) || !isfinite(offset[i])) return -1;
+        value=(long double)base[i]+((long double)offset[i]-0.0L);
+        if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+        next.start[i]=next.end[i]=(float)value;
+    }
+    next.end[1]=(float)((long double)next.start[1]-20.0L);
+    next.radius=(float)feet_radius;
+    *out=next;
+    return 0;
+}
 int messiah_collision_material_allows(uint16_t properties,int32_t query_kind,uint8_t mode) {
     return !(properties&2) || query_kind!=0 || mode!=0;
 }

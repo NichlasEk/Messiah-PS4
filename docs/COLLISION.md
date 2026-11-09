@@ -1063,3 +1063,28 @@ MessiahScripts), including CharMain.hxx. Bob1 is declared in bob5.hxx and refers
 to bobHeader/BobIdle and BobGen.hxx. CMP actor28-byte descriptors and
 header542-byte records need semantic decoding and runtime construction; source
 names alone are not a verified mapping to compiled ordinals.
+
+### Actor ground-check input (2026-11-09)
+
+`messiah_collision_ground_sweep` prepares the geometry passed by the original
+actor ground-check path to `42a270`. It uses the vector at actor+0x30 plus the
+vector at actor+0x1ac, rounds the start to float, then sets end Y to start Y-20.
+Radius is the unsigned word at actor+0x19e, multiplied by the original 1.0
+constant. Do not substitute actor+0x18 for +0x30 after movement: they are equal
+in the constructor but their subsequent lifecycle still needs integration.
+
+`tools/check_ground_sweep.py` executes original `448a9f..448b18` and
+`448b63..448bca` without hooks. All 4096 cases match the native geometry bit for
+bit, including zero signs and float rounding boundaries. The oracle also checks
+scene/start/end pointers, query kind zero, one iteration, mode byte one, and
+optional state arguments. Local result: `artifacts/ground-sweep-oracle.json`.
+Invalid/nonfinite inputs or overflowing sums fail without modifying output.
+
+This is preparation only. The caller must reproduce the action flag 0x10 gate
+at `448b47..448b63`, select actor's scene (+0x234), execute the solver, and apply
+the actor update. Original `448bed..448bfc` copies solver material flags from
+0x5b1990 to actor+0x1cc, which query 26 reads. Other movement paths also write
+this field (`461dc3..461dc8`, `4628de..4628e3`); ground checks are not its only
+producer. A constructor zero alone does not establish a valid collision snapshot
+for an arbitrarily chosen later game-counter snapshot. No fabricated material
+state was added to the script probe.

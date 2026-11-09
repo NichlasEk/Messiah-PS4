@@ -42,6 +42,16 @@ typedef struct {
  */
 int messiah_collision_query(const MessiahCollisionState *state,int16_t query,
                              int32_t mask,int32_t *value);
+typedef struct {
+    float start[3],end[3],radius;
+} MessiahCollisionGroundSweep;
+/* Original ground-check input at 448a9f..448bd4: base is actor+0x30,
+ * offset is actor+0x1ac, radius is actor+0x19e. Start=base+offset;
+ * end is 20 units below the rounded start. This only prepares geometry:
+ * caller must apply the action gate, select the scene and run collision.
+ * No actor position/material state changes. Invalid/overflow leaves out intact. */
+int messiah_collision_ground_sweep(const float base[3],const float offset[3],
+    uint16_t feet_radius,MessiahCollisionGroundSweep *out);
 /* Finite two-component helpers from the original contact-angle producer.
  * Normalize leaves zero vectors unchanged. Angle expects normalized vectors,
  * clamps their dot product, and returns signed supplemental angle units
