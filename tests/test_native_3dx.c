@@ -109,6 +109,22 @@ static void group_boundaries(void) {
     assert(messiah_3dx_groups(&view,groups,1,nodes,3,12)==-2);
 }
 static void grid_boundaries(void) {
+    {
+        Messiah3dxGrid grid={0};grid.parameter=256;grid.count=8;
+        grid.dimensions[0]=grid.dimensions[1]=grid.dimensions[2]=2;
+        float point[3]={128,64,192};Messiah3dxGridPosition out;
+        assert(!messiah_3dx_grid_position(&grid,point,&out));
+        assert(out.base==0 && out.fraction[0]==.5L && out.fraction[1]==.25L && out.fraction[2]==.75L);
+        point[0]=512;point[1]=-1;point[2]=256;
+        assert(!messiah_3dx_grid_position(&grid,point,&out));
+        assert(!out.fraction[0] && !out.fraction[1] && !out.fraction[2]);
+        Messiah3dxGridPosition saved=out;grid.dimensions[0]=1;
+        assert(messiah_3dx_grid_position(&grid,point,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+        grid.dimensions[0]=2;grid.parameter=0;
+        assert(messiah_3dx_grid_position(&grid,point,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+        grid.parameter=256;point[0]=NAN;
+        assert(messiah_3dx_grid_position(&grid,point,&out)==-1 && !memcmp(&out,&saved,sizeof out));
+    }
     uint8_t data[168]={0};Messiah3dx view={0};view.data=data;view.size=sizeof data;
     put32(data+84,1);put32(data+140,256);put32(data+144,1);put32(data+148,2);put32(data+152,1);
     put32(data+160,0xdeadbeef);put32(data+164,17);

@@ -1282,3 +1282,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next actualruntimeconsumer ofgrid andremainingloaderpostprocess, thenfull
   scene resources/worldintegration. Current additions aredecodedloaderdata,
   notfinishedplayableport. Probe24ops/201stillunwired,noPS4PKG/hardwareplay.
+
+- Found actualgridconsumer46b630 via46d6ad(model+54 passedarg3), notcollision
+  query'sunrelated+54fields. 46b630..46b855 computescellcoords andtrilinear
+  neighboraddress; laterinterpolatesindividualcellbytes. Callerpassesactorbody
+  radiusandbyteflag too; remainingfunctionnotyetimplemented/semanticnamed.
+- Addedmessiah_3dx_grid_position: signedpositiveparameter=cellsize; original
+  inverse1/size inx87extended, max(position-origin,0)*inverse, rounddoublefor
+  originalcustomintegerbits, retainextendedfractions. Uppercell>=dimension-1
+  setsindexdimension-2 andfractionZERO(not1!). xfastest,ythenz. X/Yfractions
+  remain80bit, Zroundsto64bitat46b7cd. Validateddims>=2/productcount/finite.
+- check_grid_position.py8192casesPASS original46b630..46b821 nohooks; x/y80bit
+  bytes andz64bitfractioncompared, allindicesandflattenedbase. Initialoracle
+  setupcorrectedpositionarg2 (arg1isoutput/otherpointer). Localreport
+  artifacts/grid-position-oracle.json. Nativeedge/invaliddims/zero-size/NaN
+  failureatomicPASS;7ASan/UBSantests+PS4archivePASS.
+- Next46b855 onward: bytechannels interpolation, originalintegerconversion
+  intermediates, output/callerradiussemantics. DoNOT substituteordinaryfloat
+  trilinearlerp withoutcomparison; upperboundaryandroundingalreadyunusual.
+  Scene/runtimeintegration201stillpending;noPS4PKG/hardwaregameplay.

@@ -117,11 +117,19 @@ typedef struct {
     uint32_t parameter,dimensions[3];
 } Messiah3dxGrid;
 /* Original41d650: optional32B header, then dimension product *4 cell bytes.
- * Headerword12 retained as an integer parameter (not a float); meaning and
- * spatial axis ordering are not yet inferred. Serialized+28 is never a pointer.
+ * Headerword12 is the signed integer cell size used by46b630; spatial
+ * ordering is x fastest, then y, then z. Cell channel semantics remain separate. Serialized+28 is never a pointer.
  * 0 success,1 absent,-1 malformed,-2 group-scan budget exhausted. Output
  * unchanged unless success. Cell accessor returns opaque u32 by flat index. */
 int messiah_3dx_grid(const Messiah3dx *view,size_t budget,Messiah3dxGrid *out);
 int messiah_3dx_grid_cell(const Messiah3dx *view,const Messiah3dxGrid *grid,
     size_t index,uint32_t *out);
+typedef struct { size_t base;int32_t cell[3];long double fraction[3]; } Messiah3dxGridPosition;
+/* Original46b630..46b855 coordinate preparation. parameter is signed-positive
+ * cell size; dimensions >=2. Negative relative coordinates clamp0. Upper
+ * boundary selects dimension-2 with fraction0, exactly as original. x fastest,
+ * then y, then z. Extended fractions retained for subsequent interpolation.
+ * 0 success,-1 invalid/unsafe coordinates; output unchanged on failure. */
+int messiah_3dx_grid_position(const Messiah3dxGrid *grid,const float position[3],
+    Messiah3dxGridPosition *out);
 #endif

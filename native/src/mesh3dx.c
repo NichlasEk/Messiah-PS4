@@ -367,3 +367,38 @@ int messiah_3dx_grid_cell(const Messiah3dx *view,const Messiah3dxGrid *grid,
         grid->cells_offset>view->size || grid->count>(view->size-grid->cells_offset)/4) return -1;
     *out=u32(view->data+grid->cells_offset+index*4);return 0;
 }
+
+static int32_t grid_integer(double value) {
+    uint64_t bits;memcpy(&bits,&value,8);
+    unsigned exponent=(unsigned)((bits>>52)&2047);
+    if (exponent<=1022) return 0;
+    uint32_t word=(uint32_t)(bits>>21)|UINT32_C(0x80000000);
+    word>>=(1054-exponent)&31;
+    if (bits>>63) word=0u-word;
+    return (int32_t)(word<UINT32_C(0x80000000)?(int64_t)word:(int64_t)word-INT64_C(4294967296));
+}
+int messiah_3dx_grid_position(const Messiah3dxGrid *grid,const float position[3],
+    Messiah3dxGridPosition *out) {
+    if (!grid || !position || !out || !grid->parameter || grid->parameter>INT32_MAX) return -1;
+    Messiah3dxGridPosition next={0};size_t count=1;
+    long double inverse=1.0L/grid->parameter;
+    for (unsigned i=0;i<3;++i) {
+        uint32_t n=grid->dimensions[i];
+        if (n<2 || n>INT32_MAX || count>SIZE_MAX/n ||
+            !isfinite(position[i]) || !isfinite(grid->origin[i])) return -1;
+        count*=n;
+        long double relative=(long double)position[i]-grid->origin[i];
+        if (relative<0) relative=0;
+        long double coordinate=relative*inverse;
+        int32_t cell=grid_integer((double)coordinate);
+        if (cell<0) return -1;
+        next.fraction[i]=coordinate-cell;
+        if ((uint32_t)cell>=n-1) {cell=(int32_t)n-2;next.fraction[i]=0;}
+        if (i==2) next.fraction[i]=(long double)(double)next.fraction[i];
+        next.cell[i]=cell;
+    }
+    if (count!=grid->count) return -1;
+    next.base=((size_t)next.cell[2]*grid->dimensions[1]+(size_t)next.cell[1])*
+        grid->dimensions[0]+(size_t)next.cell[0];
+    *out=next;return 0;
+}
