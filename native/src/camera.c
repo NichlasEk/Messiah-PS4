@@ -126,3 +126,18 @@ int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
     if (!isfinite(next.angle_x) || !isfinite(next.inverse_scale)) return -1;
     *out=next;return 0;
 }
+
+int messiah_camera_interpolate_properties(MessiahCameraState *camera,float speed) {
+    const uint32_t required=MESSIAH_CAMERA_PAIR|MESSIAH_CAMERA_CURRENT_PAIR|
+        MESSIAH_CAMERA_TARGET_PAIR|MESSIAH_CAMERA_CURRENT_TARGET_PAIR;
+    if (!camera || (camera->valid&required)!=required) return -1;
+    float divisor=(float)((long double)speed*8.0L);
+    /* Original43ec40 treats unordered comparison like zero: leave untouched. */
+    if (divisor==0 || isnan(divisor)) return 0;
+    MessiahCameraState next=*camera;
+    next.current_distance=(float)(((long double)camera->distance-camera->current_distance)/divisor+camera->current_distance);
+    next.current_target_distance=(float)(((long double)camera->target_distance-camera->current_target_distance)/divisor+camera->current_target_distance);
+    next.current_angle=(float)(((long double)camera->angle-camera->current_angle)/divisor+camera->current_angle);
+    next.current_target_angle=(float)(((long double)camera->target_angle-camera->current_target_angle)/divisor+camera->current_target_angle);
+    *camera=next;return 0;
+}

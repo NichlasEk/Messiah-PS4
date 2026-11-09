@@ -3745,3 +3745,40 @@ another420820 producer to trace next, along with actual camera ownership/follow.
 Do not silently reorder these stages in a future frame host. VM type29/world
 particle services, actual camera loop, rendering/update, executable/PKG and
 physical gameplay remain incomplete.
+
+
+### Script camera property interpolation in camera update
+
+Traced444034..444070: when actor715398 and camera4fda4c exist, calls
+4bfad0(actor,camera),4bebb0(camera),then420820(camera). This is another camera
+view producer, not evidence that481250 always uses a freshly recomputed view.
+4bfad0 also contains its own420ed0/481250 calls; full camera lifecycle needs
+these paths and script/collision state, not just one renderer call sequence.
+4bebb0 includes camera collision42b0d0, conditional snap/vector smoothing,
+property smoothing, debug/input overrides and optional translation offset.
+
+Added messiah_camera_interpolate_properties for actual4befff..4bf09f stage.
+Maps desired/current pairs onto existing MessiahCameraState, updating in original
+order:distance,target_distance,angle,target_angle. Each divisor is float(speed*8)
+from camera1a0; current+=(desired-current)/divisor uses extended intermediates
+and one float store. Zero/NaN divisor leaves values untouched (original x87
+unordered branch); no clamp for negative/infinite divisor or property values.
+Requires all four desired/current pair validity flags; unknown state fails
+without mutation. Caller must select original non-snap branch; this does not
+pretend to implement4bebb0 collision or its snap/vector-smoothing selection.
+
+New check_camera_interpolation.py executes full original block and real43ec40
+without hooks.4096 cases compare entire512-byte camera fixture, not only changed
+fields; finite properties, positive/negative/zero/NaN/infinite divisor cases
+all match. Actual type15/16 native state mutators feed interpolation too.
+Added ASan/UBSan integration in test_camera_pairs: actual loaded script executes
+Camera command, then current pair advances123/45 ->133/50 toward203/85 atspeed1;
+target pair stays unchanged. Missing current validity rejects atomically and
+zero divisor preserves state. All8 host tests pass; PS4 static archive builds.
+Report artifacts/camera-interpolation-oracle.json.
+
+Next implement4bebb0 camera motion/collision and4bfad0 target selection with
+explicit world context, then integrate camera frame ownership and particle29.
+The4bebb0 vector smoother43ec70 uses reciprocal-multiply unlike scalar43ec40
+(direct division), so do not share a rounding-changing implementation. No
+playable native executable/PKG or physical gameplay proof yet.

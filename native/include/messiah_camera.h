@@ -48,4 +48,10 @@ typedef struct { float angle_x,angle_y,scale,inverse_scale; } MessiahCameraProje
  * update a view matrix or select the original global4f74e0 input angle. */
 int messiah_camera_projection(float angle_y,int32_t width,int32_t height,
     MessiahCameraProjection *out);
+/* Original4befff..4bf09f and43ec40: update all four current script properties
+ * toward desired properties using float(speed*8) divisor (camera1a0).
+ * Zero/NaN divisor preserves values, no clamping of negative/infinite divisor.
+ * All desired/current pair validity bits required; 0 applied/no-op,-1 unknown.
+ * Caller selects original non-snap branch. No motion/collision/VM scheduling. */
+int messiah_camera_interpolate_properties(MessiahCameraState *camera,float speed);
 #endif

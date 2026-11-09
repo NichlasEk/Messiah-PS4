@@ -483,6 +483,8 @@ static void test_camera_pairs(void) {
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(c.camera.distance==250 && c.camera.angle==70 && c.camera.current_distance==77 && c.camera.current_angle==33);
     assert(c.camera.valid==MESSIAH_CAMERA_PAIR && c.controls.override_distance==250);
+    MessiahCameraState unknown=c.camera;
+    assert(messiah_camera_interpolate_properties(&c.camera,1)==-1 && !memcmp(&unknown,&c.camera,sizeof unknown));
     data[104]=16;c.controls.interpolate=0;budget=100;
     assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
     assert(c.camera.target_distance==250 && c.camera.target_angle==70 && c.camera.current_target_distance==250 && c.camera.current_target_angle==70);
@@ -500,6 +502,15 @@ static void test_camera_pairs(void) {
     assert(messiah_camera_pair(&c.camera,&c.controls,38,1,2)==-1 && !memcmp(&before,&c,sizeof c));
     c.controls.override_distance=0;
     assert(!messiah_camera_pair(&c.camera,&c.controls,15,123,45) && c.controls.override_distance==0 && c.camera.current_distance==123);
+    c.controls.interpolate=1;calls.camera_pair=camera_pair;
+    data[104]=15;data[108]=203;data[112]=85;data[113]=0;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(!messiah_camera_interpolate_properties(&c.camera,1));
+    assert(c.camera.current_distance==133 && c.camera.current_angle==50);
+    assert(c.camera.current_target_distance==250 && c.camera.current_target_angle==70);
+    MessiahCameraState saved=c.camera;
+    assert(!messiah_camera_interpolate_properties(&c.camera,0) && !memcmp(&saved,&c.camera,sizeof saved));
+    assert(messiah_camera_interpolate_properties(NULL,1)==-1);
 }
 typedef struct { MessiahActorVariables variables;MessiahActorPosition position; } VectorContext;
 static int vector_copy(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
