@@ -731,3 +731,42 @@ scale. Acceptance then checks interpolated along-edge coordinate against zero
 and saved double edge length (0x428a2a..0x428a77). Thus the contact cannot be
 replaced with a point root followed by a clamped edge coordinate. Preserve
 original projection, root choices and segment bounds before writing normal.
+
+### Native complete single-edge contact
+
+`messiah_collision_edge` composes edge projection with original perpendicular
+motion normalization, quadratic roots, along-edge bounds and normal writes.
+It requires positive query scale/body radius and finite upper bound; returns
+1 hit, 0 miss, -1 invalid, preserving sweep on miss/error. On hit it changes
+only upper fraction, response marker (1), and normal. There is no contact/face
+argument because this branch does not write special-object or polygon state.
+
+Important preserved details from 0x428817..0x428b9a:
+
+- x projected delta is stored float before squared length; y remains extended
+  for that sum, then is reloaded float for normalization. Squared length is
+  stored double before reciprocal square root.
+- Normalized x is stored/reloaded float in the coefficient calculation; y is
+  retained extended there. Both normalized components are stored floats for
+  the contact-position calculation. Coefficient/discriminant stores are double.
+- Roots are scaled by reciprocal query scale, not by recalculated projected
+  displacement length. Root-order comparisons preserve the original strict
+  entry-root behavior; equal roots (tangency) reject, as does entry<=0.
+- Along-edge position uses (1-t)*projected_start_z+t*projected_end_z and must
+  lie between zero and the saved double edge length. No clamping occurs.
+- Local perpendicular contact position is transformed by the transpose basis,
+  stored float, and normalized using original three-dimensional arithmetic.
+  This path uses query scale, unlike vertex normal's response-loop global scale.
+
+`tools/check_collision_edge.py` executes full original 0x428260 until the first
+edge finishes at 0x428b9a, with only vertex broad phase deliberately rejecting.
+All original vector helpers and edge instructions run unchanged. It compares
+all 256 query bytes after mapping native outputs. All 6,000 cases pass,
+including 560 hits, arbitrary supplied normals, translated endpoints and
+zero-length edges. Evidence: `artifacts/collision-edge-oracle.json`. Six native
+sanitizer tests, including ordinary hit/lower-bound behavior, upper rejection,
+tangency and invalid scale, pass; PS4 static archive builds.
+
+Next interleave complete vertex and edge calls in the original polygon order,
+verify against full 0x428260, and then integrate the caller's face/boundary
+selection into scene queries. Complete movement response remains outstanding.

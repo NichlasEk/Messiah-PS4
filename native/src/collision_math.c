@@ -313,3 +313,61 @@ int messiah_collision_edge_project(const float a[3],const float b[3],
     *out=result;
     return 0;
 }
+
+int messiah_collision_edge(MessiahCollisionSweep *sweep,const float a[3],
+    const float b[3],const float normal[3]) {
+    MessiahCollisionEdgeProjection p;
+    float dx,dy,local[3],world[3];
+    long double dy_extended,squared,inverse,ny,coefficient,disc,plus_ext,minus_ext;
+    double stored_squared,stored_b,stored_disc,plus,minus,along;
+    if (!sweep || !isfinite(sweep->scale) || sweep->scale<=0 ||
+        !isfinite(sweep->radius) || sweep->radius<=0 || !isfinite(sweep->upper)) return -1;
+    if (messiah_collision_edge_project(a,b,normal,sweep->start,sweep->end,&p)) return -1;
+    squared=(long double)p.end[0]-p.start[0];
+    dy_extended=(long double)p.end[1]-p.start[1];
+    if (fabsl(squared)>FLT_MAX || fabsl(dy_extended)>FLT_MAX) return -1;
+    dx=(float)squared;dy=(float)dy_extended;
+    squared=(long double)dx*dx+dy_extended*dy_extended;
+    if (squared<=0) return 0;
+    stored_squared=(double)squared;
+    inverse=1.0L/sqrtl((long double)stored_squared);
+    dx=(float)((long double)dx*inverse);
+    ny=(long double)dy*inverse;dy=(float)ny;
+    coefficient=(-(long double)dx*2)*(-(long double)p.start[0]);
+    coefficient+=(-(long double)p.start[1])*(-ny*2);
+    disc=(long double)p.start[1]*p.start[1]+(long double)p.start[0]*p.start[0];
+    disc-=(long double)sweep->radius*sweep->radius;
+    disc=coefficient*coefficient-disc*4;
+    if (disc<0) return 0;
+    stored_b=(double)coefficient;stored_disc=(double)disc;
+    if (stored_disc!=0) stored_disc=(double)sqrtl((long double)stored_disc);
+    inverse=1.0L/sweep->scale;
+    plus_ext=(-(long double)stored_b+stored_disc)*0.5L*inverse;
+    minus_ext=(-(long double)stored_b-stored_disc)*0.5L*inverse;
+    plus=(double)plus_ext;minus=(double)minus_ext;
+    /* Original compares extended roots first, then stored double entry root. */
+    if (plus_ext<minus_ext) {
+        if (plus<=0) return 0;
+        minus=plus;
+    } else if (minus>=plus || minus<=0) return 0;
+    if (minus>=sweep->upper || minus>=1) return 0;
+    squared=(1.0L-minus)*p.start[2]+(long double)minus*p.end[2];
+    along=(double)squared;
+    if (squared<0 || along>p.length) return 0;
+    squared=(long double)minus*sweep->scale;
+    local[0]=(float)((long double)dx*squared+p.start[0]);
+    local[1]=(float)((long double)dy*squared+p.start[1]);local[2]=0;
+    for (unsigned i=0;i<3;++i) {
+        long double value=(long double)local[2]*p.matrix[3*i+2]+(long double)p.matrix[3*i+1]*local[1];
+        value+=(long double)p.matrix[3*i]*local[0];
+        if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+        world[i]=(float)value;
+    }
+    squared=(long double)world[2]*world[2]+(long double)world[1]*world[1];
+    squared+=(long double)world[0]*world[0];
+    inverse=squared==0?0:1.0L/sqrtl(squared);
+    for (unsigned i=0;i<3;++i) world[i]=(float)((long double)world[i]*inverse);
+    sweep->upper=(float)minus;sweep->response_marker=1;
+    for (unsigned i=0;i<3;++i) sweep->normal[i]=world[i];
+    return 1;
+}

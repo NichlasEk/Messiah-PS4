@@ -361,3 +361,12 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next 0x428817 onward: perpendicular motion normalize, roots/query-scale and
   along-edge interpolation bounds, then contact normal. Edge contact itself
   remains incomplete; scene queries still face-only, no playable PKG.
+- Added messiah_collision_edge: full projection, perpendicular motion/root
+  arithmetic, segment bounds and normalized world contact normal. Updates only
+  sweep fraction/marker/normal; positive scale/radius; atomic error/miss.
+- Complete original first-edge branch vs native: 6,000 cases/560 hits, full
+  mapped query bytes match. artifacts/collision-edge-oracle.json. Six sanitizer
+  tests and PS4 archive pass. Root/float-store details in docs/COLLISION.md.
+- Next interleave vertex/edge in original triangle/quad order; compare complete
+  0x428260, then caller face/boundary gating and scene integration. Current scene
+  API remains face-only and no playable PKG exists.

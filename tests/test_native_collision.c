@@ -46,6 +46,20 @@ int main(void) {
     tree_tests();
     {
         float a[3]={0,0,0},b[3]={2,0,0},n[3]={0,0,-1};
+        MessiahCollisionSweep sweep={{1,-.2f,-2},{1,-.2f,2},{0,0,1},.5f,4,.9f,1,9,{7,8,9}},before;
+        before=sweep;
+        assert(messiah_collision_edge(&sweep,a,b,n)==1);
+        assert(fabsf(sweep.upper-.38543561f)<1e-7f && sweep.response_marker==1);
+        assert(sweep.normal[0]==0 && sweep.normal[1]==-.4f && fabsf(sweep.normal[2]+.91651511f)<1e-7f);
+        sweep=before;sweep.upper=.1f;before=sweep;
+        assert(messiah_collision_edge(&sweep,a,b,n)==0 && !memcmp(&sweep,&before,sizeof sweep));
+        sweep.upper=1;sweep.start[1]=sweep.end[1]=-.5f;before=sweep;
+        assert(messiah_collision_edge(&sweep,a,b,n)==0 && !memcmp(&sweep,&before,sizeof sweep));
+        sweep.scale=0;before=sweep;
+        assert(messiah_collision_edge(&sweep,a,b,n)==-1 && !memcmp(&sweep,&before,sizeof sweep));
+    }
+    {
+        float a[3]={0,0,0},b[3]={2,0,0},n[3]={0,0,-1};
         float start[3]={1,-.2f,-2},end[3]={1,-.2f,2};
         MessiahCollisionEdgeProjection p,before;
         assert(!messiah_collision_edge_project(a,b,n,start,end,&p));

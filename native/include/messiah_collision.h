@@ -134,4 +134,9 @@ typedef struct {
 int messiah_collision_edge_project(const float a[3],const float b[3],
     const float normal[3],const float start[3],const float end[3],
     MessiahCollisionEdgeProjection *out);
+/* Complete isolated edge contact. Positive query scale/radius required.
+ * Uses original projection/root/segment tests; updates sweep upper, marker and
+ * normal only. Return 1 hit, 0 miss, -1 invalid; miss/error preserves sweep. */
+int messiah_collision_edge(MessiahCollisionSweep *sweep,const float a[3],
+    const float b[3],const float normal[3]);
 #endif
