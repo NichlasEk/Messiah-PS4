@@ -8,6 +8,7 @@
 #include "messiah_camera.h"
 #include "messiah_vector.h"
 #include <inttypes.h>
+#include <math.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <stdio.h>
@@ -89,6 +90,10 @@ typedef struct {
     MessiahActorVariables *globals;
     MessiahCameraState camera;
     MessiahCameraControls controls;
+    MessiahTriggerScene *triggers;uint32_t trigger_scene_token;
+    MessiahTriggerPass trigger_pass;MessiahTriggerCameraControls trigger_controls;
+    float trigger_target[3];
+    MessiahObjectQueue object_queue;uint64_t *object_handles;
     MessiahWorldActor *actor;
     const uint8_t *data;
     size_t size,action_count;
@@ -183,6 +188,27 @@ static int script_spawn_action(void *context,uint32_t id) {
         id,result,c->actor->actor.current_action,c->actor->previous_action,c->actor->playback.blend_left);
     return result;
 }
+static int script_check_triggers(void *context) {
+    ScriptServices *c=context;
+    if (!(c->camera.valid&MESSIAH_CAMERA_PAIR)) {
+        fprintf(stderr,"world_triggers missing initialized script camera pair\n");return -3;
+    }
+    /* Historical helper names describe offsets, not script Camera operands:
+     * trigger distance1b0 is script angle; trigger height1a8 is script distance. */
+    c->trigger_pass.camera_distance=c->camera.angle;
+    c->trigger_pass.camera_height=c->camera.distance;
+    c->trigger_controls.override_active=c->controls.override_enabled;
+    MessiahTriggerObjectBindings objects={&c->object_queue,c->trigger_scene_token,
+        c->object_handles,c->triggers->mesh_count};
+    MessiahTriggerSceneReport report={0};
+    int result=messiah_world_actor_check_triggers(c->world,c->handle,c->handle,
+        c->trigger_scene_token,c->triggers,&c->trigger_pass,&c->trigger_controls,
+        c->trigger_target,&objects,1000000,&report);
+    c->camera.angle=c->trigger_pass.camera_distance;c->camera.distance=c->trigger_pass.camera_height;
+    fprintf(stderr,"world_triggers status=%d scene=%u visited=%zu hits=%zu stopped=%zu queued=%zu; actual owned set, explicit single-player diagnostic\n",
+        result,c->trigger_scene_token,report.visited,report.hits,report.stopped_index,c->object_queue.count);
+    return result;
+}
 static int script_camera_clearance(void *context,float value) {
     ScriptServices *c=context;
     return messiah_camera_ground_clearance(&c->camera,value);
@@ -228,6 +254,17 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     if (!globals.data || messiah_global_variables_from_cmp(data,size,stats.programs-1,&globals)) goto done;
     services=(ScriptServices){.world=world,.handle=handle,.archive=archive,.random=random,.globals=&globals,.controls={1,0,0},.actor=a,.data=data,.size=size,
         .actions=actions,.action_count=action_count};
+    services.trigger_scene_token=a->scene;services.trigger_pass.camera_trigger=SIZE_MAX;
+    /* Explicit diagnostic initial transition/lock0. Unknown target coordinates
+     * stay NaN until real nearest-point selection writes them; no view consumes them. */
+    for (unsigned i=0;i<3;++i) services.trigger_target[i]=NAN;
+    if (messiah_trigger_scene_create(&scene->model,1000000,64*1024*1024,&services.triggers)) goto done;
+    size_t meshes=services.triggers->mesh_count;
+    services.object_handles=calloc(meshes?meshes:1,sizeof *services.object_handles);
+    services.object_queue.entries=calloc(meshes?meshes:1,sizeof *services.object_queue.entries);
+    services.object_queue.capacity=meshes;
+    if (!services.object_handles || !services.object_queue.entries) goto done;
+    for (size_t i=0;i<meshes;++i) services.object_handles[i]=((uint64_t)a->scene<<32)|(i+1);
     size_t n=scene->tree_nodes?scene->tree_nodes:1;
     for (unsigned i=0;i<2;++i) {
         workspace[i].nodes=calloc(n,sizeof *workspace[i].nodes);
@@ -240,6 +277,7 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     services.sight=(MessiahWorldAISight){&collision_scene,1,2,{0,0,0,0,1,n,n,n},&workspace[0],&workspace[1]};
     if (messiah_world_ai(world)->ready && messiah_world_actor_reserve_ai_timers(world,handle,32,4096)) goto done;
     MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
+        .check_triggers=script_check_triggers,
         .nearby=script_nearby,.ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
         .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
         .camera_pair=script_camera_pair};
@@ -282,6 +320,8 @@ done:
         script_program_free(&services.programs->program);free(services.programs);services.programs=next;
     }
     for (unsigned i=0;i<2;++i) {free(workspace[i].nodes);free(workspace[i].stack);free(workspace[i].candidates);}
+    free(services.object_handles);free(services.object_queue.entries);
+    messiah_trigger_scene_destroy(services.triggers);
     free(globals.data);script_program_free(&p);
     return result;
 }

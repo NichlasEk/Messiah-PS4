@@ -1729,3 +1729,44 @@ camera defaults to bypass missing initialization. Full Bob diagnostic is still
 at its prior CheckTriggers stop until that wiring is installed and rerun. Spawn
 interaction/messages, object playback, shared object-list consumers, complete
 world scheduler and PS4 executable/package/hardware gameplay remain outstanding.
+
+
+### Original Bob script now passes CheckTriggers
+
+Connected world_probe original-script diagnostic to retained owned trigger scene,
+shared object queue and actual scene-token/mesh-index object identities. Scene
+and queue live across all nested calls in this diagnostic and are freed before
+borrowed source storage. Player is explicitly the single prepared diagnostic
+actor; this is not original population/player-selection initialization.
+
+Callback uses the script camera pair only when its validity bit is set. Critical
+field mapping: trigger helper camera_distance names original1b0, which is script
+camera.angle; camera_height names1a8, which is script camera.distance. Both are
+read and published using those offsets, and override flag shares script controls.
+Initial transition/lock0 are explicit diagnostic state. Unknown nearest target
+stays NaN until actual point selection; no rendered view consumes that target.
+Camera selection persists across calls; changing scene token fails explicitly.
+
+Ran the real local City1/S1R4 set and Bob1439 program with the established command:
+build/native-host/messiah_world_probe media/extracted/app/pc/city1.scn
+media/extracted/app/pc/3dxprj media/extracted/app/Messiah.cmp 1439
+media/extracted/app/pc/actors/bob/Mod/Test/bob.dcr
+media/extracted/app/pc/actors/bob/Mod/Test/BOB.000max
+media/extracted/app/pc/anim.idx media/extracted/app/pc/anim.dta 1 2 3
+--script-probe 0 1
+(use one shell command line). artifacts/world-original-triggers.log records:
+world_triggers status0 scene56 visited16 hits1 queued0; reached a real geometry
+hit, no object queue insertion. Full script advances from34operations107conditions
+to35operations109conditions. Nested2134 now stops stage2 command110 operation178,
+type4 Call0 atCMP6461074. Root still reports CallSub2134 command55/op65. Exit1 is
+expected for this new unsupported service. AI queue and post-action586 pose still
+complete; no sanitizer error observed. Seven sanitizer tests pass after rebuild.
+This supersedes prior notes saying the Bob diagnostic stops at CheckTriggers.
+
+Next Call0 maps through80aae0 to451640, calling44a0d0(actor,signedword8,
+signedword10,0), without scalar resolution. Actual operands are4 and128. Initial
+44a0d0 inspection traverses shared actor list5d25b0, constructs a point using
+actor transform fields78..98, checks candidate type/scene-enabled and AI masks,
+then distance; full effects remain to reconstruct. Do not replace this with a
+success stub or silently assume no candidates. Full gameplay, spawned population,
+object animation playback, PS4 executable/package and hardware test remain open.
