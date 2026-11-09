@@ -381,10 +381,24 @@ static void actor_model_spec_boundaries(void) {
             assert(owned->update.desired_position[1]==before_y+10 && owned->update.properties.angle==10);
             assert(owned->update.desired_target[2]==x->position.positions[0][2]-100);
             assert(owned->update.properties.ground_clearance==0 && !owned->timeline_known);
-            locked_camera=*owned;locked.align_player=1;
-            assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-4);
+            locked.align_player=1;locked.yaw=2;
+            float old_orientation[12];memcpy(old_orientation,y->orientation,sizeof old_orientation);
+            memset(y->orientation,0,sizeof y->orientation);y->orientation[2]=-1;y->orientation[4]=1;y->orientation[6]=1;
+            assert(!messiah_world_player_select(selection,two,10));
+            assert(!messiah_world_camera_source(selection,one,&locked_controls,10));
+            assert(owned->euler[0]==0 && owned->euler[1]==1024 && owned->euler[2]==0);
+            assert(owned->source_yaw_known && owned->source_yaw==0);
+            memcpy(y->orientation,old_orientation,sizeof old_orientation);
+            locked.align_player=0;locked_camera=*owned;
+            assert(!messiah_world_camera_source(selection,one,&locked_controls,10));
+            assert(!memcmp(&locked_camera,owned,sizeof locked_camera)); /* Owned yaw0 beats stale supplied yaw2. */
+            assert(messiah_world_camera_yaw_set(selection,NAN)==-1);
             assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
-            locked.align_player=0;locked.player_header_flags=0x400000;
+            assert(!messiah_world_camera_yaw_set(selection,2));
+            assert(!messiah_world_camera_source(selection,one,&locked_controls,10));
+            assert(owned->source_yaw==2 && memcmp(owned->update.desired_target,locked_camera.update.desired_target,12));
+            locked_camera=*owned;
+            locked.player_header_flags=0x400000;
             assert(messiah_world_camera_source(selection,one,&locked_controls,10)==-4);
             assert(!memcmp(&locked_camera,owned,sizeof locked_camera));
             assert(!messiah_world_camera_restore(selection,&saved_camera));

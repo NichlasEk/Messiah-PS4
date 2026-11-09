@@ -194,6 +194,10 @@ int messiah_world_camera_restore(MessiahWorldActors *w,const MessiahWorldCamera 
     if (!w || !camera) return -1;
     w->camera=*camera;w->camera_valid=1;w->camera_selected=NULL;return 0;
 }
+int messiah_world_camera_yaw_set(MessiahWorldActors *w,float yaw) {
+    if (!w || !w->camera_valid || !isfinite(yaw)) return -1;
+    w->camera.source_yaw=yaw;w->camera.source_yaw_known=1;return 0;
+}
 int messiah_world_camera_timeline_begin(MessiahWorldActors *w,
     const float position_bounds[2],const float target_bounds[2],const MessiahCameraMotion *main_camera) {
     if (!w || !w->camera_valid) return -1;
@@ -365,7 +369,7 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     if (!a || !controls || !w->camera_valid) return -1;
     if (controls->mode<0 && controls->fixed_smoothing &&
-        (!controls->locked_source || controls->locked_source->align_player ||
+        (!controls->locked_source ||
          (controls->locked_source->player_header_flags&0x400000))) return -4;
     if (controls->mode<0 && controls->fixed_smoothing &&
         !messiah_world_actor_get(w,w->player.player)) return -1;
@@ -394,7 +398,7 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
                 link=attached->attached_next;
             }
             if (messiah_camera_detached_source(a->position.positions[4],a->position.positions[0][1],
-                attached_y,next.euler,controls->detached_yaw,&follow,&next.update.properties.angle)) return -1;
+                attached_y,next.euler,next.source_yaw_known?next.source_yaw:controls->detached_yaw,&follow,&next.update.properties.angle)) return -1;
             projection_angle=controls->detached_angle;
         }
         if (messiah_camera_projection(projection_angle,next.width,next.height,&next.projection) ||
@@ -407,8 +411,13 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
         messiah_camera_ground_clearance(&next.update.properties,0);
     } else if (controls->fixed_smoothing) {
         MessiahCameraFollow follow;
+        if (controls->locked_source->align_player) {
+            MessiahWorldActor *player=messiah_world_actor_get(w,w->player.player);
+            if (messiah_camera_align_player(player->orientation,next.euler,&next.source_yaw)) return -1;
+            next.source_yaw_known=1;
+        }
         if (messiah_camera_locked_source(a->position.positions[0],next.euler,
-            controls->locked_source->yaw,&follow,&next.update.properties.angle)) return -1;
+            next.source_yaw_known?next.source_yaw:controls->locked_source->yaw,&follow,&next.update.properties.angle)) return -1;
         memcpy(next.update.reference,follow.reference,sizeof follow.reference);
         memcpy(next.update.desired_position,follow.position,sizeof follow.position);
         memcpy(next.update.desired_target,follow.target,sizeof follow.target);

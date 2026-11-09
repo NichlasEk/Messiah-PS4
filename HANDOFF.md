@@ -6992,3 +6992,35 @@ two42b0d0 ground queries, frame construction from normal5b1994 or player's matri
 then4c0385 targets anchored at PLAYER positions48 and angle20. Reference still
 CALLER positions48. Need query carry and frame construction before enabling it.
 Original data remain local; no playable executable/PKG or physical-console proof.
+
+
+### Locked camera alignment to actual selected player
+
+Added messiah_camera_align_player for4c0071..4c00b2 including the USED middle
+angle of4210c0. Computes signed double-stored sqrt(1-matrix6^2), sign flipped
+when matrix0 and8 are both negative; middle=fpatan(matrix6,cosine), rounded to
+float BEFORE multiplication by original float651.8986206054688. Singular cases
+use the original clamped asin construction. Euler0/2 and717c70 yaw become0.
+Only matrix0/6/8 affect this used result; finite policy rejects nonfinite used
+inputs atomically. Does not claim a full three-angle matrix decomposition API.
+
+World locked source now reads OLD selected player's live orientation matrix,
+not caller actor orientation, when align_player is set. Updates owned Euler and
+new source_yaw/source_yaw_known fields atomically with source/finish. Known yaw
+supersedes stale fallback snapshots for both locked and nonnegative detached
+sources. New world_camera_yaw_set publishes later actual717c70 changes without
+clearing active sequence binding; snapshot restore still replaces whole state.
+Terrain header160 bit400000 remains unsupported and returns-4.
+
+check_camera_alignment.py executes4096 original alignment blocks with COMPLETE
+4210c0 and no hooks. Whole512 camera bytes and yaw global match exactly; includes
+signed zero, opposite cosine sign, singular values, near-one and out-of-range
+finite matrix6. Native test uses a DIFFERENT selected player's90-degree matrix,
+checks Euler1024/yaw0, verifies sticky owned yaw beats stale supplied yaw2, then
+explicit yaw update changes targets. Nonfinite yaw setter and terrain-branch
+failure preserve state. All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Next implement locked terrain branch4c00b2..4c0457 with two possible42b0d0 probes,
+normal-derived frame and sticky collision carry. Then remaining pre-collision
+source overrides/frame/particle/render work. Original assets remain local; no
+playable executable/PKG or physical-console gameplay proof.

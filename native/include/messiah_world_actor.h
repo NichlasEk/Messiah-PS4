@@ -65,6 +65,7 @@ typedef struct {
     float euler[3];
     float view[12],planes[5][4];MessiahCameraProjection projection;
     int32_t width,height;uint8_t view_known,projection_known;
+    float source_yaw;uint8_t source_yaw_known; /* Owned717c70 after player alignment. */
 } MessiahWorldCamera;
 /* Original270 list order and resolved160->2c->20 link; zero target means
  * absent AI/group/target. Explicit snapshot, never registry slot order. */
@@ -72,7 +73,7 @@ typedef struct { uint64_t actor,target; } MessiahWorldCameraLink;
 /* Actual resolved7fddc8+9c,7fddbc and4f89c0[mode], supplied by host. */
 typedef struct { float matrix[12],offset[3],angle; } MessiahWorldFixedCamera;
 /* Explicit current player's original header160 and7fddac/yaw717c70 snapshot.
- * Alignment and terrain-oriented branch currently return-4; no silent fallback. */
+ * Terrain-oriented branch currently returns-4; alignment uses live player matrix. */
 typedef struct {uint32_t player_header_flags;float yaw;uint8_t align_player;} MessiahWorldLockedCamera;
 typedef struct {
     int32_t mode;
@@ -93,11 +94,14 @@ typedef struct {
  * before orbit/finish. A known timeline supplies active/flags for source and
  * advance, overriding caller special-mode snapshots. Selected registry tracks are owned; otherwise caller tracks are borrowed.
  * Negative fixed_smoothing requires locked_source and live player. Player
- * alignment/terrain-oriented locked branch and linked-source lookup without a known ordered link snapshot return-4.
+ * terrain-oriented locked branch and linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
  * No collision, view recomputation or frame scheduling here. */
 const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);
 int messiah_world_camera_restore(MessiahWorldActors *world,const MessiahWorldCamera *camera);
+/* Publish actual717c70 updates without dropping sequence binding; finite yaw.
+ * Once known, source uses this owned value before supplied fallback snapshots. */
+int messiah_world_camera_yaw_set(MessiahWorldActors *world,float yaw);
 /* Script15/16 and38 setters require restored camera state; no per-actor copy.
  * Pair setter also updates owned override distance. Script failure semantics
  * retain earlier successful commands, as for other world services. */

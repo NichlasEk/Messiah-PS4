@@ -490,3 +490,26 @@ int messiah_camera_mode_previous(MessiahCameraModeState *state,
     if (next.mode<0) next.request=-1;
     *state=next;*sound6=sound;return 0;
 }
+
+int messiah_camera_align_player(const float matrix[12],float euler[3],float *yaw) {
+    if (!matrix || !euler || !yaw || !isfinite(matrix[0]) ||
+        !isfinite(matrix[6]) || !isfinite(matrix[8])) return -1;
+    long double sine=matrix[6],cosine;
+    if (fabsl(sine)>=1) {
+        sine=sine<0?-1:1;cosine=sqrtl((1+sine)*(1-sine));
+    } else {
+        double stored=(double)sqrtl(1-sine*sine);
+        if (matrix[0]<0 && matrix[8]<0) stored=-stored;
+        cosine=stored;
+    }
+    long double angle;
+#if defined(__i386__) || defined(__x86_64__)
+    __asm__("fpatan" : "=t"(angle) : "0"(cosine),"u"(sine) : "st(1)");
+#else
+    angle=atan2l(sine,cosine);
+#endif
+    float middle=(float)angle;
+    float next[3]={0,(float)((long double)middle*651.89862060546875L),0};
+    if (!isfinite(next[1])) return -1;
+    memcpy(euler,next,sizeof next);*yaw=0;return 0;
+}

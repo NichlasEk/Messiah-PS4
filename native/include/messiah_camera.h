@@ -60,6 +60,11 @@ int messiah_camera_detached_source(const float reference[3],float actor_y,float 
  * fixed desired angle10, zero clearance. Omits diagnostic4248f0 only. */
 int messiah_camera_locked_source(const float position[3],const float euler[3],float yaw,
     MessiahCameraFollow *out,float *desired_angle);
+/*4c0071..4c00b2: middle angle from4210c0(player matrix78), converted to
+ * engine units after float rounding; EulerX/Z=0 and yaw717c70=0. Only matrix
+ * fields0/6/8 affect used result. Finite used inputs, atomic outputs. */
+int messiah_camera_align_player(const float matrix[12],float euler[3],float *yaw);
+
 
 typedef struct { float angles[3],factor; } MessiahCameraOrbit;
 /* Common camera tail4bfbd5..4bfbdd: decay residual global7fdde8 angles and
