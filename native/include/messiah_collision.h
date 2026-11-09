@@ -72,4 +72,24 @@ int messiah_collision_candidate(const float distances[2],float radius,
  * the original query/global contact-state writes. */
 int messiah_collision_contains(const float vertices[4][3],unsigned corners,
     const float normal[3],const float point[3],double edges[4]);
+typedef struct {
+    float start[3],end[3],direction[3],radius,scale,lower,upper;
+    uint32_t response_marker; /* Original query +0x0c; cleared on face hit. */
+    float normal[3];
+} MessiahCollisionSweep;
+typedef struct {
+    uint32_t object,special_object,corners;
+    float edges[4];
+    uint8_t metadata[68];
+} MessiahCollisionFace;
+/* Compose original 0x428140 -> 0x427b90 face path with explicit state.
+ * Caller supplies prepared same-space vertices/normal and the 68-byte runtime
+ * polygon record (triangle fourth index must be 0xffff, quad must not).
+ * Object tokens replace original pointers; special_object updates only when
+ * has_special_state is nonzero (original object +0xe4). Triangle hits preserve
+ * the previous fourth edge. Returns 1 hit, 0 miss, -1 invalid/unrepresentable;
+ * miss/error leaves both states unchanged. No sphere-edge/vertex tests here. */
+int messiah_collision_face(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    uint32_t object,int has_special_state,const uint8_t metadata[68],
+    const float vertices[4][3],unsigned corners,const float normal[3]);
 #endif

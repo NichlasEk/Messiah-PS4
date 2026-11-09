@@ -235,3 +235,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next compose gate/candidate/containment with explicit contact state and
   verify moving-sphere face hits, then transformed real scenes. Original state
   write offsets and remaining edge/vertex path 0x428260 in docs/COLLISION.md.
+- Composed original moving face path in collision_face.c with explicit sweep
+  and contact state. Original upper bound/marker/normal, 68-byte metadata,
+  corner count, edge values and conditional special-object update preserved.
+  Triangle hits preserve prior fourth edge; no original pointers imported.
+- Full original 0x428140 -> 0x427b90 oracle (no hooks): 4,000 cases, 656 hits
+  (202 triangle/454 quad), query/contact bytes match. Evidence
+  artifacts/collision-face-oracle.json; tools/check_collision_face.py.
+- Six sanitizer tests incl closest-hit sequence pass; PS4 archive builds.
+  Next collision transforms/runtime metadata for real 3DX face queries, then
+  edge/vertex contact 0x428260 and response loop. Still no playable executable.

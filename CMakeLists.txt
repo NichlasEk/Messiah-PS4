@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 project(MessiahRuntime LANGUAGES C)
-add_library(messiah_assets STATIC native/src/stm.c native/src/mesh3dx.c native/src/program.c native/src/cmp.c native/src/runtime.c native/src/model.c native/src/collision.c native/src/collision_math.c native/src/collision_tree.c)
+add_library(messiah_assets STATIC native/src/stm.c native/src/mesh3dx.c native/src/program.c native/src/cmp.c native/src/runtime.c native/src/model.c native/src/collision.c native/src/collision_math.c native/src/collision_tree.c native/src/collision_face.c)
 target_link_libraries(messiah_assets PUBLIC m)
 target_include_directories(messiah_assets PUBLIC native/include)
 target_compile_features(messiah_assets PUBLIC c_std_99)

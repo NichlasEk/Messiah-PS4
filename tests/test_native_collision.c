@@ -45,6 +45,30 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        float vertices[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}};
+        float normal[3]={0,0,-1}; uint8_t metadata[68]={0};
+        MessiahCollisionSweep sweep={{1,.5f,-2},{1,.5f,2},{0,0,4},0,1,0,1,9,{7,8,9}},saved;
+        MessiahCollisionFace face={0},old;
+        metadata[6]=3;face.edges[3]=77;
+        assert(messiah_collision_face(&sweep,&face,42,1,metadata,vertices,4,normal)==1);
+        assert(sweep.upper==.5f && sweep.response_marker==0 && sweep.normal[2]==-1);
+        assert(face.object==42 && face.special_object==42 && face.corners==4);
+        saved=sweep;old=face;
+        assert(messiah_collision_face(&sweep,&face,99,0,metadata,vertices,4,normal)==0);
+        assert(!memcmp(&saved,&sweep,sizeof sweep) && !memcmp(&old,&face,sizeof face));
+        for (unsigned i=0;i<4;++i) vertices[i][2]=1;
+        assert(messiah_collision_face(&sweep,&face,99,0,metadata,vertices,4,normal)==0);
+        assert(!memcmp(&old,&face,sizeof face));
+        for (unsigned i=0;i<4;++i) vertices[i][2]=-1;
+        metadata[6]=metadata[7]=255;old=face;
+        assert(messiah_collision_face(&sweep,&face,99,0,metadata,vertices,3,normal)==1);
+        assert(sweep.upper==.25f && face.object==99 && face.special_object==42 && face.corners==3);
+        assert(face.edges[3]==old.edges[3]);
+        saved=sweep;old=face;
+        assert(messiah_collision_face(&sweep,&face,99,0,metadata,vertices,4,normal)==-1);
+        assert(!memcmp(&saved,&sweep,sizeof sweep) && !memcmp(&old,&face,sizeof face));
+    }
+    {
         const float vertices[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}};
         float normal[3]={0,0,-1},point[3]={1,1,0};
         double edges[4],saved[4];

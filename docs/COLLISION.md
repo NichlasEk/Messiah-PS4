@@ -258,3 +258,45 @@ normal to +0x64, metadata (68 bytes) to global 0x5b67f0 and object pointer to
 The fourth edge global remains unchanged for triangles. These lifecycle details
 must be preserved when implementing state update; edge/vertex-contact path
 0x428260 and response 0x42a270 remain separate required work.
+
+## Composed moving face path and contact state
+
+`messiah_collision_face` composes the verified plane gate, candidate fraction/
+point and containment into the original `0x428140 -> 0x427b90` face path. Its
+caller-owned `MessiahCollisionSweep` carries start/end/direction, radius, scale,
+lower/upper fractions, response marker and previous normal. On a hit it stores
+the double fraction as float upper bound, clears the marker (original +0xc),
+and copies the supplied normal. Miss/error leaves both sweep and face states
+unchanged; narrowing the upper bound naturally retains the closest hit.
+
+`MessiahCollisionFace` replaces pointer globals with caller-owned object tokens,
+68-byte runtime polygon metadata, corner count and four float edge values.
+The fourth edge remains unchanged for triangle hits. The special-object token
+only changes when the caller supplies original object +0xe4 presence; otherwise
+it preserves previous state. Metadata must carry the original triangle sentinel
+0xffff at +6 or a non-sentinel quad index. Callers must prepare the runtime
+68-byte record; a serialized 55-byte triangle is not a valid argument.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
+  native/src/collision_math.c native/src/collision_face.c -lm \
+  -o build/native-host/libcollision-face-compare.so
+.tools/vm-oracle/bin/python tools/check_collision_face.py \
+  media/extracted/app/MessiahD3D.exe build/native-host/libcollision-face-compare.so
+```
+
+All 4,000 moving-face comparisons pass, including 202 triangle and 454 quad
+hits. The oracle executes original `0x428140` and its complete contact routine
+without hooks. It compares return status, all 256 query bytes (mapping native
+writes into the initial original snapshot), and all 96 bytes from contact
+global 0x5b67ec through 0x5b684b, including unchanged fields, metadata, corners,
+edges and special-object token. Synthetic geometry includes arbitrary face
+orientation, reversed winding/motion, radius variation and fraction cutoffs.
+These tests verify composed face math/state, not an actor/world simulation.
+
+Six native sanitizer tests pass, including closer/equal/farther hit sequences,
+quad-to-triangle transitions and retained fourth edge/special-object state.
+PS4 static archive builds. Next prepare original collision transforms and
+runtime polygon metadata from decoded 3DX, then query real scene geometry.
+Edge/vertex-contact mode 0x428260 and the surrounding response loop remain
+required before this can replace full actor collision processing.
