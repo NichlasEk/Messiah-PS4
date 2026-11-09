@@ -159,4 +159,11 @@ int messiah_collision_polygon_contact(MessiahCollisionSweep *sweep,
     const MessiahCollisionAssociation *candidate,int special,uint8_t mode,
     const uint8_t metadata[68],const float vertices[4][3],unsigned corners,
     const float normal[3],const float center[3],float sphere_radius,float response_scale);
+/* One original response iteration without optional auxiliary motion record.
+ * Positive scale and remaining iteration count required, fraction in [0,1].
+ * Updates start/end/direction/scale and ORs original slope flags. Last iteration
+ * stops at adjusted start. Fraction==1 returns 0 unchanged. Returns 1 response,
+ * -1 invalid/unrepresentable; errors preserve sweep/flags. No new scene query. */
+int messiah_collision_response_step(MessiahCollisionSweep *sweep,
+    unsigned iterations_left,uint32_t *flags);
 #endif

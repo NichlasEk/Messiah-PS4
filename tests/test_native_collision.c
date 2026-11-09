@@ -45,6 +45,24 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        MessiahCollisionSweep sweep={{0,0,0},{10,0,0},{1,0,0},.5f,10,0,.5f,9,{-1,0,0}},before=sweep;
+        uint32_t flags=7;
+        assert(messiah_collision_response_step(&sweep,2,&flags)==1);
+        assert(sweep.start[0]==4 && fabsf(sweep.end[0]-2.99f)<1e-6f);
+        assert(sweep.direction[0]==-1 && fabsf(sweep.scale-1.01f)<1e-6f && flags==(7|0x100000));
+        sweep=before;flags=7;
+        assert(messiah_collision_response_step(&sweep,1,&flags)==1);
+        assert(sweep.start[0]==4 && sweep.end[0]==4 && sweep.scale==10 && sweep.direction[0]==1);
+        sweep=before;sweep.upper=1;before=sweep;flags=7;
+        assert(messiah_collision_response_step(&sweep,2,&flags)==0);
+        assert(!memcmp(&sweep,&before,sizeof sweep) && flags==7);
+        assert(messiah_collision_response_step(&sweep,0,&flags)==-1);
+        assert(!memcmp(&sweep,&before,sizeof sweep) && flags==7);
+        sweep.upper=.05f;sweep.normal[0]=0;sweep.normal[1]=1;
+        assert(messiah_collision_response_step(&sweep,1,&flags)==1);
+        assert(sweep.start[0]==0 && sweep.end[0]==0 && flags==(7|0x80000));
+    }
+    {
         float v[4][3]={{0,0,0},{2,0,0},{2,2,0},{0,2,0}},n[3]={0,0,-1};
         float center[3]={1,-.2f,0};uint8_t metadata[68]={0};metadata[6]=3;
         MessiahCollisionSweep sweep={{1,-.2f,-2},{1,-.2f,2},{0,0,1},.5f,4,0,1,9,{7,8,9}},before;

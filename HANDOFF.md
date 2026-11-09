@@ -403,3 +403,12 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Face-only 1,270-query regression, six sanitizer tests and PS4 archive pass.
   Next original response loop consuming contacts, runtime associations/moving
   poses and actual actor movement. Contacts alone are not playable movement.
+- Added messiah_collision_response_step: original no-auxiliary-record branch,
+  contact flags, one-unit advance margin, projected remaining direction, 1.01
+  normal offset, normalized new direction/scale and last-iteration stop.
+- Actual original response block 42a73a..42a948 +4200d0 vs native: 6,000 cases,
+  5,142 responses/1,285 last-iteration, exact movement/flag bytes. Evidence
+  artifacts/collision-response-oracle.json. Six sanitizer tests/PS4 archive pass.
+- Next repeated scene-query loop with original initial direction setup,
+  termination/zero-length and contact/material accumulation. Auxiliary motion
+  record branch and actual actor integration remain. No playable PKG yet.

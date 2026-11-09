@@ -882,3 +882,42 @@ original boundary comparisons remain the stronger arithmetic coverage.
 Next consume these contacts in the original response loop and represent its
 runtime material/object associations. The combined query finds contacts only;
 it does not yet implement sliding, movement correction or dynamic actor state.
+
+### Native single response iteration (no auxiliary record)
+
+`messiah_collision_response_step` translates 0x42a73a..0x42a948 with the
+optional motion-record pointer EBP absent. This is a verified branch of the
+real response loop, not yet the entire actor movement routine. It requires
+positive scale, positive remaining-iteration count and upper fraction in [0,1].
+It preserves the sweep/flags on error; fraction1 returns0 unchanged; a response
+returns1 and commits updated movement plus ORed contact flags.
+
+The original first sets 0x80000 when abs(normal.y)>double0.7, otherwise
+0x100000. It computes traveled=scale*fraction in extended precision. If
+traveled>1, it subtracts1 and advances start by direction*traveled, storing
+floats. When traveled<=1, start is unchanged but traveled still contributes to
+the remaining-distance subtraction. On the last iteration, end becomes this
+adjusted start; original direction/scale remain unchanged.
+
+Otherwise it forms the negative normal-direction dot (y+z then x) and stores
+it double; projects the direction with that stored double and stores each
+projected component double. End is float(projected*(scale-traveled)+start),
+then separately float(end+normal*float1.01). It then executes original
+end-minus-start float stores and 3D normalization to update direction and
+scale. These are world units; the one-unit margin and 1.01 offset must not be
+silently replaced by an arbitrary modern epsilon.
+
+`tools/check_collision_response.py` runs the real response block and original
+0x4200d0 direction helper without instruction replacement, with EBP=0. All
+6,000 cases pass with exact start/end/direction/scale/flag bytes: 5,142 responses,
+including 1,285 last-iteration responses. Evidence:
+`artifacts/collision-response-oracle.json`. Six sanitizer tests and PS4 static
+archive build pass. Queries include no hit, zero hit fraction, short/long travel,
+varied normals and iteration counts. The optional auxiliary motion-record
+branches, material accumulation, repeated queries and moving actors are not
+covered by this API.
+
+Next connect repeated scene queries with original iteration termination,
+initial direction setup, contact/material accumulation and zero-length handling.
+Verify that loop before treating it as actual movement; the single response
+step alone is not a playable actor controller.
