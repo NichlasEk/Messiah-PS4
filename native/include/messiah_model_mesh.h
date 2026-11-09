@@ -21,4 +21,17 @@ typedef struct {
 int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
     size_t pose_count,int weighted,size_t memory_limit,MessiahModelMesh **out);
 void messiah_model_mesh_destroy(MessiahModelMesh *mesh);
+typedef struct {
+    uint16_t part,group,record;
+    uint8_t u,v;
+    size_t record_offset;
+} MessiahModelSeamReference;
+/* Resolve one prepared8B seam-table entry to its10B geometry record.
+ * The original46c6b0 resolves these references before creating seam vertices.
+ * group_override=-1 uses the stored group; a nonnegative value overrides only
+ * references to owner_part, as the runtime endpoint-selection branch does.
+ * UV here is the seam-table UV, separate from the referenced record UV.
+ * Return0/-1; *out unchanged on failure. Does not generate seam triangles. */
+int messiah_model_seam_reference(const MessiahModel *model,size_t owner_part,
+    size_t entry,int group_override,MessiahModelSeamReference *out);
 #endif

@@ -2253,3 +2253,24 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   thenworld/actorintegration. No lingeringmodelviewerprocess afterrun.
 - Onlyhostviewer/CMake/docs changed; priorcoreASan/PS4staticlibrary gatesremain
   distinct fromthisPCGLrun. NoPS4executable/PKG/gameplayproof;goalremainsactive.
+
+- Investigated visiblebodyseams: original471195 invokes46c6b0 for part+28 shared
+  table wheninstanceflags0x1400. It emits additionalpackedtriangles/points;
+  existingmeshbuilder omits thispath. Headerbyte0 selectspeerpart. Entries are
+  8B:u16part,u16group,u16record,u8U,u8V. Originalresolvesownside46cf95..46d04d,
+  peerside46c9a5..46ca18, skipsunselectedgroups/points(bit1/0x100), emitsnew
+  packedvertex references. Firstownpoint optionallyskinsforlighting46d09b.
+  Native seam triangles remainunimplemented; wingtransparency notyettraced.
+- Added messiah_model_seam_reference forpreparedownedmodels: validatedentry,
+  part/group/point lookup, returnsgeometryrecordoffset andseparate seamUV.
+  Optionalgroupoverride affectsownerreferences only (runtimeendpointselection
+  elsewhere). Outputunchanged onerror, immutableinputs. Unitfixture tests
+  preparedUV/offsets, owner/group/entrybounds andatomicfailure.
+- Bob rawsharedtables: owners1/2/3/4/5 counts68/96/68/70/71; peerpart0for1..3,
+  peerpart2for4..5. Total373references. model_probe resolvesandskinsall373 on
+  firstrealpose underASan/UBSan PASS; 99meshbuilds andexistingpose/skin/join
+  corpuschecks remainPASS. Localartifacts/bob-seam-references.log.
+  Sevennative sanitizer tests+PS4staticarchivePASS. No originalwhole46c6b0
+  equivalenceclaim fornewhelper, no visualfix yet. Next trace46c6b0 emission/
+  endpointmerge andaddseamtriangles toownedmesh, thenrepeat same300tickcapture.
+  NoPS4executable/PKG/gameplayproof; goalremainsactive.

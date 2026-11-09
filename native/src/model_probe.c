@@ -51,7 +51,7 @@ static int check_poses(const MessiahModel *owned_model,const char *idx_path,
     if (messiah_animation_archive_open(&archive,ib,is,db,ds) || !model->node_count) goto done;
     size_t floats=model->node_count*12;
     poses=malloc(floats*sizeof *poses);if (!poses) goto done;
-    size_t matched=0,evaluated=0,frames=0,single_row=0,skin_points=0,meshes=0,mesh_points=0,mesh_triangles=0;uint64_t hash=UINT64_C(14695981039346656037);
+    size_t matched=0,evaluated=0,frames=0,single_row=0,skin_points=0,meshes=0,mesh_points=0,mesh_triangles=0,seam_points=0;uint64_t hash=UINT64_C(14695981039346656037);
     size_t prefix_length=strlen(prefix);
     if (!prefix_length || prefix_length>=120) goto done;
     for (size_t offset=0;offset<is;offset+=128) {
@@ -96,6 +96,23 @@ static int check_poses(const MessiahModel *owned_model,const char *idx_path,
                             messiah_model_mesh_destroy(mesh);goto done;
                         }
                     }
+                    if (!meshes) for (size_t part=0;part<model->part_count;++part) {
+                        const uint8_t *d=model->geometry;size_t at=0;
+                        for (unsigned k=0;k<4;++k) at|=(size_t)d[40+part*4+k]<<(k*8);
+                        size_t shared=0;for (unsigned k=0;k<4;++k) shared|=(size_t)d[at+28+k]<<(k*8);
+                        if (!shared) continue;
+                        size_t count=d[shared+2]|(size_t)d[shared+3]<<8;
+                        for (size_t entry=0;entry<count;++entry) {
+                            MessiahModelSeamReference ref;MessiahSkinPoint point;
+                            if (messiah_model_seam_reference(owned_model,part,entry,-1,&ref) ||
+                                messiah_skin_record(d+ref.record_offset,model->geometry_size-ref.record_offset,
+                                    model->vertices,model->spans.vertex_count,poses,model->node_count,1,&point)) {
+                                fprintf(stderr,"seam reference failed part %zu entry %zu\n",part,entry);
+                                messiah_model_mesh_destroy(mesh);goto done;
+                            }
+                            ++seam_points;
+                        }
+                    }
                     ++meshes;mesh_points=mesh->point_count;mesh_triangles=mesh->triangle_count;
                     messiah_model_mesh_destroy(mesh);
                 }
@@ -108,6 +125,7 @@ static int check_poses(const MessiahModel *owned_model,const char *idx_path,
         matched,evaluated,single_row,frames,(unsigned long long)hash);
     printf("weighted skin corpus: points=%zu (first pose per animation; no normals/topology/draw)\n",skin_points);
     printf("assembled meshes: count=%zu points=%zu triangles=%zu per mesh (material parts retained; seam overrides/draw pending)\n",meshes,mesh_points,mesh_triangles);
+    printf("seam references: resolved and skinned=%zu (seam triangle emission pending)\n",seam_points);
     result=(!matched || !evaluated);
 done:
     free(poses);free(ib);free(db);return result;

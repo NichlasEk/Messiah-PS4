@@ -226,6 +226,8 @@ static void dcr_model_lifecycle(void) {
     put32(data+40,44);data[44]=1;put16(data+46,1);put32(data+80,84);
     data[84]=2;put32(data+88,96);data[102]=128;data[103]=100;
     put32(data+68,116);put16(data+118,1);
+    put32(data+72,124);put16(data+126,2);put16(data+136,1);data[138]=128;
+    /* Shared entries (part0,row0,record1), then (part0,row0,record0). */
     put16(data+320,10);putf(data+160,7);putf(data+296,4);
     put16(cache,1);put16(cache+2,3);put16(cache+4,5);put16(cache+6,128);
     put16(cache+8,100);put16(cache+12,256);put16(cache+14,201);
@@ -250,6 +252,17 @@ static void dcr_model_lifecycle(void) {
     pose[0]=NAN;
     assert(messiah_model_mesh_create(model,pose,1,0,10000,&mesh)==-1 && mesh==kept);
     pose[0]=1;
+    MessiahModelSeamReference ref;
+    assert(!messiah_model_seam_reference(model,0,0,-1,&ref));
+    assert(ref.part==0 && ref.group==0 && ref.record==1 && ref.record_offset==106);
+    assert(ref.u==67 && ref.v==5);
+    MessiahModelSeamReference oldref=ref;
+    assert(messiah_model_seam_reference(model,0,0,1,&ref)==-1);
+    assert(messiah_model_seam_reference(model,0,2,-1,&ref)==-1);
+    assert(messiah_model_seam_reference(model,1,0,-1,&ref)==-1);
+    assert(messiah_model_seam_reference(model,0,0,-2,&ref)==-1);
+    assert(!memcmp(&oldref,&ref,sizeof ref));
+    assert(!messiah_model_seam_reference(model,0,1,0,&ref) && ref.record_offset==96);
     MessiahModel *before=model;
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache-1,2,8,0x40,17,100,&model)==-1 && model==before);
     assert(messiah_model_create_cached(data,sizeof data,cache,sizeof cache,2,8,0x40,17,0,&model)==-2 && model==before);

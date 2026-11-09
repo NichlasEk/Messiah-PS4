@@ -105,3 +105,29 @@ int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
 fail:
     free(bases);free(a);free(b);free(joined);messiah_model_mesh_destroy(m);return -1;
 }
+
+int messiah_model_seam_reference(const MessiahModel *model,size_t owner,
+    size_t entry,int override,MessiahModelSeamReference *out) {
+    const MessiahModelView *v=messiah_model_get(model);
+    if (!v || !out || owner>=v->part_count || override< -1 || override>UINT16_MAX) return -1;
+    size_t part=u32(v->geometry+40+owner*4);
+    if (part>v->geometry_size || v->geometry_size-part<36) return -1;
+    size_t shared=u32(v->geometry+part+28);
+    if (!shared || shared>v->geometry_size || v->geometry_size-shared<8 ||
+        entry>=u16(v->geometry+shared+2)) return -1;
+    size_t table=u32(v->geometry+shared+4);
+    if (table>v->geometry_size || entry>=(v->geometry_size-table)/8) return -1;
+    const uint8_t *p=v->geometry+table+entry*8;
+    MessiahModelSeamReference next={u16(p),u16(p+2),u16(p+4),p[6],p[7],0};
+    if (next.part>=v->part_count) return -1;
+    if (next.part==owner && override>=0) next.group=(uint16_t)override;
+    for (size_t g=0;g<v->spans.group_count;++g) {
+        const MessiahDcrGroup *row=v->groups+g;
+        if (row->part==next.part && row->group==next.group) {
+            if (next.record>=row->record_count) return -1;
+            next.record_offset=row->records_offset+(size_t)next.record*10;
+            *out=next;return 0;
+        }
+    }
+    return -1;
+}
