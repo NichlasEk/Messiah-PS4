@@ -1177,3 +1177,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Next populateownedscene/actorworld fromactualSCN/spawnsets, connect201 queue/
   search andperceptioneffects. Worldraycore nowacceptsregistry; noactualworld
   loader/scheduler yet. Probe24ops/201 unchanged. NoPS4PKG/hardwaregameplay.
+
+- NativeSCN reader added (scn.c/messiah_scn.h). Borrowedimmutablefileview,
+  exact8+count36size/marker127/nameNULvalidation. Entryid=u16+0,ownerflags=u16+2
+  (oldPythonreader calledwholeword sequentialindex becauseallrealflagszero).
+  filename+4,initialspawn/load20/21,enabled22,serializedloaded23,opaque24..27,
+  opaque serializedmodel/next28/32. Neverdereferencediskpointerwords.
+- Initialownedstate mirrors48101d..481058: loaded0,opaque[1]=255, optional
+  selectedindex overrides20/21; otherwisepreserved. nextindex=fileorderorSIZE_MAX
+  (4810d1..481103links). Doesnotactivate/fullyloadscenes. All8SCNhaveenabled0,
+  loaded0 on disk, exactlyone initialspawn/loadpair1. Cryo/satan opaque24nonzero.
+- check_scn.py8files319entries byteexactandfilenameresolutionPASS;957original
+  pre-loadinitializationcases nohooksPASS. artifacts/scn-init-oracle.json.
+  Nativebounds/ownerflags(nonzero)/nonsequentialID/pointerwordpreservation/
+  failureatomic testsPASS.7ASan/UBSantests+PS4archivePASS. CMakeincludesscn.c.
+- Next load/activate scene via47de80 (called48107f forinitial_load), theninitial
+  spawnpoint481091..4810d1 setsenabled1; populateworldregistryfromtheseactual
+  states, notallroomsactive. Originalmodelheaderreads128bytesbeforefullload;
+  scene+1c receivesheaderpointer, scene+17cleareduntilfullload. Still no201world
+  integration,probe24ops/201; noPS4PKG/hardwareplay.

@@ -1,0 +1,37 @@
+#include "messiah_scn.h"
+#include <string.h>
+static uint16_t u16(const uint8_t *p) {return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
+static uint32_t u32(const uint8_t *p) {
+    return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+}
+int messiah_scn_open(const void *data,size_t size,MessiahScn *out) {
+    const uint8_t *p=data;
+    if (!p || !out || size<8 || u16(p+2)!=127) return -1;
+    uint16_t count=u16(p);
+    if (size!=8+(size_t)count*36) return -1;
+    for (size_t i=0;i<count;++i) {
+        const uint8_t *name=p+8+i*36+4;
+        if (!name[0] || !memchr(name,0,16)) return -1;
+    }
+    *out=(MessiahScn){p,size,count};return 0;
+}
+int messiah_scn_entry(const MessiahScn *view,size_t index,MessiahScnEntry *out) {
+    if (!view || !view->data || !out || index>=view->count ||
+        view->size!=8+(size_t)view->count*36) return -1;
+    const uint8_t *p=view->data+8+36*index;
+    if (!p[4] || !memchr(p+4,0,16)) return -1;
+    MessiahScnEntry next={0};next.id=u16(p);next.owner_flags=u16(p+2);
+    memcpy(next.filename,p+4,16);
+    next.initial_spawn=p[20];next.initial_load=p[21];next.enabled=p[22];next.serialized_loaded=p[23];
+    memcpy(next.opaque,p+24,4);next.serialized_model=u32(p+28);next.serialized_next=u32(p+32);
+    *out=next;return 0;
+}
+int messiah_scn_initial(const MessiahScn *view,size_t index,size_t selected,MessiahScnInitial *out) {
+    MessiahScnInitial next={0};
+    if (!out || !view || (selected!=SIZE_MAX && selected>=view->count) ||
+        messiah_scn_entry(view,index,&next.entry)) return -1;
+    next.entry.opaque[1]=255;
+    if (selected!=SIZE_MAX) next.entry.initial_spawn=next.entry.initial_load=index==selected;
+    next.next=index+1<view->count?index+1:SIZE_MAX;
+    *out=next;return 0;
+}

@@ -29,10 +29,22 @@ No archive extraction or executable execution is needed for these checks.
 All eight SCN files match an 8-byte header followed by N 36-byte records:
 
 - Header: little-endian uint16 count, uint16 value 127, opaque uint32.
-- Record: uint32 sequential index, 16-byte NUL-terminated model filename field,
-  16 opaque bytes. Nonzero data in the opaque tail is preserved, not labelled.
+- Record +0: uint16 ID; +2: uint16 owner flags. All supplied flags are zero,
+  which previously made these appear to be one sequential uint32 index.
+- +4: 16-byte NUL-terminated model filename; +20/+21: initial spawn/load
+  selection; +22/+23: enabled/loaded state used by collision traversal.
+- +24..27: partially opaque bytes. Original initialization writes +25=255.
+- +28/+32: disk words replaced by model/next pointers in the original loader.
+  The native reader preserves them as opaque integers and never dereferences them.
 - File length equals `8 + count * 36` for every tested file.
 - All 319 references resolve case-insensitively under `pc/3dxprj`.
+
+Native `messiah_scn_open/entry/initial` preserve the disk bytes. Initial state
+clears runtime loaded, retains enabled, and supports the original optional
+single-scene spawn/load override. Links are indices in file order, terminated
+by SIZE_MAX. Original 48101d..481058 was checked without hooks for all 319
+records under three selections (957 cases). Actual resource loading and spawn
+activation are separate steps; opening a scene file does not enable its rooms.
 
 This maps scenes to files. It does not recover mesh vertices, transforms,
 portals, collision or geometry from the 3DX payloads. DCR actor geometry and

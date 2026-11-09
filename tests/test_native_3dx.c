@@ -1,4 +1,5 @@
 #include "messiah_3dx.h"
+#include "messiah_scn.h"
 #include "messiah_collision.h"
 #include "messiah_scene_collision.h"
 #include <assert.h>
@@ -9,6 +10,26 @@
 static void put16(uint8_t *p,unsigned n) { p[0]=(uint8_t)n; p[1]=(uint8_t)(n>>8); }
 static void put32(uint8_t *p,uint32_t n) { for(unsigned i=0;i<4;++i)p[i]=(uint8_t)(n>>(i*8)); }
 static void putf(uint8_t *p,float f) { uint32_t n; memcpy(&n,&f,4); put32(p,n); }
+static void scn_boundaries(void) {
+    uint8_t data[44]={0};put16(data,1);put16(data+2,127);
+    put16(data+8,99);put16(data+10,0x8001);memcpy(data+12,"room.3dx",9);
+    data[28]=1;data[29]=1;data[31]=7;data[32]=13;
+    put32(data+36,0xdeadbeef);put32(data+40,0x12345678);
+    MessiahScn view={0};MessiahScnEntry entry;MessiahScnInitial initial;
+    assert(!messiah_scn_open(data,sizeof data,&view));
+    assert(!messiah_scn_entry(&view,0,&entry));
+    assert(entry.id==99 && entry.owner_flags==0x8001 && entry.serialized_model==0xdeadbeef);
+    assert(!messiah_scn_initial(&view,0,SIZE_MAX,&initial));
+    assert(initial.next==SIZE_MAX && !initial.loaded && initial.entry.serialized_loaded==7);
+    assert(initial.entry.opaque[0]==13 && initial.entry.opaque[1]==255 && data[33]==0);
+    MessiahScnInitial prior=initial;
+    assert(messiah_scn_initial(&view,0,1,&initial)==-1 && !memcmp(&initial,&prior,sizeof prior));
+    MessiahScn saved=view;
+    assert(messiah_scn_open(data,sizeof data-1,&view)==-1 && !memcmp(&view,&saved,sizeof view));
+    memset(data+12,'x',16);
+    assert(messiah_scn_open(data,sizeof data,&view)==-1 && !memcmp(&view,&saved,sizeof view));
+    assert(messiah_scn_entry(&view,0,&entry)==-1);
+}
 static void corpus_file(const char *path) {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fseek(f,0,SEEK_END)==0);long n=ftell(f);assert(n>=128 && n<=1073741824);
@@ -88,6 +109,7 @@ static void test_spawn_point(void) {
     assert(messiah_3dx_spawn_point(header,sizeof header,out)==-1 && out[0]==9);
 }
 int main(int argc,char **argv) {
+    scn_boundaries();
     test_spawn_point();
     local_sphere_test();
     {
