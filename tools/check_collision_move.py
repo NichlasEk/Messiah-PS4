@@ -64,9 +64,12 @@ def compare(executable,library,auxiliary=False,point=False,prepared=False,ray_wr
         for i in range(case%5):
             n=vector(*(rng.uniform(-1,1) for _ in range(3)))
             script.append((c.c_float(rng.uniform(0,.95)).value,n,1<<(i%8),i%2))
-        state=Move();state.sweep=Sweep(start,end,vector(),0 if point else .5,0,0,0,9,vector(7,8,9));state.flags=5
+        prior_fraction=c.c_float(rng.random()).value
+        prior_normal=vector(*(rng.uniform(-10,10) for _ in range(3)))
+        prior_marker=rng.randrange(2**32)
+        state=Move();state.sweep=Sweep(start,end,vector(),0 if point else .5,0,0,prior_fraction,prior_marker,prior_normal);state.flags=5
         uc.emu_start(base+60000,base+60002,count=1)
-        uc.mem_write(0x5b1930,bytes(256));uc.mem_write(0x5b193c,struct.pack('<I',9));uc.mem_write(0x5b1994,struct.pack('<3f',7,8,9))
+        uc.mem_write(0x5b1930,bytes(256));uc.mem_write(0x5b1934,struct.pack('<f',prior_fraction));uc.mem_write(0x5b193c,struct.pack('<I',prior_marker));uc.mem_write(0x5b1994,bytes(prior_normal))
         uc.mem_write(0x5b684c,bytes(4));uc.mem_write(0x5b19c0,bytes(4))
         uc.mem_write(owner,bytes(64));uc.mem_write(owner+2,struct.pack('<H',3));uc.mem_write(owner+0x16,b'\1\1')
         uc.mem_write(owner+0x1c,struct.pack('<I',base+16384));uc.mem_write(base+512,bytes(start));uc.mem_write(base+528,bytes(end));uc.mem_write(base+768,struct.pack('<I',5))
@@ -88,6 +91,9 @@ def compare(executable,library,auxiliary=False,point=False,prepared=False,ray_wr
         if bytes(state.position)!=bytes(uc.mem_read(base+256,12)):raise ValueError(f'Position mismatch {case}: {list(state.position)}/{struct.unpack("<3f",uc.mem_read(base+256,12))}')
         if state.flags!=struct.unpack('<I',uc.mem_read(base+768,4))[0] or state.material_flags!=struct.unpack('<I',uc.mem_read(0x5b1990,4))[0]:raise ValueError(f'Flags mismatch {case}')
         if state.queries!=len(original_queries) or state.contacts!=struct.unpack('<I',uc.mem_read(0x5b19a0,4))[0]:raise ValueError('Counter mismatch')
+        assert struct.pack('<f',state.sweep.upper)==bytes(uc.mem_read(0x5b1934,4)),(case,'fraction carry')
+        assert bytes(state.sweep.normal)==bytes(uc.mem_read(0x5b1994,12)),(case,'normal carry')
+        assert state.sweep.response_marker==struct.unpack('<I',uc.mem_read(0x5b193c,4))[0],(case,'marker carry')
         total_queries+=state.queries;zero+=state.queries==0
     return dict(result='PASS',cases=1000,queries=total_queries,zero_motion_cases=zero,
         auxiliary=auxiliary,point=point,prepared=prepared,ray_wrapper=ray_wrapper,scope=('Original42b0d0 wrapper plus ' if ray_wrapper else '')+'Entire original 0x42a270 control/response with scene query calls replaced by identical scripted contact outcomes; no cache or dynamic preprocessing; optional auxiliary record compared. Not end-to-end original scene collision.')

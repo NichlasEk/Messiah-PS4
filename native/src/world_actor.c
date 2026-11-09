@@ -3,7 +3,24 @@
 #include <stdlib.h>
 #include <string.h>
 typedef struct { uint64_t handle;MessiahWorldActor state; } Slot;
-struct MessiahWorldActors { size_t count,capacity;uint64_t next;Slot slots[]; };
+struct MessiahWorldActors {
+    size_t count,capacity;uint64_t next;
+    MessiahWorldCollisionCarry collision;
+    Slot slots[];
+};
+const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *w) {
+    return w?&w->collision:NULL;
+}
+static void carry_into(const MessiahWorldCollisionCarry *carry,MessiahCollisionMove *move) {
+    move->sweep.upper=carry->fraction;
+    memcpy(move->sweep.normal,carry->normal,sizeof carry->normal);
+    move->sweep.response_marker=carry->response_marker;
+}
+static void carry_from(MessiahWorldCollisionCarry *carry,const MessiahCollisionMove *move) {
+    carry->fraction=move->sweep.upper;
+    memcpy(carry->normal,move->sweep.normal,sizeof carry->normal);
+    carry->response_marker=move->sweep.response_marker;
+}
 static void release(MessiahWorldActor *a) {
     messiah_model_instance_destroy(a->model_instance);
     free(a->poses);
@@ -60,6 +77,7 @@ int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handl
     if (messiah_collision_ground_sweep(a->position.positions[2],offset,
         a->actor.core.feet_radius,&sweep)) return -1;
     MessiahCollisionMove ground={0},ray={0};
+    carry_into(&w->collision,&ground);
     memcpy(ground.sweep.start,sweep.start,sizeof sweep.start);
     memcpy(ground.sweep.end,sweep.end,sizeof sweep.end);
     ground.sweep.radius=sweep.radius;
@@ -79,6 +97,8 @@ int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handl
     uint8_t ray_used=0;
     if (status==-4) {
         MessiahSceneMoveConfig ray_config=*config;ray_config.mode=0;
+        MessiahWorldCollisionCarry intermediate;
+        carry_from(&intermediate,&ground);carry_into(&intermediate,&ray);
         memcpy(ray.sweep.start,sweep.start,sizeof sweep.start);
         memcpy(ray.sweep.end,sweep.start,sizeof sweep.start);
         ray.sweep.end[1]=(float)((long double)sweep.start[1]-1000.0L);
@@ -96,7 +116,8 @@ int messiah_world_actor_apply_ground_motion(MessiahWorldActors *w,uint64_t handl
     memcpy(a->ground_plane,next.plane,sizeof next.plane);
     a->actor.core.flags=next.flags;a->actor.state=next.state;
     a->ground_distance=next.distance;a->ground_movement=ground;
-    a->ground_ray=ray;a->ground_ray_used=ray_used;return 0;
+    a->ground_ray=ray;a->ground_ray_used=ray_used;
+    carry_from(&w->collision,ray_used?&ray:&ground);return 0;
 }
 int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
     const float offset[3],
@@ -110,6 +131,7 @@ int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
     if (messiah_pose_collision_prepare(a->position.positions[2],a->requested_position,
         offset,a->previous_orientation,a->orientation,&frame)) return -1;
     MessiahCollisionMove next={0};
+    carry_into(&w->collision,&next);
     memcpy(next.sweep.start,frame.start,sizeof frame.start);
     memcpy(next.sweep.end,frame.end,sizeof frame.end);
     next.sweep.radius=a->actor.core.feet_radius;next.flags=a->actor.core.flags;
@@ -119,7 +141,8 @@ int messiah_world_actor_collide_sphere(MessiahWorldActors *w,uint64_t handle,
     if (messiah_pose_collision_finish(&frame,next.position,&frame)) return -1;
     memcpy(a->position.positions[0],frame.end,sizeof frame.end);
     memcpy(a->position.positions[2],frame.start,sizeof frame.start);
-    a->actor.core.flags=next.flags;a->movement=next;return 0;
+    a->actor.core.flags=next.flags;a->movement=next;
+    carry_from(&w->collision,&next);return 0;
 }
 int messiah_world_actor_finish_motion(MessiahWorldActors *w,uint64_t handle) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);

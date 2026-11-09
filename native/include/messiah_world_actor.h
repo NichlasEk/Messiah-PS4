@@ -8,6 +8,17 @@
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
 typedef struct {
+    float fraction,normal[3];
+    uint32_t response_marker;
+} MessiahWorldCollisionCarry;
+/* Original shared query fields retained on zero-length movement/misses.
+ * Shared by actors in this registry, not per-actor history. These are only
+ * the represented sticky fields, not all original collision globals/cache.
+ * Read-only view valid until registry destruction; successful actor collision
+ * stages replace it, failed stages preserve it. External scene queries must
+ * eventually use the same world context before full scheduler integration. */
+const MessiahWorldCollisionCarry *messiah_world_collision_carry(const MessiahWorldActors *world);
+typedef struct {
     MessiahActorInstance actor;
     MessiahActorPosition position;
     MessiahAIState ai;

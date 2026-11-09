@@ -2865,3 +2865,30 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   collision globals must be modeled first: zero-length movement retains prior
   normal/fraction, while actor collide currently starts a fresh snapshot. Do not
   publish zero-initialized movement normal as if it were original ground normal.
+
+- World actor registry now owns MessiahWorldCollisionCarry: represented shared
+  fraction(global5b1934), normal(5b1994..9c), response_marker(5b193c). Read-only
+  accessor messiah_world_collision_carry returns current context orNULL. These
+  fields belong to the world query stream, not an actor's history. Starts zero
+  in explicit startup snapshot; no cache/full collision-global claim.
+- Ground stage seeds its sphere with prior world carry; optional fallback ray
+  seeds from the completed primary query. Sphere actor movement likewise seeds
+  from last successful world query. Last query capture commits with actor only
+  after complete stage success, so late physics/coordinate failure rolls back
+  shared state too. External direct scene queries currently do not update this
+  registry; scheduler/script services must eventually use the same context.
+- Expanded original check_collision_move.py to randomize incoming fraction,
+  normal and response marker, then compare these fields after every query loop,
+  including zero-length and misses.1000sphere +1000ray-wrapper cases PASS,
+  each1950queries/50zero-motion. Original scene queries still scripted; numeric
+  carry behavior is verified against original42a270 (+42b0d0 forray).
+- Native regression: primary empty-world ground query producesfraction1 but
+  subsequent NaN gravity fails; world retains initialfraction0 and actor bytes.
+  Successful ground stage then second actor zero-length sphere movement retains
+  sharedfraction1. Invalid follow-on input preserves both actor and shared data.
+  All7host sanitizer tests and PS4static build PASS.
+- Actual eight-level landing regression rerun PASS960steps with same settled
+  tails104,107,105,106,104,93,103,91; report artifacts/world-motion-carry.json.
+  Next collision angle/contact publication from461e5c..462095, plus global
+  association/cache fields for actionbit10. Those remain unimplemented; do not
+  present this three-field carry as complete collision globals. No PS4 gameplay.

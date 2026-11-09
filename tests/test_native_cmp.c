@@ -210,6 +210,24 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,10000));
     assert(a->animation_ready && a->selected_group==0 && a->animations.part_count==1);
     assert(a->animations.groups[0].sequence.parts==a->animations.parts);
+    {
+        assert(!messiah_world_collision_carry(NULL));
+        const MessiahWorldCollisionCarry *shared=messiah_world_collision_carry(world);
+        assert(shared && shared->fraction==0);
+        MessiahWorldCollisionCarry original=*shared;
+        float saved_gravity=a->actor.core.gravity;uint16_t saved_radius=a->actor.core.feet_radius;
+        a->actor.core.gravity=NAN;a->actor.core.feet_radius=2;
+        MessiahWorldActor snapshot=*a;
+        MessiahSceneMoveConfig config={0,0,0,1,1,1,1,1};
+        MessiahCollisionWorkspace sw={0},ow={0};float offset[3]={0};
+        /* Primary query succeeds with fraction1, response then fails: shared
+         * state must stay at its prior fraction0 together with the actor. */
+        assert(messiah_world_actor_apply_ground_motion(world,first,offset,NULL,0,SIZE_MAX,
+            0,&config,&sw,&ow)==-1);
+        assert(!memcmp(a,&snapshot,sizeof snapshot));
+        assert(!memcmp(shared,&original,sizeof original));
+        a->actor.core.gravity=saved_gravity;a->actor.core.feet_radius=saved_radius;
+    }
     MessiahWorldActor before_pose=*a;
     assert(messiah_world_actor_update_pose(world,first,0)==-2);
     assert(!memcmp(a,&before_pose,sizeof *a));
@@ -359,6 +377,22 @@ static void actor_model_spec_boundaries(void) {
         assert(a->ground_distance==990 && a->ground_plane[3]==938);
         assert(!memcmp(a->position.positions[0],before_pose.position.positions[0],3*sizeof(float)));
         assert(!memcmp(a->poses,previous_pose,sizeof previous_pose));
+    }
+    {
+        /* Last successful actor ground query is shared with the next actor. */
+        const MessiahWorldCollisionCarry *shared=messiah_world_collision_carry(world);
+        assert(shared->fraction==1);
+        MessiahWorldActor *b=messiah_world_actor_get(world,second);
+        b->actor.core.feet_radius=2;
+        memcpy(b->requested_position,b->position.positions[2],sizeof b->requested_position);
+        MessiahSceneMoveConfig config={0,0,0,1,5,1,1,1};
+        MessiahCollisionWorkspace sw={0},ow={0};float offset[3]={0};
+        assert(!messiah_world_actor_collide_sphere(world,second,offset,NULL,0,0,&config,&sw,&ow));
+        assert(b->movement.queries==0 && b->movement.sweep.upper==1);
+        assert(!memcmp(b->movement.sweep.normal,shared->normal,sizeof shared->normal));
+        MessiahWorldCollisionCarry prior=*shared;before_pose=*b;offset[0]=NAN;
+        assert(messiah_world_actor_collide_sphere(world,second,offset,NULL,0,0,&config,&sw,&ow)==-1);
+        assert(!memcmp(b,&before_pose,sizeof *b) && !memcmp(shared,&prior,sizeof prior));
     }
     action_bytes[3]=99;assert(a->action_record[3]==0);
     saved=random;
