@@ -39,6 +39,15 @@ typedef struct {
 int messiah_camera_actor_follow(const float position[3],const float orientation[12],
     uint16_t height,const float euler[3],const MessiahCameraState *properties,
     MessiahCameraFollow *out);
+typedef struct { float angles[3],factor; } MessiahCameraOrbit;
+/* Common camera tail4bfbd5..4bfbdd: decay residual global7fdde8 angles and
+ * rotate desired position around actor. Bypass is OR of7fddb8/b4/b0.
+ * player_flags is current player+8; response is global7fdde4. factor represents
+ * sticky7fdd88, written only in the non20000, nonzero-angle branch.
+ * Does not run remaining tail (debug movement, player selection445000).
+ * Finite used inputs/results required; disjoint mutable outputs, atomic errors. */
+int messiah_camera_orbit(const float actor_position[3],uint32_t player_flags,
+    float response,uint8_t bypass,MessiahCameraOrbit *orbit,float desired_position[3]);
 /* Original420820: origin(camera40), target64, up88 -> view at camera b0.
  * Row-major3x3 followed by translation. Preserves zero/parallel degeneracy;
  * does not invent a fallback axis. Finite inputs/results required, 0/-1;

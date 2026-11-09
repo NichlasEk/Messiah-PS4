@@ -3975,3 +3975,35 @@ selection, linked-actor override and common tail4bfbd5 are not implemented here.
 Next inspect common tail and integrate actual world-owned camera source state,
 then frame lifecycle and particle29. No playable executable/PKG or physical
 PS4 gameplay proof.
+
+
+### Camera residual orbit before collision/motion
+
+Added messiah_camera_orbit for4bfbd5 gates and4bfc83..4bfe56, stopping at
+4bfbdd. Global7fdde8/ec/f0 residual Euler angles decay then rotate desired4c
+around actor18, leaving desired target70/reference34 unchanged. Bypass is OR
+of7fddb8/b4/b0. Allzero angles skip entirely. Player+8 bit20000 selects float
+0.63 multiplier; otherwise factor is extended 0.93f-((10-response7fdde4)*0.1f)*0.3f.
+Only that latter branch writes sticky float7fdd88, and all three multiplies use
+the unrounded extended factor. Stored second angle clamps to[-1024,1024].
+Subtraction, transformed vector and position addition each retain original
+float stores. Native outputs atomic on errors; used finite inputs required.
+
+New check_camera_orbit.py:4096 exact comparisons of12 position bytes,12 residual
+angle bytes and4 sticky factor bytes, real original rotation/transform helpers,
+no hooks.603 bypass,436 zero-angle,3057 active cases. Includes nonzero single
+axes, both player flag branches and clamps. ASan integration connects actor
+follow -> residual orbit -> motion -> view. All8 host tests pass; PS4 static
+archive builds. No playable executable/PKG or physical PS4 gameplay proof.
+
+Remaining common tail4bfbdd first optionally moves actorY by debug keys +/-69,
+then publishes actor position to715f10/14/18. If signed actor17e>=0, attached230
+matches current player and header14->0d==2, it sets desired camera angle=-512
+and other desired pair values0. Calls445000 for nonnegative actor17e: selects
+player715398/5ce2cc with old selected header104 bit10 gate and clears header180
+bit2 along new attached230 chain (sets it on old chain when gate fails).
+This actor selection/flag mutation is NOT implemented by the orbit primitive;
+world ownership/link validation needed before declaring full source update.
+Next connect source selection and remaining tail to world actor registry and
+owned camera, then frame lifecycle/particle29. Do not replace caller-selected
+mode with an assumed ordinary branch.

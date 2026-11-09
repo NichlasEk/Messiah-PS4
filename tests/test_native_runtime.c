@@ -504,6 +504,13 @@ static void test_camera_follow(void) {
     assert(follow.position[0]==10 && follow.position[1]==80 && follow.position[2]==-70);
     assert(follow.target[0]==10 && follow.target[1]==60 && follow.target[2]==30);
     assert(follow.ground_clearance==67);
+    /* Player turns subtract from residual angles before camera source update.
+     * Consume that residual here before smoothing the desired position. */
+    MessiahCameraOrbit orbit={{0,2048,0},17};
+    assert(!messiah_camera_orbit(position,0x20000,0,0,&orbit,follow.position));
+    assert(orbit.angles[1]==1024 && orbit.factor==17);
+    assert(fabsf(follow.position[0]+90)<0.001f && fabsf(follow.position[2]-30)<0.001f);
+    assert(follow.target[0]==10 && follow.target[1]==60 && follow.target[2]==30);
     MessiahCameraMotion motion={0};MessiahCameraMotionControls motion_controls={0};uint8_t snapped;
     assert(!messiah_camera_motion_step(&motion,follow.position,follow.target,follow.reference,&motion_controls,&snapped));
     assert(snapped && !memcmp(motion.position,follow.position,sizeof motion.position));

@@ -286,3 +286,37 @@ int messiah_camera_actor_follow(const float position[3],const float orientation[
     if (!isfinite(next.ground_clearance)) return -1;
     *out=next;return 0;
 }
+
+int messiah_camera_orbit(const float actor_position[3],uint32_t player_flags,
+    float response,uint8_t bypass,MessiahCameraOrbit *orbit,float desired_position[3]) {
+    if (!orbit || !desired_position) return -1;
+    if (bypass) return 0;
+    for (unsigned i=0;i<3;++i) if (!isfinite(orbit->angles[i])) return -1;
+    if (orbit->angles[0]==0 && orbit->angles[1]==0 && orbit->angles[2]==0) return 0;
+    if (!actor_position) return -1;
+    MessiahCameraOrbit next=*orbit;
+    long double factor;
+    if (player_flags&0x20000) factor=(float)0.63f;
+    else {
+        if (!isfinite(response)) return -1;
+        factor=0.93f-((10.0L-response)*0.1f)*0.3f;
+        next.factor=(float)factor;
+        if (!isfinite(next.factor)) return -1;
+    }
+    for (unsigned i=0;i<3;++i) {
+        next.angles[i]=(float)((long double)orbit->angles[i]*factor);
+        if (!isfinite(next.angles[i]) || !isfinite(actor_position[i]) ||
+            !isfinite(desired_position[i])) return -1;
+    }
+    if (next.angles[1]>1024) next.angles[1]=1024;
+    if (next.angles[1]<-1024) next.angles[1]=-1024;
+    float matrix[12],relative[3],rotated[3];
+    if (messiah_collision_rotation(next.angles,matrix)) return -1;
+    for (unsigned i=0;i<3;++i) relative[i]=(float)((long double)desired_position[i]-actor_position[i]);
+    if (messiah_collision_transform(relative,matrix,0,rotated)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        rotated[i]=(float)((long double)rotated[i]+actor_position[i]);
+        if (!isfinite(rotated[i])) return -1;
+    }
+    *orbit=next;memcpy(desired_position,rotated,sizeof rotated);return 0;
+}
