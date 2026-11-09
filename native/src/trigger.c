@@ -29,3 +29,35 @@ int messiah_trigger_plane_test(const float position[3],const float previous[3],
     for (unsigned i=1;i<5 && hit;++i) hit=plane_distance(position,planes[i])<0;
     *crossed=hit;return 0;
 }
+
+int messiah_trigger_pass(uint16_t scene_count,MessiahTriggerNode *nodes,size_t count,
+    size_t head,MessiahTriggerPass *state,MessiahTriggerVisit visit,void *context,size_t budget) {
+    if (!state) return -1;
+    if (!scene_count) return 0;
+    if ((count && !nodes) || (state->camera_trigger!=SIZE_MAX && state->camera_trigger>=count)) return -1;
+    size_t length=0;
+    for (size_t i=head;i!=SIZE_MAX;i=nodes[i].next) {
+        if (i>=count || length>=count) return -1;
+        if (length>=budget) return -2;
+        if ((!length || !(nodes[i].flags&2)) && !visit) return -1;
+        ++length;
+    }
+    state->actor_flags&=UINT32_C(0xffffdff9);
+    uint8_t camera_hit=0;size_t ordinal=0;
+    for (size_t i=head;i!=SIZE_MAX;i=nodes[i].next,++ordinal) {
+        if (ordinal && (nodes[i].flags&2)) continue;
+        nodes[i].state&=0x7fff;
+        uint8_t hit=0;
+        int status=visit(context,i,&hit);
+        if (status) return status;
+        if (hit && (nodes[i].flags&0x40)) camera_hit=1;
+    }
+    if (state->camera_trigger!=SIZE_MAX && !(state->header_flags&2) && !camera_hit) {
+        if (state->camera_trigger>=count) return -1;
+        MessiahTriggerNode *n=nodes+state->camera_trigger;
+        if (n->saved_distance) state->camera_distance=n->saved_distance;
+        if (n->saved_height) state->camera_height=n->saved_height;
+        state->camera_trigger=SIZE_MAX;
+    }
+    return 0;
+}

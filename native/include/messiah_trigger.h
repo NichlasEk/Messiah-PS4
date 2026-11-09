@@ -1,6 +1,7 @@
 #ifndef MESSIAH_TRIGGER_H
 #define MESSIAH_TRIGGER_H
 #include <stdint.h>
+#include <stddef.h>
 /* Original43f956..43f9c4 spherical gate (non-plane triggers).
  * Actor position18 + body offset1a0, unsigned radius19c;
  * trigger position0c and radius24. Strict squared-distance comparison with
@@ -18,4 +19,24 @@ int messiah_trigger_sphere_test(const float actor_position[3],const float body_o
  * Finite inputs required. Geometry only; output preserved on invalid input. */
 int messiah_trigger_plane_test(const float position[3],const float previous[3],
     const float planes[5][4],uint8_t *crossed);
+typedef struct {
+    size_t next; /* SIZE_MAX ends the original trigger40 chain. */
+    uint16_t state,flags; /*28/2a*/
+    int16_t saved_distance; /*30*/
+    uint16_t saved_height; /*32*/
+} MessiahTriggerNode;
+typedef struct {
+    uint32_t actor_flags; /*188*/
+    uint16_t header_flags; /*180*/
+    size_t camera_trigger; /* shared5d2574, SIZE_MAX absent */
+    float camera_distance,camera_height; /* camera1b0/1a8 */
+} MessiahTriggerPass;
+typedef int (*MessiahTriggerVisit)(void *context,size_t index,uint8_t *hit);
+/* Original4400b0 outer pass. scene_count is original header14, not node capacity.
+ * Preflights chain/camera index and budget before mutations. Callback performs
+ * real43f720 effects; it may update fields but must not change topology/storage.
+ * Callback failure leaves prior effects committed, like script execution.
+ * No callback is required for an empty/entirely skipped chain. */
+int messiah_trigger_pass(uint16_t scene_count,MessiahTriggerNode *nodes,size_t count,
+    size_t head,MessiahTriggerPass *state,MessiahTriggerVisit visit,void *context,size_t budget);
 #endif

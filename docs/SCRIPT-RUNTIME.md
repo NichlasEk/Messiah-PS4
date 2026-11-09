@@ -1312,3 +1312,36 @@ plane resources, preserved output on failure. Seven sanitizer tests and PS4
 static archive build pass. Still needs mutable world trigger ownership, actor
 geometry inputs and real effects before connecting CheckTriggers. Original Bob
 script remains stopped there; no PS4 executable/package/hardware proof added.
+
+### Original outer trigger pass
+
+Implemented messiah_trigger_pass for4400b0 with explicit scene header14 count,
+mutable node state/flags and next indices, actor188/header180 flags, shared camera
+trigger index and camera1b0/1a8 values. Zero scene count returns without mutation.
+Nonzero count clears actor188 bits2/4/2000 even for an empty chain. Head is always
+visited; later flag2 nodes skipped. Before each visit clear trigger28 bit8000;
+post-visit flag40 and nonzero hit retain camera override. Without such a hit,
+unless actor180 bit2 is set, restore nonzero signedword30 distance and unsigned
+word32 height from shared camera trigger, then clear the shared selection.
+
+The inner43f720 behavior is a required callback for visited nodes, not a stubbed
+world service. No original CheckTriggers script call is wired yet. Callback may
+change fields but not topology/storage; failure leaves earlier effects committed,
+as in script execution. Invalid chain/camera index and traversal budget are
+preflighted before mutation. Cycles fail; no per-node allocation is needed.
+
+check_trigger_pass.py passes4,096 complete original4400b0 comparisons with only
+43f720 replaced by an explicit controlled-hit callback. Compares exact visit
+order, every trigger state, actor flags, camera values and selected index across
+random linked order, skipped nodes, zero count and signed restoration values.
+This proves the outer pass, not actual trigger effects. Native tests cover cycle/
+budget rejection before mutation, head flag2 handling, skipped state preservation
+and callback failure with earlier effects retained. Seven sanitizer tests and
+PS4 static archive pass. artifacts/trigger-pass-oracle.json.
+
+Next implement43f720 effect branches and bind mutable nodes to loaded scene data.
+Plane effects publish core8 bit2000000, trigger28 bit8000 and actor6c normal.
+Sphere branches prioritize flags1,4,8,10,40 after geometry; actor188 masks800/1000/
+4000 map to2/4/2000 with priority, only when linked animation is not already active
+(or trigger2000 overrides). Interaction, animation propagation and camera setup
+remain required. Bob still stops call35; no executable or hardware proof added.

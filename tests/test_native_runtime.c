@@ -508,6 +508,24 @@ static void test_vectors(void) {
     table[4]=16;uint8_t parameter[6]={0};scope.parameters=parameter;scope.parameter_count=1;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static int trigger_visit(void *context,size_t index,uint8_t *hit) {
+    unsigned *calls=context;++*calls;*hit=index==0;return index==2?-9:0;
+}
+static void test_trigger_pass(void) {
+    MessiahTriggerNode nodes[3]={{1,0xffff,2,0,0},{2,0xffff,2,0,0},{SIZE_MAX,0xffff,0,0,0}};
+    MessiahTriggerPass state={0xffffffff,0,SIZE_MAX,1,2},before=state;
+    unsigned calls=0;
+    assert(messiah_trigger_pass(3,nodes,3,0,&state,trigger_visit,&calls,2)==-2);
+    assert(!calls && nodes[0].state==0xffff && !memcmp(&state,&before,sizeof state));
+    nodes[2].next=0;
+    assert(messiah_trigger_pass(3,nodes,3,0,&state,trigger_visit,&calls,100)==-1 && !calls);
+    nodes[2].next=SIZE_MAX;
+    assert(messiah_trigger_pass(3,nodes,3,0,&state,trigger_visit,&calls,3)==-9);
+    assert(calls==2 && nodes[0].state==0x7fff && nodes[1].state==0xffff && nodes[2].state==0x7fff);
+    assert(state.actor_flags==0xffffdff9);
+    before=state;
+    assert(!messiah_trigger_pass(0,NULL,0,123,&state,NULL,NULL,0) && !memcmp(&state,&before,sizeof state));
+}
 static void test_trigger_sphere(void) {
     float position[3]={2,0,0},offset[3]={0,0,0},center[3]={0,0,0};uint8_t inside=77;
     assert(!messiah_trigger_sphere_test(position,offset,1,center,1,1,&inside) && !inside);
@@ -522,6 +540,7 @@ static void test_trigger_sphere(void) {
 }
 int main(void) {
     test_trigger_sphere();
+    test_trigger_pass();
     {
         float p[3]={0,0,0},previous[3]={1,0,0};
         float planes[5][4]={{1,0,0,0},{0,1,0,-1},{0,-1,0,-1},{0,0,1,-1},{0,0,-1,-1}};
