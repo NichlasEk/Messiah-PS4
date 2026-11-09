@@ -231,6 +231,26 @@ static void actor_model_spec_boundaries(void) {
     MessiahAnimationArchive archive;MessiahCmpAction action={0};
     assert(!messiah_animation_archive_open(&archive,idx,sizeof idx,anim,sizeof anim));
     MessiahAnimationRandom random={{1,2,3}},saved=random;
+    {
+        /* Constructor 445708 stores the null result from 440910 for an
+         * action with no groups, without consuming RNG or changing ordinal. */
+        uint8_t empty[52]={0};MessiahCmpAction empty_action={0};
+        MessiahWorldActor *b=messiah_world_actor_get(world,second), before=*b;
+        assert(messiah_world_actor_prepare_animation(world,second,empty,sizeof empty,
+            &empty_action,&archive,&random,0,0)==-2);
+        assert(!memcmp(b,&before,sizeof before) && !memcmp(&random,&saved,sizeof random));
+        assert(!messiah_world_actor_prepare_animation(world,second,empty,sizeof empty,
+            &empty_action,&archive,&random,0,10000));
+        assert(b->animation_ready && b->playback.action==b->action_record);
+        assert(!b->playback.group && b->selected_group==SIZE_MAX);
+        assert(!b->animations.group_count && !b->animations.part_count);
+        assert(!memcmp(&random,&saved,sizeof random));
+        before=*b;
+        /* Empty action initialization does not implement the rigid actor tick. */
+        assert(messiah_world_actor_update_pose(world,second,10000)==-1);
+        assert(!memcmp(b,&before,sizeof before));
+    }
+
     assert(messiah_world_actor_prepare_animation(world,first,action_bytes,sizeof action_bytes,&action,&archive,&random,0,0)==-2);
     assert(!a->animation_ready && !memcmp(&random,&saved,sizeof random));
     action_bytes[80]='B';

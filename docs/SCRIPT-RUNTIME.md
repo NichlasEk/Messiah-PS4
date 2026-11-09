@@ -2634,3 +2634,11 @@ Next inspect action294 empty-group path alongside constructor parent/matrix
 and lifecycle before wiring type1. Bob script-motion still fails at iteration2
 because actor creation service remains absent. No PS4 executable/package or
 hardware gameplay; host vector verification is not HALO visual proof.
+
+Empty initial actions: `messiah_world_actor_prepare_animation` now retains
+an owned action record even when its animation list is empty. This follows
+445708/44570d and 44091e/4409f9: selection returns NULL without advancing RNG
+or writing the ordinal. The native selected index is SIZE_MAX; playback group
+is NULL. Resource budget and actor/RNG failure atomicity are tested. This does
+not relax `update_pose` or action transitions: rigid/zero-node actor updates
+still need their original path, and HALO is not yet spawned by the script VM.

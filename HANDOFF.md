@@ -4719,3 +4719,18 @@ Next inspect action294 empty-group path alongside constructor parent/matrix
 and lifecycle before wiring type1. Bob script-motion still fails at iteration2
 because actor creation service remains absent. No PS4 executable/package or
 hardware gameplay; host vector verification is not HALO visual proof.
+
+### Empty initial action resource binding
+
+World actor preparation now accepts zero animation groups and stores a real
+owned action record with a NULL playback group and SIZE_MAX selected group.
+Evidence: constructor4456b9..44570d stores initial action and selector result;
+440910 tests action+24, jumps4409f9 and returns0 before RNG or ordinal writes
+when its group list is empty. No sequence, pose samples or timing are invented.
+Nonempty selection failure remains an error. The resource budget includes the
+owned action cache even with zero parts; failures preserve actor and RNG.
+Seven host ASan/UBSan tests pass, including empty-action ownership, budget
+failure atomicity, unchanged RNG and refusal to run the unsupported rigid-actor
+pose update. OpenOrbis static archive builds. No PS4 executable or gameplay.
+This is constructor resource preparation only: empty-group clock/rigid update,
+parent animation source, live type1 creation and HALO lifecycle remain next.
