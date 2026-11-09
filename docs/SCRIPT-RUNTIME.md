@@ -2853,3 +2853,38 @@ Next implement bounded PIK decoding and compare original row expansion, then
 feed the image resource into the particle constructor/lifecycle. Do not treat
 missing image support as a reason to skip particles. HALO remains at type29;
 no executable/PKG or physical PS4 gameplay proof.
+
+### Native PIK frame decompression
+
+Added messiah_pik_frame (pik.c/h), built for host/OpenOrbis. Header is four
+u32 values: frame count,width,height,data base; signed16 offsets at16 select
+frames relative to data base. Output is compact width*height byte samples,
+not RGBA. Positive controls copy literal bytes, negative controls repeat the
+following byte abs(control) times, including-128. Zero does NOT advance the
+source: original leaves remaining output and later rows untouched. Caller
+initializes destination; decoder preserves that behavior. Original remaining
+row count is tested for!=0, so runs crossing a row are allowed if bounded by
+the total image buffer. No silent truncation or invented padding.
+
+Selected stream is preflighted before writes, then decoded; bad dimensions,
+frame/table/stream bounds, insufficient output capacity preserve pixels/info.
+Other frames not decoded; input/output/info disjoint. Original atlas packing,
+palette expansion, resource cache and GPU upload remain separate.
+
+New tools/check_pik.py runs original42b595..42b633 row decompressor without
+replacing services (read-only memory hook observes overreads). Every accepted
+frame across41 supplied PIK files matches exactly:218 real frames plus3
+synthetic repeat-128,cross-row,zero cases,221cases/260372bytes total. Report
+artifacts/pik-oracle.json. Twink6.PIK all8frames included. The42nd file,
+pc/fx/riotshield/hurly.pik, is rejected: its first row crosses the declared
+width, expands62190bytes then reaches EOF20101 without row completion/zero.
+Original reads byte20101 beyond the file; emulator zero padding previously
+masked this. Native preserves output and rejects; handling this legacy asset
+for actual runtime remains unresolved, not silently classified as supported.
+
+New native_pik regression tests truncation at every byte, output atomicity,
+repeat/literal/zero/cross-row semantics, capacity/dimension/index/offset bounds.
+All8 host ASan/UBSan tests pass; PS4 static archive builds. Original42b6d6 loads
+pc\fx\palette\Explo.pal (present as Explo.PAL), so byte samples are palette
+indices. Palette conversion/blending still needs verification, then particle
+image resources/43af10 lifecycle integration. No PS4 executable/PKG proof.

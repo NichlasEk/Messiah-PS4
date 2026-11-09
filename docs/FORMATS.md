@@ -85,3 +85,12 @@ truncation, out-of-bounds spans and invalid record names/indices.
 
 Next: trace the executable's 3DX/DCR loading code and compare multiple files;
 identify a static vertex/index stream before implementing a PC mesh viewer.
+
+## PIK native decoder update
+
+The earlier undecoded-format note is historical. `messiah_pik_frame` now
+decodes selected PIK frames with original repeat/literal/zero behavior.
+218 real frames across41 files match the original row decoder; `hurly.pik`
+is rejected because original decoding reads beyond its20101-byte file.
+Byte output uses the shared `pc/fx/palette/Explo.PAL`; palette conversion and
+GPU upload are not yet implemented. See `docs/SCRIPT-RUNTIME.md` for evidence.
