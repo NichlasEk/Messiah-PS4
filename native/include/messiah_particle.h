@@ -240,4 +240,11 @@ int messiah_particle_spawn(MessiahParticleList *list,uint8_t *template_record,si
  * scene clipping planes47e040 or infer the current camera/scene. */
 int messiah_particle_visibility(const float position[3],float radius,
     const float camera_planes[5][4],const float (*scene_planes)[4],int8_t *visible);
+/* Original47e040 plane construction. bounds are signed model words34,36,38,3a;
+ * projection is camera+a8; rotation is nine row-major floats camera+b0;
+ * origin is camera+40. Preserves original double normalization of first ray.
+ * Outputs four world planes corresponding to clip+4c..7c. No scene allocation,
+ * cache invalidation or camera inference. 0 success,-1 null (output preserved). */
+int messiah_particle_scene_planes(const int16_t bounds[4],float projection,
+    const float rotation[9],const float origin[3],float planes[4][4]);
 #endif

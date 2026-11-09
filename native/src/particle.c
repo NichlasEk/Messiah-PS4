@@ -1,6 +1,7 @@
 #include "messiah_particle.h"
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
 static uint32_t u32(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
 }
@@ -559,4 +560,42 @@ int messiah_particle_visibility(const float position[3],float radius,
         if (!(distance>threshold)) { *visible=0;return 0; }
     }
     *visible=1;return 0;
+}
+
+/* Original420040: preserve zero/unordered vectors and extended intermediates. */
+static void clip_normalize(float v[3]) {
+    long double z=v[2],y=v[1],x=v[0];
+    long double squared=(z*z+y*y)+x*x;
+    if (squared==0 || isnan(squared)) return;
+    long double inverse=1.0L/sqrtl(squared);
+    v[0]=(float)(x*inverse);v[2]=(float)(z*inverse);v[1]=(float)(y*inverse);
+}
+int messiah_particle_scene_planes(const int16_t bounds[4],float projection,
+    const float rotation[9],const float origin[3],float planes[4][4]) {
+    if (!bounds || !rotation || !origin || !planes) return -1;
+    long double scale=1.0L/((long double)projection*(float)0.001f);
+    float a[3]={(float)(-(long double)bounds[0]*scale),
+                (float)((long double)bounds[2]*scale),1000.0f};
+    float b[3]={(float)(-(long double)bounds[1]*scale),
+                (float)((long double)bounds[3]*scale),1000.0f};
+    /* 47e132 passes a again, not b. Preserve the original double normalization. */
+    clip_normalize(a);clip_normalize(a);
+    const float axes[4][3]={{1,0,0},{0,1,0},{-1,0,0},{0,-1,0}};
+    float result[4][4];
+    for (unsigned i=0;i<4;++i) {
+        const float *v=i<2?a:b,*axis=axes[i];float n[3];
+        n[0]=(float)((long double)axis[2]*v[1]-(long double)v[2]*axis[1]);
+        n[1]=(float)((long double)v[2]*axis[0]-(long double)axis[2]*v[0]);
+        n[2]=(float)((long double)axis[1]*v[0]-(long double)v[1]*axis[0]);
+        clip_normalize(n);
+        for (unsigned j=0;j<3;++j) {
+            const float *r=rotation+3*j;
+            result[i][j]=(float)(((long double)n[2]*r[2]+(long double)r[1]*n[1])+
+                                 (long double)r[0]*n[0]);
+        }
+        result[i][3]=(float)((-(long double)result[i][0]*origin[0]-
+                              (long double)result[i][1]*origin[1])-
+                              (long double)result[i][2]*origin[2]);
+    }
+    memcpy(planes,result,sizeof result);return 0;
 }

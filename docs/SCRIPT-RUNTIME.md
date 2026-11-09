@@ -3620,3 +3620,33 @@ Next obtain live camera planes and implement secondary-scene clipping setup
 verified on explicit plane inputs, not on an actual running game camera. Native
 constructor exists, but world activation, particle update/render and playable
 PS4 executable/PKG/physical verification remain incomplete.
+
+
+### Secondary-scene clipping plane construction (47e040)
+
+Added messiah_particle_scene_planes. Inputs map directly to original signed
+model words34/36/38/3a, camera projection+a8, row-major camera rotation+b0 and
+camera origin+40. Computes four world planes corresponding to clip4c..7c.
+The projection scale is 1/(projection*float0.001), with extended intermediates;
+ray z=1000. Preserves original quirk:420040 normalizes the FIRST ray twice
+(47e110 and47e136); the second ray remains unnormalized until cross products.
+Cross axes are +X,+Y,-X,-Y; resulting normals are normalized, transformed by
+4204b0 row dots, then plane offsets are negative dot with camera origin.
+Float stores and extended operation order preserved. No allocation/cache
+invalidation/world lookup; null inputs fail atomically. Output staged locally.
+
+New tools/check_particle_scene_planes.py executes complete original47e040 and
+math helpers without hooks, with an existing clip object.4096 finite cases
+cover signed16 bounds, zero bounds, positive/negative nonzero projections,
+identity/arbitrary finite rotation and translated origins. All64 output bytes
+match; surrounding clip bytes remain intact. Both implementations then consume
+the generated planes in sphere visibility:1943reject/2153visible, all agree.
+This tests supplied camera state, not a live game camera; exceptional projection
+values and allocator path are not covered by this oracle.
+Report artifacts/particle-scene-planes-oracle.json. All8 host ASan/UBSan tests
+pass; PS4 static archive builds (no executable or package).
+
+Next connect persistent scene clip caches and camera state to world services,
+identify when original invalidates/recomputes model70, and wire particle type29.
+No world activation, particle update/render, playable PS4 executable/PKG or
+physical gameplay verification is implied by these geometry tests.
