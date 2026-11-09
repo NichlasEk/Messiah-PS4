@@ -3613,3 +3613,37 @@ Next mutable scene runtime can initialize object-animation state from these real
 resources, associate trigger mesh links and compose previously verified activation/
 contact/camera stages. Playback and interaction effects still require implementation;
 Bob remains stopped CheckTriggers. No PS4 executable/package/hardware proof added.
+
+### Owned trigger scene state
+
+Added MessiahTriggerScene create/destroy and linked activation over real assets.
+Owns mutable nodes, contact geometry snapshots, trigger mesh links, per-mesh
+animation state/resource descriptors and camera points. Data/mesh descriptors in
+source remain borrowed and must outlive scene. Allocation byte limit preflights
+all arrays; per-item budget bounds each existing loader invocation (not a claimed
+global work budget). Failed creation frees partial allocations and preserves
+caller output. Stable arrays live until destroy; topology/counts are not for
+external replacement.
+
+Animation slots are indexed by mesh, with explicit present bits. Multiple triggers
+referencing one mesh share one mutable animation; no-animation and no-mesh remain
+distinct. Initial state/mode/frame comes from verified object animation reader.
+Nodes own current flags/state and saved camera fields; contacts hold initial
+geometry and require live node flags/state and animation reads during evaluation.
+Do not use initiallyzero contact.linked_animation_active as live animation state.
+Scene activation uses real owned links and previously verified43f1c0 stage.
+
+Native ownership test loads a set with2triggers sharing1animation and1camera,
+activates the linked node, then loads a second instance and proves independent
+state, immutable input and exact byte-limit/budget failure behavior. Sanitizers
+cover destruction/partial cleanup. check_trigger_scene.py loads/frees all319sets:
+2,053triggers,2,078animations,4camera points; maximum owned arrays+struct25,383bytes
+(excludes borrowed asset bytes and allocator overhead). Reports field/link mapping
+and immutable source; underlying loader oracle remains separate original proof.
+artifacts/trigger-scene-corpus.json PASS. Seven sanitizer tests and PS4 static
+archive build pass.
+
+Next run contact/camera/interaction passes against these owned arrays and actual
+actor geometry, attach scene state to world registry and wire Call35. Full
+interaction effects and object playback remain. Bob still stops CheckTriggers;
+no PS4 executable/package or physical-console proof added.

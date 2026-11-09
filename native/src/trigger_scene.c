@@ -1,0 +1,67 @@
+#include "messiah_trigger_scene.h"
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+static uint16_t u16(const uint8_t *p) {return (uint16_t)(p[0]|(unsigned)p[1]<<8);}
+static int16_t s16(const uint8_t *p) {unsigned n=u16(p);return n<32768?(int16_t)n:(int16_t)((int)n-65536);}
+static float f32(const uint8_t *p) {
+    uint32_t bits=(uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
+    float value;memcpy(&value,&bits,4);return value;
+}
+void messiah_trigger_scene_destroy(MessiahTriggerScene *s) {
+    if (!s) return;
+    free(s->nodes);free(s->contacts);free(s->records);free(s->links);
+    free(s->animations);free(s->resources);free(s->animation_present);free(s->cameras);free(s);
+}
+static int charge(size_t *bytes,size_t count,size_t size,size_t limit) {
+    if (*bytes>limit || (size && count>(limit-*bytes)/size)) return -2;
+    *bytes+=count*size;return 0;
+}
+int messiah_trigger_scene_create(const Messiah3dx *view,size_t budget,size_t limit,MessiahTriggerScene **out) {
+    if (!view || !out || !view->data || view->size<128 || view->mesh_count!=u16(view->data+2) ||
+        (view->mesh_count && !view->meshes)) return -1;
+    size_t n=u16(view->data+20),m=view->mesh_count,c=u16(view->data+26),bytes=sizeof(MessiahTriggerScene);
+    if (bytes>limit || charge(&bytes,n,sizeof(MessiahTriggerNode),limit) ||
+        charge(&bytes,n,sizeof(MessiahTriggerContact),limit) || charge(&bytes,n,sizeof(Messiah3dxTrigger),limit) ||
+        charge(&bytes,n,sizeof(MessiahTriggerAnimationLink),limit) || charge(&bytes,m,sizeof(MessiahTriggerAnimation),limit) ||
+        charge(&bytes,m,sizeof(Messiah3dxObjectAnimation),limit) || charge(&bytes,m,1,limit) ||
+        charge(&bytes,c,sizeof(MessiahTriggerCameraPoint),limit)) return -2;
+    MessiahTriggerScene *s=calloc(1,sizeof *s);if (!s) return -2;
+    s->source=*view;s->count=n;s->mesh_count=m;s->camera_count=c;s->allocated_bytes=bytes;
+#define ALLOC(field,count) do { if (count) {s->field=calloc(count,sizeof *s->field);if (!s->field) {messiah_trigger_scene_destroy(s);return -2;}} } while(0)
+    ALLOC(nodes,n);ALLOC(contacts,n);ALLOC(records,n);ALLOC(links,n);
+    ALLOC(animations,m);ALLOC(resources,m);ALLOC(animation_present,m);ALLOC(cameras,c);
+#undef ALLOC
+    int status;
+    for (size_t i=0;i<m;++i) {
+        status=messiah_3dx_object_animation(view,i,budget,s->resources+i);
+        if (status==1) continue;
+        if (status) goto fail;
+        Messiah3dxObjectAnimation *r=s->resources+i;s->animation_present[i]=1;
+        s->animations[i]=(MessiahTriggerAnimation){r->state,r->mode,r->frame};
+    }
+    for (size_t i=0;i<n;++i) {
+        status=messiah_3dx_trigger(view,i,budget,s->records+i);if (status) goto fail;
+        Messiah3dxTrigger *r=s->records+i;Messiah3dxTriggerGeometry geometry;
+        status=messiah_3dx_trigger_geometry(view,i,budget,&geometry);if (status) goto fail;
+        const uint8_t *p=view->data+r->record_offset;
+        s->nodes[i]=(MessiahTriggerNode){r->next,u16(p+40),r->flags,s16(p+48),u16(p+50)};
+        MessiahTriggerContact *contact=s->contacts+i;contact->flags=r->flags;contact->state=u16(p+40);
+        memcpy(contact->position,geometry.position,sizeof contact->position);contact->radius=geometry.radius;
+        memcpy(contact->planes,geometry.planes,sizeof contact->planes);contact->has_planes=geometry.kind==2;
+        contact->has_message=r->payload_size!=0;
+        for (unsigned j=0;j<3;++j) contact->direction[j]=f32(p+24+j*4);
+        s->links[i].has_mesh=r->mesh!=SIZE_MAX;
+        s->links[i].animation=r->mesh!=SIZE_MAX && s->animation_present[r->mesh]?r->mesh:SIZE_MAX;
+        /* linked_animation_active is a live animation read, not cached here. */
+    }
+    status=messiah_3dx_camera_points(view,s->cameras,c,&s->camera_count,budget);if (status) goto fail;
+    *out=s;return 0;
+fail:
+    messiah_trigger_scene_destroy(s);return status;
+}
+int messiah_trigger_scene_activate(MessiahTriggerScene *s,size_t head,uint16_t frame,
+    uint8_t mode,uint8_t state,size_t budget) {
+    return s?messiah_trigger_activate_chain(s->nodes,s->links,s->count,head,s->animations,
+        s->mesh_count,frame,mode,state,budget):-1;
+}

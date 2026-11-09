@@ -1,3 +1,4 @@
+#include "messiah_trigger_scene.h"
 #include "messiah_3dx.h"
 #include "messiah_scn.h"
 #include "messiah_dcr.h"
@@ -644,6 +645,30 @@ static void scn_boundaries(void) {
     assert(messiah_scn_open(data,sizeof data,&view)==-1 && !memcmp(&view,&saved,sizeof view));
     assert(messiah_scn_entry(&view,0,&entry)==-1);
 }
+static void trigger_scene_ownership(void) {
+    uint8_t data[1024]={0},original[1024];MessiahMesh mesh={0};mesh.object_offset=512;
+    Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;view.meshes=&mesh;view.mesh_count=1;
+    put16(data+2,1);put16(data+20,2);put16(data+26,1);put32(data+40,100);
+    put16(data+512+208,7);put32(data+512+228,1);put16(data+152,65535);
+    put16(data+164,1);put16(data+166,1);put32(data+192,UINT32_MAX);put16(data+218,1);
+    data[128]=7;data[130]=8;put16(data+144,9);
+    put16(data+228+42,8);put16(data+228+44,7);
+    put16(data+296+42,2);put16(data+296+44,7);put32(data+364,0x3f800000);
+    memcpy(original,data,sizeof data);
+    MessiahTriggerScene *scene=NULL,*second=NULL;
+    assert(!messiah_trigger_scene_create(&view,100,100000,&scene));
+    assert(scene->count==2 && scene->mesh_count==1 && scene->camera_count==1 && scene->cameras[0].position[0]==1);
+    assert(scene->animation_present[0] && scene->links[0].animation==0 && scene->links[1].animation==0);
+    assert(scene->animations[0].state==7 && scene->animations[0].frame==9);
+    assert(!messiah_trigger_scene_activate(scene,1,55,2,1,1));
+    assert(scene->animations[0].state==1 && scene->animations[0].mode==2 && scene->animations[0].frame==55);
+    assert(!messiah_trigger_scene_create(&view,100,scene->allocated_bytes,&second));
+    assert(second->animations[0].state==7 && second->animations[0].frame==9 && !memcmp(original,data,sizeof data));
+    MessiahTriggerScene *unchanged=second;
+    assert(messiah_trigger_scene_create(&view,100,scene->allocated_bytes-1,&unchanged)==-2 && unchanged==second);
+    assert(messiah_trigger_scene_create(&view,0,100000,&unchanged)==-2 && unchanged==second);
+    messiah_trigger_scene_destroy(scene);messiah_trigger_scene_destroy(second);messiah_trigger_scene_destroy(NULL);
+}
 static void object_animation_boundaries(void) {
     uint8_t data[1024]={0};MessiahMesh mesh={0};mesh.object_offset=512;
     Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;view.meshes=&mesh;view.mesh_count=1;
@@ -1183,6 +1208,7 @@ int main(int argc,char **argv) {
     trigger_boundaries();
     camera_points_boundaries();
     object_animation_boundaries();
+    trigger_scene_ownership();
     binding_boundaries();
     group_boundaries();
     light_selection();
