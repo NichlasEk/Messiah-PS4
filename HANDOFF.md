@@ -5971,3 +5971,34 @@ All8 host ASan/UBSan tests pass; PS4 static archive builds.
 Next trace camera plane producer e0..120 and camera-follow/target selection,
 then connect explicit frame camera/scene state and particle VM type29 services.
 No live game-camera integration, playable executable/PKG or physical PS4 proof.
+
+
+### Camera world clipping planes (481250)
+
+Added messiah_camera_planes from camera angular fieldsa0/a4, viewb0 and origin40.
+Produces five world planese0..120. Preserves original constants, double spills,
+x87 cosine and extended dot/offset order. Horizontal angle is double-rounded
+before cosine; vertical first cosine uses extended angle, complementary cosine
+uses its double spill. Side normals are (+cx,0,sx),(-cx,0,sx),(0,-cy,sy),
+(0,cy,sy), transformed via4204b0. Fifth normal copies view[2,5,8]. All offsets
+are negative dot with origin: original local near plane18c=-4 is NOT subtracted
+from world plane12c. No far-plane invention. This API returns only world planes,
+not original140..18c scratch mutations. Finite inputs/results required; invalid
+pointers/nonfinite inputs preserve output and input/output alias is supported.
+
+Extended tools/check_camera_view.py now runs actual420820 ->47e040 ->481250 ->
+43ef60 on supplied state, without hooks.4096 cases match all48 view bytes,
+all64 secondary-scene plane bytes and all80 camera plane bytes. Current-scene
+visibility1407reject/2689visible, all native results agree. Camera angles finite
+within +/-179 plus0/90; includes earlier zero/parallel-vector cases. Added camera
+plane alias/error atomicity checks. artifacts/camera-planes-oracle.json PASS.
+All8 host ASan/UBSan tests pass; PS4 static archive builds.
+
+Ordering caveat: original render path calls481250 at47ab86 BEFORE420820 at47ac58,
+then47e040 at47ad9d. Our oracle composition verifies function inputs/outputs,
+not that chronological frame path. Upstream420ed0 (47ab7e) and other camera
+updates must be traced before wiring a frame host; do not assume all planes use
+a freshly recomputed same-frame view. Next establish camera state ownership and
+that ordering, then connect world services and particle type29. Actual camera
+follow, world activation, particle render/update, executable/PKG and physical
+PS4 gameplay remain unverified/incomplete.

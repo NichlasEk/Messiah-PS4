@@ -1,6 +1,7 @@
 #include "messiah_camera.h"
 #include "messiah_pose.h"
 #include <math.h>
+#include <string.h>
 int messiah_camera_ground_clearance(MessiahCameraState *camera,float value) {
     if (!camera) return -1;
     camera->ground_clearance=value;
@@ -61,4 +62,40 @@ int messiah_camera_view(const float origin[3],const float target[3],
         rotation[3*i]=side[i];rotation[3*i+1]=vertical[i];rotation[3*i+2]=forward[i];
     }
     return messiah_pose_compose(translation,rotation,view);
+}
+
+static long double camera_cosine(long double angle) {
+#if defined(__i386__) || defined(__x86_64__)
+    long double result;
+    __asm__("fcos" : "=t"(result) : "0"(angle));
+    return result;
+#else
+    return cosl(angle);
+#endif
+}
+int messiah_camera_planes(float angle_x,float angle_y,const float view[12],
+    const float origin[3],float planes[5][4]) {
+    if (!view || !origin || !planes || !isfinite(angle_x) || !isfinite(angle_y)) return -1;
+    for (unsigned i=0;i<9;++i) if (!isfinite(view[i])) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(origin[i])) return -1;
+    double x=(double)((long double)angle_x*2.0L*0x1.1df46a2529e84p-7);
+    long double y=(long double)angle_y*2.0L*0x1.1df46a2529e84p-7;
+    float cx=(float)camera_cosine(x),cy=(float)camera_cosine(y);
+    float sx=(float)camera_cosine(0x1.921fb54442eeap+0-(long double)x);
+    float sy=(float)camera_cosine(0x1.921fb54442eeap+0-(long double)(double)y);
+    float local[4][3]={{cx,0,sx},{-cx,0,sx},{0,-cy,sy},{0,cy,sy}};
+    float result[5][4];
+    for (unsigned i=0;i<5;++i) {
+        for (unsigned j=0;j<3;++j) {
+            const float *r=view+3*j;
+            result[i][j]=i==4?r[2]:(float)(((long double)local[i][2]*r[2]+
+                (long double)r[1]*local[i][1])+(long double)r[0]*local[i][0]);
+        }
+        /* The world fifth plane passes through origin; local near offset -4
+         * at camera18c is not applied by original481250. */
+        result[i][3]=(float)((-(long double)result[i][0]*origin[0]-
+            (long double)result[i][1]*origin[1])-(long double)result[i][2]*origin[2]);
+        for (unsigned j=0;j<4;++j) if (!isfinite(result[i][j])) return -1;
+    }
+    memcpy(planes,result,sizeof result);return 0;
 }

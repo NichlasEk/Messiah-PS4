@@ -34,4 +34,11 @@ int messiah_camera_pair(MessiahCameraState *camera,MessiahCameraControls *contro
  * Does not choose/follow a game target, smooth motion or build camera planes. */
 int messiah_camera_view(const float origin[3],const float target[3],
     const float up[3],float view[12]);
+/* Original481250 world planes camera e0..120, from angular fields a0/a4,
+ * view b0 and origin40. Preserves fifth-plane offset through origin (does not
+ * apply local near offset -4). Finite inputs/results required; 0/-1, staged
+ * output and alias support. Does not update original local-plane scratch or
+ * choose camera angles; host supplies actual current camera state. */
+int messiah_camera_planes(float angle_x,float angle_y,const float view[12],
+    const float origin[3],float planes[5][4]);
 #endif
