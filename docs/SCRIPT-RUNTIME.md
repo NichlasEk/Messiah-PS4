@@ -1222,3 +1222,36 @@ Root remains CallSub command55/op65. QueuedAI work drains and post-script action
 pose remains valid. artifacts/world-original-keyboard.log (expected exit1).
 Next implement actual trigger checking from original code and scene ownership;
 no full gameplay, native PS4 executable/package or physical-controller proof yet.
+
+### CheckTriggers investigation and spherical gate
+
+Call35 handler453010 passes actor and actor234->1c to4400b0; ignores operands.
+4400b0 returns immediately for zero word scene14 (without clearing actor flags).
+Otherwise actor188 is AND ffffdff9, clearing2/4/2000. It walks scene58 via
+trigger40, clears trigger28 bit8000, invokes43f720(trigger,actor,1), and remembers
+any nonzero result with trigger2a bit40. Subtlety: the head is processed directly;
+subsequent links with flag2 are skipped. Preserve this rather than treating all
+nodes uniformly. When shared5d2574 is nonnull, actor180 lacks bit2 and no qualifying
+bit40 trigger hit, it restores camera5ce300 floats1b0/1a8 from nonzero signedword30/
+unsignedword32 of that shared trigger, then clears5d2574. Camera effects remain
+unimplemented, as do trigger activation, animation, scene changes and recursion.
+
+43f720 selects plane-crossing geometry for flags2a bit20. Other triggers use
+43f956..43f9c4 spherical gate: actor position18 minus trigger0c plus actor offset1a0;
+combined radius is unsigned actor19c plus float trigger24. Squares use extended
+precision, with squared radius and final squared distance spilled to double;
+distance order is (dy*dy+dz*dz)+dx*dx. The comparison is strict (<), and false
+check_distance bypasses it. Negative trigger radius is not clamped.
+
+Implemented messiah_trigger_sphere_test in native trigger.c/header. Finite inputs
+required; errors preserve output. This is a geometry stage, not a successful
+CheckTriggers callback. The original script continues to stop at call35 until
+real scene traversal and effects are connected. Full43f720 includes more than
+this geometry gate and must not be replaced with a distance-only success result.
+
+check_trigger_sphere.py compares8,192 original branch decisions (6,098 hits),
+including exact radius boundaries and adjacent float32 values, random finite
+positions/offsets/radii, negative radius and bypass. Only stop hooks at the two
+branch destinations; no original arithmetic is replaced. Local evidence:
+artifacts/trigger-sphere-oracle.json. Seven host sanitizer tests and PS4 static
+archive build pass. No PS4 executable, package or hardware proof added.

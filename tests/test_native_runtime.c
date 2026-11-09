@@ -1,3 +1,4 @@
+#include "messiah_trigger.h"
 #include "messiah_vector.h"
 #include "messiah_action_animation.h"
 #include "messiah_runtime.h"
@@ -507,7 +508,18 @@ static void test_vectors(void) {
     table[4]=16;uint8_t parameter[6]={0};scope.parameters=parameter;scope.parameter_count=1;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static void test_trigger_sphere(void) {
+    float position[3]={2,0,0},offset[3]={0,0,0},center[3]={0,0,0};uint8_t inside=77;
+    assert(!messiah_trigger_sphere_test(position,offset,1,center,1,1,&inside) && !inside);
+    offset[0]=-1;
+    assert(!messiah_trigger_sphere_test(position,offset,1,center,1,1,&inside) && inside);
+    assert(!messiah_trigger_sphere_test(position,offset,1,center,-3,1,&inside) && inside);
+    assert(!messiah_trigger_sphere_test(position,offset,0,center,0,0,&inside) && inside);
+    inside=77;
+    assert(messiah_trigger_sphere_test(NULL,offset,1,center,1,1,&inside)==-1 && inside==77);
+}
 int main(void) {
+    test_trigger_sphere();
     test_init_actor();
     test_pending_actors();
     test_script_light();
