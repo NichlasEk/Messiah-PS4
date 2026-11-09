@@ -873,7 +873,24 @@ static void test_timed_create(void) {
     assert(!messiah_actor_timed_create(&timers,7,UINT32_C(0x80000000),&flags,NULL,NULL));
     assert(flags==0xfbffffff); /* Signed equality skips. */
 }
+static void test_vector_copy_add(void) {
+    uint8_t bytes[32]={0},op[32]={18,3};bytes[2]=2;bytes[4]=16;bytes[10]=5;bytes[12]=20;
+    MessiahActorVariables vars={bytes,sizeof bytes,2,sizeof bytes};op[8]=1;op[10]=32;
+    for (unsigned i=0;i<4;++i) setfloat(bytes+16+i*4,(float)i+1);
+    assert(!messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL));
+    float values[4];memcpy(values,bytes+16,sizeof values);
+    assert(values[0]==1 && values[1]==1 && values[2]==1 && values[3]==1);
+    for (unsigned i=0;i<4;++i) setfloat(bytes+16+i*4,(float)i+1);
+    op[10]=10;
+    assert(!messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL));
+    memcpy(values,bytes+16,sizeof values);
+    assert(values[0]==1 && values[1]==3 && values[2]==6 && values[3]==10);
+    uint8_t before[32];memcpy(before,bytes,sizeof bytes);op[2]=2;
+    assert(messiah_vector_operation(op,32,&vars,NULL,NULL,0,NULL)==-1);
+    assert(!memcmp(before,bytes,sizeof bytes));
+}
 int main(void) {
+    test_vector_copy_add();
     test_timed_create();
     test_spawn_request();
     test_offset_change();

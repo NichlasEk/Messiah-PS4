@@ -36,7 +36,9 @@ int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t s
     const MessiahMutableScalarScope *active_scope);
 /* Owned local/global variable buffers; active CallSub parameter table is
  * borrowed. Type18 sub15 copies known current actor position into a vector;
- * sub25/26/27 copy vector X/Y/Z bits into a scalar descriptor. Returns -1
+ * sub25/26/27 copy vector X/Y/Z bits into a scalar descriptor. Sub32 copies
+ * a second vector; sub10 adds it componentwise (source word2 selector2).
+ * Copy/add preserve original sequential component alias behavior. Returns -1
  * without writes for unsupported operations, unknown position, invalid spans,
  * immediate parameter destinations or non-scalar copy destinations.
  * Parameter indices outside [0,65535] fail rather than original wrap/overread. */

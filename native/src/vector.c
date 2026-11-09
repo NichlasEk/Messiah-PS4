@@ -152,10 +152,24 @@ int messiah_vector_operation(const uint8_t *op,size_t size,
     const uint8_t *parameters,size_t count,const MessiahActorPosition *position) {
     if (!op || size!=32 || op[0]!=18 || op[1]==255) return -1;
     unsigned code=word(op+10);
-    if (code!=15 && (code<25 || code>27)) return -1;
+    if (code!=10 && code!=32 && code!=15 && (code<25 || code>27)) return -1;
     MessiahActorVariables *source;size_t index;uint8_t *vector;
     if (resolve(locals,globals,parameters,count,op[1],1,word(op+8),&source,&index) ||
         messiah_actor_variable_vector(source,index,&vector)) return -1;
+    if (code==10 || code==32) {
+        MessiahActorVariables *other;size_t other_index;uint8_t *input;
+        if (resolve(locals,globals,parameters,count,op[1],2,word(op+2),&other,&other_index) ||
+            messiah_actor_variable_vector(other,other_index,&input)) return -1;
+        /* Original reads/writes components sequentially, including overlaps. */
+        for (unsigned i=0;i<3;++i) {
+            if (code==32) {uint8_t bits[4];memcpy(bits,input+i*4,4);memcpy(vector+i*4,bits,4);}
+            else {
+                float value=(float)((long double)real(input+i*4)+real(vector+i*4));
+                memcpy(vector+i*4,&value,4);
+            }
+        }
+        return 0;
+    }
     if (code==15) {
         if (!position || !(position->valid&1)) return -1;
         memcpy(vector,position->positions[0],12);return 0;

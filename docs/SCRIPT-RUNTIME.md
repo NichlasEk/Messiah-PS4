@@ -2596,3 +2596,41 @@ ordinary-list lifecycle, then expose the creation service to VM type1 and use
 this verified timer wrapper. Keep zero-node HALO rendering/update ownership
 and deletion explicit; do not claim operation success from only registering
 an inert actor. No PS4 executable/package or physical gameplay yet.
+
+### HALO script prerequisites: vector copy/add and empty animation groups
+
+Inspected actual program80:18 commands19 operations. Starts three type18/sub32
+vector copies (CMP4679787/4679851/4679915), then sub15 actor position, Calls30,
+scalar changes, Call23, vector33/vector10, type29, type3 deletion and type30light.
+Do not register an inert HALO actor and call type1 complete: it has real scripts
+and deletion/light behavior that the scheduler must execute.
+
+Extended messiah_vector_operation with sub32 (45a650) and sub10 (45a180):
+destination rawword8 selector1, second vector rawword2 selector2, using existing
+owned local/global/active-parameter resolution. Copies preserve all raw bits;
+addition uses ordered extended float arithmetic. Components are read/written
+sequentially to match original overlapping payload behavior, not memmove-style
+whole-vector snapshots. Resolve both descriptors before writes on native errors.
+
+Expanded check_vector.py to8192 full45a100+44db10 comparisons,5461parameter
+cases, sub10/15/25/26/27/32, raw bit patterns for copies and finite arithmetic;
+identical/overlapping vector allocations and full tables compare exactly PASS.
+Native overlap tests explicitly verify copy[1,2,3,4]->[1,1,1,1] and add->
+[1,3,6,10], invalid second descriptor leaves storage unchanged. Seven host
+sanitizer tests and PS4 static archive PASS. artifacts/vector-copy-add-oracle.json.
+
+Isolated halo script baseline originally failed operation0 sub32; now completes
+three operations and stops command4 operation3 sub15CMP4679979 because this
+probe has no world position. Log artifacts/halo-script-vector32.log. Attempting
+its current animation+spawn-set CLI discovers another real prerequisite:
+HALO initialaction294 has animation_parts=0,groups=0; probe rejects empty
+animation snapshot before it reaches position initialization. Evidence
+artifacts/halo-script-position.log. HALO model also has0skeletonnodes. Do not
+invent an animation or remove action294 just to pass the probe: original
+null-group constructor/clock/binding and parent animation_source268 behavior
+need explicit representation before live HALO spawn/update integration.
+
+Next inspect action294 empty-group path alongside constructor parent/matrix
+and lifecycle before wiring type1. Bob script-motion still fails at iteration2
+because actor creation service remains absent. No PS4 executable/package or
+hardware gameplay; host vector verification is not HALO visual proof.
