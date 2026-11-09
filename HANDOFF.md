@@ -830,3 +830,22 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   missingarchive),noASan/UBSanerrors/leaks;sevennativetestsPASS. Evidence
   artifacts/animation-probe-checks.json. Hostonlychange,nofreshPS4codechange.
   Nextactorworldpositioninitialization/vectoropsorposeplayback;noPKG/hardware.
+
+- ActorPositionnewstandaloneAPIinactor.c/h:floatpositions[5][3],u32valid.
+  messiah_actor_position_init(out,header,size,spawn):copyspawn,ifheader[8]&8
+  Y+=(u16header+32 -i16header+34+5)usinglongdoublethenfloat;copyto5slots+18/+24/
+  +30/+3c/+48. Atomicrejectnonfinite/truncated. NoActorInstanceABIchange.
+- check_actor_position.py4096original4455db..44564f nohooksPASS60bytesexact;
+  artifacts/actor-position-oracle.json. Testnative_cmpincludesheight/nan/bounds.
+  CMPactordescriptorhasNOspawnpoint. Originalconstructorinputcomescaller: e.g.
+  44205a..442091worldrecord->4450e0. Needtracebackworldrecordplacement;noorigin
+  defaultintroduced. Bobprobe still21ops/type18stop pendingposition/vectorops.
+- Type18handler45a100 ->44db10(actor,flags,selector1,u16op+8)descriptorEBX;
+  subcodetable80a860 indexedrawsignedu16op+10;15=>45a300 copyactor18/1c/20to
+  vectorpayload[descriptor+4].26=>45a510 resolvesdestinationusingselector2,
+  indexu16op+4;copies[sourcevector+4]bits into destdescriptor+4.25/27x/zhandlers
+  45a4d0/45a550.44db10globalifflags&(selector<<4),elsescopedparameterremapif
+  5ce328nonnull,elselocalactor218. Globalvectorpayloadmustbeowned/relocated;
+  currentscope_copyonlycopiesdescriptors. Do notsilentlyuseoriginalserialized
+  pointersortruncateCallSubparameters. Nextimplementboundedvectorstorage/scope
+  resolutionandauthenticworldpositioninput,orcontinuevisibleposeplayback.

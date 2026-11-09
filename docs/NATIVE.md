@@ -396,3 +396,38 @@ Seven sanitizer-backed integration/error scenarios passed: two PRNG snapshots,
 legacy mode, counter2 branch, negative/overflow seeds, and missing archive.
 Evidence: `artifacts/animation-probe-checks.json`. The seven native sanitizer
 tests also pass. No executable PS4 package or physical-console test is implied.
+
+### Actor constructor position stage
+
+`MessiahActorPosition` and `messiah_actor_position_init` implement original
+4455db..44564f. The caller supplies a real spawn point and a validated actor
+header. For header type bit8, Y gains unsigned header radius minus signed header
+body offset plus5; other types preserve Y. The resulting position is copied to
+five slots corresponding to actor+18,+24,+30,+3c,+48. The view becomes valid only
+on success. Nonfinite points and truncated headers fail without output changes.
+This does not register the actor in the world, find collision geometry, or run
+the following 442510 transform routine.
+
+The CMP actor record is a definition, not a spawn position. Original callers of
+4450e0 provide placement separately; e.g. 44205a..442091 consumes a runtime
+world record. That source must be traced back to level loading before the Bob
+probe can use an authentic initial position. No origin fallback was introduced.
+
+`tools/check_actor_position.py` runs the original constructor block without
+hooks. 4,096 supplied positions/headers matched all60 output bytes, including
+signed body offsets, large finite coordinates and signed zero. Evidence:
+`artifacts/actor-position-oracle.json`. Native sanitizer tests cover malformed
+headers/nonfinite points and error atomicity. PS4 compilation is separate from
+physical execution.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/actor.c native/src/cmp.c native/src/program.c -lm -o build/native-host/libactorposition.so
+.tools/vm-oracle/bin/python tools/check_actor_position.py media/extracted/app/MessiahD3D.exe build/native-host/libactorposition.so
+```
+
+Type18 handler45a100 resolves destination descriptor using44db10, operand
+selector1 and u16 operation+8. Subcode15 branches45a300 and copies actor+18/1c/20
+to its vector payload. Subcode26 branches45a510, resolves a scalar destination
+using selector2 and u16 operation+4, then copies the source vector's Y bits to
+that descriptor+4. These vector handlers are not yet native; global vector
+payload ownership and parameter references also need to be preserved.

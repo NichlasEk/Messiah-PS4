@@ -184,3 +184,21 @@ int messiah_actor_state(MessiahActorInstance *actor,const uint32_t *linked_state
     else if (mode==44) actor->state|=*linked_state;
     return 0;
 }
+
+int messiah_actor_position_init(MessiahActorPosition *out,const uint8_t *header,
+    size_t size,const float spawn[3]) {
+    if (!out || !header || size<542 || !spawn) return -1;
+    float point[3];
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(spawn[i])) return -1;
+        point[i]=spawn[i];
+    }
+    if (header[8]&8) {
+        int32_t adjustment=(int32_t)word(header+32)-signed_word(header+34)+5;
+        point[1]=(float)((long double)point[1]+adjustment);
+        if (!isfinite(point[1])) return -1;
+    }
+    MessiahActorPosition next={0};
+    for (unsigned i=0;i<5;++i) memcpy(next.positions[i],point,sizeof(point));
+    next.valid=1;*out=next;return 0;
+}

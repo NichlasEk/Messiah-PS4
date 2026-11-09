@@ -79,4 +79,11 @@ int messiah_actor_advance_counters(MessiahActorInstance *actor);
  * unknown modes. Missing actor/required linked state fails without changes. */
 int messiah_actor_state(MessiahActorInstance *actor,const uint32_t *linked_state,
     uint16_t mode,uint32_t mask,uint32_t replacement);
+/* Constructor position stage, original4455db..44564f. The caller supplies
+ * the actual spawn point; CMP actor definitions do not contain that point.
+ * Slots correspond to runtime+18,+24,+30,+3c,+48. No world registration,
+ * collision association, movement or transform update is performed here. */
+typedef struct { float positions[5][3]; uint32_t valid; } MessiahActorPosition;
+int messiah_actor_position_init(MessiahActorPosition *, const uint8_t *header,
+    size_t header_size, const float spawn[3]);
 #endif
