@@ -30,5 +30,5 @@ First format milestone: [IDX/DTA and SCN observations](docs/FORMATS.md).
 Run `python3 tools/probe.py media/extracted/app > artifacts/formats.json`.
 
 [3DX geometry reader and PC preview](docs/3DX.md) now cover the supplied
-319-file corpus structurally. Textures, scene transforms and gameplay remain
-unimplemented. Derived meshes and previews stay local.
+319-file corpus structurally. Initial scene transforms and embedded textures are now supported by the
+[set exporter](docs/TEXTURED-SETS.md); gameplay remains unimplemented. Derived meshes and previews stay local.

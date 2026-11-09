@@ -3,7 +3,7 @@
 import argparse
 import hashlib
 import json
-from mesh3dx import read_meshes
+from mesh3dx import read_meshes, read_textures, world_vertices
 from pathlib import Path
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -19,7 +19,15 @@ for path in paths:
         data = path.read_bytes()
         row['sha256'] = hashlib.sha256(data).hexdigest()
         result = read_meshes(data)
+        resources = read_textures(data, result['geometry_end'])
+        row['textures'] = len(resources['textures'])
+        row['external_textures'] = sum(t['external'] for t in resources['textures'])
+        row['resource_end'] = resources['end']
         owned = [m for m in result['meshes'] if not m['shared']]
+        for mesh in owned:
+            for key in ['triangles', 'quads']:
+                if any(not 0 <= i < row['textures'] for i in mesh[key + '_materials']):
+                    raise ValueError('material index out of bounds')
         row.update(objects=len(result['meshes']), shared=len(result['meshes'])-len(owned),
                    geometry_end=result['geometry_end'], unparsed_tail_bytes=result['unparsed_tail_bytes'])
         for key in ['vertex_count', 'triangle_count', 'quad_count']:
