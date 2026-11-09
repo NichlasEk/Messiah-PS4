@@ -83,6 +83,13 @@ typedef struct {
     float base_position[3],base_color[4],base_radius,factor,phase,rotation[12];
     uint32_t remaining,total;
 } MessiahLightRuntime;
+/* Original4cdd70 state construction from one resolved103-byte template.
+ * Direction may be NULL (zero vector). owner is a native token; template+5d
+ * clears it. Colors start zero until update. No allocation/list insertion.
+ * 0 success,-1 invalid/nonrepresentable; output unchanged on failure. */
+int messiah_light_init(const uint8_t *record,size_t size,uint32_t owner,
+    const float position[3],const float color[4],const float direction[3],
+    float radius,MessiahLightRuntime *out);
 /* One4ce870 update, with explicit owner eligibility and shared4408d0 RNG.
  * Template is the original103-byte record; rotation is prepared by constructor.
  * Ineligible lights still decrement remaining; zero means persistent. expired

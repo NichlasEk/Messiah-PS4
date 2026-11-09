@@ -1554,3 +1554,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   Nativeevaluate currently takescontiguous MessiahLight array; runtimearray
   haslargerstride, so integrateviaexplicitview/workspace, notunsafe casts.
   Actualscene/script-created lights, world201/gameplay/PS4PKG stillpending.
+
+- Implemented messiah_light_init corresponding4cdd70 on resolved103Btemplate:
+  zero state/cache/color/phase, ownerclearedbybyte5d, flags+0, factor+8,
+  lifetime+5e, extent+62; position/baseposition, float4basecolor, optionaldir,
+  base/currentradius + squared/inverse using extendedsquare. Template pointer
+  andlinkedlist are intentionallyexternal; no arbitraryserializedpointer use.
+  Invalidsize/nonfinite/zerooroverflowradius failsatomically.
+- Implemented private420c40 rotation inside lightinit: angles *float
+  0x1.921fb6p-10 (4096units/rev), original x87sin/cos anddoubleintermediates.
+  Firstangle sine usesextendedproduct, remainingtriginputs double-rounded;
+  threefloataxis matrices, rowtransforms reproduce420220 products Y*Z then
+  X*(Y*Z), translationzero. Reusesexisting collisiontransform for exactorder.
+- check_light_init.py4096PASS on32realtemplates,halfmutatedarbitraryangles,
+  optiondirectionmissing1/3. Fulloriginal4cdd70 including4cdd50/420c40/420220,
+  ONLYallocatorhook. Allrepresentednativefields byteexact; originalhead/next/
+  templatepointer checkedseparately. No native registryinsertion claim.
+  Unit constructor->update getsrealcoloronfirsttick; globalowner/defaultdir/
+  identityrotation/invalidlateangle/zero-radius/truncationatomic PASS.
+  7ASan/UBSan tests+PS4staticarchivePASS; artifacts/light-init-oracle.json.
+- Next runtime lightregistry: templateordinal tracking with ownedruntime,
+  prependinsertion, stableorderedtick, owner0/global vs realSCNenabled/loaded,
+  sharedRNGorder, expirationremoval; provide safeprojection/evaluationview
+  ratherthan castingruntimearray toMessiahLight*. Then wire scriptcreation
+  consumers460729/46079d/460807,4c15f7/4c1a25/4c534c and modelrestoration443ef0.
+  Wholeworld/script201/gameplay/PS4executable/package/hardware remain pending.
