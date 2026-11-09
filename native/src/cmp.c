@@ -4,6 +4,8 @@
 typedef struct {
     const uint8_t *data; size_t size, at;
     MessiahCmpStats *stats; MessiahCmpVisitor visit; void *context;
+    MessiahCmpProgramInfo current, *info;
+    size_t ordinal;
 } Reader;
 static uint32_t u32(const uint8_t *p) {
     return (uint32_t)p[0] | (uint32_t)p[1]<<8 | (uint32_t)p[2]<<16 | (uint32_t)p[3]<<24;
@@ -31,6 +33,7 @@ static int variables(Reader *r, uint32_t count) {
 }
 static int program(Reader *r, uint32_t count) {
     size_t start=r->at;
+    if (r->info && r->stats->programs==r->ordinal) *r->info=r->current;
     if (count > (r->size-r->at)/32) return -1;
     for (uint32_t i=0;i<count;++i) {
         size_t command_start=r->at;
@@ -60,11 +63,11 @@ static int program(Reader *r, uint32_t count) {
     ++r->stats->programs;
     return event(r,MESSIAH_CMP_PROGRAM,start,count);
 }
-int messiah_cmp_scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
-                     MessiahCmpVisitor visitor, void *context) {
+static int scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
+                MessiahCmpVisitor visitor, void *context, size_t ordinal, MessiahCmpProgramInfo *info) {
     if (!data || !stats || size<44) return -1;
     memset(stats,0,sizeof(*stats));
-    Reader r={data,size,0,stats,visitor,context};
+    Reader r={.data=data,.size=size,.stats=stats,.visit=visitor,.context=context,.info=info,.ordinal=ordinal};
     const uint8_t *header=take(&r,44);
     for (unsigned i=0;i<11;++i) stats->header[i]=u32(header+i*4);
     const uint32_t *h=stats->header;
@@ -85,14 +88,23 @@ int messiah_cmp_scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
         if (skip(&r,u32(p+40),2)) return -1;
     }
     for (uint32_t i=0;i<h[5];++i) {
+        size_t owner=r.at;
         const uint8_t *p=take(&r,28);
+        if (!p) return -1;
+        r.current=(MessiahCmpProgramInfo){owner,r.at,u16(p+14),5,i};
         if (!p || variables(&r,u16(p+14)) || program(&r,u32(p+20))) return -1;
     }
     for (uint32_t i=0;i<h[6];++i) {
+        size_t owner=r.at;
         const uint8_t *p=take(&r,28);
+        if (!p) return -1;
+        r.current=(MessiahCmpProgramInfo){owner,r.at,0,6,i};
         if (!p || (u32(p) && program(&r,u32(p+12)))) return -1;
     }
+    size_t global_offset=r.at;
     const uint8_t *global=take(&r,28);
+    if (!global) return -1;
+    r.current=(MessiahCmpProgramInfo){global_offset,r.at,u32(global+4),0,0};
     if (!global || variables(&r,u32(global+4)) || program(&r,u32(global+12))) return -1;
     if (skip(&r,h[7],256) || !take(&r,h[8])) return -1;
     for (uint32_t i=0;i<h[9];++i) {
@@ -101,6 +113,17 @@ int messiah_cmp_scan(const uint8_t *data, size_t size, MessiahCmpStats *stats,
     }
     if (!take(&r,h[10]) || r.at!=size) return -1;
     return 0;
+}
+int messiah_cmp_scan(const uint8_t *data,size_t size,MessiahCmpStats *stats,
+                     MessiahCmpVisitor visitor,void *context) {
+    return scan(data,size,stats,visitor,context,0,NULL);
+}
+int messiah_cmp_program_info(const uint8_t *data,size_t size,size_t ordinal,
+                             MessiahCmpProgramInfo *info) {
+    if (!info) return -1;
+    MessiahCmpStats stats; MessiahCmpProgramInfo found={0};
+    if (scan(data,size,&stats,NULL,NULL,ordinal,&found) || ordinal>=stats.programs) return -1;
+    *info=found; return 0;
 }
 
 typedef struct {

@@ -50,6 +50,19 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
 }
 int main(int argc,char **argv) {
     uint8_t data[137]={0}; MessiahCmpStats stats;
+    MessiahCmpProgramInfo info={0};
+    assert(messiah_cmp_program_info(data,72,0,&info)==0);
+    assert(info.owner_kind==0 && info.owner_offset==44 && info.variable_offset==72 && info.variable_count==0);
+    assert(messiah_cmp_program_info(data,72,1,&info)==-1);
+    assert(messiah_cmp_program_info(data,71,0,&info)==-1 && info.owner_offset==44);
+    uint8_t owned[108]={0}; owned[20]=1; owned[44+14]=1; owned[72+2]=1;
+    assert(messiah_cmp_program_info(owned,sizeof(owned),0,&info)==0);
+    assert(info.owner_kind==5 && info.owner_index==0 && info.owner_offset==44 && info.variable_offset==72 && info.variable_count==1);
+    assert(messiah_cmp_program_info(owned,sizeof(owned),1,&info)==0);
+    assert(info.owner_kind==0 && info.owner_offset==80 && info.variable_offset==108);
+    uint8_t inherited[128]={0}; inherited[24]=2; inherited[72]=1;
+    assert(messiah_cmp_program_info(inherited,sizeof(inherited),0,&info)==0);
+    assert(info.owner_kind==6 && info.owner_index==1 && info.owner_offset==72 && !info.variable_count);
     assert(messiah_cmp_scan(data,72,&stats,NULL,NULL)==0);
     assert(stats.programs==1 && stats.commands==0 && stats.operations==0);
     data[56]=1; data[88]=1; /* one global command, one operation */
@@ -78,7 +91,11 @@ int main(int argc,char **argv) {
         assert(fread(bytes,1,(size_t)n,f)==(size_t)n); fclose(f);
         assert(messiah_cmp_scan(bytes,(size_t)n,&stats,NULL,NULL)==0);
         printf("programs=%zu commands=%zu operations=%zu\n",stats.programs,stats.commands,stats.operations);
-        for (size_t i=0;i<stats.programs;++i) load(bytes,(size_t)n,i);
+        for (size_t i=0;i<stats.programs;++i) {
+            assert(messiah_cmp_program_info(bytes,(size_t)n,i,&info)==0);
+            assert(info.variable_offset<=(size_t)n && info.variable_count<=((size_t)n-info.variable_offset)/8);
+            load(bytes,(size_t)n,i);
+        }
         free(bytes);
     }
     return 0;

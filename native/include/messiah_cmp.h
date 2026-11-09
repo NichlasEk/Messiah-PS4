@@ -44,4 +44,14 @@ typedef struct {
  */
 int messiah_cmp_load_program(const uint8_t *data, size_t size, size_t ordinal,
                              MessiahCmpProgram *program);
+typedef struct {
+    size_t owner_offset, variable_offset;
+    uint32_t variable_count, owner_kind, owner_index;
+} MessiahCmpProgramInfo;
+/* owner_kind: 5 = header-5 record, 6 = header-6 record (inherits caller scope),
+ * 0 = global record. variable_offset points at count*8 raw descriptors; extra
+ * vector payloads follow, and are not automatically relocated.
+ */
+int messiah_cmp_program_info(const uint8_t *data, size_t size, size_t ordinal,
+                             MessiahCmpProgramInfo *info);
 #endif

@@ -130,3 +130,15 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   its owning actor/variable table and compare execution with original routines;
   it has not yet been run. Candidate inventory is local in
   `artifacts/scalar-program-candidates.json`.
+- First original CMP program now executes: ordinal 266, owned variable table
+  at 5,008,809 (one type-4 entry). Native and original x86 match after each of
+  100 invocations, 110 operations and 100 conditions; no operation stubs.
+  Evidence `artifacts/original-scalar-program.json`; not gameplay/frame proof.
+- Standalone native host artifact: `build/script-probe/messiah_script_probe`.
+  Run `... media/extracted/app/Messiah.cmp 266 100`; no Python/Wine needed.
+  Original data remains unchanged; scope tables are copied.
+- Program 0 stops at command 1 / operation 0, type 4 with u32 +4 = 30,
+  file offset 841,208. Next trace that case in dispatcher table 0x80aae0 and
+  implement its actual semantics; do not silently skip unsupported operations.
+- Native metadata API and all 642 program loads pass ASan/UBSan, five native
+  tests pass, and OpenOrbis archive cross-build passes. Probe is host-only.

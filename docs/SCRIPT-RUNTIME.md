@@ -324,9 +324,52 @@ cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include \
 
 Static inventory identifies program ordinal 266 (three commands, two operations)
 as a candidate using only implemented operation/condition shapes. Its program
-offset is 5,008,817. This is not execution evidence: establish its owning actor
-and variable table before testing it. All other nonempty programs require more
+offset is 5,008,817; execution is now verified below. All other nonempty programs require more
 operation or condition support under this conservative whole-program filter.
+
+### First original program execution
+
+`messiah_cmp_program_info` now provides the owning serialized record and its
+variable descriptors after validating the full CMP. It distinguishes header-5
+owned scopes, header-6 inherited scopes and the global record. Program 266 has
+owner offset 5,008,781 and one eight-byte variable descriptor at 5,008,809.
+Its local variable is type 4, initially zero. No source-level actor name is
+asserted from those structural fields.
+
+`tools/check_original_scalar_program.py` loads the original program and local
+descriptor bytes, reconstructs pointers only inside isolated Unicorn, and runs
+the native equivalent with copied scope data. All 100 successive invocations
+match variable bytes and return state after each invocation: 110 operations
+and 100 condition evaluations. There are no operation stubs. The initial and
+final local-state hashes happen to match; intermediate states are compared too.
+Evidence: `artifacts/original-scalar-program.json`. These invocations have no
+frame scheduling and do not establish actor/gameplay behavior or PS4 execution.
+
+```sh
+.tools/vm-oracle/bin/python tools/check_original_scalar_program.py \
+  media/extracted/app/MessiahD3D.exe media/extracted/app/Messiah.cmp \
+  build/native-host/libruntime-compare.so
+```
+
+A standalone C host probe now provides the same scalar execution path without
+Python, Unicorn or Wine. It reads the original CMP, copies owned/local and
+global variable descriptors, and stops on unsupported services. Original files
+are never written. Nonscalar variable payloads are not relocated; the scalar
+runtime rejects unsupported accesses. Inherited/global program invocations
+require their own context and are not accepted by this probe.
+
+```sh
+cmake -S . -B build/script-probe -DMESSIAH_BUILD_SCRIPT_PROBE=ON -DMESSIAH_BUILD_TESTS=OFF
+cmake --build build/script-probe
+build/script-probe/messiah_script_probe media/extracted/app/Messiah.cmp 266 100
+```
+
+The standalone run passes. Program 0 instead stops before any operation writes:
+command 1, operation 0, serialized offset 841,208, operation type 4 and u32 +4
+value 30. This identifies the next dispatcher case to trace; no fallback runs.
+Native metadata tests cover owned/inherited/global cases and missing programs;
+all 642 programs pass metadata/load traversal under ASan/UBSan. PS4 archive
+cross-compilation passes; the probe executable itself is host-only.
 
 Next integrate decoded operands and implement actual operation services;
 map a small deterministic program to source and reproduce its behavior in a

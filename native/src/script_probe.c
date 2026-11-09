@@ -1,0 +1,68 @@
+/* Host-only bounded scalar script probe. Does not launch the original engine. */
+#include "messiah_runtime.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+
+static int number(const char *text,size_t *out) {
+    if (!*text || *text=='-') return -1;
+    char *end; errno=0; unsigned long long value=strtoull(text,&end,10);
+    if (errno || *end || value>SIZE_MAX) return -1;
+    *out=(size_t)value; return 0;
+}
+static uint8_t *scope_copy(const uint8_t *data,const MessiahCmpProgramInfo *info) {
+    size_t bytes=(size_t)info->variable_count*8;
+    uint8_t *copy=malloc(bytes?bytes:1);
+    if (copy) memcpy(copy,data+info->variable_offset,bytes);
+    return copy;
+}
+int main(int argc,char **argv) {
+    size_t ordinal,invocations=1;
+    if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
+        (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
+        fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000]\n",argv[0]); return 2;
+    }
+    FILE *file=fopen(argv[1],"rb");
+    if (!file) { perror("CMP open"); return 1; }
+    if (fseek(file,0,SEEK_END)) { fclose(file); return 1; }
+    long length=ftell(file);
+    if (length<0 || length>256*1024*1024) { fclose(file); return 1; }
+    rewind(file); size_t size=(size_t)length;
+    uint8_t *data=malloc(size?size:1);
+    if (!data || fread(data,1,size,file)!=size) { free(data); fclose(file); return 1; }
+    fclose(file);
+    int result=1; uint8_t *locals=NULL,*globals=NULL;
+    MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
+    if (messiah_cmp_scan(data,size,&stats,NULL,NULL) ||
+        messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5 ||
+        messiah_cmp_program_info(data,size,stats.programs-1,&global) || global.owner_kind!=0) {
+        fprintf(stderr,"Invalid CMP or program requires an inherited/global invocation context\n"); goto done;
+    }
+    int query=messiah_cmp_load_program(data,size,ordinal,&program);
+    if (query!=0 && query!=-2) goto done;
+    program.command_capacity=program.command_count; program.operation_capacity=program.operation_count;
+    program.records=malloc(program.command_count*32+1);
+    program.links=malloc(program.command_count*sizeof(*program.links)+1);
+    program.commands=malloc(program.command_count*sizeof(*program.commands)+1);
+    program.operations=malloc(program.operation_count*sizeof(*program.operations)+1);
+    locals=scope_copy(data,&info); globals=scope_copy(data,&global);
+    if (!program.records || !program.links || !program.commands || !program.operations || !locals || !globals ||
+        messiah_cmp_load_program(data,size,ordinal,&program)) goto done;
+    MessiahMutableScalarScope scope={locals,globals,NULL,info.variable_count,global.variable_count,0};
+    size_t operations=0,conditions=0;
+    for (size_t i=0;i<invocations;++i) {
+        size_t budget=1000000; MessiahScalarRun report;
+        if (messiah_run_scalar(data,size,&program,&scope,&budget,&report)) {
+            fprintf(stderr,"Stopped invocation=%zu stage=%d command=%zu operation=%zu completed_operations=%zu\n",
+                i,report.failure,report.fault_command,report.fault_operation,report.operations); goto done;
+        }
+        operations+=report.operations; conditions+=report.conditions;
+    }
+    printf("PASS scalar program=%zu invocations=%zu commands=%zu conditions=%zu operations=%zu\n",
+           ordinal,invocations,program.command_count,conditions,operations);
+    puts("Scalar probe only; this is not gameplay or PS4 execution."); result=0;
+ done:
+    free(program.records); free(program.links); free(program.commands); free(program.operations);
+    free(locals); free(globals); free(data); return result;
+}
