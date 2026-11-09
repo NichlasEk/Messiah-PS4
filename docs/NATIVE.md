@@ -245,3 +245,34 @@ Malformed/truncated child records, missing resources, capacity queries, merged
 intervals and empty actions are covered by the sanitizer tests. The PS4 static
 library builds. This stage does not execute SpawnAction, group selection,
 transition state, interpolation, skinning, sound, or rendered actor animation.
+
+### Animation group selection and shared random state
+
+`messiah_action_animation_select` implements original 440910. A nonempty group
+array consumes one value from the 439d30 PRNG, scales it by the exact original
+binary32 constant, and chooses the first group whose threshold covers the
+result and whose class/flag filters match. `UINT32_MAX` filters are wildcards.
+No match returns success with `selected=SIZE_MAX`, and the skipped-group count
+wraps into the actor ordinal byte. Empty input consumes no random value and
+leaves that ordinal unchanged. Invalid arguments fail without mutation.
+
+`MessiahAnimationRandom` is an explicit caller-owned snapshot of globals
+4f70dc/e0/e4. `messiah_animation_random_next` requires a nonnull snapshot and
+updates all three words modulo 2^32, returning the same 15-bit result as the
+original. No default seed is supplied: 471c31..471c48 also adds the result of
+41c120 to the first word during startup. Startup ordering and other random
+consumers are not yet integrated. Callers must supply the combined actor/linked
+actor class used by original 440a10; this selector does not walk actor links.
+
+`tools/check_animation_selection.py` executes original 439d30 and 440910,
+replacing only the diagnostic logger for unmatched groups. 8,192 PRNG outputs
+and complete state updates, plus 4,096 selection/state/ordinal comparisons,
+passed. Selection cases include 2,188 hits, 1,225 misses, 683 empty lists, and
+256/257-entry lists exercising byte wrap. Evidence remains local in
+`artifacts/animation-selection-oracle.json`. This proves selection from explicit
+state, not playback, boot-state equivalence or rendered motion.
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c native/src/action_animation.c -o build/native-host/libanimationselect.so
+.tools/vm-oracle/bin/python tools/check_animation_selection.py media/extracted/app/MessiahD3D.exe build/native-host/libanimationselect.so
+```

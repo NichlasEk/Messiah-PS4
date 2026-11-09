@@ -747,3 +747,19 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   intervaltests;PS4staticarchivePASS. NoSpawnActiondispatchyet. Next440910selection
   +439d30PRNGand446710transition; thenplayback/skinning/rendering. Needrealruntime
   wiring; do not callresourcepreparation alone a workingport.
+
+- Groupselection implementedin action_animation.c/h. ExplicitRandomwords[3]
+  map4f70dc/e0/e4;next439d30: c=(a^b)+word0;a-=b^c;b+=a+c;returna>>17.
+  Nativeunsignedmod32matchesoriginalsar17&7fff. Nonnullsnapshotrequired.
+- selectconsumesonePRNGfornonempty, threshold=truncate(double(random)*exactfloat
+  0.007782219909131527), firstgroupthreshold>=valueandfiltersFFFFFFFForsubsets.
+  selectedSIZE_MAXonmiss;ordinalbyte skippedcountwrap;emptydoesnotadvanceor
+  changeordinal. Noimplicitbootseed;471c31calls41c120thenaddsreturntoword0.
+  Need startup/otherconsumers later; combinedlinkedAIclass remainscallerinput.
+- check_animation_selection.py original439d30+440910onlymissloggerstub:8192PRNG
+  fullstatecomparisons+4096selectionsPASS(2188hit1225miss683empty), includes
+  256/257groupwrap;artifacts/animation-selection-oracle.jsonlocal. SevenASan/
+  UBSantests+PS4archivePASS. NoSpawnActiondispatch/renderedanimationyet.
+- Next446710 transition state (phase+168,previousgroup+178,frame+174,counters
+  +170/+172,bodyradius/offset,rotation+6) thenactualplayback/modelskinning. Existing
+  decoder/resourcebuilder/selector nowavailable; avoidID-onlySpawnActionstub.

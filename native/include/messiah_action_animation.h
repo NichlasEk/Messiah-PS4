@@ -24,4 +24,16 @@ typedef struct {
  * original external-file fallback is not implemented. */
 int messiah_action_animations_build(const uint8_t *, size_t, const MessiahCmpAction *,
                                     const MessiahAnimationArchive *, MessiahActionAnimations *);
+/* Explicit snapshot of original globals 4f70dc/e0/e4, in that order.
+ * Caller owns shared PRNG state; no implicit boot seed is assumed. */
+typedef struct { uint32_t words[3]; } MessiahAnimationRandom;
+uint32_t messiah_animation_random_next(MessiahAnimationRandom *);
+/* First threshold/filter match, consuming one random value for nonempty groups.
+ * No match is a successful query with selected=SIZE_MAX. ordinal mirrors actor
+ * +16c (including byte wrap on miss); empty groups leave ordinal/RNG unchanged.
+ * -1 invalid arguments, all outputs unchanged. Class must include linked actors
+ * as appropriate; collecting that chain is the caller's responsibility. */
+int messiah_action_animation_select(const MessiahActionAnimationGroup *, size_t,
+    MessiahAnimationRandom *, uint32_t actor_class, uint32_t actor_flags,
+    size_t *selected, uint8_t *ordinal);
 #endif

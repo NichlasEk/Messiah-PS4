@@ -63,3 +63,28 @@ int messiah_action_animations_build(const uint8_t *data, size_t size,
     }
     out->part_count=count;out->group_count=groups;return 0;
 }
+uint32_t messiah_animation_random_next(MessiahAnimationRandom *state) {
+    uint32_t a=state->words[2], b=state->words[1];
+    uint32_t c=(a^b)+state->words[0];
+    a-=b^c;
+    state->words[0]=c;state->words[1]=b+a+c;state->words[2]=a;
+    return a>>17;
+}
+int messiah_action_animation_select(const MessiahActionAnimationGroup *groups, size_t count,
+    MessiahAnimationRandom *random, uint32_t actor_class, uint32_t actor_flags,
+    size_t *selected, uint8_t *ordinal) {
+    if (!selected || !ordinal || (count && (!groups || !random))) return -1;
+    if (!count) { *selected=SIZE_MAX;return 0; }
+    /* x87 product is stored as double before original truncation. Both inputs
+     * and product are exact in double and the result lies in [0,255). */
+    uint32_t threshold=(uint32_t)((double)messiah_animation_random_next(random)*
+                                  (double)0.007782219909131527f);
+    size_t i=0;
+    for (;i<count;++i) {
+        const MessiahActionAnimationGroup *g=groups+i;
+        if (g->threshold>=threshold &&
+            (g->class_filter==UINT32_MAX || (g->class_filter&actor_class)==g->class_filter) &&
+            (g->flag_filter==UINT32_MAX || (g->flag_filter&actor_flags)==g->flag_filter)) break;
+    }
+    *selected=i<count?i:SIZE_MAX;*ordinal=(uint8_t)i;return 0;
+}
