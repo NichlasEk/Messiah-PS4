@@ -233,3 +233,50 @@ int messiah_collision_vertex_time(double a,double b,double discriminant,
     *fraction=selected;
     return 1;
 }
+
+int messiah_collision_vertex(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    uint32_t object,int special,const float vertex[3],const float center[3],
+    float sphere_radius,float response_scale) {
+    long double delta[3],offset[3],a,b,discriminant,distance,cc;
+    float normal[3];double fraction;
+    int result;
+    if (!sweep || !face || !vertex || !center || !isfinite(sphere_radius) ||
+        sphere_radius<0 || !isfinite(response_scale) || !isfinite(sweep->radius) ||
+        sweep->radius<=0 || !isfinite(sweep->upper)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(vertex[i]) || !isfinite(center[i]) || !isfinite(sweep->start[i]) ||
+            !isfinite(sweep->end[i]) || !isfinite(sweep->direction[i])) return -1;
+        delta[i]=(long double)vertex[i]-center[i];
+    }
+    distance=delta[2]*delta[2]+delta[1]*delta[1];distance+=delta[0]*delta[0];
+    if ((long double)sphere_radius*sphere_radius<=distance) return 0;
+    for (unsigned i=0;i<3;++i) {
+        delta[i]=(long double)sweep->start[i]-sweep->end[i];
+        /* Original x/y are reloaded from float stores; z stays extended. */
+        if (i<2) {
+            if (fabsl(delta[i])>FLT_MAX) return -1;
+            delta[i]=(float)delta[i];
+        }
+        offset[i]=(long double)sweep->start[i]-vertex[i];
+    }
+    a=delta[2]*delta[2]+delta[1]*delta[1];a+=delta[0]*delta[0];
+    b=(2*delta[2])*(-offset[2])+(2*delta[1])*(-offset[1]);
+    b+=(delta[0]*2)*(-offset[0]);
+    cc=offset[1]*offset[1]+offset[2]*offset[2];cc+=offset[0]*offset[0];
+    cc-=(long double)sweep->radius*sweep->radius;
+    discriminant=b*b-(cc*4)*a;
+    if (discriminant<=0 || a==0) return 0;
+    result=messiah_collision_vertex_time((double)a,(double)b,(double)discriminant,sweep->upper,&fraction);
+    if (result!=1) return result;
+    for (unsigned i=0;i<3;++i) {
+        long double value=(long double)sweep->direction[i]*((long double)fraction*response_scale)+sweep->start[i];
+        if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+        value=((long double)(float)value-vertex[i])*(1.0L/sweep->radius);
+        if (!isfinite(value) || fabsl(value)>FLT_MAX) return -1;
+        normal[i]=(float)value;
+    }
+    sweep->upper=(float)fraction;sweep->response_marker=1;
+    for (unsigned i=0;i<3;++i) sweep->normal[i]=normal[i];
+    if (special) face->special_object=object;
+    return 1;
+}

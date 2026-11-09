@@ -342,3 +342,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Six sanitizer tests/PS4 archive pass. Full vertex contact not yet complete:
   next original coefficient generation 0x4283b0 plus broad phase/normal writes,
   then edge projection/root path. Existing scene API still face-only.
+- Implemented messiah_collision_vertex: full single-vertex broad phase,
+  original mixed-precision coefficients/root selection and normal/state writes.
+  Explicit response-loop scale; positive body radius; atomic miss/error states.
+- First-vertex original branch vs native: 6,000 cases /1,953 hits pass with exact
+  fraction/marker/normal/special bytes, including translated world vertices and
+  mismatched global scale. artifacts/collision-vertex-oracle.json. Extended
+  probe still passes its 11 full edge/vertex cases. Six sanitizer tests/PS4
+  archive pass. Coefficients documented in docs/COLLISION.md.
+- Next edge projection/root path 0x4286c3; then interleave vertices/edges in
+  original polygon order and integrate scene. Current scene queries face-only.

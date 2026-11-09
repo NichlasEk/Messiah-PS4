@@ -45,6 +45,23 @@ static void tree_tests(void) {
 int main(void) {
     tree_tests();
     {
+        MessiahCollisionSweep sweep={{-.2f,-.2f,-2},{-.2f,-.2f,2},{0,0,1},.5f,4,.9f,1,9,{7,8,9}},before;
+        MessiahCollisionFace face={0},old;
+        float vertex[3]={0,0,0},center[3]={-.2f,-.2f,0};
+        face.object=8;face.special_object=9;before=sweep;old=face;
+        assert(messiah_collision_vertex(&sweep,&face,27,1,vertex,center,2.5f,4)==1);
+        assert(fabsf(sweep.upper-.39692235f)<1e-7f && sweep.response_marker==1);
+        assert(face.object==8 && face.special_object==27);
+        assert(fabsf(sweep.normal[2]+.82462114f)<1e-7f);
+        sweep=before;face=old;
+        assert(messiah_collision_vertex(&sweep,&face,27,1,vertex,center,0,4)==0);
+        assert(!memcmp(&sweep,&before,sizeof sweep) && !memcmp(&face,&old,sizeof face));
+        assert(messiah_collision_vertex(&sweep,&face,27,1,vertex,center,2.5f,NAN)==-1);
+        assert(!memcmp(&sweep,&before,sizeof sweep) && !memcmp(&face,&old,sizeof face));
+        assert(messiah_collision_vertex(&sweep,&face,27,0,vertex,center,2.5f,1)==1);
+        assert(face.special_object==9 && sweep.normal[2]<-3);
+    }
+    {
         double fraction=77;
         /* Original extended-positive root may round to zero in its double store;
            the default 1 survives selection when the upper bound exceeds 1. */

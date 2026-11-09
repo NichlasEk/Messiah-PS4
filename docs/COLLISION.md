@@ -660,3 +660,44 @@ byte-identical selected doubles and the underflow sentinel case. Evidence:
 archive build pass. This does not yet implement a complete vertex contact;
 coefficient generation, broad phase, normal updates and the separate edge
 projection/roots remain next.
+
+### Native complete single-vertex contact
+
+`messiah_collision_vertex` implements the first-vertex branch of 0x428260:
+strict world-sphere broad phase, quadratic coefficient construction, root
+selection, normal reconstruction and conditional special-object update. It
+requires positive body radius, explicit world broad-phase sphere and explicit
+response-loop scale. It returns 1/0/-1 and preserves both states on miss/error.
+It updates only sweep upper/marker/normal and, when special state is present,
+face.special_object. Face object/metadata/edge values remain untouched.
+
+Coefficient arithmetic preserves the original mixed storage: start-minus-end
+x/y deltas are stored/reloaded as float, while z remains extended. Let these
+be dx,dy,dz and o=start-vertex. Extended intermediates are:
+
+- a=(dz*dz+dy*dy)+dx*dx;
+- b=((2*dz)*(-oz)+(2*dy)*(-oy))+(dx*2)*(-ox);
+- c=((oy*oy+oz*oz)+ox*ox)-radius*radius;
+- discriminant=b*b-(c*4)*a.
+
+The original stores a and b as double but retains their extended versions for
+discriminant computation, then stores discriminant double for root selection.
+Normal construction uses the selected double fraction times explicit response
+scale, computes/stores each contact-center component float, and subtracts the
+vertex before multiplying by extended reciprocal body radius. It does not
+normalize away the original global/query scale mismatch.
+
+`tools/check_collision_vertex.py` executes original 0x428260 up to the first
+edge-entry instruction 0x4286c3, including all real vertex instructions. It
+compares status, fraction, marker, normal and special-object bytes, and checks
+preservation of other native contact fields. All 6,000 cases pass, with 1,953
+hits, randomized endpoint offsets/radii/upper bounds, lower-bound variations,
+world positions up to 10,000, special-state presence and differing global
+scale. Evidence: `artifacts/collision-vertex-oracle.json`. The eleven full
+original edge/vertex probe fixtures still pass after the probe extension.
+Six sanitizer tests and the PS4 static archive build pass.
+
+This function handles one vertex, not the following edge or polygon iteration.
+Next translate edge projection/roots at 0x4286c3 and interleave vertex/edge tests
+in original order before connecting to scene queries. Existing scene API is
+still face-only; this milestone is not playable actor movement.

@@ -25,14 +25,19 @@ class OriginalEdges:
         uc.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
         uc.mem_map(0x10000000,65536);uc.reg_write(UC_X86_REG_FPCW,0x37f)
         self.branches=[]
+        self.vertex_only=False
         def trace(uc,address,size,user):
             self.branches.append('vertex' if address==0x4285de else 'edge')
         uc.hook_add(UC_HOOK_CODE,trace,begin=0x4285de,end=0x4285de)
         uc.hook_add(UC_HOOK_CODE,trace,begin=0x428aa9,end=0x428aa9)
 
-    def run(self,start,end,radius,upper=1,lower=0,special=False,global_scale=None):
+        def vertex_stop(uc,address,size,user):
+            if self.vertex_only:uc.emu_stop()
+        uc.hook_add(UC_HOOK_CODE,vertex_stop,begin=0x4286c3,end=0x4286c3)
+
+    def run(self,start,end,radius,upper=1,lower=0,special=False,global_scale=None,vertex_only=False,vertex=(0,0,0)):
         from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX
-        uc=self.uc;self.branches=[]
+        uc=self.uc;self.branches=[];self.vertex_only=vertex_only
         base=0x10000000;obj=base+4096;meta=obj+256;verts=base+8192
         normal=verts+128;stack=base+32768;stop=base+61440
         delta=[end[i]-start[i] for i in range(3)]
@@ -49,16 +54,17 @@ class OriginalEdges:
         uc.mem_write(base,bytes(query));uc.mem_write(obj,bytes(248))
         uc.mem_write(obj+0xe4,struct.pack('<I',int(special)))
         uc.mem_write(meta,metadata)
-        uc.mem_write(verts,struct.pack('<12f',0,0,0,2,0,0,2,2,0,0,2,0))
+        uc.mem_write(verts,struct.pack('<12f',*(v[i]+vertex[i] for v in ((0,0,0),(2,0,0),(2,2,0),(0,2,0)) for i in range(3))))
         uc.mem_write(normal,struct.pack('<3f',0,0,-1))
         globals_before=bytes([0xa5])*96;uc.mem_write(0x5b67ec,globals_before)
         uc.mem_write(0x5b1968,struct.pack('<f',scale if global_scale is None else global_scale))
         uc.mem_write(stack,struct.pack('<9I',stop,base,obj,meta,verts,verts+12,verts+24,verts+36,normal))
         uc.reg_write(UC_X86_REG_ESP,stack)
         uc.emu_start(0x428260,stop,timeout=1_000_000,count=20000)
-        if uc.reg_read(UC_X86_REG_EIP)!=stop:raise ValueError('Original exceeded bound')
+        if uc.reg_read(UC_X86_REG_EIP)!=(0x4286c3 if vertex_only else stop):raise ValueError('Original exceeded bound')
         after=bytes(uc.mem_read(base,256));g=bytes(uc.mem_read(0x5b67ec,96))
-        return dict(hit=uc.reg_read(UC_X86_REG_EAX),fraction=struct.unpack_from('<f',after,4)[0],
+        self.query_after=after;self.globals_after=g
+        return dict(hit=int(bool(self.branches)) if vertex_only else uc.reg_read(UC_X86_REG_EAX),fraction=struct.unpack_from('<f',after,4)[0],
                     marker=struct.unpack_from('<I',after,12)[0],normal=struct.unpack_from('<3f',after,0x64),
                     branches=list(self.branches),query_changed_offsets=[i for i in range(256) if query[i]!=after[i]],
                     contact_changed_offsets=[i for i in range(96) if globals_before[i]!=g[i]])

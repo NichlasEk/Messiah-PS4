@@ -116,4 +116,11 @@ int messiah_collision_motion_sphere(const float start[3],const float direction[3
  * fraction on miss/error. Does not perform vertex broad phase or state writes. */
 int messiah_collision_vertex_time(double a,double b,double discriminant,
     float upper,double *fraction);
+/* One original vertex contact, before its following edge test. Explicit world
+ * broad-phase sphere and response-loop global scale are required. Updates only
+ * sweep upper/marker/normal and conditional face special_object. Returns 1 hit,
+ * 0 miss, -1 invalid; miss/error preserves states. */
+int messiah_collision_vertex(MessiahCollisionSweep *sweep,MessiahCollisionFace *face,
+    uint32_t object,int special,const float vertex[3],const float center[3],
+    float sphere_radius,float response_scale);
 #endif
