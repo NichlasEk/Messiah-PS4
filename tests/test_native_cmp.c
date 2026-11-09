@@ -83,6 +83,12 @@ static void search_boundaries(void) {
         &services,scratch,seen,&out)==-1);
     assert(!memcmp(&out,&before,sizeof out) && seen[1]==43);
 }
+static int world_ai_search(void *context,uint64_t handle,int32_t interval) {
+    MessiahAIWork *seen=context;*seen=(MessiahAIWork){(size_t)handle,interval,201};return 0;
+}
+static int world_ai_search_fail(void *context,uint64_t handle,int32_t interval) {
+    (void)context;(void)handle;(void)interval;return -1;
+}
 static int ai_work_run(void *context,const MessiahAIWork *work) {
     MessiahAIWork *seen=context;*seen=*work;return 0;
 }
@@ -239,6 +245,43 @@ static void actor_model_spec_boundaries(void) {
         MessiahAIState ai_before=a->ai;
         assert(messiah_world_actor_update_ai(world,first,links,2,1,1,100,10000)==-1);
         assert(!memcmp(&a->ai,&ai_before,sizeof ai_before) && !memcmp(b,&before_b,sizeof *b));
+        a->header_health=100;
+        assert(messiah_world_ai_prepare(world,1,123,0)==-2);
+        assert(!messiah_world_ai(world)->ready);
+        assert(!messiah_world_ai_prepare(world,1,123,1000));
+        assert(messiah_world_ai_prepare(world,1,456,1000)==-1);
+        assert(messiah_world_actor_reserve_ai_timers(world,first,2,0)==-2);
+        assert(!messiah_world_actor_reserve_ai_timers(world,first,2,1000));
+        assert(!messiah_world_actor_reserve_ai_timers(world,second,2,1000));
+        MessiahScriptTargetCheck request={7,10,0};MessiahAITargetSchedule scheduled={0};
+        a->actor.active_time=0;
+        assert(!messiah_world_actor_check_target(world,first,&request,NULL,NULL,&scheduled));
+        assert(scheduled.due && !scheduled.immediate && messiah_world_ai(world)->queue.count==1);
+        assert(a->actor.active_time==0 && a->ai_timers.count==1);
+        int32_t deadline=a->ai_timers.entries[0].deadline;
+        assert(!messiah_world_actor_reserve_ai_timers(world,first,4,1000));
+        assert(a->ai_timers.count==1 && a->ai_timers.entries[0].deadline==deadline);
+        uint32_t seed=messiah_world_ai(world)->random_state;
+        assert(messiah_world_actor_check_target(world,second,&request,NULL,NULL,&scheduled)==-2);
+        assert(!b->ai_timers.count && messiah_world_ai(world)->random_state==seed);
+        MessiahAIWork seen={0};uint64_t live[2]={second,first};
+        assert(messiah_world_ai_work_step(world,live,2,1,world_ai_search,&seen)==-2 && !seen.actor);
+        assert(messiah_world_ai_work_step(world,live,2,2,world_ai_search_fail,&seen)==-1);
+        assert(messiah_world_ai(world)->queue.count==1);
+        assert(!messiah_world_ai_work_step(world,live,2,2,world_ai_search,&seen));
+        assert(seen.actor==first && seen.argument==10 && !messiah_world_ai(world)->queue.count);
+        request.force=1;seed=messiah_world_ai(world)->random_state;
+        assert(messiah_world_actor_check_target(world,first,&request,world_ai_search_fail,&seen,&scheduled)==-1);
+        assert(messiah_world_ai(world)->random_state==seed && a->ai_timers.entries[0].deadline==deadline);
+        assert(!messiah_world_actor_check_target(world,first,&request,world_ai_search,&seen,&scheduled));
+        assert(scheduled.immediate && !messiah_world_ai(world)->queue.count);
+        request.force=0;request.key=8;
+        assert(!messiah_world_actor_check_target(world,first,&request,NULL,NULL,&scheduled));
+        assert(!messiah_world_ai_work_step(world,&second,1,1,NULL,NULL)); /* Not in live AI list. */
+        request.key=9;
+        assert(!messiah_world_actor_check_target(world,first,&request,NULL,NULL,&scheduled));
+        /* Keep owned tables when restoring the unrelated fixture fields. */
+        original_a.ai_timers=a->ai_timers;original_b.ai_timers=b->ai_timers;
         *a=original_a;*b=original_b;
     }
     uint8_t anim[44]={0};anim[0]=2;anim[2]=2;anim[6]=128;anim[7]=63;anim[8]=1;
@@ -558,6 +601,9 @@ static void actor_model_spec_boundaries(void) {
     assert(messiah_world_actor_count(world)==2);
     assert(messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,25,point,100000,&third)==-2 && third==999);
     assert(!messiah_world_actor_remove(world,first));
+    assert(messiah_world_ai(world)->queue.count==1);
+    assert(!messiah_world_ai_work_step(world,&second,1,1,NULL,NULL));
+    assert(messiah_world_ai_work_step(world,NULL,0,0,NULL,NULL)==1);
     assert(!messiah_world_actor_get(world,first) && messiah_world_actor_remove(world,first)==-1);
     point[0]=NAN;
     assert(messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,25,point,100000,&third)==-1 && third==999);

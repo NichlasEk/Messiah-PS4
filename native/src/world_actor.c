@@ -12,6 +12,7 @@ struct MessiahWorldActors {
     size_t count,capacity;uint64_t next;
     MessiahWorldCollisionCarry collision;
     MessiahGameState game;
+    MessiahWorldAI ai;
     Slot slots[];
 };
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
@@ -40,7 +41,7 @@ static void carry_from(MessiahWorldCollisionCarry *carry,const MessiahCollisionM
 }
 static void release(MessiahWorldActor *a) {
     messiah_model_instance_destroy(a->model_instance);
-    free(a->poses);
+    free(a->poses);free(a->ai_timers.entries);
     while (a->action_resources) {
         MessiahWorldActionResource *next=a->action_resources->next;
         free(a->action_resources->resources.parts);free(a->action_resources->resources.groups);
@@ -58,7 +59,7 @@ int messiah_world_actors_create(size_t capacity,size_t limit,MessiahWorldActors 
 void messiah_world_actors_destroy(MessiahWorldActors *w) {
     if (!w) return;
     for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle) release(&w->slots[i].state);
-    free(w);
+    free(w->ai.queue.entries);free(w);
 }
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *w,uint64_t handle) {
     if (!w || !handle) return NULL;
@@ -280,6 +281,56 @@ int messiah_world_actor_prepare_animation(MessiahWorldActors *w,uint64_t handle,
     a->animation_ready=1;*random=next;return 0;
 done:
     free(resources.parts);free(resources.groups);return rc;
+}
+
+const MessiahWorldAI *messiah_world_ai(const MessiahWorldActors *w) {return w?&w->ai:NULL;}
+int messiah_world_ai_prepare(MessiahWorldActors *w,size_t capacity,uint32_t seed,size_t limit) {
+    if (!w || w->ai.ready) return -1;
+    if (capacity>limit/sizeof(MessiahAIWork)) return -2;
+    MessiahAIWork *entries=capacity?calloc(capacity,sizeof *entries):NULL;
+    if (capacity && !entries) return -3;
+    w->ai=(MessiahWorldAI){{entries,0,capacity},seed,1};return 0;
+}
+int messiah_world_actor_reserve_ai_timers(MessiahWorldActors *w,uint64_t handle,size_t capacity,size_t limit) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->ai.valid) return -1;
+    if (capacity<a->ai_timers.capacity) return -1;
+    if (capacity>limit/sizeof(MessiahAITimer)) return -2;
+    if (capacity==a->ai_timers.capacity) return 0;
+    MessiahAITimer *entries=calloc(capacity,sizeof *entries);if (!entries) return -3;
+    if (a->ai_timers.count) memcpy(entries,a->ai_timers.entries,a->ai_timers.count*sizeof *entries);
+    free(a->ai_timers.entries);a->ai_timers.entries=entries;a->ai_timers.capacity=capacity;return 0;
+}
+typedef struct { MessiahWorldAISearchRun run;void *context; } SearchRun;
+static int run_search(void *context,const MessiahAIWork *work) {
+    SearchRun *c=context;
+    return c->run && work->kind==201?c->run(c->context,(uint64_t)work->actor,work->argument):-1;
+}
+int messiah_world_actor_check_target(MessiahWorldActors *w,uint64_t handle,
+    const MessiahScriptTargetCheck *request,MessiahWorldAISearchRun run,void *context,
+    MessiahAITargetSchedule *out) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->ai.valid || !w->ai.ready || !request || handle>SIZE_MAX) return -1;
+    SearchRun service={run,context};
+    return messiah_ai_target_schedule_dispatch(&a->ai_timers,&w->ai.queue,&w->ai.random_state,
+        (size_t)handle,201,request->key,a->actor.active_time,request->interval,request->force,
+        run_search,&service,out);
+}
+int messiah_world_ai_work_step(MessiahWorldActors *w,const uint64_t *live,size_t count,
+    size_t budget,MessiahWorldAISearchRun run,void *context) {
+    if (!w || !w->ai.ready || (count && !live)) return -1;
+    if (!w->ai.queue.count) return 1;
+    MessiahAIWork oldest=w->ai.queue.entries[w->ai.queue.count-1];
+    MessiahWorldActor *a=messiah_world_actor_get(w,(uint64_t)oldest.actor);
+    if (a && a->ai.valid) for (size_t i=0;i<count;++i) {
+        if (!budget) return -2;
+        --budget;
+        if (live[i]==(uint64_t)oldest.actor) {
+            if (oldest.kind!=201 || !run || run(context,(uint64_t)oldest.actor,oldest.argument)) return -1;
+            break;
+        }
+    }
+    --w->ai.queue.count;return 0;
 }
 
 int messiah_world_actor_update_ai(MessiahWorldActors *w,uint64_t handle,

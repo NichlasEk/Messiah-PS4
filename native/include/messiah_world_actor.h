@@ -34,6 +34,7 @@ typedef struct {
     MessiahActorInstance actor;
     MessiahActorPosition position;
     MessiahAIState ai;
+    MessiahAITimers ai_timers; /* Owned capacity, preserved across script runs. */
     MessiahModelInstance *model_instance;
     uint32_t scene,serial;
     float orientation[12],action_rotation[12],effective_orientation[12];
@@ -89,6 +90,27 @@ int messiah_world_actor_spawn(MessiahWorldActors *world,const uint8_t *cmp,
  * replaced/freed. Keep animation resource metadata and archive bytes immutable. */
 MessiahWorldActor *messiah_world_actor_get(MessiahWorldActors *world,uint64_t handle);
 int messiah_world_actor_remove(MessiahWorldActors *world,uint64_t handle);
+typedef struct { MessiahAIWorkQueue queue;uint32_t random_state;uint8_t ready; } MessiahWorldAI;
+/* Read-only borrowed scheduler view, including its queue entries. */
+const MessiahWorldAI *messiah_world_ai(const MessiahWorldActors *world);
+/* Explicit one-time scheduler initialization; CRT seed is separate from animation
+ * RNG. Timer reserve may grow an actor's table while preserving all deadlines.
+ * Limits bound requested allocation bytes. No actor/game counters are advanced. */
+int messiah_world_ai_prepare(MessiahWorldActors *world,size_t capacity,uint32_t seed,size_t limit);
+int messiah_world_actor_reserve_ai_timers(MessiahWorldActors *world,uint64_t handle,size_t capacity,size_t limit);
+typedef int (*MessiahWorldAISearchRun)(void *context,uint64_t handle,int32_t interval);
+/* Search service must leave its state unchanged on failure, must not access or
+ * mutate scheduler/timers, remove actors, or invoke this scheduler recursively.
+ * It may commit actual perception results on success. Queued requests are only
+ * accepted work; host must later call work_step with actual AI-list membership. */
+int messiah_world_actor_check_target(MessiahWorldActors *world,uint64_t handle,
+    const MessiahScriptTargetCheck *request,MessiahWorldAISearchRun run,void *context,
+    MessiahAITargetSchedule *out);
+/* Process oldest work, dropping removed actors or actors absent from supplied
+ * live AI list. 1 empty,0 removed/executed,-1 invalid/service failure,-2 budget.
+ * Errors preserve queue. No implicit scene population or tick cadence. */
+int messiah_world_ai_work_step(MessiahWorldActors *world,const uint64_t *live,size_t count,
+    size_t budget,MessiahWorldAISearchRun run,void *context);
 /* Explicit original traversal order and links; indices refer to this array,
  * SIZE_MAX means absent. Handles must be distinct live actors. This snapshot
  * must contain initialized AI actors, matching the original AI list.

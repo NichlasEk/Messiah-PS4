@@ -3077,3 +3077,25 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   world_probe still reports missing201 service. Next give world actors persistent
   timers and world shared CRT seed/queue, then real search execution using live
   scene/actor snapshots; pending work must not be represented as a completed search.
+
+- World now owns MessiahWorldAI{queue,random_state,ready}; explicit one-time
+  world_ai_prepare(capacity,seed,limit), unknown until prepared. CRT RNG separate
+  from animation RNG and game counter. Read-only world_ai accessor. Actor owns
+  ai_timers; reserve_ai_timers grows with preserved deadlines, no shrink/reset.
+  Owned queue/timer storage freed on world/actor destruction. Allocation bounded.
+- world_actor_check_target uses actual actor.active_time (original190), stable
+  nonzero handle as queued token and kind201, plus verified schedule_dispatch.
+  Must have actual AI and explicitly initialized scheduler. Missing immediate
+  search fails; deferred acceptance is not execution. Callback contract forbids
+  scheduler/timer access, recursive scheduling/removal; actual AI results allowed.
+- world_ai_work_step processes oldest work. Requires explicit live AI-list handles
+  to establish eligibility; drops removed/no-AI or absent-from-list actors without
+  running. Budget/callback failure preserves queue. Monotonic actor handles prevent
+  a later actor reusing a stale job. No implicit ordering/cadence/counter advance.
+- Tests one-time seed init, allocation budget, timer growth preservingdeadline,
+  fullqueue rollback with unchanged RNG/other actor timers, budget failure, callback
+  failure and retry, correct actor/interval delivery, immediate failure/success,
+  drop absentfromAIlist, and drop removedactor. All7host sanitizer tests and
+  PS4static build PASS. World probe intentionally still reports unavailable201:
+  next implement actual world perception snapshot/services and result publication,
+  then bind/drain queue; do not turn a job acceptance into a successful search.

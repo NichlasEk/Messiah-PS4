@@ -218,3 +218,10 @@ The complete scheduling path matches4096original-code cases, including duplicate
 queued actors. Capacity and service failures preserve scheduler state. Immediate
 search still requires an implementation callback, and queued work requires later
 execution. Persistent world queue ownership and search integration remain pending.
+
+The world now owns a persistent AI queue and explicitly initialized CRT RNG;
+actors own growable timer tables whose deadlines survive script calls. World
+target checks use the actor's active_time counter. Queue processing removes the
+oldest job only after successful search, or drops it when its actor has vanished
+or is absent from the host-supplied live AI list. Search callbacks remain required;
+the original-script probe is not yet connected to actual world perception.
