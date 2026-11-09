@@ -93,4 +93,9 @@ typedef struct { uint8_t ended,release_constraint;int16_t rotation_degrees; } Me
 int messiah_animation_clock_step(MessiahAnimationClock *clock,
     const MessiahActionAnimationGroup *group,const uint8_t *action,
     MessiahAnimationClockEffect *effect);
+/* Query17: model node count selects own phase or original actor268 phase.
+ * Returns signed high16 (actor16a), ignoring mask. Missing link fails only
+ * for zero-node models. Does not recurse or require an active animation. */
+int messiah_animation_frame_query(size_t node_count,uint32_t phase,
+    const uint32_t *linked_phase,int32_t *value);
 #endif

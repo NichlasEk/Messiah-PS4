@@ -51,6 +51,7 @@ typedef struct {
      * actor.core.body_offset. Possession must copy the complete body geometry. */
     float body_offset_xz[2],trigger_normal[3];
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
+    uint64_t animation_source; /* Original268, zero absent; explicit link, no population implied. */
     uint64_t nearby_selected; /* original23c, zero absent */
     MessiahAIAim aim; /* original248 position and254 angle, allocation zero */
     MessiahAIState ai;
@@ -278,6 +279,7 @@ int messiah_world_actor_finish_motion(MessiahWorldActors *world,uint64_t handle)
  * No cache association, type20 world-object flag mutation or4cd1e0 callback.
  * Atomic actor update; shared collision state stays unchanged. */
 int messiah_world_actor_publish_contact(MessiahWorldActors *world,uint64_t handle);
+int messiah_world_actor_frame_query(MessiahWorldActors *world,uint64_t handle,int32_t *value);
 /* Query23 ignores mask, sign-extends live ground_distance176 (allocation zero). */
 int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handle,
     int16_t query,int32_t mask,int32_t *value);

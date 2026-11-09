@@ -265,6 +265,7 @@ static void actor_model_spec_boundaries(void) {
     assert(!memcmp(a,&before_pose,sizeof *a));
     assert(!messiah_world_actor_update_pose(world,first,10000));
     assert(a->pose_updates==1 && a->pose_count==1 && a->poses && a->playback.phase==65536);
+    int32_t current_frame=-1;assert(!messiah_world_actor_frame_query(world,first,&current_frame) && current_frame==1);
     float previous_pose[12];memcpy(previous_pose,a->poses,sizeof previous_pose);
     a->actor.state|=0x10000; /*194 must not suppress the188 clock. */
     a->actor.actor_flags|=0x200;before_pose=*a;
@@ -590,6 +591,28 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);assert(result==(float)(-2147450880) && !context.queries);
         a->previous_core_flags=saved_previous;
+        query_id=17;memcpy(bytes+108,&query_id,4);budget=100;
+        uint32_t saved_phase=a->playback.phase;a->playback.phase=0xffffabcd;
+        uint64_t saved_source=a->animation_source;a->animation_source=UINT64_MAX;
+        assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+        memcpy(&result,global_data+4,4);assert(result==-1 && !context.queries);
+        a->playback.phase=saved_phase;a->animation_source=saved_source;
+        {
+            uint8_t empty_geometry[200];memcpy(empty_geometry,geometry,sizeof geometry);empty_geometry[28]=0;
+            MessiahModel *empty_model=NULL;MessiahModelInstance *empty_instance=NULL;
+            assert(!messiah_model_create_cached(empty_geometry,sizeof empty_geometry,cache,2,out.resource_scale,8,0,out.material_flags,1000,&empty_model));
+            assert(!messiah_model_instance_create(empty_model,0x20,0,10000,&empty_instance));
+            MessiahModelInstance *saved_instance=a->model_instance;a->model_instance=empty_instance;
+            a->animation_source=0;int32_t frame=99;
+            assert(messiah_world_actor_frame_query(world,first,&frame)==-1 && frame==99);
+            MessiahWorldActor *source=messiah_world_actor_get(world,second);uint32_t source_phase=source->playback.phase;
+            source->playback.phase=0x80001234;a->animation_source=second;
+            assert(!messiah_world_actor_frame_query(world,first,&frame) && frame==-32768);
+            budget=100;assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
+            memcpy(&result,global_data+4,4);assert(result==-32768 && !context.queries);
+            source->playback.phase=source_phase;a->model_instance=saved_instance;a->animation_source=saved_source;
+            messiah_model_instance_destroy(empty_instance);messiah_model_destroy(empty_model);
+        }
         query_id=103;memcpy(bytes+108,&query_id,4);budget=100;
         assert(messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report)==-1 && !context.queries);
         assert(!messiah_world_script_flags_set(world,2));budget=100;

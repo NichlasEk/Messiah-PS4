@@ -2122,3 +2122,36 @@ in type17 assignment at CMP4859955. Expected exit1; local log
 world-original-ground-history-queries.log. Earlier interim query23/query47 logs
 preserved. Next inspect query17 ownership/writers. Scheduler, population, node
 rotation composition, interaction/object playback and PS4 runtime remain pending.
+
+
+### Query17 live animation frame
+
+Original44e392 reads model actor10->8->word1c node_count. Nonzero reads signed
+actor16a (high16 of packed phase168). Zero reads signed16a of actor268, one hop
+only; it does not recursively inspect that actor's model or query. Mask/fractional
+bits ignored. Missing original268 dereferences null; native explicitly fails.
+
+Added frame-query helper and world route using actual immutable model node_count
+and live playback.phase, no duplicated frame snapshot. New owned animation_source
+handle represents original268 (allocation zero); only consulted for zero-node
+models. This representation does not implement link creation/attachment or linked
+actor scheduling. Existing spawn remains unlinked; no inferred fallback to self.
+No animation_ready check: original can read allocation-zero phase before playback.
+
+check_frame_query.py executes full44e1f0 query17 without hooks,8,192 own/linked
+cases PASS, including signed high16, arbitrary fractional bits/masks and invalid
+unused links. Native covers all65,536 high-word patterns; actual pose update then
+frame1; VM own-phase read and zero-node model reading a second actor's phase;
+missing source fails without altering output. Seven sanitizer host tests and PS4
+static archive pass. Oracle report artifacts/frame-query-oracle.json.
+
+City1/Bob1439 --script-probe 0 1 0 0 now70operations178conditions. Stops root
+program83 command139operation159, type6 at CMP4860243. Expectedexit1, local log
+world-original-query17.log. Dispatch80aedc+6*4 ->458cc0..458d67: resolve floats
+op4/op12/op16 with scalar selectors1/2/4, add to actor150/154/158 respectively.
+Actual bytes066000000000000000000000000044420000484200000000ae15000000000000:
+flags60, literalX0, globalY49/globalZ50. World already owns animation_velocity[3]
+(original150), consumed by root-motion calculation. Next implement type6 addition
+with full operand resolution and shared live motion state, not a diagnostic stub.
+Full scheduler, population, interaction/object playback, node overrides and PS4
+executable/package/hardware gameplay remain incomplete.

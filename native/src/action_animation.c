@@ -216,3 +216,10 @@ int messiah_animation_pose_bind(MessiahAnimationPlayback *playback,
     } else next.previous_group=NULL;
     *playback=next;*binding=b;return 0;
 }
+
+int messiah_animation_frame_query(size_t node_count,uint32_t phase,
+    const uint32_t *linked_phase,int32_t *value) {
+    if (!value || (!node_count && !linked_phase)) return -1;
+    uint32_t word=(node_count?phase:*linked_phase)>>16;
+    *value=word<32768?(int32_t)word:(int32_t)word-65536;return 0;
+}

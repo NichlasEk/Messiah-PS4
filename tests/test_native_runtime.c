@@ -735,7 +735,18 @@ static void test_rotation_scale(void) {
     assert(!memcmp(before,entries,sizeof before));
     list.count=0;op[1]=255;assert(!messiah_model_rotations_scale(&list,op,32,NULL,0));
 }
+static void test_frame_query(void) {
+    int32_t value=99;uint32_t linked=0x8000abcd;
+    assert(messiah_animation_frame_query(0,0,NULL,&value)==-1 && value==99);
+    assert(!messiah_animation_frame_query(0,0x7fff0000,&linked,&value) && value==-32768);
+    for (uint32_t high=0;high<=65535;++high) {
+        uint32_t phase=(high<<16)|0xfedc;
+        assert(!messiah_animation_frame_query(1,phase,NULL,&value));
+        assert(value==(high<32768?(int32_t)high:(int32_t)high-65536));
+    }
+}
 int main(void) {
+    test_frame_query();
     test_rotation_scale();
     test_ai_aim();
     test_level_index();
