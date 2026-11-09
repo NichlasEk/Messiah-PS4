@@ -20,4 +20,12 @@ int messiah_particle_init_size(uint8_t *record,size_t size,MessiahAnimationRando
  * component order; rounded deltas added after all draws. No clamp/normalize.
  * Same516-byte/disjoint/error contract; no allocation or list changes. */
 int messiah_particle_init_spread(uint8_t *record,size_t size,MessiahAnimationRandom *random);
+/* Original43b31f..43b8ed: baseline positions, signed word perturbations,
+ * angular seeds, accumulators. Original shared166 gate for all axes retained. */
+int messiah_particle_init_angles(uint8_t *record,size_t size,MessiahAnimationRandom *random);
+/* All four numeric stages in original order, atomically publishing record/RNG.
+ * Input is already transformed and resource-bound at original439db0 entry.
+ * Does not allocate, resolve visibility/resources, own pointers or publish lists. */
+int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_frames,
+    MessiahAnimationRandom *random);
 #endif

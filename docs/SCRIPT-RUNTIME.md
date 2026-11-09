@@ -3068,3 +3068,43 @@ Next implement angular initialization43b31f..43b8ed, then integrate constructor
 transforms, resource cache/allocation/list publication and VM type29. Existing
 image resources and three verified numeric stages are ready for that integration.
 HALO still stops type29; no PS4 executable/PKG or physical gameplay proof.
+
+
+### Combined native particle numeric initialization and list ordering
+
+Added messiah_particle_init_angles matching43b31f..43b8ed. It copies position
+baselines, setsd5, and preserves accumulators/RNG when all three angular enable
+words are zero. Signed-word perturbations process the second word first and
+truncate signed halves toward zero. All axes share the166 angular-seed gate,
+including Y/Z. The new messiah_particle_init_numeric runs spread, angles, size,
+and tail in original order, publishing record and RNG together only on success.
+Its input must already be transformed/resource-bound at439db0 entry; it is not
+a full constructor and does not own legacy pointer slots.
+
+check_particle_init_angles.py passes4096 whole-record/RNG comparisons against
+original code; check_particle_numeric.py passes4096 combined comparisons with
+all516 bytes and shared RNG exact. Reports are local artifacts/particle-init-
+angles-oracle.json and artifacts/particle-numeric-oracle.json. Native tests
+cover inactive angles, shared166 gate, and rollback after a late missing-image
+failure even when spread already consumed RNG. All8 host ASan/UBSan tests pass;
+PS4 static archive builds. This is still no executable/package/console proof.
+
+Extended trace_particle_constructor.py audit:32 original full-constructor cases
+compare native numeric stages, with alternating empty/nonempty particle lists;
+16 create and16 reject visibility. Six additional cases independently disable
+scene bytes16/17 with empty/nonempty lists. All38 pass. Existing list storage
+is poison-filled and checked unchanged. At439db0 entry, global5c1e2c already
+points to the new instance and instance200 points to the previous head. Failed
+scene/visibility eligibility leaves list and RNG unchanged, increments5c1e20
+once, and still binds template1f4 to the image header. Scene rejection occurs
+before the visibility call and any allocation. These are original execution
+observations with explicit cached image/identity transform and substituted host
+allocator/visibility result, not native ownership or real scene visibility proof.
+Report: artifacts/particle-constructor-native-numeric.json.
+
+Next: integrate native constructor resources/transforms/ownership/list lifecycle
+with these verified numeric stages, then VM type29. Preserve resource-before-
+eligibility ordering; do not treat rejected creation as failure to resolve the
+resource. Nondefault override path also allocates/copies an auxiliary array and
+needs separate verification. HALO remains stopped at type29; playable native
+PS4, rendering/audio/input/package and physical gameplay remain incomplete.

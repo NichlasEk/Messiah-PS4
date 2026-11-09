@@ -4,7 +4,7 @@ Only host allocation and the visibility service are substituted; not gameplay pr
 import argparse,hashlib,json,struct,random,ctypes as c
 from pathlib import Path
 
-def trace(root,exe,seed=(1,2,3),visible=1,library=None):
+def trace(root,exe,seed=(1,2,3),visible=1,library=None,scene_flags=(1,1),existing=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE,UcError
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP,UC_X86_REG_EAX,UC_X86_REG_EBP
@@ -28,9 +28,13 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
     image_file=next(p for p in root.rglob('*') if str(p.relative_to(root)).lower()==path.lower())
     frames,width,height=struct.unpack_from('<3I',image_file.read_bytes())
     u.mem_write(cached,struct.pack('<3I',frames,width,height))
-    u.mem_write(0x5c1e30+41*516,template);u.mem_write(0x5c1e2c,bytes(4))
+    previous=base+0x8000 if existing else 0
+    sentinel=bytes([0x6b])*516
+    if previous:u.mem_write(previous,sentinel)
+    u.mem_write(0x5c1e30+41*516,template);u.mem_write(0x5c1e2c,struct.pack('<I',previous))
+    u.mem_write(0x5c1e20,bytes(4))
     u.mem_write(actor+0x10,struct.pack('<I',base+24576));u.mem_write(base+24576+0x4c,struct.pack('<I',matrix))
-    u.mem_write(actor+0x234,struct.pack('<I',scene));u.mem_write(scene+22,bytes([1,1]))
+    u.mem_write(actor+0x234,struct.pack('<I',scene));u.mem_write(scene+22,bytes(scene_flags))
     u.mem_write(matrix,struct.pack('<12f',1,0,0,0,1,0,0,0,1,0,0,0))
     u.mem_write(vectors,struct.pack('<6f',1,2,3,0,1,0))
     u.mem_write(0x4f70dc,struct.pack('<3I',*seed));u.mem_write(0x4fdb50,bytes(4))
@@ -41,6 +45,8 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
         steps+=1;visited.add(address)
         if address==0x439db0:
             sp=uc.reg_read(UC_X86_REG_ESP);pointer=struct.unpack('<I',uc.mem_read(sp+4,4))[0]
+            assert struct.unpack('<I',uc.mem_read(0x5c1e2c,4))[0]==pointer
+            assert struct.unpack('<I',uc.mem_read(pointer+0x200,4))[0]==previous
             spread.append((pointer,bytes(uc.mem_read(pointer,516)),bytes(uc.mem_read(0x4f70dc,12))))
         if address==0x43b31f:
             spread_after.append((bytes(uc.mem_read(spread[-1][0],516)),bytes(uc.mem_read(0x4f70dc,12))))
@@ -64,6 +70,14 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
     except UcError as e:error=str(e)
     pc=u.reg_read(UC_X86_REG_EIP);result=u.reg_read(UC_X86_REG_EAX)
     report=dict(completed=pc==stop,error=error,pc=hex(pc),result=hex(result),instructions=steps,template=41,header=header_id,seed=list(seed),visible=visible,image_frames=frames,image_width=width,image_height=height,allocations=allocations,visibility_calls=visibility,calls=calls,rng=list(struct.unpack('<3I',u.mem_read(0x4f70dc,12))),scope='Original43af10 with real template41/header26, explicit cached image dimensions and identity matrix; allocator and explicit visibility result substituted. No actual scene visibility/GPU/native particle proof.')
+    report['list_head']=struct.unpack('<I',u.mem_read(0x5c1e2c,4))[0]
+    report['previous_head']=previous
+    report['rejected_count']=struct.unpack('<I',u.mem_read(0x5c1e20,4))[0]
+    report['template_header']=struct.unpack('<I',u.mem_read(0x5c1e30+41*516+0x1f4,4))[0]
+    if previous:assert bytes(u.mem_read(previous,516))==sentinel
+    if pc==stop:
+        assert report['list_head']==(result or previous)
+        if result:assert struct.unpack('<I',u.mem_read(result+0x200,4))[0]==previous
     if pc==stop and result and allocations:
         output=bytes(u.mem_read(result,516));report['changed_words']=[dict(offset=hex(i),before=template[i:i+4].hex(),after=output[i:i+4].hex()) for i in range(0,516,4) if template[i:i+4]!=output[i:i+4]]
         report['instance_sha256']=hashlib.sha256(output).hexdigest()
@@ -90,13 +104,19 @@ def trace(root,exe,seed=(1,2,3),visible=1,library=None):
             assert not spread_fn(record,516,c.byref(state))
             assert record.raw[:516]==spread_after[0][0] and bytes(state)==spread_after[0][1]
             report['native_spread_match']=True
+            state=Random.from_buffer_copy(spread[0][2]);record=c.create_string_buffer(spread[0][1])
+            numeric=lib.messiah_particle_init_numeric
+            numeric.argtypes=[c.c_void_p,c.c_size_t,c.c_uint32,c.POINTER(Random)]
+            assert not numeric(record,516,frames,c.byref(state))
+            assert record.raw[:516]==output and bytes(state)==bytes(u.mem_read(0x4f70dc,12))
+            report['native_numeric_match']=True
     return report
 def audit(root,exe,library=None):
     rng=random.Random(43);phases=[]
     for i in range(16):
         seed=[rng.getrandbits(32) for _ in range(3)]
         for visible in [0,1]:
-            r=trace(root,exe,seed,visible,library)
+            r=trace(root,exe,seed,visible,library,existing=bool(i%2))
             assert r['completed'] and not r['error'] and len(r['visibility_calls'])==1
             if visible:
                 assert len(r['allocations'])==1 and r['allocations'][0]['size']==516
@@ -106,8 +126,16 @@ def audit(root,exe,library=None):
                 phases.append(r['phase'])
             else:
                 assert not r['allocations'] and r['result']=='0x0' and r['rng']==seed
-    return dict(result='PASS',cases=32,created=16,visibility_rejected=16,
-        native_spread_size_tail_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
-        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional native spread/size/final-stage comparison only; no full native constructor or actual scene visibility proof.')
+            assert r['rejected_count']==(not visible)
+            assert r['template_header'] # Resource binding occurs even on visibility rejection.
+    for flags in [(0,0),(0,1),(1,0)]:
+        for existing in [False,True]:
+            r=trace(root,exe,(1,2,3),1,library,flags,existing)
+            assert r['completed'] and not r['error'] and r['result']=='0x0'
+            assert not r['allocations'] and not r['visibility_calls']
+            assert r['rng']==[1,2,3] and r['rejected_count']==1 and r['template_header']
+    return dict(result='PASS',scene_gate_cases=6,list_publication_checked=True,cases=32,created=16,visibility_rejected=16,
+        native_numeric_compared=bool(library),phase_min=min(phases),phase_max=max(phases),
+        scope='Original constructor only; explicit resource cache metadata, identity transforms, allocator and visibility services. Optional complete native numeric stage comparison only; no full native constructor or actual scene visibility proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('--rng',nargs=3,type=lambda x:int(x,0),default=[1,2,3]);p.add_argument('--visible',type=int,choices=[0,1],default=1);p.add_argument('--audit',action='store_true');p.add_argument('--library',type=Path);a=p.parse_args();print(json.dumps(audit(a.root,a.exe,a.library) if a.audit else trace(a.root,a.exe,a.rng,a.visible,a.library),indent=2))

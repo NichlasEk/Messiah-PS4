@@ -101,3 +101,44 @@ int messiah_particle_init_spread(uint8_t *record,size_t size,MessiahAnimationRan
     }
     return 0;
 }
+static unsigned word(const uint8_t *p) { return p[0]|(unsigned)p[1]<<8; }
+static void putword(uint8_t *p,unsigned n) { p[0]=(uint8_t)n;p[1]=(uint8_t)(n>>8); }
+int messiah_particle_init_angles(uint8_t *record,size_t size,MessiahAnimationRandom *random) {
+    if (!record || size!=516 || !random) return -1;
+    memcpy(record+0x60,record+0x54,12);memcpy(record+4,record+0x54,12);record[0xd5]=1;
+    if (!word(record+0x164) && !word(record+0x16e) && !word(record+0x178)) return 0;
+    for (unsigned i=0;i<3;++i) {
+        unsigned base=0x15e + i*10;
+        if (word(record+base+8)) {
+            /* Original perturbs second signed word before first. */
+            for (unsigned j=0;j<2;++j) {
+                unsigned offset=base+4-j*2,raw=word(record+offset);
+                int value=raw<32768?(int)raw:(int)raw-65536;
+                uint32_t draw=messiah_animation_random_next(random);
+                double result=(double)((long double)draw*0x1.0002p-15*(value/2)+value);
+                putword(record+offset,(uint32_t)(int32_t)result);
+            }
+        }
+    }
+    for (unsigned i=0;i<3;++i) {
+        unsigned base=0x15e + i*10,result=0;
+        /* Original uses166 for ALL axes, including Y/Z. */
+        if (word(record+base+6) && word(record+0x166)) {
+            uint32_t draw=messiah_animation_random_next(random);
+            double value=(double)((long double)draw*0x1.ffe4p-4);
+            result=(uint32_t)value;
+        }
+        putword(record+base,result);
+    }
+    memset(record+0xe0,0,12);return 0;
+}
+int messiah_particle_init_numeric(uint8_t *record,size_t size,uint32_t image_frames,
+    MessiahAnimationRandom *random) {
+    if (!record || size!=516 || !random) return -1;
+    uint8_t next[516];memcpy(next,record,516);MessiahAnimationRandom rng=*random;
+    if (messiah_particle_init_spread(next,516,&rng) ||
+        messiah_particle_init_angles(next,516,&rng) ||
+        messiah_particle_init_size(next,516,&rng) ||
+        messiah_particle_init_tail(next,516,image_frames,&rng)) return -1;
+    memcpy(record,next,516);*random=rng;return 0;
+}
