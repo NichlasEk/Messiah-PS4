@@ -1281,3 +1281,34 @@ trigger28 bit8000 and actor6c plane-normal publication, plus message/camera and
 other flag-dependent effects. Geometry plane construction/ownership and real
 scene trigger traversal remain to connect. Bob still stops CheckTriggers; no
 claim of new script progress, PS4 executable or physical-console validation.
+
+### Original asset trigger geometry binding
+
+Added messiah_3dx_trigger_geometry using existing bounded41d1e0 trigger/link/span
+resolution. Sphere data is record0c position and24 radius; plane data is five
+float4 equations at auxiliary3c..88. Kind0 means a plane with absent geometry,
+kind1 sphere, kind2 planes. Nonzero unresolved resources fail rather than being
+silently treated as absent. Coordinates/planes require finite values. Geometry
+is an immutable initial snapshot, not runtime trigger state or activation.
+
+Real corpus discovery: S1r6.3dx trigger7, flags8, has radius NaN. The earlier
+finite-radius rejection was incompatible with actual assets. Sphere geometry
+now preserves that value, and messiah_trigger_sphere_test follows original
+unordered-comparison behavior: NaN radius misses when distance is checked;
+explicit bypass still succeeds. Infinity is likewise handled by the original
+squared comparison. Coordinate validation remains. This supersedes the earlier
+all-finite sphere-input contract. Added native NaN/bypass tests and extended the
+8,192-case original geometry oracle with nonfinite radii (6,114hits).
+
+Extended check_3dx_triggers.py compares decoded geometry directly against memory
+loaded by original41d1e0:319files/2,053triggers,1,787spheres,266planes, exactly1
+nonfinite radius. All266 plane resources resolve.2,009records satisfy original
+loader activation gates;1,166mesh links. Loader activation is not trigger firing.
+Only the existing bounded file-read hook replaces I/O; no geometry processing
+is substituted. artifacts/trigger-geometry-corpus-oracle.json and
+artifacts/trigger-sphere-nonfinite-oracle.json PASS. Native tests additionally
+cover nonfinite planes, budgets, negative sphere radius, absent and unresolved
+plane resources, preserved output on failure. Seven sanitizer tests and PS4
+static archive build pass. Still needs mutable world trigger ownership, actor
+geometry inputs and real effects before connecting CheckTriggers. Original Bob
+script remains stopped there; no PS4 executable/package/hardware proof added.

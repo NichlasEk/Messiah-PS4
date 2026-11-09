@@ -515,6 +515,8 @@ static void test_trigger_sphere(void) {
     assert(!messiah_trigger_sphere_test(position,offset,1,center,1,1,&inside) && inside);
     assert(!messiah_trigger_sphere_test(position,offset,1,center,-3,1,&inside) && inside);
     assert(!messiah_trigger_sphere_test(position,offset,0,center,0,0,&inside) && inside);
+    assert(!messiah_trigger_sphere_test(position,offset,1,center,NAN,1,&inside) && !inside);
+    assert(!messiah_trigger_sphere_test(position,offset,1,center,NAN,0,&inside) && inside);
     inside=77;
     assert(messiah_trigger_sphere_test(NULL,offset,1,center,1,1,&inside)==-1 && inside==77);
 }

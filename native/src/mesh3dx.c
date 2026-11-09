@@ -269,6 +269,35 @@ int messiah_3dx_trigger(const Messiah3dx *view,size_t index,size_t budget,
     *out=next;return 0;
 }
 
+int messiah_3dx_trigger_geometry(const Messiah3dx *view,size_t index,size_t budget,
+    Messiah3dxTriggerGeometry *out) {
+    if (!out) return -1;
+    Messiah3dxTrigger trigger;int status=messiah_3dx_trigger(view,index,budget,&trigger);
+    if (status) return status;
+    const uint8_t *record=view->data+trigger.record_offset;
+    Messiah3dxTriggerGeometry next={0};
+    if (trigger.flags&0x20) {
+        if (trigger.auxiliary_offset) {
+            next.kind=2;
+            const uint8_t *planes=view->data+trigger.auxiliary_offset+0x3c;
+            for (unsigned i=0;i<5;++i) for (unsigned j=0;j<4;++j) {
+                float value=f32(planes+16*i+4*j);
+                if (!isfinite(value)) return -1;
+                next.planes[i][j]=value;
+            }
+        } else if (u32(record+36)) return -1;
+    } else {
+        next.kind=1;
+        for (unsigned i=0;i<3;++i) {
+            next.position[i]=f32(record+12+4*i);
+            if (!isfinite(next.position[i])) return -1;
+        }
+        next.radius=f32(record+36);
+
+    }
+    *out=next;return 0;
+}
+
 int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
     Messiah3dxBinding *out) {
     if (!view || !out || !view->data || view->size<128 ||

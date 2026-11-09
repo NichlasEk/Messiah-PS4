@@ -83,6 +83,18 @@ typedef struct {
  * This exposes data, not execution of trigger scripts or animation records. */
 int messiah_3dx_trigger(const Messiah3dx *view,size_t index,size_t budget,
     Messiah3dxTrigger *out);
+/* Geometry used by43f720, resolved from original41d1e0 resource spans.
+ * kind0: plane trigger with absent geometry;1:sphere;2:five planes.
+ * Immutable initial data only; dynamic trigger changes are separate. */
+typedef struct {
+    uint32_t kind;
+    float position[3],radius,planes[5][4];
+} Messiah3dxTriggerGeometry;
+/* Same bounded link validation as messiah_3dx_trigger. Finite coordinates/planes;
+ * sphere radius preserves nonfinite original values (some real records use NaN).
+ * Failure preserves output; an unresolved nonzero resource is not empty. */
+int messiah_3dx_trigger_geometry(const Messiah3dx *view,size_t index,size_t budget,
+    Messiah3dxTriggerGeometry *out);
 typedef struct {
     size_t record_offset,mesh,next;
     uint32_t serialized_reference;

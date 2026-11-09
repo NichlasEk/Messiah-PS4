@@ -4,6 +4,8 @@ from pathlib import Path
 from native_assets import NativeAssets,View,Mesh,Texture
 class Trigger(c.Structure):
     _fields_=[('record_offset',c.c_size_t),('mesh',c.c_size_t),('auxiliary_offset',c.c_size_t),('payload_offset',c.c_size_t),('payload_size',c.c_size_t),('next',c.c_size_t),('flags',c.c_uint16),('object_id',c.c_int16),('active',c.c_uint8)]
+class Geometry(c.Structure):
+    _fields_=[('kind',c.c_uint32),('position',c.c_float*3),('radius',c.c_float),('planes',(c.c_float*4)*5)]
 def check(root,exe,library):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32,UC_HOOK_CODE
@@ -25,7 +27,8 @@ def check(root,exe,library):
     u.hook_add(UC_HOOK_CODE,hook)
     lib=NativeAssets(library).lib;fn=lib.messiah_3dx_trigger
     fn.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.POINTER(Trigger)]
-    stats=dict(files=0,triggers=0,active=0,mesh_links=0,auxiliary=0,payloads=0)
+    geometry=lib.messiah_3dx_trigger_geometry;geometry.argtypes=[c.POINTER(View),c.c_size_t,c.c_size_t,c.POINTER(Geometry)]
+    stats=dict(files=0,triggers=0,active=0,mesh_links=0,auxiliary=0,payloads=0,spheres=0,planes=0,nonfinite_radii=0)
     for path in sorted(root.iterdir()):
         if path.suffix.lower()!='.3dx':continue
         data=path.read_bytes();nm=struct.unpack_from('<H',data,2)[0];nt=struct.unpack_from('<H',data,16)[0];n=struct.unpack_from('<H',data,20)[0]
@@ -52,10 +55,23 @@ def check(root,exe,library):
                 if out.payload_size:
                     assert read(p+60)==blob+out.payload_offset;actual_reads.append((out.payload_offset,out.payload_size));stats['payloads']+=1
                 stats['active']+=1;stats['mesh_links']+=out.mesh!=c.c_size_t(-1).value
+            shape=Geometry();assert not geometry(c.byref(view),i,n+nm,c.byref(shape)),(path.name,i)
+            if flags&0x20:
+                pointer=read(p+36)
+                assert shape.kind==(2 if pointer else 0)
+                if pointer:
+                    assert bytes(shape.planes)==bytes(u.mem_read(pointer+0x3c,80))
+                    stats['planes']+=1
+            else:
+                assert shape.kind==1
+                assert bytes(shape.position)==bytes(u.mem_read(p+12,12))
+                assert c.string_at(c.addressof(shape)+Geometry.radius.offset,4)==bytes(u.mem_read(p+36,4))
+                if not __import__('math').isfinite(shape.radius):stats['nonfinite_radii']+=1
+                stats['spheres']+=1
             stats['triggers']+=1
         assert actual_reads==reads,(path.name,actual_reads,reads)
         assert source.raw[:len(data)]==data
         stats['files']+=1
-    return dict(result='PASS',**stats,scope='Complete original41d1e0 with only bounded file-read hook; mesh references, linked order and auxiliary/payload read spans compared. No trigger execution.')
+    return dict(result='PASS',**stats,scope='Complete original41d1e0 with only bounded file-read hook; mesh references, linked order and auxiliary/payload read spans compared. Decoded geometry compared to original loaded records and auxiliary plane arrays. No trigger execution.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('root',type=Path);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.root,a.exe,a.library),indent=2))

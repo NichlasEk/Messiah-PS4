@@ -29,6 +29,7 @@ def check(exe,library):
             radius=0;tr=f32(rng.randrange(1,65536));center=[0,0,0];offset=[0,0,0]
             bits=struct.unpack('<I',struct.pack('<f',tr))[0]+(-1,0,1)[(case//4)%3]
             position=[struct.unpack('<f',struct.pack('<I',bits))[0],0,0];enabled=1
+        if case%17==0:tr=rng.choice([float('nan'),float('inf'),-float('inf')])
         u.mem_write(actor+0x18,struct.pack('<3f',*position));u.mem_write(actor+0x1a0,struct.pack('<3f',*offset))
         u.mem_write(actor+0x19c,struct.pack('<H',radius));u.mem_write(trigger+0xc,struct.pack('<3f',*center))
         u.mem_write(trigger+0x24,struct.pack('<f',tr));u.mem_write(stack+0xb8,bytes([enabled]))
@@ -40,6 +41,6 @@ def check(exe,library):
         assert not fn(vector(*position),vector(*offset),radius,vector(*center),tr,enabled,c.byref(actual))
         assert actual.value==expected,(case,actual.value,expected)
         hits+=expected
-    return dict(result='PASS',cases=8192,hits=hits,scope='Original43f956..43f9c4 distance gate, finite inputs, strict boundary and adjacent float values, signed trigger radius, bypass flag. Code hook only stops at branch destinations. No trigger effects or scene traversal proof.')
+    return dict(result='PASS',cases=8192,hits=hits,scope='Original43f956..43f9c4 distance gate, finite coordinates, nonfinite radii, strict boundary and adjacent float values, signed trigger radius, bypass flag. Code hook only stops at branch destinations. No trigger effects or scene traversal proof.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))
