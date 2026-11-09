@@ -3154,3 +3154,28 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   handle and correct actor+54 offset lifecycle before connecting83; do not silently
   substitute zero offset or reuse previous collision position. NativeWorldActor
   does not currently represent that vector. Original script still stops83.
+
+- Investigated actor54 lifecycle: existing original4455db..44564f position oracle
+  explicitly verifies54..63 remains sentinel. Scanned direct writes/LEAs and
+  modelinstance442510; no full actor54 writer lifecycle established. Do not infer
+  it from unrelated structs'54 fields or substitute collision position.
+- Added explicit finite world_actor_set_nearby_offset, initiallyunknown; world
+  nearby service rejects eligible(actor_flags100) candidates without it. Disabled
+  or ineligible paths do not need it. Caller supplies actual orderedAIhandles;
+  shared class/type/rank zero startup snapshot and observer23c selectedhandle owned.
+  Miss retains globals, set_target controls selectedhandle clear/update; distinct
+  from AI target1c. All errors preserve state; table allocation/traversal bounded.
+- Call83 rawoperand decoder, VM callback and world context forwarding added.
+  check_nearby_decode.py compares full454220..45425a nohooks4096cases PASS, flags
+  ignored, signedshort enable/radius and boolsettarget. Native tests callback
+  missing/error handling, invalidsize and no scalar lookup; world tests reject
+  unknownoffset then select firsthandle with explicit offsets, retain/clear onmiss
+  and finite setter rollback. All7host sanitizer tests, PS4static and31CallSub
+  oracle regression PASS. ctypes service table updated for nearby callback slot.
+- Real city1 Bob --script-probe0 1: nearby flags02010000 exclude him (no100),
+  offset_known0, service succeeds retainingzero globals WITHOUT reading offset.
+  Originalscript32ops/34conditions stops rootcommand55/op65 CallSub2134; nested
+  command4/op3 is type4 call157 atCMP6452082. QueuedAIsearch still executes and
+  drains; pose remains valid. artifacts/world-original-nearby.log. Next157 and
+  shared query exposure; unknown54 lifecycle remains required for eligible actors.
+  Not complete game population/scheduler or nativePS4executable/hardware proof.

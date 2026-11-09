@@ -124,8 +124,11 @@ static void script_fault(void *context,uint16_t id,const MessiahScalarRun *repor
     for (ScriptProgram *p=c->programs;p;p=p->next) if (p->id==id && report->failure==2 &&
         report->fault_operation<p->program.operation_count) {
         size_t offset=p->program.operations[report->fault_operation].offset;
-        if (offset<=c->size && c->size-offset>=32)
-            fprintf(stderr,"original_world_subroutine_operation type=%u offset=%zu\n",c->data[offset],offset);
+        if (offset<=c->size && c->size-offset>=32) {
+            const uint8_t *op=c->data+offset;
+            uint32_t call=(uint32_t)op[4]|(uint32_t)op[5]<<8|(uint32_t)op[6]<<16|(uint32_t)op[7]<<24;
+            fprintf(stderr,"original_world_subroutine_operation type=%u call=%u offset=%zu\n",op[0],call,offset);
+        }
     }
 }
 static int script_vector(void *context,const uint8_t *op,size_t size,
@@ -134,6 +137,15 @@ static int script_vector(void *context,const uint8_t *op,size_t size,
     if (scope->locals!=c->actor->actor.variables.data || scope->globals!=c->globals->data) return -1;
     return messiah_vector_operation(op,size,&c->actor->actor.variables,c->globals,
         scope->parameters,scope->parameter_count,&c->actor->position);
+}
+static int script_nearby(void *context,const MessiahScriptNearby *request) {
+    ScriptServices *c=context;
+    if (messiah_world_actor_count(c->world)!=1) return -1;
+    int status=messiah_world_actor_nearby(c->world,c->handle,&c->handle,1,request,1000,1024*1024);
+    const MessiahWorldNearby *result=messiah_world_nearby(c->world);
+    fprintf(stderr,"world_nearby status=%d flags=%08x offset_known=%u class=%08x type=%u rank=%u; explicit single-actor list\n",
+        status,c->actor->actor.actor_flags,c->actor->nearby_offset_valid,result->header_class,result->type,result->rank);
+    return status;
 }
 static int script_search(void *context,uint64_t handle,int32_t interval) {
     ScriptServices *c=context;
@@ -228,7 +240,7 @@ static int original_script(MessiahWorldActors *world,uint64_t handle,
     services.sight=(MessiahWorldAISight){&collision_scene,1,2,{0,0,0,0,1,n,n,n},&workspace[0],&workspace[1]};
     if (messiah_world_ai(world)->ready && messiah_world_actor_reserve_ai_timers(world,handle,32,4096)) goto done;
     MessiahScriptCalls calls={.context=&services,.max_call_depth=32,
-        .ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
+        .nearby=script_nearby,.ai_target_check=script_target_check,.ai_update=script_update_ai,.spawn_action=script_spawn_action,.lookup=script_lookup,.fault=script_fault,.vector_operation=script_vector,
         .query=script_query,.print=script_print,.camera_ground_clearance=script_camera_clearance,
         .camera_pair=script_camera_pair};
     MessiahScalarRun report={0};size_t budget=1000000;

@@ -2,6 +2,7 @@
 #include "messiah_pose.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 struct MessiahWorldActionResource {
     MessiahActionAnimations resources;
     uint8_t record[52];
@@ -13,6 +14,7 @@ struct MessiahWorldActors {
     MessiahWorldCollisionCarry collision;
     MessiahGameState game;
     MessiahWorldAI ai;
+    MessiahWorldNearby nearby;
     Slot slots[];
 };
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
@@ -419,6 +421,47 @@ int messiah_world_actor_search(MessiahWorldActors *w,uint64_t handle,
     w->collision=context.carry;
 done:
     free(actors);free(snapshot);free(scratch);free(seen);return rc;
+}
+
+const MessiahWorldNearby *messiah_world_nearby(const MessiahWorldActors *w) {return w?&w->nearby:NULL;}
+int messiah_world_actor_set_nearby_offset(MessiahWorldActors *w,uint64_t handle,const float offset[3]) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !offset) return -1;
+    for (unsigned i=0;i<3;++i) if (!isfinite(offset[i])) return -1;
+    memcpy(a->nearby_offset,offset,sizeof a->nearby_offset);a->nearby_offset_valid=1;return 0;
+}
+int messiah_world_actor_nearby(MessiahWorldActors *w,uint64_t handle,
+    const uint64_t *ordered,size_t count,const MessiahScriptNearby *request,size_t budget,size_t limit) {
+    MessiahWorldActor *observer=messiah_world_actor_get(w,handle);
+    if (!observer || !request || (request->enabled && count && !ordered)) return -1;
+    if (!request->enabled) {
+        w->nearby=(MessiahWorldNearby){0};if (request->set_target) observer->nearby_selected=0;return 0;
+    }
+    if (count>budget || count>limit/sizeof(MessiahNearbyActor)) return -2;
+    MessiahNearbyActor *actors=count?calloc(count,sizeof *actors):NULL;
+    if (count && !actors) return -3;
+    size_t remaining=budget;int rc=-1;
+    for (size_t i=0;i<count;++i) {
+        if (!remaining--) {rc=-2;goto done;}
+        for (size_t j=0;j<i;++j) {
+            if (!remaining--) {rc=-2;goto done;}
+            if (ordered[i]==ordered[j]) goto done;
+        }
+        MessiahWorldActor *a=messiah_world_actor_get(w,ordered[i]);
+        if (!a || !a->ai.valid || ((a->actor.actor_flags&0x100) && !a->nearby_offset_valid)) goto done;
+        memcpy(actors[i].position,a->position.positions[0],sizeof actors[i].position);
+        memcpy(actors[i].offset,a->nearby_offset,sizeof actors[i].offset);
+        actors[i].actor_flags=a->actor.actor_flags;actors[i].header_class=a->actor.header_class;
+        actors[i].type=a->actor.core.type;actors[i].rank=a->actor.rank;
+    }
+    MessiahNearbyState result={w->nearby.header_class,w->nearby.type,w->nearby.rank,SIZE_MAX};
+    rc=messiah_actor_nearby(actors,count,observer->position.positions[0],request->enabled,
+        request->radius,request->set_target,budget,&result);
+    if (rc) goto done;
+    w->nearby=(MessiahWorldNearby){result.header_class,result.type,result.rank};
+    if (request->set_target) observer->nearby_selected=result.selected==SIZE_MAX?0:ordered[result.selected];
+done:
+    free(actors);return rc;
 }
 
 int messiah_world_actor_update_ai(MessiahWorldActors *w,uint64_t handle,

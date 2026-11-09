@@ -58,6 +58,9 @@ typedef struct { uint32_t key;int32_t interval;uint8_t force; } MessiahScriptTar
  * Decoding does not schedule or search. Failure preserves output. */
 int messiah_script_target_check_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,MessiahScriptTargetCheck *out);
+typedef struct { int16_t enabled;float radius;uint8_t set_target; } MessiahScriptNearby;
+/* Call83 raw signedword+8/+10 and booleanword+2; ignores scalar flags. */
+int messiah_script_nearby_decode(const uint8_t *op,size_t size,MessiahScriptNearby *out);
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -78,6 +81,7 @@ typedef struct {
     int (*spawn_action)(void *context,uint32_t id);
     int (*vector_operation)(void *context,const uint8_t *op,size_t size,
                             const MessiahMutableScalarScope *active_scope);
+    int (*nearby)(void *context,const MessiahScriptNearby *request);
     int (*ai_update)(void *context);
     int (*ai_target_check)(void *context,const MessiahScriptTargetCheck *request);
     /* Type30: host resolves owned vector payloads and creates/skips light.

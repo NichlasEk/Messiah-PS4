@@ -135,6 +135,25 @@ static int update_ai(void *context) {
 static int target_check(void *context,const MessiahScriptTargetCheck *request) {
     *(MessiahScriptTargetCheck *)context=*request;return 0;
 }
+static int nearby(void *context,const MessiahScriptNearby *request) {
+    *(MessiahScriptNearby *)context=*request;return 0;
+}
+static void test_nearby(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;
+    data[104]=4;data[105]=1;data[108]=83;data[106]=128;
+    data[112]=254;data[113]=255;data[114]=255;data[115]=127;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    MessiahScriptNearby result={0};MessiahScriptCalls calls={.context=&result,.max_call_depth=1,.nearby=nearby};
+    MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(result.enabled==-2 && result.radius==32767 && result.set_target==1 && report.operations==1);
+    calls.nearby=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1 && !report.operations);
+    MessiahScriptNearby before=result;
+    assert(messiah_script_nearby_decode(data+104,31,&result)==-1 && !memcmp(&before,&result,sizeof result));
+}
 static void test_target_check(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;data[108]=201;
     data[112]=254;data[113]=255;data[115]=128;data[128]=255;data[131]=128;
@@ -474,6 +493,7 @@ int main(void) {
     test_script_light();
     test_ai_update();
     test_target_check();
+    test_nearby();
     test_vectors();
     test_spawn_action();
     test_camera_pairs();

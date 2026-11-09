@@ -243,3 +243,9 @@ The core of call83 is now implemented and matches8192original-code cases. It
 returns the first eligible nearby actor, can include the caller, and retains
 previous shared results on a miss. World integration still needs the original
 actor+0x54 offset and shared result storage; the script probe still stops at83.
+
+Call83 now dispatches through the world and stores shared results and selected
+actor handles. Eligible candidates require an explicit actor+0x54 offset snapshot;
+its complete lifecycle remains unresolved. The probe does not supply a guessed
+zero. Bob's current flags exclude him from that search, so83 legitimately completes
+and the script reaches32operations/34conditions before call157 in subroutine2134.

@@ -562,6 +562,26 @@ static void actor_model_spec_boundaries(void) {
         assert(messiah_world_actor_update_ai(world,first,links,2,1,1,100,10000)==-1);
         assert(!memcmp(&a->ai,&ai_before,sizeof ai_before) && !memcmp(b,&before_b,sizeof *b));
         a->header_health=100;
+        {
+            uint64_t nearby_list[2]={second,first};MessiahScriptNearby request={1,10,1};
+            a->actor.actor_flags|=0x100;b->actor.actor_flags|=0x100;
+            MessiahWorldNearby before=*messiah_world_nearby(world);
+            assert(messiah_world_actor_nearby(world,first,nearby_list,2,&request,100,10000)==-1);
+            assert(!memcmp(&before,messiah_world_nearby(world),sizeof before) && !a->nearby_selected);
+            float offset[3]={0};assert(!messiah_world_actor_set_nearby_offset(world,first,offset));
+            assert(!messiah_world_actor_set_nearby_offset(world,second,offset));
+            assert(!messiah_world_actor_nearby(world,first,nearby_list,2,&request,100,10000));
+            assert(a->nearby_selected==second && messiah_world_nearby(world)->header_class==b->actor.header_class);
+            request.radius=0;request.set_target=0;
+            assert(!messiah_world_actor_nearby(world,first,nearby_list,2,&request,100,10000));
+            assert(a->nearby_selected==second);
+            request.set_target=1;
+            assert(!messiah_world_actor_nearby(world,first,nearby_list,2,&request,100,10000) && !a->nearby_selected);
+            offset[0]=NAN;assert(messiah_world_actor_set_nearby_offset(world,first,offset)==-1 && a->nearby_offset[0]==0);
+            request.enabled=0;
+            assert(!messiah_world_actor_nearby(world,first,NULL,0,&request,0,0));
+            assert(!messiah_world_nearby(world)->header_class);
+        }
         a->ai.record[0xac]=255;a->ai.record[0xad]=127;a->ai.record[0xb4]=100;
         uint64_t handles[2]={first,second};size_t order[2]={0,1};
         MessiahCollisionWorkspace scene_scratch={0},object_scratch={0};

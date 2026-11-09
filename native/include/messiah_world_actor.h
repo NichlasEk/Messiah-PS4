@@ -34,6 +34,8 @@ typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {
     MessiahActorInstance actor;
     MessiahActorPosition position;
+    float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
+    uint64_t nearby_selected; /* original23c, zero absent */
     MessiahAIState ai;
     MessiahWorldAIContact ai_contacts[20];size_t ai_contact_count;
     uint16_t ai_object_range;uint8_t ai_category,ai_sight_bone;
@@ -132,6 +134,18 @@ int messiah_world_actor_search(MessiahWorldActors *world,uint64_t handle,
     const uint64_t *actors,size_t count,const size_t *ai_order,size_t ai_count,
     const size_t *object_order,size_t object_count,size_t parent,size_t target,
     int32_t interval,const MessiahWorldAISight *sight,size_t budget,size_t memory_limit);
+typedef struct { uint32_t header_class,type,rank; } MessiahWorldNearby;
+/* Shared original result globals, initial zero snapshot. No pointers. */
+const MessiahWorldNearby *messiah_world_nearby(const MessiahWorldActors *world);
+/* Explicit original actor54 snapshot; constructor/pose update currently do not
+ * establish its full lifecycle. Required for eligible nearby candidates. */
+int messiah_world_actor_set_nearby_offset(MessiahWorldActors *world,uint64_t handle,const float offset[3]);
+/* Caller supplies actual ordered AI-list handles. Uses owned offset snapshots;
+ * commits shared result and observer selected handle atomically. Miss preserves
+ * result. Disabled request clears globals without needing a list. No assignment
+ * to AI target1c. budget bounds snapshot validation and original search separately. */
+int messiah_world_actor_nearby(MessiahWorldActors *world,uint64_t handle,
+    const uint64_t *ordered,size_t count,const MessiahScriptNearby *request,size_t budget,size_t limit);
 /* Explicit original traversal order and links; indices refer to this array,
  * SIZE_MAX means absent. Handles must be distinct live actors. This snapshot
  * must contain initialized AI actors, matching the original AI list.
