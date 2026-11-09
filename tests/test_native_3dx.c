@@ -121,6 +121,22 @@ static void light_selection(void) {
         assert(!messiah_light_evaluate(&light,1,1,point,0,matrix,10,1,&workspace,out));
         assert(out[0]==100 && out[1]==0 && out[2]==255 && index==0);
         assert(light.prepared.projected.scale==10 && workspace.point.position[2]==1);
+        {
+            uint8_t cells[32]={0};Messiah3dx view={0};view.data=cells;view.size=32;
+            Messiah3dxGrid grid={0};grid.count=8;grid.parameter=10;
+            grid.dimensions[0]=grid.dimensions[1]=grid.dimensions[2]=2;
+            Messiah3dxLightState state={{1,1,1},{0},0,0};
+            MessiahLightRefreshContext context={&light,1,matrix,10,1,&workspace};
+            assert(!messiah_3dx_grid_light(&view,&grid,point,0,1,messiah_light_refresh,&context,&state,out));
+            assert(out[0]==100 && out[1]==0 && out[2]==255 && state.contribution[0]==100);
+            light.prepared.color[0]=NAN;
+            assert(!messiah_3dx_grid_light(&view,&grid,point,0,0,messiah_light_refresh,&context,&state,out));
+            assert(out[0]==100 && out[2]==255); /* Cached path never evaluates invalid lights. */
+            Messiah3dxLightState saved_state=state;float old[3];memcpy(old,out,sizeof old);
+            assert(messiah_3dx_grid_light(&view,&grid,point,0,1,messiah_light_refresh,&context,&state,out)==-1);
+            assert(!memcmp(&state,&saved_state,sizeof state) && !memcmp(out,old,sizeof old));
+            light.prepared.color[0]=100;
+        }
         light.prepared.color[1]=NAN;
         MessiahLight saved=light;MessiahLightProjection saved_point=workspace.point;
         float saved_out[3];memcpy(saved_out,out,sizeof out);

@@ -1471,3 +1471,31 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   evaluation takes caller-providedrecords, not yet realworldloadedlights.
   Scene/world/script201 integration, gameplay, PS4executable/package/hardware
   remain unfinished; no playable-port claim.
+
+- Added MessiahLightRefreshContext/messiah_light_refresh direct adapter for
+  grid-light callback. Uses owner0 as original46b630 does; passes real camera,
+  registry,budget/workspace to evaluate. Cache commits are service effects
+  perexistinggrid API: caller muststage context records if enclosingtransaction
+  needsrollback. No realworldregistry synthesized or silentlyemptyfallback.
+- check_light_evaluate.py --grid PASS4096worlds8192queries; full46b630 + ALL
+  realdynamic callees4ce3c0/4ce2d0/projection/spotlight/accumulate. No dynamic
+  replacementhooks; onlylogstub plus explicitseed of undefined queryscratch
+  at4ce3c0entry. Successivecached andrefresh branches, gridgains/extrema,
+  finalfloatoutput, contributionglobal andlightpreparationcaches byte-exact.
+  1024zero-depthqueries, localartifacts/grid-dynamic-light-oracle.json.
+  Sharedoraclelib nowrequires light.c+collision_math.c+mesh3dx.c -lm.
+  Unit fullgridcallback integration, owner0wildcard, cachedpath skipsinvalid
+  liveinput, refreshfailure preservesgridstate/output PASS.7ASan/UBSan tests
+  andPS4staticarchivePASS. No executable/package orphysicalconsole proof.
+- Located actualregistryconstruction:4cdd70 allocates/zeros0x1acB, args
+  owner,templateindex,position,float4input,optional direction,radius. Sets
+  worldpos+0c plusbasepos+f0, float4copies+fc/+10c,direction+11c; radius+188/
+  +18c,squared+190,inverse+194.4cdd50 looks up templatepointerarray7fe8b8 with
+  signed index bounds against7fe938. Templatebyte5d clearsowner; flagsu32+0,
+  extentfloat+62, timing+5e ->runtime19c/1a0, template+8->198, rotationparams
+  +50/54/58 passed420c40 into runtime+134. Templateptr+1a4; prependlisthead
+  7febbc,next+1a8. Color+18 stillzero afterconstructor; update path needed.
+  Another path443ef0 allocates/copies0x1ac records from parent+17c count+84,
+  prepends thenresolvesowner via47dda0. Next investigate templateformat/loading
+  and update before wiring live lightregistry; don't treat constructor-only
+  zero colors as working lighting. Scene/world/script201/gameplay stillopen.

@@ -64,4 +64,18 @@ typedef struct {
 int messiah_light_evaluate(MessiahLight *lights,size_t count,uint32_t owner,
     const float position[3],float radius,const float matrix[12],float projection,
     size_t budget,MessiahLightWorkspace *workspace,float out[3]);
+typedef struct {
+    MessiahLight *lights;
+    size_t count;
+    const float *matrix;
+    float projection;
+    size_t budget;
+    MessiahLightWorkspace *workspace;
+} MessiahLightRefreshContext;
+/* Direct Messiah3dxLightRefresh adapter. Original grid lighting queries owner0.
+ * Successful evaluation commits light caches (external service effects under
+ * the grid API contract); stage context records if an enclosing transaction
+ * needs to roll those back. */
+int messiah_light_refresh(void *context,const float position[3],float radius,
+    float contribution[3]);
 #endif

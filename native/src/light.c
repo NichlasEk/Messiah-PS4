@@ -1,6 +1,13 @@
 #include "messiah_light.h"
 #include "messiah_collision.h"
 #include <math.h>
+int messiah_light_refresh(void *context,const float position[3],float radius,
+    float contribution[3]) {
+    MessiahLightRefreshContext *c=context;
+    if (!c) return -1;
+    return messiah_light_evaluate(c->lights,c->count,0,position,radius,c->matrix,
+        c->projection,c->budget,c->workspace,contribution);
+}
 int messiah_light_project(const float position[3],const float matrix[12],
     float projection,MessiahLightProjection *out) {
     if (!out || !isfinite(projection)) return -1;
