@@ -438,9 +438,11 @@ int messiah_world_camera_step(const MessiahCollisionScene *scenes,size_t count,
         config->kind<0 || config->kind>1 || config->iterations!=1 ||
         !(camera->properties.valid&MESSIAH_CAMERA_GROUND_CLEARANCE)) return -1;
     MessiahCameraUpdate next=*camera;float corrected[3];uint32_t bits;uint8_t snap;
+    const float *secondary=next.position_lock_known?
+        (next.position_lock.enabled?next.position_lock.position:NULL):controls->secondary_position;
     if (messiah_camera_position_override(next.desired_position,controls->diagnostic,
         controls->primary_position!=NULL,controls->primary_position,
-        controls->secondary_position!=NULL,controls->secondary_position)) return -1;
+        secondary!=NULL,secondary)) return -1;
     CameraObstacleWorld context={{scenes,count,scene_budget,config,scene_workspace,object_workspace},*last_query};
     int alternative=controls->mode<0 && !controls->motion.fixed_smoothing &&
         !controls->alternative_bypass && !controls->motion.special_mode;
@@ -462,6 +464,18 @@ int messiah_world_camera_step(const MessiahCollisionScene *scenes,size_t count,
     motion.threshold_scale=context.last.sweep.scale;motion.threshold_time=context.last.sweep.upper;
     status=messiah_camera_motion_step(&next.motion,corrected,next.desired_target,next.reference,&motion,&snap);
     if (status) return status;
+    next.toggle_consumed=0;
+    if (controls->debug_enabled && controls->toggle_requested) {
+        if (!next.position_lock_known) {
+            next.position_lock.enabled=controls->secondary_position!=NULL;
+            if (controls->secondary_position)
+                memcpy(next.position_lock.position,controls->secondary_position,sizeof next.position_lock.position);
+        }
+        uint8_t request=controls->toggle_requested;
+        if (messiah_camera_position_lock_toggle(&next.position_lock,controls->debug_enabled,
+            &request,next.motion.position)) return -1;
+        next.position_lock_known=1;next.toggle_consumed=1;
+    }
     if (!snap && messiah_camera_interpolate_properties(&next.properties,next.property_speed)) return -1;
     if (next.translation_mode==1) {
         for (unsigned i=0;i<3;++i) {

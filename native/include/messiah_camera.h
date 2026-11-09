@@ -226,4 +226,14 @@ int messiah_camera_position_override(float desired[3],uint8_t diagnostic,
     uint8_t primary_enabled,const float primary[3],
     uint8_t secondary_enabled,const float secondary[3]);
 
+typedef struct {
+    float position[3];
+    uint8_t enabled;
+} MessiahCameraPositionLock;
+/* Original4befa6..4beff0. Debug gate off leaves request pending. On toggle,
+ * consume request; disabling preserves saved position, enabling captures current
+ * camera40 (after motion, before translation). Atomic on invalid capture. */
+int messiah_camera_position_lock_toggle(MessiahCameraPositionLock *lock,
+    uint8_t debug_enabled,uint8_t *request,const float current[3]);
+
 #endif

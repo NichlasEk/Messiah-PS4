@@ -1859,6 +1859,49 @@ int main(int argc,char **argv) {
                     assert(messiah_world_camera_advance(owned_world,registry,1,0,&camera_config,&a,&b,&control,&flags,&snapped)==-2);
                     assert(flags==77 && snapped==99 && !memcmp(&owned_camera,messiah_world_camera(owned_world),sizeof owned_camera));
                     assert(!memcmp(&shared,messiah_world_collision_carry(owned_world),sizeof shared));
+                    /* Toggle captures post-motion, pre-translation position;
+                     * owned lock then overrides later external snapshots. */
+                    memset(&owned_camera,0,sizeof owned_camera);
+                    owned_camera.update.properties.valid=31;owned_camera.update.property_speed=1;
+                    owned_camera.script_controls.interpolate=1;
+                    owned_camera.update.desired_position[0]=60;
+                    owned_camera.update.desired_target[0]=120;
+                    owned_camera.update.translation_mode=1;owned_camera.update.translation[0]=2;
+                    assert(!messiah_world_camera_restore(owned_world,&owned_camera));
+                    memset(&control,0,sizeof control);control.skip_zero_clearance=1;
+                    control.debug_enabled=1;control.toggle_requested=1;control.motion.fixed_smoothing=1;
+                    assert(!messiah_world_camera_advance(owned_world,NULL,0,0,&camera_config,&a,&b,&control,&flags,&snapped));
+                    owned_camera=*messiah_world_camera(owned_world);
+                    assert(owned_camera.update.position_lock_known && owned_camera.update.position_lock.enabled);
+                    assert(owned_camera.update.toggle_consumed && owned_camera.update.position_lock.position[0]==10);
+                    assert(!snapped && owned_camera.update.motion.position[0]==12);
+                    owned_camera.script_controls.interpolate=0;
+                    owned_camera.update.desired_position[0]=30;
+                    assert(!messiah_world_camera_restore(owned_world,&owned_camera));
+                    control.toggle_requested=0;control.secondary_position=primary;
+                    assert(!messiah_world_camera_advance(owned_world,NULL,0,0,&camera_config,&a,&b,&control,&flags,&snapped));
+                    owned_camera=*messiah_world_camera(owned_world);
+                    assert(!owned_camera.update.toggle_consumed && owned_camera.update.desired_position[0]==10);
+                    assert(owned_camera.update.motion.position[0]==12);
+                    control.toggle_requested=1;
+                    assert(!messiah_world_camera_advance(owned_world,NULL,0,0,&camera_config,&a,&b,&control,&flags,&snapped));
+                    owned_camera=*messiah_world_camera(owned_world);
+                    assert(!owned_camera.update.position_lock.enabled && owned_camera.update.toggle_consumed);
+                    assert(owned_camera.update.position_lock.position[0]==10);
+                    owned_camera.update.desired_position[0]=30;
+                    assert(!messiah_world_camera_restore(owned_world,&owned_camera));
+                    control.debug_enabled=0; /* Pending input must not toggle. */
+                    assert(!messiah_world_camera_advance(owned_world,NULL,0,0,&camera_config,&a,&b,&control,&flags,&snapped));
+                    owned_camera=*messiah_world_camera(owned_world);
+                    assert(!owned_camera.update.toggle_consumed && !owned_camera.update.position_lock.enabled);
+                    assert(owned_camera.update.motion.position[0]==32); /* Stale secondary ignored while disabled. */
+                    owned_camera.update.translation[0]=NAN;
+                    assert(!messiah_world_camera_restore(owned_world,&owned_camera));
+                    shared=*messiah_world_collision_carry(owned_world);flags=77;snapped=99;control.debug_enabled=1;
+                    assert(messiah_world_camera_advance(owned_world,NULL,0,0,&camera_config,&a,&b,&control,&flags,&snapped)==-1);
+                    assert(!memcmp(&owned_camera,messiah_world_camera(owned_world),sizeof owned_camera));
+                    assert(!memcmp(&shared,messiah_world_collision_carry(owned_world),sizeof shared));
+                    assert(flags==77 && snapped==99);
                     messiah_world_actors_destroy(owned_world);
                 }
             }

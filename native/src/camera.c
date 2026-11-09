@@ -567,3 +567,17 @@ int messiah_camera_position_override(float desired[3],uint8_t diagnostic,
     for (unsigned i=0;i<3;++i) if (!isfinite(chosen[i])) return -1;
     memmove(desired,chosen,3*sizeof(float));return 0;
 }
+
+int messiah_camera_position_lock_toggle(MessiahCameraPositionLock *lock,
+    uint8_t debug_enabled,uint8_t *request,const float current[3]) {
+    if (!lock || !request) return -1;
+    if (!debug_enabled || !*request) return 0;
+    MessiahCameraPositionLock next=*lock;
+    if (next.enabled) next.enabled=0;
+    else {
+        if (!current) return -1;
+        for (unsigned i=0;i<3;++i) if (!isfinite(current[i])) return -1;
+        memcpy(next.position,current,sizeof next.position);next.enabled=1;
+    }
+    *lock=next;*request=0;return 0;
+}

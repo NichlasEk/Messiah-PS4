@@ -7118,3 +7118,35 @@ captures CURRENT40 position before property smoothing/translation. Debug vertica
 motion4bf0ba and collision-disable715324 remain outside the composed update.
 Full frame scheduling, dynamic actor collision, particles, rendering/audio/input
 and playable PS4 integration remain outstanding. Original assets stay local.
+
+
+### Owned post-motion camera position lock
+
+Implemented complete4befa6..4beff0 in messiah_camera_position_lock_toggle.
+Debug4fdb50 off or zero key4fe1e6 leaves state/request untouched. Otherwise
+consume key; any enabled7fdda8 disables without changing saved7fddcc position.
+Enabling captures current camera40, NOT desired4c, before property smoothing
+and translation. Native finite validation applies only to an enabling capture.
+
+CameraUpdate now owns position_lock plus known/consumed markers. Until known,
+secondary_position remains the initial snapshot; first accepted toggle adopts
+that snapshot and toggles its state. Once known, owned enabled/disabled state
+supersedes stale external snapshots. world_camera_step toggles after motion and
+before smoothing/translation, staging every change with camera and collision
+carry. Successful frames reset toggle_consumed and set it for an accepted
+request; input owner clears its request only after successful consumed result.
+world_camera_advance naturally persists this state in the owned world camera.
+
+check_camera_lock_toggle.py executes4096 COMPLETE original blocks with no hooks:
+512 enables,512 disables,3072 unchanged. Saved position, raw enabled/key bytes,
+and all512 untouched camera bytes match. Host world tests cover smoothed current
+capture (desired60 -> current10 -> translated12), next-frame reuse, disabling
+without stale-snapshot reactivation, pending key under disabled debug gate,
+and rollback after a later invalid translation. All8 host ASan/UBSan tests pass;
+PS4 static archive builds. No playable executable/PKG or physical-console proof.
+
+Next: collision-enable715324 bypass and debug vertical motion4bf0ba; then compose
+source/advance/view stages into frame orchestration alongside actor activation,
+particles and rendering/audio/input. Input owner still must dispatch and consume
+actual events; this milestone supplies camera semantics, not controller input.
+Original assets remain local.
