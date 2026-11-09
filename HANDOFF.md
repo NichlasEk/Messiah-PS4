@@ -487,3 +487,13 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   4452aa; ID->actor17e. variables copy445713..445806 writesactor218. Need decode
   header consumedfields and complete actor/model/state construction next.
 - Six sanitizer tests, viewer and PS4 static archive pass; no gameplay/PKG.
+
+- New actor.c/actor.h: typed MessiahActorCore, header/CMP init APIs reproducing
+  original442a00..442af5 incl442d2f unsigned type20 scale branch. Body/feet radius,
+  fallback/offsets,flags,type,health,gravity,scale; unknownfield1bc/213/1c0 named
+  byoffset. No full actor/model/AI/variable allocation yet. Atomic errors.
+- Original prefix oracle165realheaders+2048syntheticcases exactfields PASS,
+  artifacts/actor-core-oracle.json. Bob body40feet30offset10gravity-2terminal-20
+  health6000scale1. Six sanitizer tests, viewer/PS4 static archive pass.
+- Next descriptor initial state/program/rank and mutable variable instances
+  (445713..445806), then model assets/fullspawn. Rest of442a00 AI services remain.

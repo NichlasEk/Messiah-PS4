@@ -587,3 +587,42 @@ first-match behavior, missing header, every bytewise truncation and atomic
 output. Six sanitizer tests, host viewer and PS4 static archive build pass.
 Next decode header fields consumed by actor initialization and connect actor
 variables/script program/model resources; no gameplay or PS4 PKG yet.
+
+
+## Header-derived actor core
+
+`native/src/actor.c` / `messiah_actor.h` add explicit portable core state and
+`messiah_actor_core_from_header` / `messiah_actor_core_from_cmp`. These reproduce
+the header-copy prefix442a00..442af5, called as part of actor initialization.
+The CMP entry resolves the real definition/header and commits both outputs only
+on success. It does not allocate model/AI/animation/script variables or establish
+position/world ownership; it is a constructor component, not a complete actor.
+
+| Header offset | Runtime field / behavior |
+| --- | --- |
+| +6 u16 | +180 flags; masked0x70 -> +18c |
+| +8 u8 | +18d type |
+| +9 byte | +198 scale, type-dependent signedness/precision |
+| +18 i16 | +1bc (meaning not yet established) |
+| +1c i16 | +1dc/+1de health/current limit |
+| +1e u8 | +213 (meaning not yet established) |
+| +20 u16 / +24 u16 | +19c body radius / +19e feet radius; zero feet uses body |
+| +22 i16 / +26 i16 | +1a4/+1b0 floating body/feet offsets |
+| +28/+2c f32 | +148/+14c gravity/terminal velocity |
+
+Actor flags+8 OR0x100; field+1c0 becomes255. For type0x20 scale uses unsigned
+byte times binary64 0.01; all other types use signed byte times binary32 0.01
+plus1, with one final float store. The separate original branch442d2f is covered.
+Nonfinite gravity values/truncated headers are rejected atomically.
+
+`tools/check_actor_core.py` executes the original prefix without hooks and
+compares every exposed field byte. All165 actual headers plus2048 synthetic
+cases pass, including every byte value under both scale branches and feet-radius
+fallback. `artifacts/actor-core-oracle.json` records the result. Actual CMP Bob
+lookup yields body40/feet30, body offset10/feet0, gravity-2/terminal-20,
+health6000, scale1. Six sanitizer tests, host viewer build and PS4 static archive
+pass; no physical PS4 execution or playable actor is established.
+
+Next: connect descriptor initial state/program/rank and mutable variable
+instances (original445713..445806), then model resources and full actor spawn.
+The rest of442a00 includes optional AI allocations/services and is not implemented.

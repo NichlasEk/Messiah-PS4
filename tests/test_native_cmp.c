@@ -1,4 +1,5 @@
 #include "messiah_cmp.h"
+#include "messiah_actor.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +50,29 @@ static void load(const uint8_t *data,size_t size,size_t ordinal) {
     free(p.records); free(p.links); free(p.commands); free(p.operations);
 }
 int main(int argc,char **argv) {
+    {
+        uint8_t header[542]={0};
+        MessiahActorCore core={.flags=7},saved;
+        header[6]=0x70;header[8]=8;header[9]=255;
+        header[32]=40;header[34]=255;header[35]=255;
+        header[28]=0x70;header[29]=0x17;
+        assert(!messiah_actor_core_from_header(header,sizeof header,&core));
+        assert(core.flags==0x107 && core.class_bits==0x70 && core.body_radius==40 && core.feet_radius==40);
+        assert(core.body_offset==-1 && core.health==6000 && core.health_limit==6000);
+        assert(core.scale>.989f && core.scale<.991f && core.field1c0==255);
+        header[8]=0x20;header[36]=30;
+        assert(!messiah_actor_core_from_header(header,sizeof header,&core));
+        assert(core.scale>2.549f && core.scale<2.551f && core.feet_radius==30);
+        saved=core;
+        assert(messiah_actor_core_from_header(header,541,&core)==-1);
+        assert(!memcmp(&core,&saved,sizeof core));
+        header[42]=128;header[43]=127; /* Infinity, not a finite gravity value. */
+        assert(messiah_actor_core_from_header(header,sizeof header,&core)==-1);
+        assert(!memcmp(&core,&saved,sizeof core));
+        MessiahCmpActor definition={0},original=definition;
+        assert(messiah_actor_core_from_cmp(header,sizeof header,1439,&definition,&core)==-1);
+        assert(!memcmp(&core,&saved,sizeof core) && !memcmp(&definition,&original,sizeof definition));
+    }
     {
         uint8_t fixture[44+542+56+28]={0};
         MessiahCmpActor actor={0},saved;
