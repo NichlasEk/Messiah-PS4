@@ -262,12 +262,12 @@ int messiah_world_camera_sequence_activate(MessiahWorldActors *w,uint64_t actor,
     }
     *mode=next;*sound6=sound;return 0;
 }
-int messiah_world_camera_command_load(MessiahWorldActors *w,uint64_t token,
-    const uint8_t *op,size_t size,size_t budget,size_t memory_limit) {
+static int camera_command_load(MessiahWorldActors *w,uint64_t token,
+    const uint8_t *op,size_t size,size_t *budget,size_t memory_limit) {
     if (!w || !token) return -1;
     for (CameraCommand *c=w->camera_commands;c;c=c->next) {
-        if (!budget) return -2;
-        --budget;
+        if (!*budget) return -2;
+        --*budget;
         if (c->token==token) return -1;
     }
     MessiahScriptCameraSequence request;
@@ -283,6 +283,37 @@ int messiah_world_camera_command_load(MessiahWorldActors *w,uint64_t token,
     }
     c->token=token;c->index=request.index;c->name_size=request.name_size;
     c->next=w->camera_commands;w->camera_commands=c;w->camera_command_bytes+=bytes;return 0;
+}
+int messiah_world_camera_command_load(MessiahWorldActors *w,uint64_t token,
+    const uint8_t *op,size_t size,size_t budget,size_t memory_limit) {
+    return camera_command_load(w,token,op,size,&budget,memory_limit);
+}
+int messiah_world_camera_command_token(uint32_t resource,size_t offset,uint64_t *token) {
+    if (!resource || offset>UINT32_MAX || !token) return -1;
+    *token=((uint64_t)resource<<32)|(uint32_t)offset;return 0;
+}
+int messiah_world_camera_program_load(MessiahWorldActors *w,uint32_t resource,
+    const uint8_t *data,size_t size,const MessiahCmpProgram *program,size_t budget,size_t memory_limit) {
+    if (!w || !resource || !data || size>UINT32_MAX || !program ||
+        program->operation_count>program->operation_capacity ||
+        (program->operation_count && !program->operations)) return -1;
+    CameraCommand *original=w->camera_commands;size_t bytes=w->camera_command_bytes;int rc=0;
+    for (size_t i=0;i<program->operation_count;++i) {
+        if (!budget) {rc=-2;goto fail;}
+        --budget;MessiahCmpSpan span=program->operations[i];
+        if (span.offset>size || span.length>size-span.offset || span.length<32) {rc=-1;goto fail;}
+        if (data[span.offset]!=60) continue;
+        uint64_t token;
+        if (messiah_world_camera_command_token(resource,span.offset,&token)) {rc=-1;goto fail;}
+        rc=camera_command_load(w,token,data+span.offset,span.length,&budget,memory_limit);
+        if (rc) goto fail;
+    }
+    return 0;
+fail:
+    while (w->camera_commands!=original) {
+        CameraCommand *c=w->camera_commands;w->camera_commands=c->next;free(c->name);free(c);
+    }
+    w->camera_command_bytes=bytes;return rc;
 }
 int messiah_world_camera_command_run(MessiahWorldActors *w,uint64_t actor,uint64_t token,
     const MessiahCameraMotion *main_camera,MessiahCameraModeState *mode,

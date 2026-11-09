@@ -131,6 +131,15 @@ int messiah_world_camera_sequence_activate(MessiahWorldActors *world,uint64_t ac
  * retain name and original ordinal; failures preserve cache. Shared across
  * actors using that token. All storage freed with world. Separate aggregate
  * command memory cap. Original CMP is never modified. VM host maps op->token. */
+/* Resource identity occupies high32 bits; serialized operation offset low32.
+ * Resource IDs must remain unique for world lifetime; shared programs from one
+ * CMP use SAME resource ID. Caller owns this namespace, not actor IDs.
+ * Batch-load all type60 operations of validated program, with shared traversal
+ * budget and aggregate command memory cap. Duplicate tokens reject; failure
+ * rolls back the whole batch, preserving prior cached commands. */
+int messiah_world_camera_command_token(uint32_t resource,size_t offset,uint64_t *token);
+int messiah_world_camera_program_load(MessiahWorldActors *world,uint32_t resource,
+    const uint8_t *data,size_t size,const MessiahCmpProgram *program,size_t budget,size_t memory_limit);
 int messiah_world_camera_command_load(MessiahWorldActors *world,uint64_t token,
     const uint8_t *op,size_t size,size_t budget,size_t memory_limit);
 int messiah_world_camera_command_run(MessiahWorldActors *world,uint64_t actor,uint64_t token,

@@ -4606,3 +4606,34 @@ identity/operation offset and provide main-camera/mode/audio context. The test
 adapter maps its single command to53; no automatic mapping or complete frame
 loop is claimed. Registry unload/replacement remains unimplemented (world lifetime).
 No playable executable/PKG or physical PS4 gameplay proof.
+
+
+### Camera command registration from loaded CMP programs
+
+Added stable token derivation resource32<<32 | operation_offset32. Resource must
+be nonzero and unique for world lifetime; ALL programs/subroutines in one CMP
+share its resource identity, rather than using actor IDs or program ordinals.
+world_camera_program_load registers every type60 operation from a validated
+MessiahCmpProgram using actual serialized spans. Shared traversal budget charges
+operations and cache lookup entries; aggregate command memory limit enforced.
+Duplicates, invalid spans, allocation or budget failure roll back entire batch,
+including all newly allocated names and memory accounting, preserving existing
+cached commands. No raw original buffer pointers retained.
+
+World VM test adapter now derives token from supplied CMP resource and operation
+offset; fixed token53 removed. Program loader registers the command automatically.
+Existing name/activation/playback/cross-actor cache tests pass. Additional tests
+exercise invalid resource ID, token value, duplicate batch, invalid second span
+and budget exhaustion AFTER first command was allocated; no partial cache survives.
+
+New check_camera_programs.py scans actual Messiah.cmp using independent Python
+reader, loads each relevant native program, registers and checks every operation
+identity, original index and pending-name state. PASS:21 programs,72 commands,
+all72 named. This is real-data integration evidence, not original executable
+execution or activation of those real commands. All8 ASan/UBSan tests pass;
+PS4 static archive builds. Original files remain local.
+
+Next normal world-script service/context must consume this resource+offset mapping
+and supply live main camera/mode/audio; current end-to-end test still provides an
+explicit adapter. Full scene/frame scheduler, remaining sources/particles/render
+remain incomplete. No playable executable/PKG or physical-console gameplay proof.
