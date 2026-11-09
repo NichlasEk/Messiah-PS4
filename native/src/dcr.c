@@ -63,3 +63,76 @@ int messiah_dcr_prepare(const MessiahDcr *view,float scale,MessiahDcrNode *nodes
     }
     *header_value=value;return 0;
 }
+
+static int span(const MessiahDcr *v,size_t offset,size_t count,size_t stride) {
+    return offset<=v->size && count<=(v->size-offset)/stride;
+}
+static int valid_view(const MessiahDcr *view) {
+    MessiahDcr checked;
+    return view && !messiah_dcr_open(view->data,view->size,&checked) &&
+        checked.node_count==view->node_count && checked.node_offset==view->node_offset;
+}
+static int part_header(const MessiahDcr *v,size_t i,int *swapped,size_t *offset) {
+    size_t at=u32(v->data+40+i*4);
+    if (!span(v,at,1,36) || !span(v,at+36,v->data[at],4)) return -1;
+    if (v->data[at+1]>=3 && (!u16(v->data+at+2) || v->data[0]==1)) *swapped=1;
+    *offset=at;return 0;
+}
+static int group_span(const MessiahDcr *v,size_t part,size_t at,size_t group,int swapped,
+    MessiahDcrGroup *out) {
+    if (group>=v->data[at]) return -1;
+    size_t sub=u32(v->data+at+36+group*4);
+    if (!span(v,sub,1,8)) return -1;
+    size_t count=swapped?(size_t)v->data[sub]*256+v->data[at+1]:
+        (size_t)v->data[at+1]*256+v->data[sub];
+    size_t records=u32(v->data+sub+4);
+    if (!span(v,records,count,10)) return -1;
+    *out=(MessiahDcrGroup){part,group,at,sub,records,count,u16(v->data+at+2),(uint8_t)swapped};return 0;
+}
+int messiah_dcr_group(const MessiahDcr *view,size_t part,size_t group,
+    size_t budget,MessiahDcrGroup *out) {
+    if (!out || !valid_view(view) || part>=view->data[0] ||
+        overlap(out,sizeof(*out),view->data,view->size) ||
+        overlap(out,sizeof(*out),view,sizeof(*view))) return -1;
+    int swapped=0;size_t at=0;
+    for (size_t i=0;i<=part;++i) {
+        if (!budget--) return -2;
+        if (part_header(view,i,&swapped,&at)) return -1;
+    }
+    return group_span(view,part,at,group,swapped,out);
+}
+int messiah_dcr_geometry(const MessiahDcr *view,size_t budget,MessiahDcrGeometry *out) {
+    if (!out || !valid_view(view) ||
+        overlap(out,sizeof(*out),view->data,view->size) ||
+        overlap(out,sizeof(*out),view,sizeof(*view))) return -1;
+    MessiahDcrGeometry next={0};next.vertex_offset=u32(view->data+36);
+    int swapped=0;size_t maximum=0;
+    for (size_t i=0;i<view->data[0];++i) {
+        if (!budget--) return -2;
+        size_t at;
+        if (part_header(view,i,&swapped,&at)) return -1;
+        size_t shared=u32(view->data+at+28);
+        if (shared && (!span(view,shared,1,8) || !span(view,shared+8,u16(view->data+shared+2),8))) return -1;
+        for (size_t j=0;j<view->data[at];++j) {
+            if (!budget--) return -2;
+            MessiahDcrGroup group;
+            if (group_span(view,i,at,j,swapped,&group)) return -1;
+            ++next.group_count;
+            if (group.record_count>SIZE_MAX-next.record_count) return -1;
+            next.record_count+=group.record_count;
+            if (!view->node_count) continue;
+            for (size_t k=0;k<group.record_count;++k) {
+                if (!budget--) return -2;
+                const uint8_t *record=view->data+group.records_offset+k*10;
+                for (unsigned c=0;c<3;++c) {
+                    unsigned index=u16(record+c*2);
+                    /* Original signed comparisons ignore all negative indices. */
+                    if (index<32768 && index>maximum) maximum=index;
+                }
+            }
+        }
+    }
+    next.vertex_count=view->node_count?maximum+1:0;
+    if (!span(view,next.vertex_offset,next.vertex_count,16)) return -1;
+    *out=next;return 0;
+}

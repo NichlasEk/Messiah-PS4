@@ -1816,3 +1816,26 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   recordcount=partbyte1*256+subgroupbyte0. Followremaining467b30..467da0 before
   nativegeometryimplementation. Actorregistrationneeds this realmodelbackend,
   so nofakependingactivation callback hasbeeninstalled.201/gameplay/PKGopen.
+
+- Added immutable DCR geometry span APIs messiah_dcr_geometry/group. Resolve
+  part/group/10B-record offsets with bounds and work budgets, optional shared
+  table span, maximum nonnegative signed16 vertex index and16B vertex span.
+  Count-byte swapping is sticky across parts; three corpus parts use it.
+  Nodes absent means original skips vertex scanning. All negative indices
+  ignored for maximum; this does NOT validate their mutation semantics.
+  No shared-table rotations, vertex sign changes, or pointer writes yet.
+  Outputs failure-atomic; reject output alias with input/view.
+- check_dcr_geometry.py: full original4679b0, hooks ONLY logging/allocation/free
+  plus read-only record-count observation. 90files/7912groups/197834records,
+  270879 referenced vertex slots;224 allocations. Stream counts/offsets,
+  relocated part/group/stream/vertex pointers and returned maximum all PASS.
+  Report artifacts/dcr-geometry-oracle.json. Synthetic tests cover sticky state,
+  work limits, truncated streams/shared tables, vertex overflow, negative indices,
+  failure atomicity and aliases. Seven ASan/UBSan tests and PS4 archive PASS.
+- Next implement owned geometry preparation: original4679b0 rotates shared
+  eight-byte records for part+20 flag0x80, sets flags0x100/0x200, and negates
+  vertex signed16 fields+10/+12/+14 for each first record index when part+2!=0.
+  Repeated indices can flip repeatedly; preserve ordering. Shared search can
+  read one past end in original; native needs bounded behavior. Remaining
+  stages467da0/4688d0/468320/468870 and actor instance442510 still required.
+  Host script still blocked at201; no gameplay/PS4 executable/PKG proof.

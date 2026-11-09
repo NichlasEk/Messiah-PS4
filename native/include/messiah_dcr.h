@@ -19,4 +19,23 @@ int messiah_dcr_open(const void *data,size_t size,MessiahDcr *out);
  * full model loading, skeleton pose evaluation, skinning or rendering. */
 int messiah_dcr_prepare(const MessiahDcr *view,float scale,MessiahDcrNode *nodes,
     size_t capacity,float *header_value);
+typedef struct {
+    size_t part,group,part_offset,group_offset,records_offset,record_count;
+    uint16_t part_flags;
+    uint8_t swapped_count;
+} MessiahDcrGroup;
+typedef struct {
+    size_t group_count,record_count,vertex_offset,vertex_count;
+} MessiahDcrGeometry;
+/* Serialized geometry spans used by4679b0. Count-byte swapping is sticky across
+ * parts, matching the loader's state. Records are10B; referenced vertices16B.
+ * No pointer relocation, shared-table rotation, or vertex sign mutation occurs.
+ * geometry validates stream/shared-table spans and the maximum nonnegative
+ * vertex index with bounded work; group resolves
+ * one stream after walking preceding part headers. -1 malformed/-2 budget,
+ * outputs unchanged on failure and must not alias view or input file.
+ * Unknown remaining sections and negative vertex references are not validated. */
+int messiah_dcr_geometry(const MessiahDcr *view,size_t budget,MessiahDcrGeometry *out);
+int messiah_dcr_group(const MessiahDcr *view,size_t part,size_t group,
+    size_t budget,MessiahDcrGroup *out);
 #endif

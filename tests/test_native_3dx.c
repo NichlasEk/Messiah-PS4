@@ -41,6 +41,39 @@ static void dcr_boundaries(void) {
     put32(data+32,40);
     assert(messiah_dcr_open(data,sizeof data,&view)==-1 && !memcmp(&saved,&view,sizeof view));
 }
+static void dcr_geometry_boundaries(void) {
+    uint8_t data[512]={2};
+    put32(data+40,48);put32(data+44,88);
+    data[48]=1;data[49]=3;put32(data+84,128);
+    data[88]=1;data[89]=1;put16(data+90,1);put32(data+124,136);
+    put32(data+132,144);put32(data+140,174);
+    /* First part enables swapping; second keeps it despite flags!=0. */
+    MessiahDcr view;assert(!messiah_dcr_open(data,sizeof data,&view));
+    MessiahDcrGeometry result={0};MessiahDcrGroup group={0};
+    assert(!messiah_dcr_geometry(&view,4,&result));
+    assert(result.group_count==2 && result.record_count==4 && !result.vertex_count);
+    assert(!messiah_dcr_group(&view,1,0,2,&group));
+    assert(group.swapped_count && group.record_count==1 && group.records_offset==174);
+    MessiahDcrGeometry saved=result;MessiahDcrGroup saved_group=group;
+    assert(messiah_dcr_geometry(&view,3,&result)==-2 && !memcmp(&saved,&result,sizeof result));
+    assert(messiah_dcr_group(&view,1,0,1,&group)==-2 && !memcmp(&saved_group,&group,sizeof group));
+    put32(data+140,510);
+    assert(messiah_dcr_geometry(&view,100,&result)==-1 && !memcmp(&saved,&result,sizeof result));
+    assert(messiah_dcr_group(&view,1,0,2,&group)==-1 && !memcmp(&saved_group,&group,sizeof group));
+    put32(data+140,174);put16(data+28,1);put32(data+32,192);put32(data+36,336);
+    put16(data+144,5);put16(data+146,0xffff);put16(data+148,0x8000);
+    assert(!messiah_dcr_open(data,sizeof data,&view));
+    assert(!messiah_dcr_geometry(&view,8,&result) && result.vertex_count==6);
+    saved=result;
+    assert(messiah_dcr_geometry(&view,7,&result)==-2 && !memcmp(&saved,&result,sizeof result));
+    put16(data+174,11);
+    assert(messiah_dcr_geometry(&view,8,&result)==-1 && !memcmp(&saved,&result,sizeof result));
+    put16(data+174,0);put32(data+76,508);
+    assert(messiah_dcr_geometry(&view,8,&result)==-1);
+    put32(data+76,0);
+    assert(messiah_dcr_geometry(&view,8,(MessiahDcrGeometry *)(void *)data)==-1);
+    assert(messiah_dcr_group(&view,0,0,2,(MessiahDcrGroup *)(void *)data)==-1);
+}
 static int load_advance(void *context,const MessiahScnInitial *state,int32_t budget,int32_t *used,int *ready) {
     (void)context;(void)state;assert(budget==9);*used=7;*ready=1;return 0;
 }
@@ -520,6 +553,7 @@ static void test_spawn_point(void) {
 }
 int main(int argc,char **argv) {
     dcr_boundaries();
+    dcr_geometry_boundaries();
     scn_lookup();
     scn_boundaries();
     trigger_boundaries();
