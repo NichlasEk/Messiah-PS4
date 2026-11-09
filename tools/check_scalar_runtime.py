@@ -45,8 +45,8 @@ def compare(executable,library):
     native.messiah_run_scalar.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Program),c.POINTER(Scope),
                                        c.POINTER(c.c_size_t),c.POINTER(Report)]
     cases=0
-    for predicate in range(1,7):
-        for comparison in (-1.0,1.0,2.0):
+    for predicate in (1,2,3,4,5,6,7,8,9,35):
+        for comparison in (-2147483648.0,-1.0,0.0,1.0,2.0,6.0):
             for code in (8,10,11,12,13):
                 nodes=[bytearray(32) for _ in range(3)];operations=[bytearray(32) for _ in range(2)]
                 nodes[0][1]=1;nodes[0][2]=predicate;nodes[0][10]=0x10
@@ -67,7 +67,7 @@ def compare(executable,library):
                         struct.pack_into('<I',stored,i*32+field,0 if target is None else base+target*32)
                     if i:struct.pack_into('<I',stored,i*32+16,ops+(i-1)*32)
                 uc.mem_write(base,bytes(stored));uc.mem_write(ops,b''.join(operations))
-                local_bytes=struct.pack('<HBBf',0,1,0,4.0);global_bytes=struct.pack('<HBBf',0,1,0,1.0)
+                local_bytes=struct.pack('<HBBf',0,1,0,4.0);global_bytes=struct.pack('<HBBf',0,1,0,-2147483648.0 if comparison==-2147483648.0 else 1.0)
                 local_buffer=c.create_string_buffer(local_bytes);global_buffer=c.create_string_buffer(global_bytes)
                 scope=Scope(c.addressof(local_buffer),c.addressof(global_buffer),None,1,1,0)
                 uc.mem_write(local,local_bytes);uc.mem_write(glob,global_bytes);uc.mem_write(result,struct.pack('<i',1))

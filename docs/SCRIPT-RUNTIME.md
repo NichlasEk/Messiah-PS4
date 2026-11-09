@@ -2190,3 +2190,37 @@ Environment: zsh heredocs and compiler temporary writes hit /tmp disk quota desp
 For subsequent multiline work use exec_command shell=/bin/bash,login=false, and
 export TMPDIR="$PWD/artifacts/shell-tmp" before builds. Rebuild then succeeded;
 the failed heredoc attempts did not modify source. Temporary directory is ignored.
+
+
+### Bitmask condition codes7/8/9/35
+
+Original44d510 table80a26c confirms code35->44d802 and code7->44d5c5 both
+return raw32-bit AND after converting the two float operands with original
+float->double/exponent/SHLD/masked-shift conversion. Native preserves the signed
+result, including high-bit negative values, rather than normalizing to1. Traversal
+already treats any nonzero result as true. Code8->44d66e tests(left&right)==right;
+code9->44d744 tests(left&right)==0. Zero right mask yields true for8 and9.
+Existing1..6 unordered comparison behavior unchanged. Other codes remain rejected
+by native API; original unused10..34 table slots returnfalse, not implemented here.
+
+Added converter using unsigned arithmetic, avoiding out-of-range float-to-int C
+casts. No condition input/state mutation. Existing runtime query4(mask6) path now
+passes actual comparator35. Extended check_scalar_conditions.py covers10codes,
+1,225pairs including signedzero/subnormals/extrema/infinity/quiet/signalingNaNs
+and randomized raw bits:12,250 exact original44d510 results PASS. Extended whole
+scalar runtime oracle:300programs through original461460, no stubs, PASS; includes
+zero masks and high-bit negative AND driving branch execution and assignments.
+Native tests cover all-right asymmetry, none/zero, nonnormalized4 and negative
+highbit. All seven sanitizer tests and PS4 archive PASS. Reports local:
+bit-conditions-oracle.json and bit-conditions-runtime-oracle.json.
+
+Bob City1 --script-probe 0 1 0 0 now77operations181conditions. Next nested2596
+stage2command19operation18 type12 atCMP6371702; root CallSub2596 command140op160.
+Expectedexit1, world-original-bit-conditions.log. Type12 table80aedc+12*4 ->459170:
+resolve SIGNED INT32 op4 selector1, SIGNED WORD op8 selector2, SIGNED WORD op10
+selector4, add respectively to actor60/64/68 with float stores. Unlike type6,
+original commits each component before resolving the next. Actual op flags02,
+all literal operands0: second reads local/parameter index0. Need establish owned
+Euler-angle60 state and when it updates orientation before implementing; avoid
+changing animation_velocity150 or physical_velocity13c. Full scheduler/actor
+population, interactions/playback, node overrides, PS4 executable/hardware pending.

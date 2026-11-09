@@ -59,8 +59,25 @@ int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
     return 0;
 }
 
+static uint32_t condition_integer(float input) {
+    double value=input;uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    return result;
+}
 int messiah_scalar_condition(uint8_t code, float left, float right, int *result) {
-    if (!result || code < 1 || code > 6) return -1;
+    if (!result || code<1 || (code>9 && code!=35)) return -1;
+    if (code>=7) {
+        uint32_t a=condition_integer(left),b=condition_integer(right),bits=a&b;
+        if (code==8) *result=bits==b;
+        else if (code==9) *result=bits==0;
+        else *result=bits<UINT32_C(0x80000000)?(int32_t)bits:(int32_t)((int64_t)bits-INT64_C(4294967296));
+        return 0;
+    }
     int unordered = left != left || right != right;
     switch (code) {
         case 1: *result = unordered || left == right; break;

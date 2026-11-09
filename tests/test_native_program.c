@@ -111,7 +111,14 @@ int main(void) {
     assert(messiah_scalar_resolve(&scope, 0x10, 1, 0, &value) == -1);
     int result = 123;
     assert(messiah_scalar_condition(0, 1, 2, &result) == -1 && result == 123);
-    assert(messiah_scalar_condition(7, 1, 2, &result) == -1);
+    assert(messiah_scalar_condition(10, 1, 2, &result) == -1);
+    assert(!messiah_scalar_condition(35,6,4,&result) && result==4);
+    assert(!messiah_scalar_condition(7,-2147483648.0f,-2147483648.0f,&result) && result==(-2147483647-1));
+    assert(!messiah_scalar_condition(8,6,4,&result) && result==1);
+    assert(!messiah_scalar_condition(8,4,6,&result) && result==0);
+    assert(!messiah_scalar_condition(8,0,0,&result) && result==1);
+    assert(!messiah_scalar_condition(9,0,0,&result) && result==1);
+    assert(!messiah_scalar_condition(9,6,4,&result) && result==0);
     assert(messiah_scalar_condition(1, 1, 2, NULL) == -1);
     const int less[6] = {0, 1, 1, 1, 0, 0};
     const int equal[6] = {1, 0, 0, 1, 0, 1};

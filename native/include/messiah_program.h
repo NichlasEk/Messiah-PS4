@@ -15,9 +15,10 @@ typedef struct {
 int messiah_program_links(const uint8_t *records, size_t bytes,
                           MessiahCommandLinks *links, size_t capacity);
 
-/* Original scalar condition codes 1..6. Preserve x87 unordered behavior.
- * Returns -1 for unsupported codes or NULL output, 0 on success.
- */
+/* Original scalar conditions1..9/35. Codes1..6 preserve x87 unordered behavior.
+ * Returns-1 for unsupported codes or NULL output,0 on success.
+ * Codes7/35 return signed raw integer AND;8 tests all right bits;9 tests none.
+ * Integer conversion follows original x86 masked shifts, not C casts. */
 int messiah_scalar_condition(uint8_t code, float left, float right, int *result);
 
 /* Borrowed original-layout variable tables: 8-byte local/global entries,

@@ -38,7 +38,7 @@ def compare(executable, library):
     for left,right in pairs:
         a=struct.unpack('<f',struct.pack('<I',left))[0]
         b=struct.unpack('<f',struct.pack('<I',right))[0]
-        for code in range(1,7):
+        for code in (1,2,3,4,5,6,7,8,9,35):
             record=bytearray(32);record[2]=code
             uc.mem_write(node,bytes(record))
             uc.mem_write(stack,struct.pack('<IIII',stop,node,left,right))
@@ -46,14 +46,14 @@ def compare(executable, library):
             uc.emu_start(0x44d510,stop,timeout=100_000,count=1000)
             if uc.reg_read(UC_X86_REG_EIP)!=stop:
                 raise ValueError('Original condition routine did not return within bound')
-            expected=uc.reg_read(UC_X86_REG_EAX)
+            expected=ctypes.c_int32(uc.reg_read(UC_X86_REG_EAX)).value
             result=ctypes.c_int(-1)
             status=native.messiah_scalar_condition(code,a,b,ctypes.byref(result))
             if status or expected!=result.value:
                 raise ValueError(f'Mismatch code={code} bits={left:08x},{right:08x}: '
                                  f'original={expected}, native={result.value}')
             count+=1
-    return {'original_sha256':digest,'codes':[1,2,3,4,5,6],
+    return {'original_sha256':digest,'codes':[1,2,3,4,5,6,7,8,9,35],
             'input_pairs':len(pairs),'comparisons':count,'result':'PASS',
             'scope':'Scalar predicate results; no script execution or console proof.'}
 
