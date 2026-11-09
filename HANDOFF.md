@@ -681,3 +681,27 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - NextimplementactualSpawnActionresources/playback (notjustcurrentIDassignment)
   andactor/worldattachment; snapshotbranchesarebothlegitimateprobeinputs,not
   provenfullstartup. Sixsanitizertests,scalar266,viewer/PS4archivePASS;noPKG/hardware.
+
+- Animation decoder added in animation.c/messiah_animation.h, CMake/test target.
+  Borrowed immutable archive + payload views, exact-name lookup, checked track/
+  sample access, allocation-free and outputs unchanged on failure. All views
+  must remain unmodified. Header field0/field4 and track meanings left opaque.
+- anim.idx 1076*128: path within120bytes, offset+120,length+124 into anim.dta;
+  padding contains junk, no archive decompression. 4696d0 reads raw payload.
+  Packed header12: u16+0,trackcountu16+2,opaqueu32+4,samplecountu16+8.
+  Track12: IDu16,3signed16*0.1f,offsetu32+8 to samples4signed16*2^-14.
+  Original expansion469832..469997; floatconstants80c6ac..c4.
+- check_animation.py allocator-only original oracle: ALL1076entries,67803tracks,
+  1664595four-float samples bitwisePASS; artifacts/animation-oracle.json ignored.
+  SevenASan/UBSan testsPASS; PS4staticarchivePASS. No visibleactoranimationyet.
+- SpawnAction7 remains intentionallyunsupported. Action586 BobDeposses child
+  path PC\ACTORS\BOB\XXX\BFLYFLP2.SKE (archiveoffset1095704,len7232), header34/34/
+  1143111680/25. Action534BobIdle has BIDLE1G.XXX,BOBNIDL2.SKE,BOBNIDL1.SKE.
+  Child28+payload: +0length then runtimepathptr,+4/+5bytes,+6percentage,+8cache,
+  +0c/+10filters,+14sound?,+18next. 440a70 prepares/groupschildren,440700 merges
+  animationresources;440910 selects group;446710 transition consumes it.
+- Next trace group construction/selection and playback use before wiring type7.
+  458d70 writes oldaction+184 before sameIDcheck,440a70 prepares, optional+2c
+  constraint446a70, classmask gates then446710 and actor_flagsOR0x10000.
+  446710 phase retention dependsactionflags+3&8, actor+164group,+168phase,+170counter.
+  Do not emulate SpawnAction by setting current_action alone. No PKG/hardware.

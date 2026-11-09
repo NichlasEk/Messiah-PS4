@@ -145,3 +145,38 @@ manual-direction motions made no contacts; the deterministic demo covers the
 contact itself. No unattended desktop session remains running. Normal-view
 capture remains byte-identical to `artifacts/native-c-static.ppm` after the
 change. Local logs/screenshots are ignored and not shipped with source.
+
+## Animation archive and packed payload decoder
+
+`messiah_animation.h` provides allocation-free borrowed views of `pc/anim.idx`
+plus `anim.dta`, exact-name lookup, and individual decoded track/sample access.
+The index consists of 128-byte records: a terminated name within the first 120
+bytes, then little-endian offset and length. Padding is not required to be zero.
+The payload header is 12 bytes: opaque u16 field0, u16 track count, opaque u32
+field4, u16 sample count, and unused bytes. Each 12-byte track holds a u16 ID,
+three signed16 values scaled by the binary32 value 0.1, and an absolute payload
+byte offset to sample data. Each sample contains four signed16 values scaled by
+2^-14. These names describe storage, not established skeletal/time semantics.
+
+Views must come from the open functions, remain unchanged, and keep their input
+bytes alive. Opens validate all index extents or track/sample extents before
+publishing a view. Accessors check requested indices. Failures leave outputs
+unchanged. No platform paths, heap allocations, or original asset bytes are
+embedded in the library. Exact case-sensitive archive lookup follows 469740;
+external-file fallback and the original resource cache are not yet implemented.
+
+`tools/check_animation.py` runs original 469832..469997 under Unicorn, replacing
+only its allocator. All 1,076 local archive entries passed: 67,803 tracks and
+1,664,595 four-float samples matched bitwise, including the retained header
+fields. The original padding bytes are not compared. Local report:
+`artifacts/animation-oracle.json`. Reproduce with:
+
+```sh
+cc -std=c99 -Wall -Wextra -Werror -fPIC -shared -Inative/include native/src/animation.c -o build/native-host/libanimation.so
+.tools/vm-oracle/bin/python tools/check_animation.py media/extracted/app/MessiahD3D.exe media/extracted/app/pc build/native-host/libanimation.so
+```
+
+The seven sanitizer tests cover malformed/truncated animation input as well as
+previous native components. PS4 static-library compilation also passes. This
+establishes resource decoding, not interpolation, skinning, actor transitions,
+rendered animation, or console execution.
