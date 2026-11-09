@@ -2707,3 +2707,15 @@ It then removes HALO and validates Bob remains alive. Models and animations
 use actual file data; origin, scene token and RNG are explicit probe inputs.
 This exercises initial action/resource/parent/script integration, not complete
 child lifecycle, original scheduler ordering or script-triggered creation.
+
+HALO branch diagnostics: `--spawn-pair CMP ROOT [COUNTER STATE [VIEW_MODE]]`
+uses explicit snapshots. Counter1/state0 follows the same four-operation path;
+state10000 opens the next branch, which requires query63 then query79. Query63
+now has a world helper: traverse animation-source268 until first type8 actor;
+header180bit2 suppresses the result, otherwise negative view mode returns0 and
+nonnegative returns mode+1 with32-bit wrap. It rejects stale/cyclic links and
+preserves output on failure. The diagnostic supplies view mode explicitly;
+query79 (signed global camera-override byte7fddb8) remains unavailable. Native
+branch tests and original disassembly support this helper; no new full-original
+execution oracle was run for query63. The actual state10000 transition and
+camera state must be integrated before claiming normal HALO lifecycle.

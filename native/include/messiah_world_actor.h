@@ -318,6 +318,12 @@ int messiah_world_actor_finish_motion(MessiahWorldActors *world,uint64_t handle)
  * No cache association, type20 world-object flag mutation or4cd1e0 callback.
  * Atomic actor update; shared collision state stays unchanged. */
 int messiah_world_actor_publish_contact(MessiahWorldActors *world,uint64_t handle);
+/* Original query63: follow source268 until first type8; its header flag2
+ * suppresses view result. Otherwise negative view mode ->0, nonnegative ->
+ * mode+1 with32-bit wrap. Mode4f89d0 is an explicit snapshot, not inferred.
+ * Reject stale/cyclic links; output unchanged on error. */
+int messiah_world_actor_view_query(MessiahWorldActors *world,uint64_t handle,
+    int32_t view_mode,int32_t *value);
 int messiah_world_actor_frame_query(MessiahWorldActors *world,uint64_t handle,int32_t *value);
 /* Query23 ignores mask, sign-extends live ground_distance176 (allocation zero). */
 int messiah_world_actor_collision_query(MessiahWorldActors *world,uint64_t handle,

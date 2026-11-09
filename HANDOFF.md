@@ -4903,3 +4903,30 @@ Bob type1 creation implied. All7 ASan/UBSan tests PASS; OpenOrbis archive builds
 Next connect constructor service only with its activation, parent collision,
 attachment/list and rigid child-update prerequisites. Bob script-motion still
 has no creation service. No PS4 executable/PKG or physical gameplay evidence.
+
+### HALO state-gated branch / view query63
+
+--spawn-pair now accepts optional COUNTER STATE [VIEW_MODE] snapshots, print
+sink and precise missing query/operation diagnostics. This does not infer any
+original state transition. Counter1/state0 still executes only4operations and
+1condition twice. The next branch is gated by actor state bit10000 (first
+condition query7 versus65536), not counter progression alone.
+With counter1/state10000 it prints INCOMING and completes6operations before
+query63 command10. Added messiah_world_actor_view_query implementing original
+44ece4..44ed10/44fc4c/44fc80: follow268 until first type8, its header180bit2
+forces0; otherwise signed-negative view4f89d0 gives0, nonnegative gives mode+1
+with32-bit wrap. Stale/cyclic links rejected; stop at first type8 even if its
+next link is invalid. Unit tests include linked suppression, INT32_MAX wrap,
+negative mode, stale link and cycle output preservation. This turn uses static
+original disassembly plus native tests, not a new Unicorn oracle for query63.
+World does not invent a default global view snapshot: probe explicitly supplies
+it through external query callback. This API can back future game-view state.
+
+Command with additional -1 view snapshot reaches next missing query79 at
+command11: original44ee7f signextends global byte7fddb8. Do not guess that
+camera override in full integration. Logs artifacts/halo-counter-one.log,
+artifacts/halo-state-active.log,artifacts/halo-state-view.log. Baseline zero
+snapshot still passes in artifacts/halo-state-baseline.log. All7 host sanitizer
+tests and PS4 static archive pass. Need establish where real HALO state10000
+comes from before treating this diagnostic branch as a scheduled lifecycle.
+No script-created HALO, executable/PKG or physical PS4 gameplay proof yet.

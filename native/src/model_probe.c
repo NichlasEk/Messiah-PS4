@@ -174,7 +174,19 @@ static int check_poses(const MessiahModel *owned_model,const char *idx_path,
 done:
     free(poses);free(ib);free(db);return result;
 }
-static int check_child_script(MessiahWorldActors *world,uint64_t handle,const uint8_t *cmp,size_t size) {
+typedef struct { MessiahWorldActors *world;uint64_t handle;const int32_t *view; } ChildQuery;
+static int child_query(void *context,int16_t id,int32_t mask,int32_t *value) {
+    ChildQuery *q=context;
+    if (id==63 && q->view) return messiah_world_actor_view_query(q->world,q->handle,*q->view,value);
+    fprintf(stderr,"HALO missing query=%d mask=%d\n",id,mask);return -1;
+}
+static int child_print(void *context,const MessiahScriptPrint *output) {
+    (void)context;
+    if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
+    if (output->has_value) return fprintf(stderr,"%6.2f\n",output->value)<0?-1:0;
+    return fputc('\n',stderr)==EOF?-1:0;
+}
+static int check_child_script(MessiahWorldActors *world,uint64_t handle,const uint8_t *cmp,size_t size,uint32_t counter,uint32_t state,const int32_t *view) {
     MessiahWorldActor *actor=messiah_world_actor_get(world,handle);
     MessiahCmpProgram program={0};MessiahCmpStats stats;MessiahActorVariables globals={0};int rc=-1;
     if (!actor || messiah_cmp_scan(cmp,size,&stats,NULL,NULL) || !stats.programs) goto done;
@@ -191,20 +203,44 @@ static int check_child_script(MessiahWorldActors *world,uint64_t handle,const ui
     if (status && status!=-2) goto done;
     globals.capacity=globals.size;globals.data=malloc(globals.size?globals.size:1);
     if (!globals.data || messiah_global_variables_from_cmp(cmp,size,stats.programs-1,&globals) ||
-        messiah_world_counter_set(world,0)) goto done;
+        messiah_world_counter_set(world,counter)) goto done;
+    actor->actor.state=state;
+    printf("explicit HALO snapshot counter=%u state=0x%08x (no inferred transition)\n",counter,state);
+    ChildQuery context={world,handle,view};
+    if (view) printf("explicit view-mode snapshot=%d\n",*view);
+    MessiahScriptCalls calls={.context=&context,.max_call_depth=1,.print=child_print,.query=child_query};
     for (unsigned i=0;i<2;++i) {
         size_t budget=10000;MessiahScalarRun report={0};
-        status=messiah_world_actor_run_script(world,handle,cmp,size,&program,&globals,NULL,&budget,&report);
+        status=messiah_world_actor_run_script(world,handle,cmp,size,&program,&globals,&calls,&budget,&report);
         printf("HALO world script invocation=%u status=%d operations=%zu conditions=%zu failure=%d command=%zu operation=%zu\n",
             i+1,status,report.operations,report.conditions,report.failure,report.fault_command,report.fault_operation);
-        if (status) goto done;
+        if (status) {
+            if (report.failure==2 && report.fault_operation<program.operation_count) {
+                size_t offset=program.operations[report.fault_operation].offset;
+                const uint8_t *op=cmp+offset;
+                fprintf(stderr,"HALO fault offset=%zu type=%u flags=%u sub=%u\n",offset,op[0],op[1],op[10]|(unsigned)op[11]<<8);
+            }
+            goto done;
+        }
     }
     rc=0;
 done:
     free(globals.data);free(program.records);free(program.links);free(program.commands);free(program.operations);return rc;
 }
 int main(int argc,char **argv) {
-    if (argc==4 && !strcmp(argv[1],"--spawn-pair")) {
+    if ((argc==4 || argc==6 || argc==7) && !strcmp(argv[1],"--spawn-pair")) {
+        uint32_t snapshots[2]={0,0};
+        int32_t view_mode=0;
+        if (argc==7) {
+            char *end;long long value=strtoll(argv[6],&end,0);
+            if (!*argv[6] || *end || value<INT32_MIN || value>INT32_MAX) return 2;
+            view_mode=(int32_t)value;
+        }
+        if (argc>=6) for (unsigned i=0;i<2;++i) {
+            char *end;unsigned long long value=strtoull(argv[4+i],&end,0);
+            if (!*argv[4+i] || argv[4+i][0]=='-' || *end || value>UINT32_MAX) return 2;
+            snapshots[i]=(uint32_t)value;
+        }
         size_t size=0;uint8_t *cmp=read_blob(argv[2],&size);
         FileProvider provider={cmp,argv[3]};MessiahWorldActors *world=NULL;
         uint8_t *index_bytes=NULL,*animation_bytes=NULL;MessiahCmpAction *actions=NULL;
@@ -252,7 +288,7 @@ int main(int argc,char **argv) {
                 messiah_world_actor_frame_query(world,halo,&child_frame) || parent_frame!=child_frame) goto pair_done;
             printf("pose sample=%u Bob_frame=%d HALO_linked_frame=%d\n",i+1,parent_frame,child_frame);
         }
-        if (check_child_script(world,halo,cmp,size)) goto pair_done;
+        if (check_child_script(world,halo,cmp,size,snapshots[0],snapshots[1],argc==7?&view_mode:NULL)) goto pair_done;
         /* Source is an independently owned resource: deleting child must not
          * invalidate Bob's model, nor leave the child's model allocated. */
         if (messiah_world_actor_remove(world,halo)) goto pair_done;
@@ -300,7 +336,7 @@ int main(int argc,char **argv) {
     }
 
     int shared=argc==5 && !strcmp(argv[1],"--shared");
-    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT\n",argv[0]);return 2;}
+    if (!shared && argc!=3 && argc!=6) {fprintf(stderr,"usage: %s MODEL.dcr MATERIAL.000max [anim.idx anim.dta NAME_PREFIX] or --shared CHILD.dcr SOURCE.dcr SOURCE.000max or --resources Messiah.cmp ACTOR_ID or --actor Messiah.cmp ACTOR_ID INSTALL_ROOT or --spawn-pair Messiah.cmp INSTALL_ROOT [COUNTER STATE [VIEW_MODE]]\n",argv[0]);return 2;}
     size_t model_size=0,cache_size=0;
     void *model_bytes=read_blob(argv[shared?2:1],&model_size),*cache=read_blob(argv[shared?4:2],&cache_size);
     MessiahModel *model=NULL;int status;

@@ -298,6 +298,24 @@ static void actor_model_spec_boundaries(void) {
         assert(child==999 && messiah_world_actor_count(family)==count);
         messiah_world_actors_destroy(family);
     }
+    {
+        MessiahWorldActor *b=messiah_world_actor_get(world,second);
+        uint8_t ta=a->actor.core.type,tb=b->actor.core.type;
+        uint16_t flags=b->actor.core.header_flags;int32_t value=99;
+        a->actor.core.type=1;b->actor.core.type=8;a->animation_source=second;
+        b->actor.core.header_flags=0;
+        assert(!messiah_world_actor_view_query(world,first,3,&value) && value==4);
+        assert(!messiah_world_actor_view_query(world,first,INT32_MAX,&value) && value==INT32_MIN);
+        assert(!messiah_world_actor_view_query(world,first,-1,&value) && !value);
+        b->actor.core.header_flags=2;b->animation_source=UINT64_MAX;
+        assert(!messiah_world_actor_view_query(world,first,3,&value) && !value);
+        b->actor.core.type=1;value=99;
+        assert(messiah_world_actor_view_query(world,first,3,&value)==-1 && value==99);
+        b->animation_source=first;
+        assert(messiah_world_actor_view_query(world,first,3,&value)==-1 && value==99);
+        a->animation_source=b->animation_source=0;a->actor.core.type=ta;b->actor.core.type=tb;
+        b->actor.core.header_flags=flags;
+    }
     uint8_t anim[44]={0};anim[0]=2;anim[2]=2;anim[6]=128;anim[7]=63;anim[8]=1;
     anim[20]=anim[32]=36;anim[43]=64;
     uint8_t idx[128]={0},action_bytes[82]={0};idx[0]='A';idx[124]=44;

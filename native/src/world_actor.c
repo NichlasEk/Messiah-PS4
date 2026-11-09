@@ -838,6 +838,20 @@ int messiah_world_actor_aim(MessiahWorldActors *w,uint64_t handle,
         selected,angle,contacts,count,mask,budget,&a->aim);
 }
 
+int messiah_world_actor_view_query(MessiahWorldActors *w,uint64_t handle,
+    int32_t view_mode,int32_t *value) {
+    if (!w || !value) return -1;
+    size_t visited=0;int suppressed=0;
+    while (handle) {
+        if (++visited>w->capacity) return -1;
+        MessiahWorldActor *a=messiah_world_actor_get(w,handle);if (!a) return -1;
+        if (a->actor.core.type&8) {suppressed=(a->actor.core.header_flags&2)!=0;break;}
+        handle=a->animation_source;
+    }
+    uint32_t bits=suppressed || view_mode<0?0:(uint32_t)view_mode+1;
+    *value=bits<=INT32_MAX?(int32_t)bits:-1-(int32_t)(UINT32_MAX-bits);return 0;
+}
+
 int messiah_world_actor_frame_query(MessiahWorldActors *w,uint64_t handle,int32_t *value) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
     const MessiahModelInstanceView *instance=a?messiah_model_instance_get(a->model_instance):NULL;
