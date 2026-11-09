@@ -5,7 +5,7 @@ from pathlib import Path
 def check(exe, library):
     import pefile
     from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
-    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_EBP, UC_X86_REG_EBX
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_EBP, UC_X86_REG_EBX, UC_X86_REG_ECX
     raw=exe.read_bytes()
     assert hashlib.sha256(raw).hexdigest()=='4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1'
     pe=pefile.PE(data=raw); image=pe.get_memory_mapped_image()
@@ -14,7 +14,8 @@ def check(exe, library):
     u.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
     base=0x10000000;u.mem_map(base,65536)
     camera=base;actor=base+4096;stack=base+32768
-    fn=c.CDLL(str(library.resolve())).messiah_camera_actor_follow
+    lib=c.CDLL(str(library.resolve()));fn=lib.messiah_camera_actor_follow
+    linked=lib.messiah_camera_actor_linked;linked.argtypes=[c.c_void_p]*3
     fn.argtypes=[c.c_void_p,c.c_void_p,c.c_uint16,c.c_void_p,c.c_void_p,c.c_void_p]
     rng=random.Random(0x4c0890)
     for case in range(4096):
@@ -44,6 +45,19 @@ def check(exe, library):
         restored=bytearray(after)
         for a,n in [(0x34,12),(0x4c,12),(0x70,12),(0x1c4,4)]:restored[a:a+n]=before[a:a+n]
         assert restored==before
+        # Execute the linked branch using same actor and a full affine matrix.
+        other=base+8192;u.mem_write(other+0x78,matrix)
+        u.reg_write(UC_X86_REG_ECX,other);u.reg_write(UC_X86_REG_EBX,actor)
+        u.reg_write(UC_X86_REG_EBP,camera);u.reg_write(UC_X86_REG_ESP,stack)
+        u.emu_start(0x4c07fb,0x4c0881,count=3000)
+        assert u.reg_read(UC_X86_REG_EIP)==0x4c0881
+        assert linked(args[0],args[1],out)==0
+        linked_after=bytes(u.mem_read(camera,512))
+        linked_expected=b''.join(linked_after[a:a+n] for a,n in [(0x34,12),(0x4c,12),(0x70,12),(0x1c4,4)])
+        assert out.raw==linked_expected,('linked',case)
+        restored=bytearray(linked_after)
+        for a,n in [(0x4c,12),(0x70,12)]:restored[a:a+n]=after[a:a+n]
+        assert restored==after
     out=c.create_string_buffer(bytes([0x5a])*40,40)
     props=c.create_string_buffer(40)
     assert fn(args[0],args[1],height,args[3],props,out)==-1
@@ -51,7 +65,7 @@ def check(exe, library):
     props=args[4]
     bad=c.create_string_buffer(struct.pack('<3f',float('nan'),0,0))
     assert fn(bad,args[1],height,args[3],props,out)==-1 and out.raw==bytes([0x5a])*40
-    return dict(result='PASS',cases=4096,scope='Original4c0890..4c0a0f with real420c40/420220/467020, no hooks; all40 output bytes exact and surrounding camera unchanged. Native alias and error checks. Ordinary branch only; mode selection/common tail/frame lifecycle excluded.')
+    return dict(result='PASS',cases=4096,linked_cases=4096,scope='Linked4c07fb..4c0881 also exact including preserved reference/clearance. Original4c0890..4c0a0f with real420c40/420220/467020, no hooks; all40 output bytes exact and surrounding camera unchanged. Native alias and error checks. Two target branches only; full mode selection/common tail/frame lifecycle excluded.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--exe',type=Path,required=True);p.add_argument('--library',type=Path,required=True)

@@ -6450,3 +6450,33 @@ All8 ASan/UBSan host tests pass; PS4 static archive builds.
 Next implement remaining special source modes/overrides and connect frame
 lifecycle/particle29/render path. No full game frame, playable executable/PKG,
 or physical PS4 gameplay proof yet.
+
+
+### Linked actor camera source branch
+
+Implemented4c07fb..4c0881 via messiah_camera_actor_linked: desired position is
+point(-400,500,-500) transformed by selected actor78 affine matrix (translation
+included); desired target is main actor18 with Y+200. Previous reference34 and
+clearance1c4, including clearance validity, are preserved. This differs from
+ordinary follow and must not zero/rebuild those fields.
+
+World source linked lookup now accepts an explicit known ordered270-list
+snapshot of actor handles and resolved160->2c->20 target handles. Zero target
+means missing AI/group/target. No inference from registry order. First matching
+target ends search BEFORE type test; type48 selects linked branch, any other
+type falls back to ordinary follow even if a later matching type48 exists.
+Snapshot unknown still returns-4. Only traversed prefix is validated/budgeted;
+budget also covers later player selection. Supported under original716070 and
+actor188bit200 gate, with normal hold/bypass precedence retained. Registry
+lifecycle still needs to supply actual list/group membership automatically.
+
+Extended check_camera_follow.py executes real original linked block +467080
+without hooks:4096 linked cases match all40 result bytes, with unrelated camera
+bytes preserved;4096 ordinary cases also pass. Host spawned-world tests verify
+linked affine result, targetY+200, preserved reference/clearance, late budget
+rollback and first-wrong-type fallback. All8 ASan/UBSan tests pass; PS4 static
+archive builds. No whole-original-source/frame oracle claim.
+
+Remaining camera modes: nonnegative/fixed source,7fddb8 and7fddb0 paths and
+pre-collision overrides. Frame lifecycle, particle29 and rendering remain
+incomplete. No playable PS4 executable/PKG or physical console gameplay proof.

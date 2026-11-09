@@ -63,16 +63,20 @@ typedef struct {
     MessiahCameraControls script_controls; /* Owned4f89d8/7fdd80/7fdb18. */
     float euler[3];
 } MessiahWorldCamera;
+/* Original270 list order and resolved160->2c->20 link; zero target means
+ * absent AI/group/target. Explicit snapshot, never registry slot order. */
+typedef struct { uint64_t actor,target; } MessiahWorldCameraLink;
 typedef struct {
     int32_t mode;
     uint8_t fixed_smoothing,special_mode,alternative_bypass,hold_source,linked_lookup;
     uint8_t debug_enabled,debug_up,debug_down;
     float orbit_response;
+    const MessiahWorldCameraLink *links;size_t link_count;uint8_t links_known;
 } MessiahWorldCameraSourceControls;
 /* Explicit snapshot restore, not invented original defaults. View is NULL
  * until restored; source update owns follow/orbit/finish and actor selection.
  * Supports negative ordinary mode and source hold/bypass. Other modes and
- * enabled linked-source lookup for ActorFlag200 return-4 before mutation.
+ * linked-source lookup without a known ordered link snapshot return-4.
  * Missing player is an error only when active nonzero orbit needs its flags.
  * No collision, view/projection, scheduling, or script-property wiring here. */
 const MessiahWorldCamera *messiah_world_camera(const MessiahWorldActors *world);

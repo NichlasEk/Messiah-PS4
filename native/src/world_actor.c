@@ -189,14 +189,31 @@ int messiah_world_camera_source(MessiahWorldActors *w,uint64_t handle,
     if (controls->mode>=0 || controls->fixed_smoothing || controls->special_mode) return -4;
     MessiahWorldCamera next=w->camera;
     if (!controls->alternative_bypass && !controls->hold_source) {
-        if (controls->linked_lookup && (a->actor.actor_flags&0x200)) return -4;
-        MessiahCameraFollow follow;
-        if (messiah_camera_actor_follow(a->position.positions[0],a->orientation,
+        MessiahWorldActor *linked=NULL;
+        if (controls->linked_lookup && (a->actor.actor_flags&0x200)) {
+            if (!controls->links_known) return -4;
+            if (controls->link_count && !controls->links) return -1;
+            for (size_t i=0;i<controls->link_count;++i) {
+                if (!budget) return -2;
+                --budget;
+                MessiahWorldActor *candidate=messiah_world_actor_get(w,controls->links[i].actor);
+                if (!candidate || (controls->links[i].target &&
+                    !messiah_world_actor_get(w,controls->links[i].target))) return -1;
+                if (controls->links[i].target==handle) {linked=candidate;break;}
+            }
+        }
+        MessiahCameraFollow follow={0};
+        if (linked && linked->actor.core.type==0x48) {
+            memcpy(follow.reference,next.update.reference,sizeof follow.reference);
+            follow.ground_clearance=next.update.properties.ground_clearance;
+            if (messiah_camera_actor_linked(a->position.positions[0],linked->orientation,&follow)) return -1;
+        } else if (messiah_camera_actor_follow(a->position.positions[0],a->orientation,
             a->actor.core.body_radius,next.euler,&next.update.properties,&follow)) return -1;
         memcpy(next.update.reference,follow.reference,sizeof follow.reference);
         memcpy(next.update.desired_position,follow.position,sizeof follow.position);
         memcpy(next.update.desired_target,follow.target,sizeof follow.target);
-        messiah_camera_ground_clearance(&next.update.properties,follow.ground_clearance);
+        if (!(linked && linked->actor.core.type==0x48))
+            messiah_camera_ground_clearance(&next.update.properties,follow.ground_clearance);
     }
     uint32_t flags=0;
     if (!controls->alternative_bypass &&

@@ -39,6 +39,11 @@ typedef struct {
 int messiah_camera_actor_follow(const float position[3],const float orientation[12],
     uint16_t height,const float euler[3],const MessiahCameraState *properties,
     MessiahCameraFollow *out);
+/* Linked source4c07fb..4c0881 after caller selects first matching type48
+ * actor. Transform(-400,500,-500) as point by linked actor78, target actor18
+ * plus200Y. Reference and ground clearance retain previous values. */
+int messiah_camera_actor_linked(const float position[3],const float linked_matrix[12],
+    MessiahCameraFollow *state);
 typedef struct { float angles[3],factor; } MessiahCameraOrbit;
 /* Common camera tail4bfbd5..4bfbdd: decay residual global7fdde8 angles and
  * rotate desired position around actor. Bypass is OR of7fddb8/b4/b0.

@@ -368,6 +368,24 @@ static void actor_model_spec_boundaries(void) {
         source=*owned;
         assert(!messiah_world_camera_source(selection,one,&source_controls,2));
         assert(!memcmp(owned,&source,sizeof source));
+        MessiahWorldCameraLink camera_links[2]={{three,0},{two,one}};
+        source_controls.hold_source=0;source_controls.linked_lookup=1;
+        source_controls.links_known=1;source_controls.links=camera_links;source_controls.link_count=2;
+        y->actor.core.type=0x48;y->orientation[9]=123;
+        source=*owned;
+        assert(messiah_world_camera_source(selection,one,&source_controls,3)==-2);
+        assert(!memcmp(owned,&source,sizeof source));
+        assert(!messiah_world_camera_source(selection,one,&source_controls,4));
+        assert(owned->update.desired_position[0]==-277 && owned->update.desired_position[1]==500 && owned->update.desired_position[2]==-500);
+        assert(owned->update.desired_target[1]==x->position.positions[0][1]+200);
+        assert(!memcmp(owned->update.reference,source.update.reference,sizeof source.update.reference));
+        assert(owned->update.properties.ground_clearance==source.update.properties.ground_clearance);
+        /* First matching wrong type causes ordinary fallback, even if a later
+         * matching actor has type48. Only that prefix consumes search budget. */
+        camera_links[0].target=one;z->actor.core.type=0;
+        assert(!messiah_world_camera_source(selection,one,&source_controls,3));
+        assert(owned->update.desired_position[0]==x->position.positions[0][0]);
+        assert(owned->update.reference[1]==x->position.positions[0][1]+50);
         /* The owned motion stage uses live selected actor flags, ignoring
          * a caller snapshot claiming no actor and flag20000. */
         memset(&source,0,sizeof source);source.script_controls.interpolate=1;source.update.properties.valid=31;source.update.property_speed=1;

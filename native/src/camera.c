@@ -320,3 +320,17 @@ int messiah_camera_orbit(const float actor_position[3],uint32_t player_flags,
     }
     *orbit=next;memcpy(desired_position,rotated,sizeof rotated);return 0;
 }
+
+int messiah_camera_actor_linked(const float position[3],const float linked_matrix[12],
+    MessiahCameraFollow *state) {
+    if (!position || !linked_matrix || !state) return -1;
+    MessiahCameraFollow next=*state;const float local[3]={-400,500,-500};
+    if (messiah_collision_transform(local,linked_matrix,1,next.position)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        if (!isfinite(position[i])) return -1;
+        next.target[i]=position[i];
+    }
+    next.target[1]=(float)((long double)position[1]+200);
+    if (!isfinite(next.target[1])) return -1;
+    *state=next;return 0;
+}
