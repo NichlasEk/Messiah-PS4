@@ -104,11 +104,14 @@ copied action metadata and animation group/part arrays; archive bytes remain
 shared until registry destruction. With seeds1,2,3, Bob's initial action534
 selects group0, one part,51 rows,25 nodes, height ratio0.822774 and packed
 speed52428. All eight level preparations pass. This differs from the model
-viewer's manually selected idle clip. Time advancement, action transitions and
-pose playback in the world remain pending.
+viewer's manually selected idle clip. Persistent world updates, action transitions and gameplay remain pending.
 
-The animation-enabled world probe also reports a120-step local clock snapshot
-from phase zero. It uses the selected group's packed speed and original
-single-wrap/hold rules; it counts boundary effects without applying them to the
-world. Original-code comparison covers8192 clock cases. This does not establish
-scheduler cadence or advance the registered actor's pose.
+The animation-enabled world probe now evaluates120 diagnostic steps from phase
+zero through the clock, actor-to-model binding, skeletal pose and skinned mesh.
+It uses the selected group's packed speed and animation flags at the actual
+spawn position, with an explicit identity orientation. City1 produces95 changed
+poses and18626 triangles per step. All eight level starts pass (960 evaluations)
+under ASan/UBSan. Boundary effects requiring rotation or linked-actor changes
+fail explicitly until those services are connected. This is a local snapshot:
+it does not move the registered actor, run scripts or establish scheduler cadence.
+The clock and model-binding stages each match8192 original-code cases.

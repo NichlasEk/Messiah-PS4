@@ -2489,3 +2489,33 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   owned world playback with corresponding pose flags and boundary effects,
   trace eligibility/update cadence, then script services. No PS4 executable,
   package or physical-console gameplay verification yet.
+
+
+- Found actual actor->model transfer4492d0: current/previous group sequences to
+  instance+0c/+10, actor phase168 toinstance34, integer previousrow174 to38.
+  If blend_left170>0, float(left/total172) to3c then decrementleft. Ifleft0,
+  actor.previous_group178 cleared AFTER copying to instance; this update still
+  binds second sequence and retains old blend. Important one-update tail.
+- Added messiah_animation_pose_bind with explicit first/second group binding,
+  phases/blend, countdown and delayed removal. No pose evaluation inside helper.
+  Native rejects positiveleft/zerototal instead of original nonfinite divide.
+  check_animation_pose_binding.py complete4492d0 nohooks8192cases PASS,
+  1229expiredgroups; phase/row/blend bytes and symbolic resource pointers checked.
+  artifacts/animation-binding-oracle.json. Native tests cover three-call expiry
+  timeline and zero-divisor rollback.
+- Confirmed animation runtime flags are group.flags (action byte3), written
+  to expanded animationheader+0a at440afe. Existing check_action_animations.py
+  already compares complete12-byte runtime header inclthese flags. Pose
+  evaluator should receive group.flags, not hardcoded diagnostic0.
+- world_probe animation mode now evaluates120 steps clock->pose_bind->pose->
+  skin/mesh using actual selected group flags/height ratio and constructor
+  spawn position. Explicit phase0/identityorientation/delta-suppressionfirst
+  pose; no movement or registry mutation. Boundary rotations/constraintrelease
+  fail explicitly rather than silently omitting required world effects.
+- All8SCNs pass120steps each (960pose/mesh evaluations) underASan/UBSan;
+  artifacts/world-pose-corpus.json and per-scene logs. City1:95changedposes,
+  25nodes,9934points/18626triangles,clockphase2949024,1end;
+  pose hash63e0536750ded5b2. No rendering/visual-parity claim for this probe.
+  Seven tests and PS4static archive PASS. Next connect persistent actor pose
+  and boundary effects, original initial orientation and update ordering, then
+  script/world movement and renderer; no PS4 executable/PKG/hardware proof.

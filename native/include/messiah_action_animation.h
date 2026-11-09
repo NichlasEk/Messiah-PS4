@@ -67,6 +67,19 @@ int messiah_actor_spawn_action(MessiahActorInstance *, MessiahAnimationPlayback 
     MessiahAnimationRandom *, uint32_t requested, const uint8_t *next_action,
     const MessiahActionAnimations *, uint32_t combined_class, uint16_t header_radius,
     int16_t header_offset, uint16_t *previous_action, uint8_t *ordinal);
+/* Model animation inputs copied by4492d0. Previous group remains bound for
+ * the update which clears playback.previous_group when blend_left is zero.
+ * Blend is preserved if blend_left==0; previous_frame is an integer row. */
+typedef struct {
+    const MessiahActionAnimationGroup *first,*second;
+    uint32_t packed_frame,second_frame;
+    float blend;
+} MessiahAnimationPoseBinding;
+/* Copies model inputs and decrements positive blend_left. Rejects zero divisor
+ * when blending; original would produce nonfinite output. Both outputs must
+ * be disjoint; on failure unchanged. Does not evaluate poses or advance phase. */
+int messiah_animation_pose_bind(MessiahAnimationPlayback *playback,
+    MessiahAnimationPoseBinding *binding);
 /* Local clock fields from4484cc..44873f, once per eligible actor update.
  * phase is signed during increment/comparison, speed is unsigned16.16.
  * State bit0x10000 suppresses this increment once and is then cleared.

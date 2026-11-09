@@ -203,3 +203,16 @@ int messiah_animation_clock_step(MessiahAnimationClock *clock,
     }
     *clock=next;*effect=e;return 0;
 }
+
+int messiah_animation_pose_bind(MessiahAnimationPlayback *playback,
+    MessiahAnimationPoseBinding *binding) {
+    if (!playback || !binding || (playback->blend_left && !playback->blend_total)) return -1;
+    MessiahAnimationPlayback next=*playback;MessiahAnimationPoseBinding b=*binding;
+    b.first=next.group;b.second=next.previous_group;
+    b.packed_frame=next.phase;b.second_frame=next.previous_frame;
+    if (next.blend_left) {
+        b.blend=(float)((long double)next.blend_left/next.blend_total);
+        --next.blend_left;
+    } else next.previous_group=NULL;
+    *playback=next;*binding=b;return 0;
+}

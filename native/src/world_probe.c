@@ -3,6 +3,8 @@
 #include "messiah_3dx.h"
 #include "messiah_collision.h"
 #include "messiah_world_actor.h"
+#include "messiah_pose.h"
+#include "messiah_model_mesh.h"
 #include <inttypes.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -71,6 +73,47 @@ static int prepare(Scene *scene) {
         scene->tree_nodes+=count;
     }
     return 0;
+}
+
+/* Integration diagnostic, not original constructor orientation or tick order. */
+static int pose_snapshot(const MessiahWorldActor *a,uint64_t handle,
+    const MessiahActionAnimationGroup *g) {
+    const MessiahModel *resource=messiah_model_instance_get(a->model_instance)->model;
+    const MessiahModelView *model=messiah_model_get(resource);
+    size_t bytes=model->node_count*12*sizeof(float);
+    float *poses=calloc(1,bytes),*previous=calloc(1,bytes);
+    int result=-1;unsigned ends=0,changes=0;size_t points=0,triangles=0;
+    uint64_t hash=UINT64_C(14695981039346656037);
+    if (!poses || !previous) goto done;
+    MessiahAnimationClock clock={0,a->actor.state,a->actor.core.flags,0};
+    MessiahAnimationPlayback playback={0};playback.group=g;
+    MessiahAnimationPoseBinding binding={0};MessiahPoseState pose={0};
+    pose.flags=1;pose.world[0]=pose.world[4]=pose.world[8]=1;
+    memcpy(pose.world+9,a->position.positions[0],3*sizeof(float));
+    for (unsigned step=0;step<120;++step) {
+        MessiahAnimationClockEffect effect;
+        if (messiah_animation_clock_step(&clock,g,a->action_record,&effect)) goto done;
+        if (effect.rotation_degrees || effect.release_constraint) {
+            fprintf(stderr,"Pose diagnostic needs world boundary-effect services\n");goto done;
+        }
+        ends+=effect.ended;playback.phase=clock.phase;
+        if (messiah_animation_pose_bind(&playback,&binding)) goto done;
+        pose.packed_frame=binding.packed_frame;pose.second_frame=binding.second_frame;pose.blend=binding.blend;
+        if (messiah_pose_evaluate(model->geometry+model->node_offset,model->geometry_size-model->node_offset,
+            model->node_count,&binding.first->sequence,binding.first->flags,a->animation_scale,
+            NULL,0,1,NULL,1024*1024,&pose,poses,model->node_count*12,NULL,0)) goto done;
+        if (step && memcmp(poses,previous,bytes)) ++changes;
+        memcpy(previous,poses,bytes);
+        for (size_t j=0;j<bytes;++j) hash=(hash^((const uint8_t *)poses)[j])*UINT64_C(1099511628211);
+        MessiahModelMesh *mesh=NULL;
+        if (messiah_model_mesh_create(resource,poses,model->node_count,1,16*1024*1024,&mesh)) goto done;
+        points=mesh->point_count;triangles=mesh->triangle_count;messiah_model_mesh_destroy(mesh);
+    }
+    printf("pose_snapshot actor=%" PRIu64 " steps=120 phase=%u ends=%u changed=%u nodes=%zu points=%zu triangles=%zu hash=%016" PRIx64 "; identity orientation, no movement/scheduler\n",
+        handle,clock.phase,ends,changes,model->node_count,points,triangles,hash);
+    result=0;
+done:
+    free(previous);free(poses);return result;
 }
 
 int main(int argc,char **argv) {
@@ -160,17 +203,7 @@ int main(int argc,char **argv) {
                         printf("prepared_animation actor=%" PRIu64 " action=%u group=%zu parts=%zu rows=%u samples=%u scale=%g speed=%u\n",
                             handle,a->actor.current_action,a->selected_group,g->part_count,g->sequence.track_count,
                             g->sequence.sample_count,a->animation_scale,g->speed);
-                        /* Explicit zero-phase clock snapshot only. Effects are
-                         * counted, not applied to actor/world matrices or links. */
-                        MessiahAnimationClock clock={0,a->actor.state,a->actor.core.flags,0};
-                        unsigned ends=0,rotations=0,releases=0;
-                        for (unsigned step=0;step<120;++step) {
-                            MessiahAnimationClockEffect effect;
-                            if (messiah_animation_clock_step(&clock,g,a->action_record,&effect)) goto done;
-                            ends+=effect.ended;rotations+=effect.rotation_degrees!=0;releases+=effect.release_constraint;
-                        }
-                        printf("clock_snapshot actor=%" PRIu64 " steps=120 phase=%u ends=%u rotations=%u releases=%u; no world effects or scheduler\n",
-                            handle,clock.phase,ends,rotations,releases);
+                        if (pose_snapshot(a,handle,g)) goto done;
                     }
                     printf("prepared_actor=%" PRIu64 " id=%d scene=%u serial=%u ai=%u locals=%zu position=%.9g,%.9g,%.9g\n",
                         handle,actor_id,a->scene,a->serial,a->ai.valid,a->actor.variables.count,

@@ -2,6 +2,22 @@
 #include "messiah_action_animation.h"
 #include <assert.h>
 #include <string.h>
+static void test_pose_binding(void) {
+    MessiahActionAnimationGroup current={0},old={0};
+    MessiahAnimationPlayback playback={0};playback.group=&current;playback.previous_group=&old;
+    playback.phase=123456;playback.previous_frame=7;playback.blend_left=1;playback.blend_total=4;
+    MessiahAnimationPoseBinding binding={0};
+    assert(!messiah_animation_pose_bind(&playback,&binding));
+    assert(binding.first==&current && binding.second==&old && binding.packed_frame==123456);
+    assert(binding.second_frame==7 && binding.blend==0.25f && !playback.blend_left && playback.previous_group==&old);
+    assert(!messiah_animation_pose_bind(&playback,&binding));
+    assert(binding.second==&old && !playback.previous_group && binding.blend==0.25f);
+    assert(!messiah_animation_pose_bind(&playback,&binding));assert(!binding.second);
+    playback.blend_left=1;playback.blend_total=0;
+    MessiahAnimationPlayback saved=playback;MessiahAnimationPoseBinding before=binding;
+    assert(messiah_animation_pose_bind(&playback,&binding)==-1);
+    assert(!memcmp(&saved,&playback,sizeof saved) && !memcmp(&binding,&before,sizeof before));
+}
 static void test_clock(void) {
     MessiahActionAnimationGroup group={0};group.sequence.field0=2;group.speed=65536;
     uint8_t action[52]={0};MessiahAnimationClock clock={0};MessiahAnimationClockEffect effect={0};
@@ -97,6 +113,7 @@ static void test_transition(void) {
     assert(!state.phase);
 }
 int main(void) {
+    test_pose_binding();
     test_clock();
     test_transition();
     test_action_resources();
