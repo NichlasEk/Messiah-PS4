@@ -1250,3 +1250,20 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
 - Nextremainingloaderresourcegroups andruntimebindings/postprocess47d080;
   SCNservicesstillneedactualbackend, notstubsuccess. Probe24ops201unchanged,
   noPS4PKGorhardwaregameplay. Currenttaskhasmadeparser/linkingprogress only.
+
+- Exposed modelgroups/nodes via messiah_3dx_groups/group_link, original41d4f0.
+  Header36 groupcount,header38 totalnodes; afterheader128+header22*152:
+  group16Barray, thenpergroup count*28Bnodes, thenpernode byte18*4 globalnode
+  indices andoptional280Bauxwhen groupu16+8&1. Originalrelocates eachu32index
+  tobaseallocatednodepool+index28. Nativekeepsindicesandimmutablefilespans.
+  Validates sumgroupcounts==headertotal andallrefs<total. Cyclesallowed.
+  Two-pass validation preservesBOTHoutputarraysonfailure; budgetcounts groups,
+  nodes,links eachpass. Requiresdisjointarrays/input. No graph execution yet.
+- check_3dx_groups.py complete41d4f0 withONLYfile-read/allocatorhooks PASS:
+  319files871groups3271nodes5656links128auxiliaryrecords. Comparedreadspans,
+  globalnodepointerrelocation, groupnodebase pointers, returnworkcount(original
+  excludes280Bauxbytes). artifacts/3dx-groups-oracle.json. Nativecycles,
+  badlastlink/countmismatch/budget/capacityatomicPASS;7ASan/UBSantests+PS4archive.
+- Next remaining resourcegroups/grid and postprocessing references, thenactual
+  SCNloadbackend/world201integration. Parsers exposemoredata but doNOT claim
+  fullyloadedruntime. Probe24ops/201 unchanged; noPS4PKG/hardwaregameplay.

@@ -85,6 +85,29 @@ static void binding_boundaries(void) {
     saved=out;view.size=279;
     assert(messiah_3dx_binding(&view,0,3,&out)==-1 && !memcmp(&out,&saved,sizeof out));
 }
+static void group_boundaries(void) {
+    uint8_t data[224]={0};Messiah3dx view={0};view.data=data;view.size=sizeof data;
+    put16(data+36,2);put16(data+38,2);put16(data+128,1);put16(data+144,1);
+    data[160+18]=1;data[192+18]=1;put32(data+188,1);put32(data+220,0);
+    Messiah3dxGroup groups[2],old_groups[2];Messiah3dxGroupNode nodes[3],old_nodes[3];
+    memset(groups,0xa5,sizeof groups);memset(nodes,0xa5,sizeof nodes);
+    assert(!messiah_3dx_groups(&view,groups,2,nodes,3,12));
+    assert(groups[1].first==1 && nodes[0].record_offset==160 && nodes[1].record_offset==192);
+    size_t target=99;
+    assert(!messiah_3dx_group_link(&view,&nodes[0],0,&target) && target==1);
+    assert(!messiah_3dx_group_link(&view,&nodes[1],0,&target) && target==0);
+    memcpy(old_groups,groups,sizeof groups);memcpy(old_nodes,nodes,sizeof nodes);
+    assert(messiah_3dx_groups(&view,groups,2,nodes,3,11)==-2);
+    assert(!memcmp(groups,old_groups,sizeof groups) && !memcmp(nodes,old_nodes,sizeof nodes));
+    put32(data+220,2);
+    assert(messiah_3dx_groups(&view,groups,2,nodes,3,12)==-1);
+    assert(!memcmp(groups,old_groups,sizeof groups) && !memcmp(nodes,old_nodes,sizeof nodes));
+    target=99;assert(messiah_3dx_group_link(&view,&nodes[1],0,&target)==-1 && target==99);
+    put32(data+220,0);put16(data+38,3);
+    assert(messiah_3dx_groups(&view,groups,2,nodes,3,12)==-1);
+    assert(!memcmp(groups,old_groups,sizeof groups) && !memcmp(nodes,old_nodes,sizeof nodes));
+    assert(messiah_3dx_groups(&view,groups,1,nodes,3,12)==-2);
+}
 static void corpus_file(const char *path) {
     FILE *f=fopen(path,"rb"); assert(f);
     assert(fseek(f,0,SEEK_END)==0);long n=ftell(f);assert(n>=128 && n<=1073741824);
@@ -167,6 +190,7 @@ int main(int argc,char **argv) {
     scn_boundaries();
     trigger_boundaries();
     binding_boundaries();
+    group_boundaries();
     test_spawn_point();
     local_sphere_test();
     {

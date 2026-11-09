@@ -98,4 +98,17 @@ typedef struct {
  * -1 invalid, -2 budget; output unchanged on failure. */
 int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
     Messiah3dxBinding *out);
+typedef struct { size_t record_offset,first;uint16_t count,flags; } Messiah3dxGroup;
+typedef struct { size_t record_offset,links_offset,auxiliary_offset,group;uint8_t links; } Messiah3dxGroupNode;
+/* Original41d4f0 group loading. Header36 groups of16B, header38 total28B nodes;
+ * groups are followed by each group's node block then each node's u32 global
+ * node indices and optional280B data (group.flags&1). Cycles are permitted.
+ * Validates aggregate count and references before writing either output array.
+ * Requires opened immutable view;0 success,-1 invalid,-2 capacity/budget.
+ * Output arrays must be disjoint from each other and the immutable input.
+ * Budget counts groups,nodes,links on each of the two passes. No execution. */
+int messiah_3dx_groups(const Messiah3dx *view,Messiah3dxGroup *groups,size_t group_capacity,
+    Messiah3dxGroupNode *nodes,size_t node_capacity,size_t budget);
+int messiah_3dx_group_link(const Messiah3dx *view,const Messiah3dxGroupNode *node,
+    size_t index,size_t *target);
 #endif

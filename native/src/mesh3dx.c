@@ -290,3 +290,52 @@ int messiah_3dx_binding(const Messiah3dx *view,size_t index,size_t budget,
     }
     *out=next;return 0;
 }
+
+static int group_pass(const Messiah3dx *view,Messiah3dxGroup *groups,
+    Messiah3dxGroupNode *nodes,size_t *budget,int write) {
+    const uint8_t *data=view->data;size_t cursor=128,start,global=0;
+    size_t ng=u16(data+36),nn=u16(data+38);
+    if (take(&cursor,view->size,u16(data+22),152,NULL) ||
+        take(&cursor,view->size,ng,16,&start)) return -1;
+    for (size_t g=0;g<ng;++g) {
+        if (!*budget) return -2;
+        --*budget;
+        const uint8_t *p=data+start+g*16;size_t count=u16(p),records;
+        uint16_t flags=u16(p+8);
+        if (count>nn-global || take(&cursor,view->size,count,28,&records)) return -1;
+        if (write) groups[g]=(Messiah3dxGroup){start+g*16,global,(uint16_t)count,flags};
+        for (size_t j=0;j<count;++j) {
+            if (!*budget) return -2;
+            --*budget;size_t offset=records+j*28,links,aux=0;
+            uint8_t n=data[offset+18];
+            if (take(&cursor,view->size,n,4,&links)) return -1;
+            for (size_t k=0;k<n;++k) {
+                if (!*budget) return -2;
+                --*budget;if (u32(data+links+k*4)>=nn) return -1;
+            }
+            if ((flags&1) && take(&cursor,view->size,1,280,&aux)) return -1;
+            if (write) nodes[global+j]=(Messiah3dxGroupNode){offset,links,aux,g,n};
+        }
+        global+=count;
+    }
+    return global==nn?0:-1;
+}
+int messiah_3dx_groups(const Messiah3dx *view,Messiah3dxGroup *groups,size_t group_capacity,
+    Messiah3dxGroupNode *nodes,size_t node_capacity,size_t budget) {
+    if (!view || !view->data || view->size<128) return -1;
+    size_t ng=u16(view->data+36),nn=u16(view->data+38);
+    if (ng>group_capacity || nn>node_capacity) return -2;
+    if ((ng && !groups) || (nn && !nodes)) return -1;
+    size_t remaining=budget;int status=group_pass(view,groups,nodes,&remaining,0);
+    if (status) return status;
+    if (budget-remaining>remaining) return -2;
+    return group_pass(view,groups,nodes,&remaining,1);
+}
+int messiah_3dx_group_link(const Messiah3dx *view,const Messiah3dxGroupNode *node,
+    size_t index,size_t *target) {
+    if (!view || !view->data || view->size<128 || !node || !target || index>=node->links ||
+        node->links_offset>view->size || node->links>(view->size-node->links_offset)/4) return -1;
+    uint32_t value=u32(view->data+node->links_offset+index*4);
+    if (value>=u16(view->data+38)) return -1;
+    *target=value;return 0;
+}
