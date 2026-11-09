@@ -111,6 +111,29 @@ static void group_boundaries(void) {
 }
 static void light_selection(void) {
     {
+        MessiahLightProjection point={{0},{0},0};
+        MessiahPreparedLight light={0};light.flags=8;light.radius_squared=100;
+        light.inverse_squared=.01f;light.color[0]=400;light.color[1]=-20;light.color[2]=10;
+        float out[2][3]={{1,2,3},{4,5,6}},saved[2][3];memcpy(saved,out,sizeof out);
+        assert(!messiah_light_accumulate(NULL,0,&point,0,out) && !memcmp(out,saved,sizeof out));
+        assert(!messiah_light_accumulate(&light,1,&point,1,out));
+        assert(out[0][0]==400 && out[0][1]==-20 && out[0][2]==10 && out[1][0]==0);
+        light.flags=10;
+        assert(!messiah_light_accumulate(&light,1,&point,1,out));
+        assert(out[0][0]==0 && out[1][0]==400);
+        light.projected.position[0]=10; /* Equal radius: excluded. */
+        assert(!messiah_light_accumulate(&light,1,&point,1,out));
+        assert(out[0][0]==0 && out[1][0]==0);
+        light.projected.position[0]=0;light.flags=16;light.extent=10;
+        light.planes[0][3]=-1;light.planes[1][3]=-5;
+        assert(!messiah_light_accumulate(&light,1,&point,1,out) && out[0][0]==200);
+        memcpy(saved,out,sizeof out);light.extent=0;
+        assert(messiah_light_accumulate(&light,1,&point,1,out)==-1 && !memcmp(out,saved,sizeof out));
+        assert(messiah_light_accumulate(&light,1,&point,0,out)==-2 && !memcmp(out,saved,sizeof out));
+        light.extent=10;light.color[1]=NAN;
+        assert(messiah_light_accumulate(&light,1,&point,1,out)==-1 && !memcmp(out,saved,sizeof out));
+    }
+    {
         float matrix[12]={1,0,0,0,1,0,0,0,1,0,0,0};
         float point[3]={2,3,4};MessiahLightProjection out={{0},{17,19},23};
         assert(!messiah_light_project(point,matrix,8,&out));

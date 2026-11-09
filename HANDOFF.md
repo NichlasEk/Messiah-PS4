@@ -1397,3 +1397,26 @@ Native asset library now cross-builds for PS4; no playable runtime or PS4 execut
   until4ce3c0 adds two accumulators and clamps0..255. Need spotlightprep4cdf90
   and actualruntime light registry before dynamic backend complete. World/
   script201 still unfinished; no executable PKG or physical PS4 gameplay.
+
+- Added messiah_light_accumulate, complete4ce500 arithmetic on ordered
+  MessiahPreparedLight array: flags/color/projected position+screen+scale,
+  radius/radius_squared/inverse_squared, two spotlight planes and extent.
+  Nonzero count clears both float3 accumulators; zero count preserves prior
+  bytes. Bit1 projected-screen branch takes priority, thenbit8 pointlight,
+  thenbit16spotlight. Bit2 selects second accumulator. All branch-specific
+  double stores/extended operations retained. No finalclamp. Failure atomic,
+  finite/zeroextent validation and countbudget. Prepared records are native
+  structs, no serialized/light-list pointers; preparation still separate.
+- check_light_accumulate.py PASS8192 completeoriginal4ce500 with observation
+  hook only (no replacement), six outputfloat bytes exact. Branch counters:
+  projected-radius ratio1823; screen accum1/0=3631/3729; point6292/6264;
+  spotlight772/790. Randommixedorderedlights, zero-count priorbytes tested.
+  Constants814ab8/ac8/acc=0,814abc/ac4/ad8=1 verified. Unit upperradiusstrict,
+  unclampednegative/>255channels, accumulatorselection, spotlightfactor,
+  zeroextent/NaN/budget atomic PASS. 7ASan/UBSan tests+PS4archivePASS.
+  Reportartifacts/light-accumulate-oracle.json.
+- Next spotlight preparation4cdf90 (transformdirection467020 plusplane
+  construction) and a native4ce3c0 path composing selection/projection/
+  preparation/accumulation/finalclamp to replace grid light refresh callback.
+  This requires runtime light registry inputs; no actual dynamic-scene
+  integration yet. Existing scene/script201/gameplay/PS4PKG gaps remain.

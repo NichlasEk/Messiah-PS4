@@ -43,3 +43,62 @@ int messiah_light_select(const MessiahLightBounds *lights,size_t count,
         if (overlaps(&lights[i],owner,position,radius)) indices[n++]=i;
     *selected=n;return 0;
 }
+
+static long double plane_value(const float plane[4],const float point[3]) {
+    return (((long double)plane[2]*point[2]+(long double)point[1]*plane[1])+
+        (long double)point[0]*plane[0])+plane[3];
+}
+int messiah_light_accumulate(const MessiahPreparedLight *lights,size_t count,
+    const MessiahLightProjection *point,size_t budget,float out[2][3]) {
+    if ((!lights && count) || !point || !out) return -1;
+    if (count>budget) return -2;
+    if (!count) return 0;
+    for (unsigned j=0;j<3;++j) if (!isfinite(point->position[j])) return -1;
+    float result[2][3]={{0}};
+    for (size_t i=0;i<count;++i) {
+        const MessiahPreparedLight *l=&lights[i];long double factor;
+        for (unsigned j=0;j<3;++j)
+            if (!isfinite(l->color[j]) || !isfinite(l->projected.position[j])) return -1;
+        if (!isfinite(l->radius_squared) || !isfinite(l->inverse_squared)) return -1;
+        if (l->flags&1) {
+            if (!isfinite(l->radius) || !isfinite(l->projected.scale)) return -1;
+            for (unsigned j=0;j<2;++j)
+                if (!isfinite(point->screen[j]) || !isfinite(l->projected.screen[j])) return -1;
+            long double y=(long double)point->screen[1]-l->projected.screen[1];
+            long double x=(long double)point->screen[0]-l->projected.screen[0];
+            long double squared=y*y+x*x;
+            if (!(l->radius_squared>squared)) continue;
+            long double projected_radius=(long double)l->radius*l->projected.scale;
+            double projected_squared=(double)(projected_radius*projected_radius);
+            double distance=(double)squared;
+            if (l->projected.position[2]<=0 ||
+                (long double)point->position[2]-l->radius>=l->projected.position[2]) continue;
+            factor=projected_squared>=distance ? 1.0L-(long double)distance*l->inverse_squared :
+                (long double)projected_squared/distance;
+        } else {
+            long double z=(long double)l->projected.position[2]-point->position[2];
+            long double y=(long double)l->projected.position[1]-point->position[1];
+            long double x=(long double)l->projected.position[0]-point->position[0];
+            long double squared=(z*z+y*y)+x*x;
+            if (!(l->radius_squared>squared)) continue;
+            double distance=(double)squared;
+            if (l->flags&8) factor=1.0L-(long double)l->inverse_squared*distance;
+            else if (l->flags&16) {
+                for (unsigned p=0;p<2;++p) for (unsigned j=0;j<4;++j)
+                    if (!isfinite(l->planes[p][j])) return -1;
+                if (plane_value(l->planes[0],point->position)>=0) continue;
+                long double plane=plane_value(l->planes[1],point->position);
+                if (plane>=0) continue;
+                if (!isfinite(l->extent) || l->extent==0) return -1;
+                factor=1.0L-fabsl((long double)l->extent+(double)plane)/l->extent;
+            } else continue;
+        }
+        unsigned target=(l->flags&2)?1:0;
+        for (unsigned j=0;j<3;++j) {
+            result[target][j]=(float)((long double)l->color[j]*factor+result[target][j]);
+            if (!isfinite(result[target][j])) return -1;
+        }
+    }
+    for (unsigned i=0;i<2;++i) for (unsigned j=0;j<3;++j) out[i][j]=result[i][j];
+    return 0;
+}

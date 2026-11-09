@@ -25,4 +25,18 @@ typedef struct {
  * -1 invalid/nonrepresentable result; output unchanged on failure. */
 int messiah_light_project(const float position[3],const float matrix[12],
     float projection,MessiahLightProjection *out);
+typedef struct {
+    uint32_t flags;
+    float color[3];
+    MessiahLightProjection projected;
+    float radius,radius_squared,inverse_squared;
+    float planes[2][4],extent;
+} MessiahPreparedLight;
+/* Original4ce500: ordered, already selected/prepared lights. Bit1 uses screen
+ * distance, otherwise bit8 point or bit16 spotlight. Bit2 selects accumulator1.
+ * Count0 preserves accumulators; nonzero clears them before accumulation.
+ * No final channel clamp. Preparation of spotlight planes is a separate step.
+ * 0 success,-1 invalid arithmetic/input,-2 budget exhausted; output atomic. */
+int messiah_light_accumulate(const MessiahPreparedLight *lights,size_t count,
+    const MessiahLightProjection *point,size_t budget,float out[2][3]);
 #endif
