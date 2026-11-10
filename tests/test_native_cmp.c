@@ -264,6 +264,20 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,0,1,23,point,100000,&first));
     MessiahWorldActor *a=messiah_world_actor_get(world,first);
     assert(a && a->scene==1 && a->serial==23 && a->position.positions[0][0]==1);
+    {
+        MessiahSceneObjectRegistration item={77,0x400,1};size_t added=0,count=99;uint8_t slots[128];
+        assert(!messiah_world_scene_objects_register(world,1,&item,1,129,&added) && added==1);
+        MessiahSceneObjectSnapshot scene={1,1,1,&item,1};
+        assert(messiah_world_scene_object_candidates(world,first,&scene,1,1000,slots,128,&count)==-4 && count==99);
+        uint8_t category=a->action_record[2];a->animation_ready=1;a->action_record[2]=4;
+        assert(!messiah_world_scene_object_candidates(world,first,&scene,1,1000,slots,128,&count));
+        assert(count==1 && slots[0]==0);
+        a->action_record[2]=2;
+        assert(!messiah_world_scene_object_candidates(world,first,&scene,1,1000,slots,128,&count) && !count);
+        a->animation_ready=0;a->action_record[2]=category;
+        assert(!messiah_world_scene_objects_remove(world,1));
+    }
+
     for (unsigned i=0;i<12;++i) assert(a->orientation[i]==((i==0 || i==4 || i==8)?1:0));
     assert(a->actor.definition.actor_id==7 && messiah_model_instance_get(a->model_instance)->vector_capacity==120);
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,1,2,24,point,100000,&second));

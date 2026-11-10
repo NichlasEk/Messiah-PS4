@@ -18,6 +18,11 @@ const MessiahSceneObjectRegistry *messiah_world_scene_objects(const MessiahWorld
 int messiah_world_scene_objects_register(MessiahWorldActors *world,uint32_t scene,
     MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added);
 int messiah_world_scene_objects_remove(MessiahWorldActors *world,uint32_t scene);
+/* Uses owned registry and actual prepared actor action_record[2]. Unknown
+ * action returns-4 only for an object whose flags need its category. */
+int messiah_world_scene_object_candidates(MessiahWorldActors *world,uint64_t actor,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,size_t budget,
+    uint8_t *slots,size_t capacity,size_t *count);
 /* Shared game state begins unknown. Explicit restore/set initializes counter;
  * advance is one original counter stage, never automatic per actor/script.
  * Read-only view lives until world destruction. Query28 uses this state only. */

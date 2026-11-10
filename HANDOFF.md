@@ -7322,3 +7322,36 @@ and do not claim registration alone enables interactions.
 On resume, verify checkout and continue this consumer or actual scene
 texture/material/lifecycle integration. The host camera diagnostic still uses
 explicit enabled=loaded snapshots; full scene activation remains unfinished.
+
+
+### Resumed: live registry object/action candidate gates
+
+User resumed after the explicit pause. Added complete4b7134..4b7195 flag/action
+eligibility: reject10c000; flag400 requires category4; flags11c4 reject action
+categories2,7,11. This category is actor25c+2, NOT AI category or actor type.
+Unknown action(-1) returns-4 only when an unblocked object's flags need it.
+
+messiah_scn_object_candidates walks owned registry slots0..127, resolves actual
+scene snapshots and skips absent scene tokens, disabled/unloaded scenes and
+empty object slots before accessing object flags. It uses CURRENT supplied
+object flags, not the flags at registration. Output is eligible SLOT indices,
+not a chosen target; duplicates from original registration remain separate slots.
+Missing referenced live scene/object returns-4, duplicate matching snapshot
+identities -1, budget/output shortage -2. Output array/count are atomic. World
+wrapper reads owned registry and actor's prepared action_record[2]; it does not
+invent category0 when animation/action preparation is missing.
+
+check_scene_object_eligibility.py executes8192 original flag/action combinations
+through4b7134, stopping at rejection or geometry entry without replacing calls.
+All outcomes match,451 accepted. Covers combinations of every tested flag bit
+and categories0..15. Native tests cover scene gating before missing object
+lookup, slot ordering, current flags, unknown action and unchanged outputs on
+capacity/missing-state failure. World test proves changing the owned action
+category changes eligibility. All8 host ASan/UBSan tests pass; PS4 archive builds.
+
+Next implement4b7560 candidate angle/range ranking (44e030/44df80), preserving
+best-angle ordering, strict distance bound and tie behavior. Then connect actor
+attachment/status/orientation effects. This consumer is separate from existing
+actor-to-actor44a0d0 interaction_probe. Full scene activation and gameplay remain
+unfinished; no playable PS4 executable/PKG or physical console verification.
+Original assets remain local.

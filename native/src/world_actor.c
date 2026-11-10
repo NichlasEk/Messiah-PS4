@@ -44,6 +44,14 @@ int messiah_world_scene_objects_register(MessiahWorldActors *w,uint32_t scene,
 int messiah_world_scene_objects_remove(MessiahWorldActors *w,uint32_t scene) {
     return w?messiah_scn_objects_remove(&w->scene_objects,scene):-1;
 }
+int messiah_world_scene_object_candidates(MessiahWorldActors *w,uint64_t actor,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,size_t budget,
+    uint8_t *slots,size_t capacity,size_t *count) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,actor);
+    if (!a) return -1;
+    return messiah_scn_object_candidates(&w->scene_objects,scenes,scene_count,
+        a->animation_ready?a->action_record[2]:-1,budget,slots,capacity,count);
+}
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
     return w?&w->game:NULL;
 }

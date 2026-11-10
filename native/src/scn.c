@@ -103,3 +103,43 @@ int messiah_scn_objects_remove(MessiahSceneObjectRegistry *registry,uint32_t sce
         registry->object[i]=registry->scene[i]=0;
     return 0;
 }
+
+int messiah_scn_object_eligible(uint32_t flags,int32_t category) {
+    if (category < -1 || category>255) return -1;
+    if (flags&0x10c000) return 0;
+    if ((flags&0x15c4) && category<0) return -4;
+    if ((flags&0x400) && category!=4) return 0;
+    if ((flags&0x11c4) && (category==2 || category==7 || category==11)) return 0;
+    return 1;
+}
+int messiah_scn_object_candidates(const MessiahSceneObjectRegistry *registry,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,int32_t category,
+    size_t budget,uint8_t *slots,size_t capacity,size_t *count) {
+    if (!registry || (!scenes && scene_count) || !count || (!slots && capacity) || category < -1 || category>255) return -1;
+    uint8_t next[128];size_t found=0;
+    for (size_t i=0;i<128;++i) {
+        if (!budget) return -2;
+        --budget;if (!registry->scene[i]) continue;
+        const MessiahSceneObjectSnapshot *scene=NULL;
+        for (size_t j=0;j<scene_count;++j) {
+            if (!budget) return -2;
+            --budget;
+            if (scenes[j].scene==registry->scene[i]) {if (scene) return -1;scene=scenes+j;}
+        }
+        if (!scene) return -4;
+        if (!scene->enabled || !scene->loaded || !registry->object[i]) continue;
+        if (scene->count && !scene->objects) return -1;
+        const MessiahSceneObjectRegistration *object=NULL;
+        for (size_t j=0;j<scene->count;++j) {
+            if (!budget) return -2;
+            --budget;
+            if (scene->objects[j].token==registry->object[i]) {if (object) return -1;object=scene->objects+j;}
+        }
+        if (!object) return -4;
+        int allowed=messiah_scn_object_eligible(object->flags,category);
+        if (allowed<0) return allowed;
+        if (allowed) {if (found==capacity) return -2;next[found++]=(uint8_t)i;}
+    }
+    if (found) memcpy(slots,next,found);
+    *count=found;return 0;
+}

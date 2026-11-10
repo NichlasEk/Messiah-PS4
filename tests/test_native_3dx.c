@@ -1436,6 +1436,28 @@ int main(int argc,char **argv) {
         assert(registry.object[62]==72 && registry.scene[62]==19);
         assert(!messiah_scn_objects_remove(&registry,19));
         for (unsigned i=0;i<128;++i) assert(!registry.object[i] && !registry.scene[i]);
+        registry.object[0]=1;registry.scene[0]=17;
+        registry.object[1]=99;registry.scene[1]=18;
+        registry.object[2]=3;registry.scene[2]=17;
+        objects[0].flags=0x400;objects[2].flags=0x1000;
+        MessiahSceneObjectSnapshot scenes[2]={{18,0,1,NULL,999},{17,1,1,objects,3}};
+        uint8_t slots[128];memset(slots,77,sizeof slots);size_t count=99;
+        assert(!messiah_scn_object_candidates(&registry,scenes,2,4,1000,slots,128,&count));
+        assert(count==2 && slots[0]==0 && slots[1]==2);
+        assert(!messiah_scn_object_candidates(&registry,scenes,2,2,1000,slots,128,&count) && !count);
+        count=99;slots[0]=77;
+        assert(messiah_scn_object_candidates(&registry,scenes,2,-1,1000,slots,128,&count)==-4);
+        assert(count==99 && slots[0]==77);
+        objects[0].flags=0x10c000;objects[2].flags=0x800;
+        assert(!messiah_scn_object_candidates(&registry,scenes,2,-1,1000,slots,128,&count));
+        assert(count==1 && slots[0]==2);
+        count=99;slots[0]=77;
+        assert(messiah_scn_object_candidates(&registry,scenes,2,4,1000,slots,0,&count)==-2);
+        assert(count==99 && slots[0]==77);
+        scenes[0].enabled=1;scenes[0].count=0;
+        assert(messiah_scn_object_candidates(&registry,scenes,2,4,1000,slots,128,&count)==-4);
+        assert(count==99 && slots[0]==77);
+
     }
 
     camera_sequence_boundaries();

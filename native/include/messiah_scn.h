@@ -70,4 +70,21 @@ typedef struct { uint32_t token,flags;uint8_t state; } MessiahSceneObjectRegistr
 int messiah_scn_objects_register(MessiahSceneObjectRegistry *registry,uint32_t scene,
     MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added);
 int messiah_scn_objects_remove(MessiahSceneObjectRegistry *registry,uint32_t scene);
+/* Original4b7134..4b7195 action gate, after scene/pointer checks.
+ * category is actual actor25c+2, or -1 when unknown. Returns1 eligible,0
+ * rejected,-1 invalid category,-4 missing category when that flag needs it. */
+int messiah_scn_object_eligible(uint32_t flags,int32_t category);
+typedef struct {
+    uint32_t scene;uint8_t enabled,loaded;
+    const MessiahSceneObjectRegistration *objects;size_t count;
+} MessiahSceneObjectSnapshot;
+/* Collect registry SLOT indices in original0..127 order after scene and flag
+ * gates. Uses current snapshots, not registration-time flags. Missing referenced
+ * scene/object returns-4, duplicate matching identities -1. Disabled/unloaded
+ * scenes are skipped before object lookup. Each slot/lookup consumes budget.
+ * Output slots/count atomic; arrays disjoint. Does not perform angular/range
+ * selection, visibility, attachment or effects. */
+int messiah_scn_object_candidates(const MessiahSceneObjectRegistry *registry,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,int32_t category,
+    size_t budget,uint8_t *slots,size_t capacity,size_t *count);
 #endif
