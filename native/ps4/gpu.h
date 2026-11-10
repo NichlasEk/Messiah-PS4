@@ -8,6 +8,7 @@ typedef struct SceneGpu SceneGpu;
 typedef struct {
   unsigned width, height;
   const unsigned char *rgba;
+  int linear_clamp;
 } SceneTexture;
 typedef struct {
   unsigned first, count, texture;

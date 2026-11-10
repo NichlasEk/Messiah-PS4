@@ -1,6 +1,7 @@
 /* Vulkan scene diagnostic: distinct from the playable PC prototype. */
 #include "gpu.h"
 #include "messiah_3dx.h"
+#include "play_model.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,6 +62,45 @@ static void project(const SceneVertex *source, SceneVertex *out, size_t count,
     out[i].position[3] = -z;
   }
 }
+/* Convert the shared posed model into material batches. */
+static int actor_vertices(PlayModel *model, const float position[3],
+                          SceneVertex *vertices, size_t capacity, size_t first,
+                          SceneBatch *batches, unsigned texture_base) {
+  MessiahModelMesh *mesh = NULL;
+  if (play_model_mesh(model, position, 0, &mesh))
+    return -1;
+  const MessiahModelView *view = play_model_view(model);
+  const PlayModelTexture *textures = play_model_textures(model);
+  size_t at = first;
+  int result = -1;
+  for (size_t part = 0; part < view->part_count; ++part) {
+    unsigned t = view->parts[part].texture;
+    if (t >= view->texture_count)
+      goto done;
+    batches[part] = (SceneBatch){(unsigned)at, 0, texture_base + t};
+    for (size_t i = 0; i < mesh->triangle_count; ++i) {
+      if (mesh->triangles[i].part != part)
+        continue;
+      for (unsigned j = 0; j < 3; ++j) {
+        if (at >= capacity)
+          goto done;
+        const MessiahSkinPoint *point =
+            mesh->points + mesh->triangles[i].index[j];
+        SceneVertex *v = vertices + at++;
+        memcpy(v->position, point->position, 3 * sizeof(float));
+        v->position[3] = 1;
+        v->uv[0] = point->uv[0] / textures[t].width;
+        v->uv[1] = point->uv[1] / textures[t].height;
+      }
+    }
+    batches[part].count = (unsigned)at - batches[part].first;
+  }
+  if (at == capacity)
+    result = 0;
+done:
+  messiah_model_mesh_destroy(mesh);
+  return result;
+}
 int scene_gpu_depth_check(const char *capture);
 int main(int argc, char **argv) {
 #ifdef __PS4__
@@ -80,8 +120,9 @@ int main(int argc, char **argv) {
     fprintf(log, "Starting geometry diagnostic\n");
   }
 #else
-  if (argc != 3) {
-    fprintf(stderr, "usage: %s scene.3dx capture.ppm\n", argv[0]);
+  if (argc != 3 && argc != 4) {
+    fprintf(stderr, "usage: %s scene.3dx capture.ppm [app-directory]\n",
+            argv[0]);
     return 2;
   }
   const char *path = argv[1];
@@ -110,14 +151,44 @@ int main(int argc, char **argv) {
     count += (size_t)meshes[i].triangles * 3 + (size_t)meshes[i].quads * 6;
   if (!count || count > 10000000)
     return 1;
+  float target[3];
+  if (messiah_3dx_spawn_point(data, size, target))
+    return 1;
+  PlayModel *actor = NULL;
+#ifdef __PS4__
+  const char *app =
+      !strcmp(path, "/app0/S1R4.3dx") ? "/app0/app" : "/data/messiah";
+  actor = play_model_create(app);
+  if (!actor)
+    return 1;
+#else
+  if (argc == 4 && !(actor = play_model_create(argv[3])))
+    return 1;
+#endif
+  /* City1 diagnostic floor anchor, not an actor physics simulation. */
+  float actor_position[3] = {target[0], 0, target[2]};
+  size_t scene_count = count, texture_count = nt, batch_count = nt;
+  if (actor) {
+    MessiahModelMesh *mesh = NULL;
+    if (play_model_mesh(actor, actor_position, 0, &mesh))
+      return 1;
+    count += mesh->triangle_count * 3;
+    messiah_model_mesh_destroy(mesh);
+    texture_count += play_model_view(actor)->texture_count;
+    batch_count += play_model_view(actor)->part_count;
+    target[1] = 65;
+  }
   SceneVertex *source = calloc(count, sizeof *source),
               *output = calloc(count, sizeof *output);
-  if (!source || !output)
+  SceneTexture *tex = calloc(texture_count, sizeof *tex);
+  SceneBatch *batches = calloc(batch_count, sizeof *batches);
+  if (!source || !output || !tex || !batches)
     return 1;
-  SceneTexture *tex = calloc(nt, sizeof *tex);
-  SceneBatch *batches = calloc(nt, sizeof *batches);
-  if (!tex || !batches)
-    return 1;
+  if (actor) {
+    const PlayModelTexture *t = play_model_textures(actor);
+    for (size_t i = 0; i < play_model_view(actor)->texture_count; ++i)
+      tex[nt + i] = (SceneTexture){t[i].width, t[i].height, t[i].rgba, 1};
+  }
   size_t at = 0;
   unsigned order[] = {0, 1, 3, 1, 2, 3};
   for (unsigned material = 0; material < nt; ++material) {
@@ -136,7 +207,7 @@ int main(int argc, char **argv) {
       memcpy(rgba + k * 4, palette + data[t->pixel_offset + k] * 3, 3);
       rgba[k * 4 + 3] = 255;
     }
-    tex[material] = (SceneTexture){t->width, t->height, rgba};
+    tex[material] = (SceneTexture){t->width, t->height, rgba, 0};
     batches[material].first = (unsigned)at;
     batches[material].texture = material;
     for (unsigned i = 0; i < nm; ++i)
@@ -166,15 +237,15 @@ int main(int argc, char **argv) {
         }
     batches[material].count = (unsigned)at - batches[material].first;
   }
-  if (at != count) {
+  if (at != scene_count) {
     fprintf(stderr, "Unsupported material reference\n");
     return 1;
   }
-  float target[3];
-  if (messiah_3dx_spawn_point(data, size, target))
+  if (actor && actor_vertices(actor, actor_position, source, count, scene_count,
+                              batches + nt, nt))
     return 1;
   float yaw = 3.14159265f, pitch = .261799f, distance = 400;
-  SceneGpu *gpu = scene_gpu_create(count, tex, nt);
+  SceneGpu *gpu = scene_gpu_create(count, tex, texture_count);
   if (!gpu)
     return 1;
 #ifdef __PS4__
@@ -193,6 +264,7 @@ int main(int argc, char **argv) {
     return 1;
   uint64_t last = sceKernelGetProcessTime();
   unsigned frames = 0;
+  float accumulator = 0;
   for (;;) {
     OrbisPadData state = {0};
     uint64_t now = sceKernelGetProcessTime();
@@ -208,8 +280,18 @@ int main(int argc, char **argv) {
       target[0] += (cosf(yaw) * x + sinf(yaw) * z) * dt * 180;
       target[2] += (-sinf(yaw) * x + cosf(yaw) * z) * dt * 180;
     }
+    if (actor) {
+      accumulator += dt;
+      while (accumulator >= 1.0f / 60) {
+        play_model_tick(actor, 0, 1);
+        accumulator -= 1.0f / 60;
+      }
+      if (actor_vertices(actor, actor_position, source, count, scene_count,
+                         batches + nt, nt))
+        return 1;
+    }
     project(source, output, count, target, yaw, pitch, distance);
-    scene_gpu_draw(gpu, output, count, batches, nt);
+    scene_gpu_draw(gpu, output, count, batches, batch_count);
     if (log && ++frames % 60 == 0)
       fprintf(log, "frames=%u vertices=%zu\n", frames, count);
   }
@@ -219,7 +301,7 @@ int main(int argc, char **argv) {
 #else
   (void)axis;
   project(source, output, count, target, yaw, pitch, distance);
-  scene_gpu_draw(gpu, output, count, batches, nt);
+  scene_gpu_draw(gpu, output, count, batches, batch_count);
   scene_gpu_capture(gpu, argv[2]);
   printf("Vulkan geometry capture: meshes=%u vertices=%zu\n", nm, count);
 #endif
@@ -233,5 +315,6 @@ int main(int argc, char **argv) {
   free(meshes);
   free(textures);
   free(data);
+  play_model_destroy(actor);
   return 0;
 }

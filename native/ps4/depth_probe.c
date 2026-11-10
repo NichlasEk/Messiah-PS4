@@ -2,7 +2,7 @@
 #include <stdio.h>
 int scene_gpu_depth_check(const char *capture) {
   const unsigned char red[4] = {255, 0, 0, 255}, blue[4] = {0, 0, 255, 255};
-  const SceneTexture textures[2] = {{1, 1, red}, {1, 1, blue}};
+  const SceneTexture textures[2] = {{1, 1, red, 0}, {1, 1, blue, 0}};
   SceneVertex vertices[6] = {
       {{-.8f, -.8f, .2f, 1}, {.5f, .5f}}, {{.8f, -.8f, .2f, 1}, {.5f, .5f}},
       {{0, .8f, .2f, 1}, {.5f, .5f}},     {{-.4f, -.4f, .8f, 1}, {.5f, .5f}},

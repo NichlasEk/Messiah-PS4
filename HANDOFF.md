@@ -7590,3 +7590,41 @@ append its textures and posedmesh tothisGPU path, then share fixed-tick movement
 collision/camera withPS4input. Keep prototype scheduling distinct from original
 actorVM/AI/lifecycle; original native runtime integration remains necessary.
 NoPKG yet and no physicalconsoleplay. tools/build-ps4-graphics.sh buildsSELFonly.
+
+## 2026-11-10: shared Bob animation model in native Vulkan
+
+Extracted renderer-independent `native/src/play_model.c/.h` from the PC
+OpenGL actor adapter. Owns original Bob assets, textures, three animation
+clips, blend scheduling and posed world-coordinate mesh generation. PC adapter
+now only uploads textures and draws that shared mesh.
+
+Vulkan diagnostic accepts optional host fourth argument `app-directory` and
+adds Bob's original model/material batches to City1 (62,286 total vertices).
+PS4 loads actor assets from `/data/messiah` or `/app0/app` alongside scene
+fallback. Local ignored runtime `app` symlink points to extracted installation.
+Actor uses linear/clamp sampling and alpha discard; scene keeps nearest/repeat.
+Native idle advances at fixed 60 Hz with elapsed-time accumulator. Body is
+anchored at City1 diagnostic floor y=0; there is NO native actor movement or
+collision yet. Left stick still moves camera target. PC movement and animation
+scheduling remain prototype behavior, not recovered original action VM.
+
+Verification:
+- `artifacts/play-model-refactor.log`: PC 360-tick demo passed texture readback,
+  one jump, two landings, no resets, final (-570.757,31,6580.78), animation
+  counters 220 idle / 40 walk / 100 air / 6 transitions.
+- All eight host core tests passed after refactor.
+- Vulkan host validation capture `artifacts/vulkan-bob-idle.png`: textured Bob
+  visible in City1; no validation messages in capture log.
+- Host depth regression `artifacts/gpu-bob-depth.ppm`: 294912 blue, zero red.
+- OpenOrbis build passed; SELF SHA256
+  `90cab742b481aad34b70fc9880e1a5ad8a44f96852bfe1f9626920e636aff068`.
+- Exact native SELF ran in isolated shadPS4; screenshot
+  `artifacts/gpu-shadps4-bob.png` visually confirms Bob, wings and City1.
+  Native log reached at least 240 frames at 62286 vertices. Known emulator
+  stubs/compiler warnings remain. Temporary emulator stopped after capture.
+- No physical controller, physical console, PKG or complete-game validation.
+
+Next: share PC movement/collision/camera simulation with native renderer and
+map ScePad to that simulation; retain virtual input tests and deterministic
+PC demo. Real action scheduling, scene lifecycle, AI, audio and other runtime
+integration remain incomplete. Bright green scene special materials remain.

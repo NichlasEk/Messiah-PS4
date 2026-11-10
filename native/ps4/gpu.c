@@ -50,7 +50,7 @@ struct SceneGpu {
   VkDeviceMemory readback_memory;
   GpuTexture *textures;
   size_t texture_count;
-  VkSampler sampler;
+  VkSampler sampler, actor_sampler;
   VkDescriptorSetLayout sets;
   VkDescriptorPool descriptors;
   int uploaded;
@@ -138,6 +138,10 @@ static void load_textures(SceneGpu *g, const SceneTexture *textures,
                                  .addressModeW =
                                      VK_SAMPLER_ADDRESS_MODE_REPEAT};
   VK(vkCreateSampler(g->device, &sampler, NULL, &g->sampler));
+  sampler.magFilter = sampler.minFilter = VK_FILTER_LINEAR;
+  sampler.addressModeU = sampler.addressModeV = sampler.addressModeW =
+      VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+  VK(vkCreateSampler(g->device, &sampler, NULL, &g->actor_sampler));
   for (size_t i = 0; i < count; ++i) {
     GpuTexture *t = g->textures + i;
     const SceneTexture *in = textures + i;
@@ -182,7 +186,9 @@ static void load_textures(SceneGpu *g, const SceneTexture *textures,
         .descriptorSetCount = 1,
         .pSetLayouts = &g->sets};
     VK(vkAllocateDescriptorSets(g->device, &ds, &t->set));
-    VkDescriptorImageInfo info = {g->sampler, t->view, VK_IMAGE_LAYOUT_GENERAL};
+    VkDescriptorImageInfo info = {in->linear_clamp ? g->actor_sampler
+                                                   : g->sampler,
+                                  t->view, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet write = {
         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
         .dstSet = t->set,
@@ -607,6 +613,7 @@ void scene_gpu_destroy(SceneGpu *g) {
   }
   free(g->textures);
   vkDestroySampler(g->device, g->sampler, NULL);
+  vkDestroySampler(g->device, g->actor_sampler, NULL);
   vkDestroyPipeline(g->device, g->pipeline, NULL);
   vkDestroyPipelineLayout(g->device, g->layout, NULL);
   vkDestroyDescriptorSetLayout(g->device, g->sets, NULL);
