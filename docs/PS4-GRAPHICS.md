@@ -1,8 +1,10 @@
 # Native Vulkan/OpenGNM graphics bring-up
 
-This is a separate graphics diagnostic, not the playable PC prototype and not
-a complete PS4 port. It draws City1 geometry with81 embedded original textures, perspective UVs
-and depth testing. Bob, collision and gameplay are not connected yet. Only
+The native PS4 executable renders City1 and animated Bob with shared prototype
+movement, jump, scene collision and camera framing. The 360-tick deterministic
+demo is verified in shadPS4; this is not the complete game. The host Vulkan
+mode remains a single offscreen rendering diagnostic. City1 uses 81 embedded
+original textures, perspective UVs and depth testing. Only
 8-bit embedded textures are currently accepted; external animated STM textures
 and material special effects remain unsupported.
 
@@ -29,9 +31,13 @@ Requires its Vulkan-Headers, OpenGNM, Vulkan-PS4 and PSBC archives, plus local
 OpenOrbis SDK and glslangValidator. No sibling source or build is changed.
 
 On PS4 the diagnostic reads `/data/messiah/pc/3dxprj/S1R4.3dx`, with a fallback
-to `/app0/S1R4.3dx` for isolated testing. Right stick orbits the camera, left
-stick moves the camera target without collision, Options exits. Neither stick
-controls Bob in this diagnostic. No commercial game files are packaged.
+to `/app0/S1R4.3dx` for isolated testing. Bob's assets load from
+`/data/messiah` or `/app0/app` respectively. Left stick moves Bob, right stick
+orbits the camera, Cross jumps, Triangle respawns and Options toggles pause.
+Both sticks use a normalized radial 18% dead zone shared with the SDL backend.
+Buttons act on new presses; failed/disconnected samples clear stale input.
+Physical controller behavior has not been verified. No commercial game files
+are packaged.
 
 The local ICD ignores the return value of its flip helper, so the app wraps
 that helper and fails on submission/status errors. Each flip waits for its
@@ -74,5 +80,30 @@ any game data. Remove it before scene testing. Guest `--env` did not reach the
 OpenOrbis `getenv` in the tested emulator; the marker is explicit and reliable.
 Run emulator tests from a dedicated working directory containing `user/` to
 isolate its profile. `--override-root` selects the app folder, not the profile.
-The checked local SELF SHA-256 is
+The historical depth-fix SELF SHA-256 was
 `e5a70e1a004a812e5fa7ff76ce9b40681ea7acdb9da7f052a6dfc184eb9c69ef`.
+
+## Shared prototype camera and input checkpoint (2026-11-10)
+
+The current SELF SHA-256 is
+`ce7d9f80a5043de498d0552227284929aaeff866eb0e39957372ebf372868038`.
+PC OpenGL and native PS4 camera fitting use current posed world bounds, rather
+than the collision sphere center, keeping the jump flip in view. The fit uses
+vertical FOV 50 degrees, the actual aspect ratio and a 15% viewport margin;
+scene collision may still shorten the camera distance and override that fit.
+Pose-dependent framing is immediate; temporal smoothing remains outstanding.
+
+An empty `/app0/play-demo` selects the 360-tick deterministic movement test.
+Remove it for interactive operation. The exact SELF passed in isolated shadPS4:
+one jump, two landings, zero resets, grounded final position
+(-570.757,31,6580.78), `native_play_demo=PASS`, and
+`play_framing max_extent=0.507708 clipped_frames=0`. The demo now fails if the
+posed bounds leave the viewport. Native evidence is local in
+`artifacts/gpu-shadps4-camera-app-01.log`; the inspected screenshot
+`artifacts/gpu-shadps4-camera-01.png` shows the full airborne flip.
+PC 360-tick GL readback and ASan/UBSan runs pass with identical movement and
+framing metrics. Ten host core/camera/pad tests and the virtual SDL controller
+test pass. The native decoder is tested with synthetic raw ScePad samples;
+this does not establish physical controller or emulator controller transport.
+No physical PS4 test, PKG, full scene lifecycle, original action scheduling,
+AI/combat/possession/audio/save or complete-game validation exists yet.

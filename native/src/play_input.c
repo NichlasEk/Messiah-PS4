@@ -1,4 +1,5 @@
 #include "play_input.h"
+#include "play_pad.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -26,14 +27,7 @@ void play_input_close(PlayInput *p) {
 static void stick(Sint16 raw_x, Sint16 raw_y, float *x, float *y) {
   float a = raw_x / (raw_x < 0 ? 32768.0f : 32767.0f),
         b = raw_y / (raw_y < 0 ? 32768.0f : 32767.0f);
-  float r = sqrtf(a * a + b * b);
-  if (r <= .18f) {
-    *x = *y = 0;
-    return;
-  }
-  float scale = (fminf(r, 1) - .18f) / (.82f * r);
-  *x = a * scale;
-  *y = b * scale;
+  play_stick(a, b, x, y);
 }
 void play_input_event(PlayInput *p, const SDL_Event *e) {
   if (e->type == SDL_CONTROLLERDEVICEADDED)

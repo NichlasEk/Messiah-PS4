@@ -173,6 +173,7 @@ int main(int argc,char **argv) {
     int play=argc>2 && !strcmp(argv[2],"--play"),play_demo=0;
     unsigned limit=0;double fps=0;char *end;const char *capture=NULL,*app=NULL;
     int demo=0;
+    double framing_max=0; unsigned framing_clipped=0;
     if(play) {
         if(argc<4 || argc>7)return 2;
         app=argv[3];fps=15;
@@ -353,12 +354,19 @@ int main(int argc,char **argv) {
         glMatrixMode(GL_PROJECTION);glLoadIdentity();double near=play?1:(probe.active?.05:radius*.001),top=near*tan(25*PI/180),right=top*w/h;
         glFrustum(-right,right,-top,top,near,radius*220);
         double draw_distance=distance;
-        if(play && play_camera_distance(&probe,&view,target,yaw,pitch,distance,&draw_distance))goto cleanup;
+        if(play) {
+            float feet[3]={probe.position[0],probe.position[1]-30,probe.position[2]};
+            PlayBounds bounds;
+            if(play_actor_prepare(bob,feet,motion.yaw,&bounds) ||
+               play_camera_fit(&bounds,yaw,pitch,(double)w/h,distance,target,&draw_distance) ||
+               play_camera_distance(&probe,&view,target,yaw,pitch,draw_distance,&draw_distance))goto cleanup;
+            double extent=play_camera_extent(&bounds,target,yaw,pitch,(double)w/h,draw_distance);
+            framing_max=fmax(framing_max,extent);framing_clipped+=extent>1;
+        }
         camera(matrix,target,draw_distance,yaw,pitch);glMatrixMode(GL_MODELVIEW);glLoadMatrixd(matrix);glCallList(list);
         if(probe.active)probe_draw(&probe);
         if(play) {
-            float feet[3]={probe.position[0],probe.position[1]-30,probe.position[2]};
-            if(play_actor_draw(bob,feet,motion.yaw,motion.ticks)){fprintf(stderr,"play: Bob draw failed\n");goto cleanup;}
+            if(play_actor_draw(bob)){fprintf(stderr,"play: Bob draw failed\n");goto cleanup;}
         }
         ++frames;
         if(play_demo && capture && (frames==80 || frames==110)) {
@@ -380,8 +388,9 @@ int main(int argc,char **argv) {
     if(glGetError()!=GL_NO_ERROR)goto cleanup;
     printf("native_C meshes=%u vertices=%llu triangles=%llu textures=%u animated=%u frames=%u readback=PASS renderer=%s diagnostic_fps=%g\n",nm,(unsigned long long)vertices,(unsigned long long)triangles,nt,animated,frames,glGetString(GL_RENDERER),fps);
     if(probe.ready && !play)printf("collision_probe moves=%u contacts=%u mode=%s\n",probe.moves,probe.contacts,demo?"demo":"interactive");
+    if(play)printf("play_framing max_extent=%g clipped_frames=%u\n",framing_max,framing_clipped);
     if(play)printf("play_prototype ticks=%u jumps=%u landings=%u resets=%u grounded=%d position=%g,%g,%g contacts=%u\n",motion.ticks,motion.jumps,motion.landings,motion.resets,motion.grounded,probe.position[0],probe.position[1],probe.position[2],probe.contacts);
-    if(play_demo && (motion.jumps!=1 || motion.landings!=2 || motion.resets || !motion.grounded ||
+    if(play_demo && (framing_clipped || motion.jumps!=1 || motion.landings!=2 || motion.resets || !motion.grounded ||
         hypot(probe.position[0]-probe.spawn[0],probe.position[2]-probe.spawn[2])<100)) {
         fprintf(stderr,"play: demo movement/jump/ground assertions failed\n");goto cleanup;
     }

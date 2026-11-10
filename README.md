@@ -5,8 +5,11 @@ A first controllable Linux PC prototype is available: move Bob around City1
 with WASD, jump with Space, and orbit the camera with mouse drag. Run
 `./tools/play-prototype.sh`; see [controls and limitations](docs/PLAYABLE-PROTOTYPE.md).
 
-This is not yet a playable PS4 port. There is no PS4 executable or package,
-and no original engine source has been identified in this investigation. This project is unrelated to NetEase's Messiah engine.
+A native OpenOrbis executable now renders textured City1 and animated Bob,
+with shared prototype movement, jumping and collision verified in shadPS4.
+See [PS4 graphics and controls](docs/PS4-GRAPHICS.md). No installer PKG or
+physical-console result exists yet, and this is not the complete game.
+No original engine source has been identified in this investigation. This project is unrelated to NetEase's Messiah engine.
 
 ## Local installation inventory
 
@@ -52,12 +55,13 @@ Requires NumPy, Pillow, PyOpenGL, SDL2 (2.0.18+), and desktop OpenGL 2.1.
 transparency remain under investigation.
 
 The [full-port mission](docs/MISSION.md) is active. A [native C asset library](docs/NATIVE.md)
-now builds for Linux and OpenOrbis; it is not yet a PS4 executable.
+now builds for Linux and OpenOrbis; the separate graphics target produces a PS4 SELF.
 
 A standalone **native C host viewer** now renders 3DX sets and STM textures
 without Python. See [build/run instructions and verification](docs/NATIVE.md).
 All 319 3DX files match the reference decoder; the Acs02 static render is pixel
-identical. Gameplay and PS4 rendering remain unimplemented.
+identical. The separate control prototype and PS4 renderer are described above;
+original gameplay integration remains incomplete.
 
 The native startup resource probe follows the SCN's original initial-load and
 spawn flags, resolves model names case-insensitively, and retains the selected

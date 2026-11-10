@@ -1,8 +1,10 @@
 /* Vulkan scene diagnostic: distinct from the playable PC prototype. */
 #include "gpu.h"
 #include "messiah_3dx.h"
+#include "play_camera.h"
 #include "play_model.h"
 #include "play_motion.h"
+#include "play_pad.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,10 +36,6 @@ static void *read_file(const char *path, size_t *size) {
   fclose(f);
   *size = (size_t)n;
   return p;
-}
-static float axis(unsigned value) {
-  float x = ((int)value - 128) / 127.0f;
-  return fabsf(x) < .18f ? 0 : x;
 }
 static void project(const SceneVertex *source, SceneVertex *out, size_t count,
                     const float target[3], float yaw, float pitch,
@@ -268,6 +266,13 @@ int main(int argc, char **argv) {
   int user = -1;
   if (sceUserServiceGetInitialUser(&user) || scePadInit())
     return 1;
+  typedef char
+      PadButtonsMatch[(PLAY_PAD_CROSS == ORBIS_PAD_BUTTON_CROSS &&
+                       PLAY_PAD_TRIANGLE == ORBIS_PAD_BUTTON_TRIANGLE &&
+                       PLAY_PAD_OPTIONS == ORBIS_PAD_BUTTON_OPTIONS)
+                          ? 1
+                          : -1];
+  (void)sizeof(PadButtonsMatch);
   int pad = scePadOpen(user, ORBIS_PAD_PORT_TYPE_STANDARD, 0, NULL);
   if ((unsigned)pad == ORBIS_PAD_ERROR_ALREADY_OPENED)
     pad = scePadGetHandle(user, ORBIS_PAD_PORT_TYPE_STANDARD, 0);
@@ -280,7 +285,9 @@ int main(int argc, char **argv) {
   uint64_t last = sceKernelGetProcessTime();
   unsigned frames = 0;
   double accumulator = 0;
-  unsigned previous_buttons = 0;
+  PlayPad input = {0};
+  double framing_max = 0;
+  unsigned framing_clipped = 0;
   int jump_pending = 0, paused = 0;
   for (;;) {
     OrbisPadData state = {0};
@@ -288,29 +295,26 @@ int main(int argc, char **argv) {
     float dt = fminf((float)(now - last) / 1000000, .1f);
     last = now;
     float forward = 0, side = 0;
-    if (scePadReadState(pad, &state) >= 0 && state.connected) {
-      unsigned pressed = state.buttons & ~previous_buttons;
-      previous_buttons = state.buttons;
-      if (pressed & ORBIS_PAD_BUTTON_OPTIONS)
-        paused = !paused;
-      if (pressed & ORBIS_PAD_BUTTON_CROSS)
-        jump_pending = 1;
-      if (pressed & ORBIS_PAD_BUTTON_TRIANGLE) {
-        memcpy(collision.position, collision.spawn, sizeof target);
-        motion.velocity = 0;
-        motion.grounded = 0;
-        ++motion.resets;
-      }
-      if (!paused) {
-        yaw += axis(state.rightStick.x) * dt * 2;
-        pitch = fmaxf(
-            -1.2f, fminf(1.2f, pitch + axis(state.rightStick.y) * dt * 1.5f));
-        side = axis(state.leftStick.x);
-        forward = -axis(state.leftStick.y);
-      }
-    } else {
-      previous_buttons = 0;
+    int connected = scePadReadState(pad, &state) >= 0 && state.connected;
+    play_pad_sample(&input, connected, state.buttons, state.leftStick.x,
+                    state.leftStick.y, state.rightStick.x, state.rightStick.y);
+    if (input.pause)
+      paused = !paused;
+    if (input.jump)
+      jump_pending = 1;
+    if (!connected)
       jump_pending = 0;
+    if (input.reset) {
+      memcpy(collision.position, collision.spawn, sizeof target);
+      motion.velocity = 0;
+      motion.grounded = 0;
+      ++motion.resets;
+    }
+    if (!paused) {
+      yaw += input.look_x * dt * 2;
+      pitch = fmaxf(-1.2f, fminf(1.2f, pitch + input.look_y * dt * 1.5f));
+      side = input.move_x;
+      forward = -input.move_y;
     }
     if (demo) {
       paused = 0;
@@ -349,11 +353,30 @@ int main(int argc, char **argv) {
     }
     double camera_target[3] = {target[0], target[1], target[2]},
            draw_distance = distance;
-    if (actor && play_camera_distance(&collision, &scene, camera_target,
-                                      yaw * 180 / 3.141592653589793,
-                                      pitch * 180 / 3.141592653589793, distance,
-                                      &draw_distance))
-      return 1;
+    if (actor) {
+      PlayBounds bounds;
+      for (unsigned k = 0; k < 3; ++k) {
+        bounds.low[k] = bounds.high[k] = source[scene_count].position[k];
+        for (size_t i = scene_count + 1; i < count; ++i) {
+          bounds.low[k] = fmin(bounds.low[k], source[i].position[k]);
+          bounds.high[k] = fmax(bounds.high[k], source[i].position[k]);
+        }
+      }
+      if (play_camera_fit(&bounds, yaw * 180 / 3.141592653589793,
+                          pitch * 180 / 3.141592653589793, 1280.0 / 720,
+                          distance, camera_target, &draw_distance) ||
+          play_camera_distance(
+              &collision, &scene, camera_target, yaw * 180 / 3.141592653589793,
+              pitch * 180 / 3.141592653589793, draw_distance, &draw_distance))
+        return 1;
+      double extent = play_camera_extent(
+          &bounds, camera_target, yaw * 180 / 3.141592653589793,
+          pitch * 180 / 3.141592653589793, 1280.0 / 720, draw_distance);
+      framing_max = fmax(framing_max, extent);
+      framing_clipped += extent > 1;
+      for (unsigned k = 0; k < 3; ++k)
+        target[k] = (float)camera_target[k];
+    }
     project(source, output, count, target, yaw, pitch, (float)draw_distance);
     scene_gpu_draw(gpu, output, count, batches, batch_count);
     ++frames;
@@ -365,11 +388,14 @@ int main(int argc, char **argv) {
               collision.position[0], collision.position[1],
               collision.position[2]);
     if (demo && motion.ticks >= 360) {
-      int pass = motion.jumps == 1 && motion.landings == 2 && !motion.resets &&
-                 motion.grounded &&
+      int pass = !framing_clipped && motion.jumps == 1 &&
+                 motion.landings == 2 && !motion.resets && motion.grounded &&
                  fabsf(collision.position[0] - collision.spawn[0]) < .01f &&
                  fabsf(collision.position[1] - 31) < .01f &&
                  fabsf(collision.position[2] - collision.spawn[2] - 270) < .01f;
+      if (log)
+        fprintf(log, "play_framing max_extent=%g clipped_frames=%u\n",
+                framing_max, framing_clipped);
       if (log)
         fprintf(log, "native_play_demo=%s ticks=%u resets=%u grounded=%d\n",
                 pass ? "PASS" : "FAIL", motion.ticks, motion.resets,
@@ -383,7 +409,6 @@ int main(int argc, char **argv) {
   if (log)
     fclose(log);
 #else
-  (void)axis;
   project(source, output, count, target, yaw, pitch, distance);
   scene_gpu_draw(gpu, output, count, batches, batch_count);
   scene_gpu_capture(gpu, argv[2]);

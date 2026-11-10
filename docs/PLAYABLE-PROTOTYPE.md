@@ -29,7 +29,11 @@ when no physical SDL controller is connected.
 
 The prototype runs movement at 60 fixed ticks/second, independent of rendering.
 It applies gravity, a ground probe, sphere collision against the actual scene,
-and camera collision. Bob's feet are aligned using the initial posed mesh bounds.
+and camera collision. Camera framing uses the current posed body bounds,
+centers on the model and increases distance when needed to leave a 15%
+viewport margin. Scene collision takes priority over fitting; tight spaces can
+still obstruct or crop the actor. The framing follows each rendered pose
+directly; smoothing remains future work. Bob's feet are aligned using the initial posed mesh bounds.
 Falling out of the isolated scene resets the player. This is one static scene;
 there is no streaming to the next room.
 
@@ -47,8 +51,9 @@ motion. Rapid transitions can interrupt a blend; there is no separate landing
 clip yet. No possession, combat, AI, audio,
 saving or complete script scheduling is enabled. The original scene materials
 are shown without complete lighting/transparency processing; visible bright
-surfaces and other rendering differences remain. The PS4 target still builds
-only the runtime static library; this SDL/OpenGL backend is host-only.
+surfaces and other rendering differences remain. This SDL/OpenGL backend is host-only. The separate native Vulkan PS4
+executable now shares the model, movement and framing code; its 360-tick
+demo passes in shadPS4. See [PS4 graphics](PS4-GRAPHICS.md).
 
 ## Bounded check
 
@@ -76,3 +81,14 @@ otherwise SDL can select the live Wayland display despite the Xvfb wrapper.
 The user also confirmed movement and jumping with the physical keyboard in the
 live PC window. The same 360-frame demo passes AddressSanitizer and
 UndefinedBehaviorSanitizer (graphics-driver leak detection disabled).
+
+
+The camera regression also reports `play_framing max_extent=0.507708
+clipped_frames=0` over all 360 reference frames. Extent 1 is the viewport edge;
+the demo fails if any posed bounds exceed it. `tests/test_play_camera.c` checks
+portrait/wide viewports and orbit angles. `tests/test_play_pad.c` feeds synthetic
+ScePad-format samples through the same decoder used by the native executable,
+covering radial dead zone, normalized diagonal motion, one-shot buttons,
+failed/disconnected reads and reconnection. Native byte axes now have the same
+radial response curve as SDL signed axes. These are software input checks;
+physical hardware and the emulator's full controller delivery path remain unverified.

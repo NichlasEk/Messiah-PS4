@@ -1,7 +1,9 @@
 # Messiah-PS4 handoff
 
 Active full-port assignment accepted 2026-11-09; see `docs/MISSION.md`.
-Native asset library now cross-builds for PS4; no playable runtime or PS4 executable yet.
+Current checkpoint (2026-11-10): native PS4 SELF with textured City1, animated Bob
+and prototype movement/collision/camera passes shadPS4. No PKG or physical PS4
+validation yet. This file is chronological; use the latest sections at the end.
 
 - Separate repository; parent and sibling worktrees left unchanged.
 - `tools/inventory.py` inventories local data without execution or extraction.
@@ -7664,3 +7666,49 @@ Evidence:
 Next: improve shared camera framing for animated Bob and verify native
 controller mapping with virtual input; continue original runtime integration
 and eventual console packaging. Keep prototype-vs-original limits explicit.
+
+
+## 2026-11-10: posed camera framing and shared radial controller decoder
+
+Continued at user request after status report. Replaced collision-center camera
+framing with shared `play_camera.c/.h`: current posed world AABB center, 50-degree
+vertical FOV, actual aspect and 15% viewport margin. Desired distance fits all
+bounds corners, then existing scene camera collision constrains that distance.
+The GL adapter retains one prepared posed mesh per rendered frame for bounds and
+drawing; no duplicate skinning. Native Vulkan uses its current posed vertices.
+Camera fitting is prototype behavior, not recovered original scheduling. Direct
+pose following can still move abruptly; smoothing remains outstanding. In tight
+spaces collision can override fitting and crop/obstruct Bob; no universal claim.
+
+Added SDK-independent `play_pad.c/.h`, consumed directly by native ScePad reads.
+Native axes now normalize both byte endpoints and share SDL's radial18% deadzone
+and diagonal response curve. Cross/Triangle/Options new-press semantics, failed
+reads and disconnect reset are tested with synthetic raw samples. Compile-time
+checks tie the decoder's masks to the actual OpenOrbis SDK button constants.
+Physical controller and emulator controller transport remain unverified.
+
+Verification:
+- Ten host core/camera/pad tests PASS; virtual SDL controller test PASS.
+- PC360-tick normal and ASan/UBSan runs PASS, texture readback PASS, jumps1 /
+  landings2 / resets0 / grounded1, endpoint(-570.757,31,6580.78), animation counts
+  220idle/40walk/100air/6transitions unchanged. Driver leak check disabled as before.
+- `play_framing max_extent=0.507708 clipped_frames=0` on PC and shadPS4 over all
+  360frames. Extent1 is viewport edge. Both demos now fail on clipped bounds.
+- Local PC logs: artifacts/play-camera-01.log and play-camera-asan-01.log.
+  Inspected artifacts/play-camera-contact-01.png (walk/air/idle) and native
+  artifacts/gpu-shadps4-camera-01.png: whole body visible during flip.
+- OpenOrbis SELF built and exact artifact tested in isolated shadPS4:
+  SHA256 ce7d9f80a5043de498d0552227284929aaeff866eb0e39957372ebf372868038.
+  `artifacts/gpu-shadps4-camera-app-01.log` ends native_play_demo=PASS at360ticks;
+  emulator log artifacts/gpu-shadps4-camera-01.log. Wrapper stopped only its own
+  emulator afterward and removed play-demo marker. Original assets remain local.
+- Updated stale README and graphics/prototype descriptions. No PKG or physical
+  controller/console test, original action scheduler, full scene lifecycle,
+  AI/combat/possession/audio/save or full game validation.
+
+Next: improve temporal camera behavior and connect original runtime/gameplay
+services. Keep movement prototype and original-engine integration distinct.
+Camera/input checkpoint prepared for commit and push at user request; based on
+HEAD8dc4199. User also requested a visible interactive shadPS4 window.
+Launch with the isolated build/gpu-ps4/emulator-run profile and no play-demo
+or depth-check marker; keep the interactive window open for the user.

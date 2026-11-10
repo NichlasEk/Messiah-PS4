@@ -6,6 +6,7 @@
 struct PlayActor {
   PlayModel *model;
   GLuint *textures;
+  MessiahModelMesh *mesh;
 };
 void play_actor_destroy(PlayActor *a) {
   if (!a)
@@ -13,6 +14,7 @@ void play_actor_destroy(PlayActor *a) {
   if (a->model && a->textures)
     glDeleteTextures((GLsizei)play_model_view(a->model)->texture_count,
                      a->textures);
+  messiah_model_mesh_destroy(a->mesh);
   free(a->textures);
   play_model_destroy(a->model);
   free(a);
@@ -49,11 +51,28 @@ fail:
 void play_actor_tick(PlayActor *a, float travel, int grounded) {
   play_model_tick(a->model, travel, grounded);
 }
-int play_actor_draw(PlayActor *a, const float position[3], float yaw,
-                    unsigned tick) {
-  (void)tick;
-  MessiahModelMesh *mesh = NULL;
-  if (play_model_mesh(a->model, position, yaw, &mesh))
+int play_actor_prepare(PlayActor *a, const float position[3], float yaw,
+                       PlayBounds *bounds) {
+  messiah_model_mesh_destroy(a->mesh);
+  a->mesh = NULL;
+  if (play_model_mesh(a->model, position, yaw, &a->mesh) ||
+      !a->mesh->point_count)
+    return -1;
+  for (unsigned k = 0; k < 3; ++k) {
+    bounds->low[k] = bounds->high[k] = a->mesh->points[0].position[k];
+    for (size_t i = 1; i < a->mesh->point_count; ++i) {
+      double p = a->mesh->points[i].position[k];
+      if (p < bounds->low[k])
+        bounds->low[k] = p;
+      if (p > bounds->high[k])
+        bounds->high[k] = p;
+    }
+  }
+  return 0;
+}
+int play_actor_draw(PlayActor *a) {
+  MessiahModelMesh *mesh = a->mesh;
+  if (!mesh)
     return -1;
   const MessiahModelView *v = play_model_view(a->model);
   const PlayModelTexture *textures = play_model_textures(a->model);
@@ -64,7 +83,6 @@ int play_actor_draw(PlayActor *a, const float position[3], float yaw,
     unsigned t = v->parts[part].texture;
     if (t >= v->texture_count) {
       glDisable(GL_ALPHA_TEST);
-      messiah_model_mesh_destroy(mesh);
       return -1;
     }
     glBindTexture(GL_TEXTURE_2D, a->textures[t]);
@@ -81,6 +99,5 @@ int play_actor_draw(PlayActor *a, const float position[3], float yaw,
     glEnd();
   }
   glDisable(GL_ALPHA_TEST);
-  messiah_model_mesh_destroy(mesh);
   return 0;
 }
