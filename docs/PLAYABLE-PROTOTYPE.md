@@ -15,6 +15,17 @@ Original game files are required and are not distributed with the code.
 - Space: jump on a new press while grounded.
 - Hold the left mouse button and drag: orbit camera; wheel: zoom.
 - R: return to the scene header spawn; Escape: close.
+- Controller: left stick moves, right stick orbits, Cross/A jumps,
+  Triangle/Y respawns, Options/Start pauses. P also toggles pause.
+
+SDL controllers can be connected or disconnected during play. Sticks have a
+radial18% dead zone and normalized diagonal input. Buttons trigger once per
+press. Physical controller testing is pending (user requested continuing
+without a connected controller); the virtual SDL test covers connection,
+dead zone, diagonal normalization, button edges, disconnection and reconnect.
+Build/run it with `cmake --build build/viewer-host --target test_play_input`
+and `SDL_JOYSTICK_HIDAPI=0 SDL_JOYSTICK_DEVICE=/dev/null build/viewer-host/test_play_input`
+when no physical SDL controller is connected.
 
 The prototype runs movement at 60 fixed ticks/second, independent of rendering.
 It applies gravity, a ground probe, sphere collision against the actual scene,

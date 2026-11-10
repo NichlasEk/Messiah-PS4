@@ -7511,3 +7511,38 @@ artifacts/play-walk-contact-sheet.png: distinct walk, elevated jump, neutral
 idle with feet visible. Demo writes walk/air samples at80/110 when capture is
 provided. Local original-assets screenshots remain ignored. Only host prototype
 changed; no new PS4 executable/package or hardware-play claim.
+
+
+### Controller and first native GPU checkpoint
+
+User authorized controller + PS4 graphics work, then asked continue. No physical
+controller available: user explicitly selected continue without one. Added SDL
+controller hotplug, radial18%deadzone, normalized axes, Cross/A jump edge,
+Triangle/Y respawn and Options/Start pause (P keyboard). tests/test_play_input.c
+virtual SDL test passes attachment/deadzone/diagonal/right-stick/button edge/
+detachment/reconnection. No physical gamepad proof. Test target requires host
+viewer and MESSIAH_BUILD_TESTS=ON and no actual attached SDL controller.
+
+Added independent native/ps4 Vulkan scene diagnostic with depth, CPU projection,
+6408 vertices from actual S1R4, diagnostic material colors, native ScePad camera
+control, and checked VideoOut presentation wrapper. This is NOT the playable
+Bob loop. GPU host offscreen uses optimal render target and transfer-buffer
+readback; initial linear-color attachment was invalid on NVIDIA and was fixed.
+Final artifacts/vulkan-city1-validation-03.log has no validation errors;
+artifacts/vulkan-city1-03.png inspected. Own code links existing read-only local
+ScummVM-PS4/.tools/opengnm-stack archives, no sibling modifications. ELF/SELF
+build works via tools/build-ps4-graphics.sh; see docs/PS4-GRAPHICS.md.
+
+shadPS4 executable /run/media/nichlas/Kingston1TB/ut99-orbis/build/emulator-unpacked/
+squashfs-root/usr/bin/shadps4 is0.18.0/e3ce810. First --mount data nested path did
+not expose scene. Successful launch uses --override-root absolute build/gpu-ps4/
+runtime with ignored local symlink S1R4.3dx to original and /app0 fallback. Original
+assets never copied into git. Native SELF SHA3425f549b0c3f9aab6e452c043f487297dfde4fbc58de312b84f748a477a0d4f.
+Image artifacts/gpu-shadps4-capture.png shows actual room geometry; app log at
+/home/nichlas/.local/share/shadPS4/data/messiah-gpu.log reports540+frames. This is
+emulator evidence ONLY. PS4 physical gameplay/package untested. Emulator startup
+warns missing libc/stubbedcalls but progressed through GPU draws. SIGINT did not
+stop bounded run; stopped ONLY exact matching diagnostic shadps4 process with
+SIGTERM after screenshot. --override-root selects game folder, NOT user-data
+isolation; use portable user dir or XDG_DATA_HOME for future isolated profiles.
+Next add textures to this GPU path, then Bob and shared prototype simulation.
