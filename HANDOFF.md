@@ -7628,3 +7628,39 @@ Next: share PC movement/collision/camera simulation with native renderer and
 map ScePad to that simulation; retain virtual input tests and deterministic
 PC demo. Real action scheduling, scene lifecycle, AI, audio and other runtime
 integration remain incomplete. Bright green scene special materials remain.
+
+## 2026-11-10: shared movement and native PS4 locomotion
+
+Extracted PC collision workspaces, fixed-60Hz prototype movement/gravity/jump,
+floor snap and camera sweep into `native/src/play_motion.c/.h`. Both renderers
+now use the same implementation. Native ScePad left stick moves Bob, Cross
+queues a jump edge, right stick orbits, Triangle resets and Options toggles
+pause. Failed/disconnected input clears stale button state/jump request.
+Native animation follows resolved travel/grounded state. Actor position comes
+from the collision sphere rather than the previous hardcoded floor anchor.
+This is still prototype movement atop recovered collision, not original actor
+physics/action scheduling, and controller behavior has no physical validation.
+
+A local ignored `/app0/play-demo` marker enables the identical 360-tick
+script used by the PC regression (walk ticks60..149, jump90), then verifies
+jump/landing counts and precise endpoint before returning. Marker was removed
+by test cleanup; ordinary build starts interactive mode.
+
+Evidence:
+- `artifacts/shared-motion-pc.log`: readback PASS; 360 ticks, 1 jump, 2 landings,
+  no resets, final (-570.757,31,6580.78), animation counts220/40/100 and6transitions.
+- Host Vulkan and OpenOrbis targets built; eight core tests passed.
+- SELF SHA256 `44836b936d45cbcc3d4581ebd00b890473bde3e119de0a310a60fac835aec5a8`.
+- shadPS4 native log `build/gpu-ps4/emulator-run/user/data/messiah-gpu.log`
+  reached360ticks, identical endpoint/counters, `native_play_demo=PASS`.
+  Emulator log `artifacts/gpu-shadps4-motion.log` reports guest exit status0;
+  wrapper later terminates emulator shell (143), not a failed guest demo.
+- Screenshot `artifacts/gpu-shadps4-motion.png` captures the air pose: Bob's
+  exaggerated original flip extends beyond top of image. Physics tests pass,
+  but jump framing needs work. Do not describe visual gameplay as finished.
+- No physical controller/PS4, PKG, scene lifecycle, original action scheduler,
+  AI/combat/possession/audio/save or complete-game verification.
+
+Next: improve shared camera framing for animated Bob and verify native
+controller mapping with virtual input; continue original runtime integration
+and eventual console packaging. Keep prototype-vs-original limits explicit.

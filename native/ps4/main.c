@@ -2,6 +2,7 @@
 #include "gpu.h"
 #include "messiah_3dx.h"
 #include "play_model.h"
+#include "play_motion.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -64,10 +65,11 @@ static void project(const SceneVertex *source, SceneVertex *out, size_t count,
 }
 /* Convert the shared posed model into material batches. */
 static int actor_vertices(PlayModel *model, const float position[3],
-                          SceneVertex *vertices, size_t capacity, size_t first,
-                          SceneBatch *batches, unsigned texture_base) {
+                          float actor_yaw, SceneVertex *vertices,
+                          size_t capacity, size_t first, SceneBatch *batches,
+                          unsigned texture_base) {
   MessiahModelMesh *mesh = NULL;
-  if (play_model_mesh(model, position, 0, &mesh))
+  if (play_model_mesh(model, position, actor_yaw, &mesh))
     return -1;
   const MessiahModelView *view = play_model_view(model);
   const PlayModelTexture *textures = play_model_textures(model);
@@ -165,8 +167,17 @@ int main(int argc, char **argv) {
   if (argc == 4 && !(actor = play_model_create(argv[3])))
     return 1;
 #endif
-  /* City1 diagnostic floor anchor, not an actor physics simulation. */
-  float actor_position[3] = {target[0], 0, target[2]};
+  CollisionProbe collision = {0};
+  PlayMotion motion = {0};
+  if (actor) {
+    if (probe_workspace(&collision, &scene))
+      return 1;
+    memcpy(collision.spawn, target, sizeof target);
+    collision.spawn[1] += 60;
+    memcpy(collision.position, collision.spawn, sizeof target);
+  }
+  /* Feet are derived from the collision sphere center. */
+  float actor_position[3] = {target[0], target[1] + 30, target[2]};
   size_t scene_count = count, texture_count = nt, batch_count = nt;
   if (actor) {
     MessiahModelMesh *mesh = NULL;
@@ -176,7 +187,7 @@ int main(int argc, char **argv) {
     messiah_model_mesh_destroy(mesh);
     texture_count += play_model_view(actor)->texture_count;
     batch_count += play_model_view(actor)->part_count;
-    target[1] = 65;
+    memcpy(target, collision.position, sizeof target);
   }
   SceneVertex *source = calloc(count, sizeof *source),
               *output = calloc(count, sizeof *output);
@@ -241,10 +252,10 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Unsupported material reference\n");
     return 1;
   }
-  if (actor && actor_vertices(actor, actor_position, source, count, scene_count,
-                              batches + nt, nt))
+  if (actor && actor_vertices(actor, actor_position, motion.yaw, source, count,
+                              scene_count, batches + nt, nt))
     return 1;
-  float yaw = 3.14159265f, pitch = .261799f, distance = 400;
+  float yaw = 3.14159265f, pitch = .261799f, distance = actor ? 220 : 400;
   SceneGpu *gpu = scene_gpu_create(count, tex, texture_count);
   if (!gpu)
     return 1;
@@ -262,38 +273,111 @@ int main(int argc, char **argv) {
     pad = scePadGetHandle(user, ORBIS_PAD_PORT_TYPE_STANDARD, 0);
   if (pad <= 0)
     return 1;
+  FILE *demo_marker = fopen("/app0/play-demo", "rb");
+  int demo = demo_marker != NULL;
+  if (demo_marker)
+    fclose(demo_marker);
   uint64_t last = sceKernelGetProcessTime();
   unsigned frames = 0;
-  float accumulator = 0;
+  double accumulator = 0;
+  unsigned previous_buttons = 0;
+  int jump_pending = 0, paused = 0;
   for (;;) {
     OrbisPadData state = {0};
     uint64_t now = sceKernelGetProcessTime();
     float dt = fminf((float)(now - last) / 1000000, .1f);
     last = now;
+    float forward = 0, side = 0;
     if (scePadReadState(pad, &state) >= 0 && state.connected) {
-      if (state.buttons & ORBIS_PAD_BUTTON_OPTIONS)
-        break;
-      yaw += axis(state.rightStick.x) * dt * 2;
-      pitch = fmaxf(-1.2f,
-                    fminf(1.2f, pitch + axis(state.rightStick.y) * dt * 1.5f));
-      float x = axis(state.leftStick.x), z = axis(state.leftStick.y);
-      target[0] += (cosf(yaw) * x + sinf(yaw) * z) * dt * 180;
-      target[2] += (-sinf(yaw) * x + cosf(yaw) * z) * dt * 180;
-    }
-    if (actor) {
-      accumulator += dt;
-      while (accumulator >= 1.0f / 60) {
-        play_model_tick(actor, 0, 1);
-        accumulator -= 1.0f / 60;
+      unsigned pressed = state.buttons & ~previous_buttons;
+      previous_buttons = state.buttons;
+      if (pressed & ORBIS_PAD_BUTTON_OPTIONS)
+        paused = !paused;
+      if (pressed & ORBIS_PAD_BUTTON_CROSS)
+        jump_pending = 1;
+      if (pressed & ORBIS_PAD_BUTTON_TRIANGLE) {
+        memcpy(collision.position, collision.spawn, sizeof target);
+        motion.velocity = 0;
+        motion.grounded = 0;
+        ++motion.resets;
       }
-      if (actor_vertices(actor, actor_position, source, count, scene_count,
-                         batches + nt, nt))
+      if (!paused) {
+        yaw += axis(state.rightStick.x) * dt * 2;
+        pitch = fmaxf(
+            -1.2f, fminf(1.2f, pitch + axis(state.rightStick.y) * dt * 1.5f));
+        side = axis(state.leftStick.x);
+        forward = -axis(state.leftStick.y);
+      }
+    } else {
+      previous_buttons = 0;
+      jump_pending = 0;
+    }
+    if (demo) {
+      paused = 0;
+      yaw = 3.141592653589793f;
+      pitch = .261799f;
+      forward = motion.ticks >= 60 && motion.ticks < 150;
+      side = 0;
+      jump_pending = motion.ticks == 90;
+    }
+    if (paused)
+      jump_pending = 0;
+    if (actor) {
+      accumulator += paused ? 0 : (demo ? 1.0 / 60 : dt);
+      while (accumulator >= 1.0 / 60) {
+        float old[3];
+        memcpy(old, collision.position, sizeof old);
+        unsigned resets = motion.resets;
+        if (play_step(&collision, &scene, &motion,
+                      yaw * 180 / 3.141592653589793, forward, side,
+                      jump_pending))
+          return 1;
+        jump_pending = 0;
+        float travel = resets == motion.resets
+                           ? hypotf(collision.position[0] - old[0],
+                                    collision.position[2] - old[2])
+                           : 0;
+        play_model_tick(actor, travel, motion.grounded);
+        accumulator -= 1.0 / 60;
+      }
+      memcpy(target, collision.position, sizeof target);
+      memcpy(actor_position, target, sizeof target);
+      actor_position[1] -= 30;
+      if (actor_vertices(actor, actor_position, motion.yaw, source, count,
+                         scene_count, batches + nt, nt))
         return 1;
     }
-    project(source, output, count, target, yaw, pitch, distance);
+    double camera_target[3] = {target[0], target[1], target[2]},
+           draw_distance = distance;
+    if (actor && play_camera_distance(&collision, &scene, camera_target,
+                                      yaw * 180 / 3.141592653589793,
+                                      pitch * 180 / 3.141592653589793, distance,
+                                      &draw_distance))
+      return 1;
+    project(source, output, count, target, yaw, pitch, (float)draw_distance);
     scene_gpu_draw(gpu, output, count, batches, batch_count);
-    if (log && ++frames % 60 == 0)
-      fprintf(log, "frames=%u vertices=%zu\n", frames, count);
+    ++frames;
+    if (log && frames % 60 == 0)
+      fprintf(log,
+              "frames=%u vertices=%zu ticks=%u jumps=%u landings=%u "
+              "position=%g,%g,%g\n",
+              frames, count, motion.ticks, motion.jumps, motion.landings,
+              collision.position[0], collision.position[1],
+              collision.position[2]);
+    if (demo && motion.ticks >= 360) {
+      int pass = motion.jumps == 1 && motion.landings == 2 && !motion.resets &&
+                 motion.grounded &&
+                 fabsf(collision.position[0] - collision.spawn[0]) < .01f &&
+                 fabsf(collision.position[1] - 31) < .01f &&
+                 fabsf(collision.position[2] - collision.spawn[2] - 270) < .01f;
+      if (log)
+        fprintf(log, "native_play_demo=%s ticks=%u resets=%u grounded=%d\n",
+                pass ? "PASS" : "FAIL", motion.ticks, motion.resets,
+                motion.grounded);
+      if (!pass)
+        return 1;
+      break;
+    }
   }
   scePadClose(pad);
   if (log)
@@ -316,5 +400,6 @@ int main(int argc, char **argv) {
   free(textures);
   free(data);
   play_model_destroy(actor);
+  probe_free(&collision);
   return 0;
 }
