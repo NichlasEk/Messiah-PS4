@@ -7438,3 +7438,51 @@ geometry/threshold setup in4b64a0 and schedule this interaction with owned
 scene/actor updates. The API now commits actual actor effects for selected
 registered objects, but has not been inserted into a full game tick. Scene
 activation/material backend and other previously recorded blockers remain.
+
+
+### First controllable PC prototype, user-requested playable milestone
+
+User asked for a small assignment toward a playable model, shifting immediate
+priority from isolated original-runtime primitives to something controllable.
+Added tools/play-prototype.sh and host viewer --play APP_DIR [frames] [capture|-]
+[--demo]. Combines City1 S1R4 textured geometry with real CMP1439 Bob DCR/cache,
+original BBRNIDLE.SKE native skeletal pose and textured mesh. Host-only OpenGL.
+WASD camera-relative normalized movement, fixed60Hz gravity/jump, radius30
+scene collision, downward ground probe/snap, camera collision, mouse orbit/zoom,
+R respawn and Escape. Speed180/gravity600/jump260 are prototype values, NOT
+original locomotion proof. Idle animation continues while moving; no full game
+scheduler, AI, combat, possession, audio, save or scene streaming.
+
+Initial run found animation sequence borrowing a stack-local animation view;
+fixed by owning MessiahAnimation inside PlayActor. Initial floor-contact jitter
+made jump unreliable; ray-based ground snap stabilizes it. Initial mesh rendered
+legs below floor; aligns initial posed minimumY(-27.9271) with ground. Fixed
+facing direction for movement. Selected-object runtime from232f158 remains
+separate and is NOT automatically scheduled by this prototype.
+
+Bounded360-tick demo: one jump, two landings, zero resets, grounded ending at
+(-570.757,31,6580.78), horizontal travel270. GL texture readback passes. Captures
+artifacts/play-prototype-06/07.png inspected: recognizable textured Bob and
+City1, visible legs after alignment; incomplete scene transparency/lighting
+still visible. These local images contain game assets and remain ignored.
+User observed the earlier live window and commented Bob wriggled amusingly;
+this is visual feedback, not yet confirmation of keyboard control or PS4 play.
+Use SDL_VIDEODRIVER=x11 with xvfb-run: without it SDL selected live Wayland.
+See docs/PLAYABLE-PROTOTYPE.md for commands, controls and limits.
+
+Original full PS4 goal remains incomplete; goal tool still reports paused,
+while user has repeatedly authorized manual continuation. Do not mark the full
+port achieved from this host prototype. Next connect locomotion animations,
+verify physical input and then select/implement PS4 renderer/input/package path.
+
+Validation complete: all8 native host tests pass. Separate build/play-asan
+viewer (AddressSanitizer+UndefinedBehaviorSanitizer, detect_leaks=0 for graphics
+driver) passes the same360-frame demo without sanitizer errors. No leak-freedom
+claim. Normal llvmpipe demo also passes, GL readbackPASS.
+
+USER CONFIRMED LIVE PC INPUT: after opening the interactive prototype, user
+answered "Ja, Bob gar att flytta och hoppa med" to the WASD/Space question.
+This establishes actual local PC control and jumping, not original gameplay
+parity or PS4 behavior. Interactive viewer was left open for the user (tool
+session88398, logartifacts/play-interactive.log); verify current process before
+closing/restarting it. No input automation sent to unrelated windows.

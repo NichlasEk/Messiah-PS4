@@ -1,9 +1,12 @@
 # Messiah-PS4
 
 Research toward a native PS4 port of **Shiny Entertainment's Messiah (2000)**.
-This is an initial technical investigation, not a playable port. There is no
-PS4 executable or package yet, and no original engine source has been identified
-in this investigation. This project is unrelated to NetEase's Messiah engine.
+A first controllable Linux PC prototype is available: move Bob around City1
+with WASD, jump with Space, and orbit the camera with mouse drag. Run
+`./tools/play-prototype.sh`; see [controls and limitations](docs/PLAYABLE-PROTOTYPE.md).
+
+This is not yet a playable PS4 port. There is no PS4 executable or package,
+and no original engine source has been identified in this investigation. This project is unrelated to NetEase's Messiah engine.
 
 ## Local installation inventory
 

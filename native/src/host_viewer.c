@@ -1,6 +1,7 @@
 /* Native host bring-up; OpenGL/SDL here are a host backend, not PS4 graphics. */
 #include "messiah_3dx.h"
 #include "messiah_stm.h"
+#include "play_actor.h"
 #include "messiah_scene_collision.h"
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -126,7 +127,7 @@ static int probe_move(CollisionProbe *p,const Messiah3dx *view,const float targe
         p->moves,move.contacts,move.queries,target[0],target[1],target[2],p->position[0],p->position[1],p->position[2],move.association.material,move.association.object);
     return 0;
 }
-static int probe_init(CollisionProbe *p,const Messiah3dx *view) {
+static int probe_workspace(CollisionProbe *p,const Messiah3dx *view) {
     size_t maximum=0;
     for(uint32_t i=0;i<=view->mesh_count;++i) {
         const uint8_t *tree;size_t bytes,count,consumed;
@@ -145,6 +146,11 @@ static int probe_init(CollisionProbe *p,const Messiah3dx *view) {
         if(!work[i]->nodes || !work[i]->stack || !work[i]->candidates)goto fail;
     }
     p->config=(MessiahSceneMoveConfig){1,0,0,1,3,maximum,maximum,maximum};
+    return 0;
+fail:probe_free(p);return -1;
+}
+static int probe_init(CollisionProbe *p,const Messiah3dx *view) {
+    if(probe_workspace(p,view))return -1;
     /* Bounded search for an observable initial contact, not a guessed actor spawn. */
     unsigned attempts=0;
     for(uint32_t mesh=0;mesh<view->mesh_count && attempts<1024;++mesh) {
@@ -175,6 +181,48 @@ static int probe_init(CollisionProbe *p,const Messiah3dx *view) {
 fail:
     probe_free(p);return -1;
 }
+/* Explicit prototype controls, not reverse-engineered original locomotion. */
+typedef struct {float velocity,yaw;int grounded;unsigned ticks,jumps,landings,resets;} PlayMotion;
+static int play_step(CollisionProbe *p,const Messiah3dx *view,PlayMotion *motion,
+    double yaw,float forward,float side,int jump) {
+    PlayMotion next=*motion;float vx=(float)(cos(yaw*PI/180)*side-sin(yaw*PI/180)*forward);
+    float vz=(float)(-sin(yaw*PI/180)*side-cos(yaw*PI/180)*forward);
+    float length=sqrtf(vx*vx+vz*vz);if(length>1){vx/=length;vz/=length;}
+    if(length>.01f)next.yaw=180+atan2f(vx,vz)*180/(float)PI;
+    if(jump && next.grounded){next.velocity=260;next.grounded=0;++next.jumps;}
+    next.velocity-=600.0f/60;
+    MessiahCollisionMove move={0};memcpy(move.sweep.start,p->position,12);memcpy(move.sweep.end,p->position,12);
+    move.sweep.end[0]+=vx*180/60;move.sweep.end[2]+=vz*180/60;
+    move.sweep.end[1]+=next.velocity/60;move.sweep.radius=30;
+    int rc=messiah_scene_move(view,&p->config,&p->scene,&p->object,&move);if(rc)return rc;
+    int grounded=move.contacts && move.sweep.normal[1]>.55f && next.velocity<=0;
+    if(next.velocity<=0) {
+        MessiahCollisionMove floor={0};MessiahSceneMoveConfig ray=p->config;ray.mode=0;ray.iterations=1;
+        memcpy(floor.sweep.start,move.position,12);memcpy(floor.sweep.end,move.position,12);
+        floor.sweep.end[1]-=34;
+        rc=messiah_scene_move(view,&ray,&p->scene,&p->object,&floor);if(rc)return rc;
+        if(floor.contacts && floor.sweep.normal[1]>.55f) {
+            grounded=1;move.position[1]=floor.position[1]+30;
+        }
+    }
+    if(grounded){if(!next.grounded)++next.landings;next.velocity=0;}
+    else if(move.contacts && move.sweep.normal[1]<-.55f && next.velocity>0)next.velocity=0;
+    next.grounded=grounded;++next.ticks;
+    memcpy(p->position,move.position,12);++p->moves;p->contacts+=move.contacts;
+    if(p->position[1]<p->spawn[1]-1500){memcpy(p->position,p->spawn,12);next.velocity=0;next.grounded=0;++next.resets;}
+    *motion=next;return 0;
+}
+static int play_camera_distance(CollisionProbe *p,const Messiah3dx *view,const double target[3],
+    double yaw,double pitch,double requested,double *distance) {
+    MessiahCollisionMove move={0};double y=yaw*PI/180,x=pitch*PI/180;
+    double offset[3]={sin(y)*cos(x),sin(x),cos(y)*cos(x)};
+    for(unsigned i=0;i<3;++i){move.sweep.start[i]=(float)target[i];move.sweep.end[i]=(float)(target[i]+offset[i]*requested);}
+    move.sweep.radius=8;
+    int rc=messiah_scene_move(view,&p->config,&p->scene,&p->object,&move);if(rc)return rc;
+    /* Project the hit onto the intended camera ray, preventing slide around a wall. */
+    double d=0;for(unsigned i=0;i<3;++i)d+=(move.position[i]-target[i])*offset[i];
+    *distance=fmax(1,fmin(requested,d));return 0;
+}
 static void probe_draw(const CollisionProbe *p) {
     glDisable(GL_TEXTURE_2D);glDisable(GL_DEPTH_TEST);glLineWidth(2);
     glBegin(GL_LINES);
@@ -195,13 +243,25 @@ static void probe_draw(const CollisionProbe *p) {
     glLineWidth(1);glColor3f(1,1,1);glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);
 }
 int main(int argc,char **argv) {
-    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm] [--collision-demo]\n",argv[0]);return 2;}
-    unsigned limit=0;double fps=0;char *end;
-    if(argc>2) {unsigned long n=strtoul(argv[2],&end,10);if(!argv[2][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
-    if(argc>3) {fps=strtod(argv[3],&end);if(!argv[3][0]||*end||!isfinite(fps)||fps<0||fps>1000)return 2;}
-    if(argc>4 && !limit)return 2;
-    int demo=argc>5 && !strcmp(argv[5],"--collision-demo");
-    if(argc>6 || (argc>5 && !demo))return 2;
+    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm] [--collision-demo]\n       or: scene.3dx --play APP_DIR [frames=0] [capture.ppm|-] [--demo]\n",argv[0]);return 2;}
+    int play=argc>2 && !strcmp(argv[2],"--play"),play_demo=0;
+    unsigned limit=0;double fps=0;char *end;const char *capture=NULL,*app=NULL;
+    int demo=0;
+    if(play) {
+        if(argc<4 || argc>7)return 2;
+        app=argv[3];fps=15;
+        if(argc>4){unsigned long n=strtoul(argv[4],&end,10);if(!argv[4][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
+        if(argc>5 && strcmp(argv[5],"-"))capture=argv[5];
+        if(argc>6){if(strcmp(argv[6],"--demo") || !limit)return 2;play_demo=1;}
+        if(capture && !limit)return 2;
+    } else {
+        if(argc>2) {unsigned long n=strtoul(argv[2],&end,10);if(!argv[2][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
+        if(argc>3) {fps=strtod(argv[3],&end);if(!argv[3][0]||*end||!isfinite(fps)||fps<0||fps>1000)return 2;}
+        if(argc>4){if(!limit)return 2;capture=argv[4];}
+        demo=argc>5 && !strcmp(argv[5],"--collision-demo");
+        if(argc>6 || (argc>5 && !demo))return 2;
+    }
+    PlayActor *bob=NULL;PlayMotion motion={0};double accumulator=0;int jump_pending=0;
     CollisionProbe probe={0};
     int result=1,initialized=0;size_t size=0;unsigned frames=0,animated=0;
     uint8_t *data=read_file(argv[1],&size);char *directory=directory_of(argv[1]);
@@ -265,6 +325,15 @@ int main(int argc,char **argv) {
         for(unsigned j=0;j<3;++j)target[j]=probe.position[j];
         SDL_SetWindowTitle(window,"Messiah collision probe | yellow: sphere | red: requested | green: actual | blue: start");
     }
+    if(play) {
+        if(probe_workspace(&probe,&view) || messiah_3dx_spawn_point(data,size,probe.spawn)){fprintf(stderr,"play: workspace/spawn failed\n");goto cleanup;}
+        probe.spawn[1]+=60;memcpy(probe.position,probe.spawn,12);probe.ready=1;
+        bob=play_actor_create(app);if(!bob){fprintf(stderr,"play: Bob load failed\n");goto cleanup;}
+        distance=220;yaw=180;pitch=15;
+        for(unsigned j=0;j<3;++j)target[j]=probe.position[j];
+        SDL_SetWindowTitle(window,"Messiah prototype | WASD: move | Space: jump | drag: camera | R: respawn | Esc: exit");
+        last=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency();
+    }
     while(running) {
         double now=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency(),dt=now-last;last=now;
         SDL_Event event;
@@ -274,11 +343,12 @@ int main(int argc,char **argv) {
             if(event.type==SDL_MOUSEWHEEL) {
                 double steps=event.wheel.preciseY?event.wheel.preciseY:event.wheel.y;
                 if(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED)steps=-steps;
-                distance=fmax(probe.active?2:radius*.02,fmin(radius*100,distance*exp(-fmax(-100,fmin(100,steps))*.12)));
+                distance=fmax(play?60:(probe.active?2:radius*.02),fmin(radius*100,distance*exp(-fmax(-100,fmin(100,steps))*.12)));
             }
             if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
                 if(event.key.keysym.sym==SDLK_ESCAPE)running=0;
-                if(event.key.keysym.sym==SDLK_c) {
+                if(event.key.keysym.sym==SDLK_SPACE && play)jump_pending=1;
+                if(event.key.keysym.sym==SDLK_c && !play) {
                     if(!probe.ready && probe_init(&probe,&view))fprintf(stderr,"No collision probe contact found in this scene\n");
                     if(probe.ready) {
                         probe.active=!probe.active;
@@ -291,24 +361,37 @@ int main(int argc,char **argv) {
                         SDL_SetWindowTitle(window,probe.active?"Messiah collision probe | WASD/QE: move | R: reset | C: exit | no gravity":"Messiah native viewer | C: collision probe");
                     }
                 }
-                if(event.key.keysym.sym==SDLK_r && probe.active) {
+                if(event.key.keysym.sym==SDLK_r && (probe.active || play)) {
+                    motion.velocity=0;motion.grounded=0;++motion.resets;
                     memcpy(probe.position,probe.spawn,sizeof probe.position);memcpy(probe.previous,probe.spawn,sizeof probe.previous);
                     memcpy(probe.requested,probe.spawn,sizeof probe.requested);
                 }
-                if(event.key.keysym.sym==SDLK_SPACE)paused=!paused;
+                if(event.key.keysym.sym==SDLK_SPACE && !play)paused=!paused;
                 if(event.key.keysym.sym==SDLK_RIGHT){position=floor(position)+1;paused=1;}
                 if(event.key.keysym.sym==SDLK_LEFT){position=fmax(0,floor(position)-1);paused=1;}
-                if(event.key.keysym.sym==SDLK_HOME){memcpy(target,center,sizeof(target));yaw=35;pitch=20;distance=probe.active?40:radius*2.8;}
+                if(event.key.keysym.sym==SDLK_HOME && !play){memcpy(target,center,sizeof(target));yaw=35;pitch=20;distance=probe.active?40:radius*2.8;}
             }
         }
         const Uint8 *keys=SDL_GetKeyboardState(NULL);double matrix[16];
         camera(matrix,target,distance,yaw,pitch);
+        if(play) {
+            accumulator+=play_demo?1.0/60:fmin(dt,.1);
+            while(accumulator>=1.0/60) {
+                float forward=keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S],side=keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A];
+                int jump=jump_pending;jump_pending=0;
+                if(play_demo){forward=motion.ticks>=60 && motion.ticks<150;side=0;jump=motion.ticks==90;}
+                int step_status=play_step(&probe,&view,&motion,yaw,forward,side,jump);
+                if(step_status){fprintf(stderr,"play: step %u failed %d at %g,%g,%g\n",motion.ticks,step_status,probe.position[0],probe.position[1],probe.position[2]);goto cleanup;}
+                accumulator-=1.0/60;
+            }
+            for(unsigned k=0;k<3;++k)target[k]=probe.position[k];
+        }
         float desired[3];int moving=0;
         for(unsigned k=0;k<3;++k) {
             double input=matrix[k*4]*(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A])-matrix[k*4+2]*(keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S])+(k==1?(keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q]):0);
             if(input!=0)moving=1;
             if(probe.active)desired[k]=probe.position[k]+(float)(16*fmin(dt,.1)*input);
-            else target[k]+=radius*fmin(dt,.1)*input;
+            else if(!play)target[k]+=radius*fmin(dt,.1)*input;
         }
         if(probe.active) {
             if(moving && probe_move(&probe,&view,desired))goto cleanup;
@@ -324,12 +407,18 @@ int main(int argc,char **argv) {
         }
         int w,h;SDL_GL_GetDrawableSize(window,&w,&h);if(w<1)w=1;if(h<1)h=1;
         glViewport(0,0,w,h);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-        glMatrixMode(GL_PROJECTION);glLoadIdentity();double near=probe.active?.05:radius*.001,top=near*tan(25*PI/180),right=top*w/h;
+        glMatrixMode(GL_PROJECTION);glLoadIdentity();double near=play?1:(probe.active?.05:radius*.001),top=near*tan(25*PI/180),right=top*w/h;
         glFrustum(-right,right,-top,top,near,radius*220);
-        camera(matrix,target,distance,yaw,pitch);glMatrixMode(GL_MODELVIEW);glLoadMatrixd(matrix);glCallList(list);
+        double draw_distance=distance;
+        if(play && play_camera_distance(&probe,&view,target,yaw,pitch,distance,&draw_distance))goto cleanup;
+        camera(matrix,target,draw_distance,yaw,pitch);glMatrixMode(GL_MODELVIEW);glLoadMatrixd(matrix);glCallList(list);
         if(probe.active)probe_draw(&probe);
+        if(play) {
+            float feet[3]={probe.position[0],probe.position[1]-30,probe.position[2]};
+            if(play_actor_draw(bob,feet,motion.yaw,motion.ticks)){fprintf(stderr,"play: Bob draw failed\n");goto cleanup;}
+        }
         ++frames;
-        if(limit&&frames>=limit) {if(argc>4&&screenshot(argv[4],w,h))goto cleanup;running=0;}
+        if(limit&&frames>=limit) {if(capture&&screenshot(capture,w,h))goto cleanup;running=0;}
         SDL_GL_SwapWindow(window);SDL_Delay(1);
     }
     /* Actual driver readback, including the final animated frames. */
@@ -343,9 +432,15 @@ int main(int argc,char **argv) {
     }
     if(glGetError()!=GL_NO_ERROR)goto cleanup;
     printf("native_C meshes=%u vertices=%llu triangles=%llu textures=%u animated=%u frames=%u readback=PASS renderer=%s diagnostic_fps=%g\n",nm,(unsigned long long)vertices,(unsigned long long)triangles,nt,animated,frames,glGetString(GL_RENDERER),fps);
-    if(probe.ready)printf("collision_probe moves=%u contacts=%u mode=%s\n",probe.moves,probe.contacts,demo?"demo":"interactive");
+    if(probe.ready && !play)printf("collision_probe moves=%u contacts=%u mode=%s\n",probe.moves,probe.contacts,demo?"demo":"interactive");
+    if(play)printf("play_prototype ticks=%u jumps=%u landings=%u resets=%u grounded=%d position=%g,%g,%g contacts=%u\n",motion.ticks,motion.jumps,motion.landings,motion.resets,motion.grounded,probe.position[0],probe.position[1],probe.position[2],probe.contacts);
+    if(play_demo && (motion.jumps!=1 || motion.landings!=2 || motion.resets || !motion.grounded ||
+        hypot(probe.position[0]-probe.spawn[0],probe.position[2]-probe.spawn[2])<100)) {
+        fprintf(stderr,"play: demo movement/jump/ground assertions failed\n");goto cleanup;
+    }
     result=0;
 cleanup:
+    play_actor_destroy(bob);
     probe_free(&probe);
     if(result)fprintf(stderr,"Native viewer failed%s%s\n",initialized?": ":"",initialized?SDL_GetError():"");
     if(context)SDL_GL_DeleteContext(context);
