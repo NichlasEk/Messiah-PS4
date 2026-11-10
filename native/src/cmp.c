@@ -199,6 +199,15 @@ int messiah_cmp_load_program(const uint8_t *data, size_t size, size_t ordinal,
                                   program->links,program->command_capacity);
 }
 
+int messiah_cmp_sounds(const uint8_t *data,size_t size,MessiahCmpSpan *table,
+    size_t *count) {
+    MessiahCmpStats stats;
+    if (!table || !count || messiah_cmp_scan(data,size,&stats,NULL,NULL)) return -1;
+    MessiahCmpSpan next={44,(size_t)stats.header[0]*264};
+    for(size_t i=0;i<stats.header[0];++i)
+        if (!memchr(data+44+i*264,0,120)) return -1;
+    *table=next;*count=stats.header[0];return 0;
+}
 int messiah_cmp_particles(const uint8_t *data,size_t size,MessiahCmpSpan *table,
     size_t *count) {
     MessiahCmpStats stats;

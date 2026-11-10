@@ -64,6 +64,21 @@ int messiah_script_nearby_decode(const uint8_t *op,size_t size,MessiahScriptNear
 /* Call157: signedword+8 via selector1, original integer conversion then !=0. */
 int messiah_script_ai_vision_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint8_t *enabled);
+/* Original operation types5(Sample),44(Stop),57(Volume),77(Playing), not Call subcodes.
+ * A nonactor position carries raw variable+4 bits as a relocation token. Never
+ * dereference these bits as a native pointer. Caller resolves vector ownership.
+ * type5 volume/parameter retain original custom signed integer conversion.
+ * type44 ignores all scalar operands. type57 always refers to current actor.
+ * available0 skips operand reads like original audio gate; available1 decodes.
+ * Output is atomic. Decoding supplies no playback or scheduling. */
+typedef struct {
+    uint32_t type,id,position_bits;
+    int32_t volume,parameter;
+    uint8_t actor_position,enabled;
+} MessiahScriptSound;
+int messiah_script_sound_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,int available,MessiahScriptSound *request);
+
 typedef const MessiahCmpProgram *(*MessiahSubroutineLookup)(void *context,uint16_t id);
 typedef struct {
     MessiahSubroutineLookup lookup;
@@ -115,6 +130,13 @@ typedef struct {
     int (*camera_timeline)(void *context,int32_t selector,int32_t mode,uint32_t value);
     /* Type60 service owns command cache, mode/main-camera context and audio. */
     int (*camera_sequence)(void *context,const uint8_t *op,size_t size);
+    /* 0=unavailable/unknown -> fail,1=audio enabled,2=explicitly disabled.
+     * No guessed silent fallback. Enabled operations require an owning sink. */
+    uint8_t sound_available;
+    int (*sound)(void *context,const MessiahScriptSound *request);
+    /* Type77 clears core flag0x4000000 first via Direction38, then uses this
+     * query when audio is enabled, setting it via Direction36 on a hit. */
+    int (*sound_playing)(void *context,const MessiahScriptSound *request,int *playing);
 } MessiahScriptCalls;
 typedef struct {uint32_t index;const uint8_t *name;size_t name_size;} MessiahScriptCameraSequence;
 int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,

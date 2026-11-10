@@ -200,6 +200,14 @@ static int forward_init_actor(void *context,const uint8_t *op,size_t size,const 
     WorldScript *c=context;
     return c->external->init_actor(c->external->context,op,size,scope);
 }
+static int forward_sound_playing(void *context,const MessiahScriptSound *request,int *playing) {
+    WorldScript *c=context;
+    return c->external->sound_playing(c->external->context,request,playing);
+}
+static int forward_sound(void *context,const MessiahScriptSound *request) {
+    WorldScript *c=context;
+    return c->external->sound(c->external->context,request);
+}
 int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpProgram *program,
     MessiahActorVariables *globals,const MessiahScriptCalls *external,
@@ -214,6 +222,9 @@ int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t han
     if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
         calls.suppress_print=external->suppress_print;
+        calls.sound_available=external->sound_available;
+        if (external->sound) calls.sound=forward_sound;
+        if (external->sound_playing) calls.sound_playing=forward_sound_playing;
         if (external->lookup) calls.lookup=forward_lookup;
         if (external->fault) calls.fault=forward_fault;
         if (external->print) calls.print=forward_print;

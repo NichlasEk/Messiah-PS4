@@ -33,8 +33,9 @@ physical controller and console verification remain separate gates.
 The first shared audio implementation reads the original effect/speech
 archives and plays ambience, footsteps, wing and landing sounds on SDL and
 SceAudioOut. All1,582 WAVs match an independent decoder; recorded PC and shadPS4
-output confirms signal delivery. See `AUDIO.md`. Music, original sample IDs,
-script/action sound scheduling and spatial audio remain incomplete.
+output confirms signal delivery. See `AUDIO.md`. Original sample IDs, VM
+decoding/dispatch and variant selection are now implemented. Music, full sound
+manager ownership, script/action scheduling and spatial audio remain incomplete.
 
 The recovered native runtime already includes substantial oracle-tested VM,
 actor, action, collision, camera, trigger and scene components. These are not
@@ -44,8 +45,10 @@ complete playable opening segment.
 
 Continue toward the opening-segment gate in this order:
 
-1. Decode/bind original sample descriptors and VM Sample/Stop/Volume/Playing
-   services, actor/action sound ownership, then music and spatialization.
+1. Original sound-table IDs, VM Sample/Stop/Volume/Playing dispatch and variant
+   selection now have oracle coverage. Connect the complete sound manager to
+   playback: actor/position ownership, delay/loading/history lifecycle and
+   action-triggered sounds, then music and spatialization.
 2. Connect the recovered world/script/action/physics services to one owned
    frame scheduler and renderer, retaining explicit failures for missing
    services. Replace prototype mappings only with verified original behavior.

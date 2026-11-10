@@ -26,6 +26,12 @@ typedef struct { size_t offset, length; } MessiahCmpSpan;
  * and variable payload. Full CMP validation; unchanged output on error. */
 int messiah_cmp_find_header(const uint8_t *data,size_t size,uint16_t id,MessiahCmpSpan *header);
 
+/* Section0 sound table copied by original4b2ebb directly to717c78. Each
+ * record is264bytes; file order is the sound ID. Legacy pointer slots remain
+ * serialized and must not be dereferenced. Whole CMP validates before output. */
+int messiah_cmp_sounds(const uint8_t *data,size_t size,MessiahCmpSpan *table,
+    size_t *count);
+
 /* Section1 packed516-byte particle templates, original4b2ed4. File order is
  * the runtime template index. Borrowed serialized bytes contain legacy pointer
  * slots: do not dereference them or use this immutable table as instance state.

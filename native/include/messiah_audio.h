@@ -16,6 +16,17 @@ int messiah_wave_open(MessiahWave *out, const void *data, size_t size);
 int messiah_sound_index_find(const void *index, size_t size,
                              size_t payload_size, const char *name,
                              uint32_t *offset, uint32_t *bytes);
+/* Original48ab1f..48ad1a variant selection, after delay/availability gates.
+ * Table is count packed264-byte CMP records. class_mask is the resolved actor
+ * class snapshot (including any linked-actor override); UINT32_MAX if absent.
+ * percent is the already converted random draw, not a guessed RNG seed.
+ * mode2 forces percent100. previous_id is root+136. Only selected index is
+ * returned; caller owns RNG, delay, class lookup and root history publication.
+ * -1 malformed, -2 traversal budget; output unchanged on either error. */
+int messiah_sound_select(const void *records,size_t count,uint32_t id,
+    uint32_t class_mask,int32_t percent,uint32_t previous_id,int32_t mode,
+    size_t budget,size_t *selected);
+
 enum { MESSIAH_AUDIO_VOICES = 32, MESSIAH_AUDIO_RATE = 48000 };
 typedef struct {
   MessiahWave wave;

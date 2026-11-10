@@ -1,16 +1,36 @@
 #include "play_audio.h"
+#include "messiah_action_animation.h"
+#include "messiah_cmp.h"
 #include "play_audio_device.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-enum { AMBIENT, STEP0, STEP1, STEP2, STEP3, WING, LAND, CLIPS };
+enum {
+  AMBIENT,
+  STEP0,
+  STEP1,
+  STEP2,
+  STEP3,
+  WING,
+  WING2,
+  WING3,
+  WING4,
+  LAND,
+  CLIPS
+};
 struct PlayAudio {
   MessiahAudioMixer mixer;
   PlayAudioDevice *device;
   void *bytes[CLIPS];
   MessiahWave waves[CLIPS];
-  unsigned events, foot, jumps, resets;
+  unsigned events, jumps, resets, selections;
+  uint8_t *cmp;
+  size_t cmp_size, sound_count;
+  MessiahCmpSpan sound_table;
+  uint32_t sound_ids[CLIPS], previous[CLIPS];
+  MessiahAnimationRandom random;
+  int selection_error;
   float travelled;
   int grounded, airborne;
 };
@@ -59,6 +79,45 @@ done:
   free(bytes);
   return result;
 }
+static unsigned normalized(unsigned c) {
+  if (c == '/')
+    return '\\';
+  return c >= 'a' && c <= 'z' ? c - 32 : c;
+}
+static int same_name(const char *a, const char *b) {
+  while (*a && *b &&
+         normalized((unsigned char)*a) == normalized((unsigned char)*b)) {
+    ++a;
+    ++b;
+  }
+  return !*a && !*b;
+}
+static int load_catalog(PlayAudio *a, const char *app) {
+  char path[4096];
+  int n = snprintf(path, sizeof path, "%s/Messiah.cmp", app);
+  if (n < 0 || (size_t)n >= sizeof path)
+    return -1;
+  FILE *f = fopen(path, "rb");
+  if (!f)
+    return -1;
+  if (fseek(f, 0, SEEK_END)) {
+    fclose(f);
+    return -1;
+  }
+  long bytes = ftell(f);
+  if (bytes < 44 || bytes > 256 * 1024 * 1024) {
+    fclose(f);
+    return -1;
+  }
+  rewind(f);
+  a->cmp = malloc((size_t)bytes);
+  a->cmp_size = (size_t)bytes;
+  int fail = !a->cmp || fread(a->cmp, 1, a->cmp_size, f) != a->cmp_size;
+  fclose(f);
+  return fail ? -1
+              : messiah_cmp_sounds(a->cmp, a->cmp_size, &a->sound_table,
+                                   &a->sound_count);
+}
 PlayAudio *play_audio_create(const char *app) {
   static const char *names[CLIPS] = {"pc/sound/ambient/generic/city1.wav",
                                      "pc/sound/actor/footstep/footbab1.wav",
@@ -66,12 +125,29 @@ PlayAudio *play_audio_create(const char *app) {
                                      "pc/sound/actor/footstep/footbab3.wav",
                                      "pc/sound/actor/footstep/footbab4.wav",
                                      "pc/sound/actor/bob/wing1.wav",
+                                     "pc/sound/actor/bob/wing2.wav",
+                                     "pc/sound/actor/bob/wing3.wav",
+                                     "pc/sound/actor/bob/wing4.wav",
                                      "pc/sound/final/bob-land2.wav"};
   if (!app)
     return NULL;
   PlayAudio *a = calloc(1, sizeof *a);
   if (!a)
     return NULL;
+  if (load_catalog(a, app))
+    goto fail;
+  /* Explicit prototype RNG snapshot, not the original boot/shared timeline. */
+  a->random = (MessiahAnimationRandom){{1, 2, 3}};
+  for (unsigned i = 0; i < CLIPS; ++i) {
+    size_t id = 0;
+    while (id < a->sound_count &&
+           !same_name(names[i],
+                      (const char *)a->cmp + a->sound_table.offset + id * 264))
+      ++id;
+    if (id == a->sound_count)
+      goto fail;
+    a->sound_ids[i] = (uint32_t)id;
+  }
   for (unsigned i = 0; i < CLIPS; ++i)
     if (load_wave(app, i == LAND ? "espeek" : "seffx", names[i], &a->bytes[i],
                   &a->waves[i])) {
@@ -93,11 +169,14 @@ void play_audio_destroy(PlayAudio *a) {
     return;
   if (a->device)
     play_audio_device_close(a->device);
-  printf("play audio: mixed_frames=%llu nonzero_samples=%llu events=%u\n",
+  printf("play audio: mixed_frames=%llu nonzero_samples=%llu events=%u "
+         "selections=%u\n",
          (unsigned long long)a->mixer.frames,
-         (unsigned long long)a->mixer.nonzero_samples, a->events);
+         (unsigned long long)a->mixer.nonzero_samples, a->events,
+         a->selections);
   for (unsigned i = 0; i < CLIPS; ++i)
     free(a->bytes[i]);
+  free(a->cmp);
   free(a);
 }
 void play_audio_pause(PlayAudio *a, int pause) {
@@ -108,6 +187,32 @@ void play_audio_pause(PlayAudio *a, int pause) {
   play_audio_device_unlock(a->device);
 }
 static void trigger(PlayAudio *a, unsigned clip, float volume) {
+  if (clip == STEP0 || clip == WING) {
+    const uint8_t *records = a->cmp + a->sound_table.offset;
+    MessiahAnimationRandom next = a->random;
+    int32_t percent = (int32_t)((double)messiah_animation_random_next(&next) *
+                                (double)0.0030518509447574615f);
+    size_t selected;
+    if (messiah_sound_select(records, a->sound_count, a->sound_ids[clip],
+                             UINT32_MAX, percent, a->previous[clip], 0,
+                             a->sound_count * 2, &selected)) {
+      a->selection_error = -1;
+      return;
+    }
+    unsigned loaded = 0;
+    while (loaded < CLIPS &&
+           strcmp((const char *)records + selected * 264,
+                  (const char *)records + a->sound_ids[loaded] * 264))
+      ++loaded;
+    if (loaded == CLIPS) {
+      a->selection_error = -1;
+      return;
+    }
+    a->random = next;
+    a->previous[clip] = (uint32_t)selected;
+    ++a->selections;
+    clip = loaded;
+  }
   if (messiah_audio_play(&a->mixer, a->waves + clip, 0, volume, volume))
     ++a->events;
 }
@@ -132,7 +237,7 @@ void play_audio_tick(PlayAudio *a, float travel, int grounded, unsigned jumps,
       a->travelled += fminf(travel, 70);
       if (a->travelled >= 70) {
         a->travelled -= 70;
-        trigger(a, STEP0 + (a->foot++ % 4), .65f);
+        trigger(a, STEP0, .65f);
       }
     } else
       a->travelled = 0;
@@ -148,6 +253,7 @@ void play_audio_stats(PlayAudio *a, uint64_t *frames, uint64_t *nonzero,
   *frames = a->mixer.frames;
   *nonzero = a->mixer.nonzero_samples;
   *events = a->events;
-  *error = play_audio_device_error(a->device);
+  *error = a->selection_error ? a->selection_error
+                              : play_audio_device_error(a->device);
   play_audio_device_unlock(a->device);
 }

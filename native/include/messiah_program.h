@@ -38,6 +38,12 @@ typedef struct {
 int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
                            uint8_t selector, float value, double *result);
 
+/* Original44db10 reference resolution: reads raw +4 bits without scalar
+ * interpretation. Immediate call parameters return their raw payload. Indices
+ * and buffers are bounded; the result is a token/value, never a host pointer. */
+int messiah_variable_bits(const MessiahScalarScope *scope,uint8_t flags,
+    uint8_t selector,uint16_t index,uint32_t *bits);
+
 typedef struct {
     uint8_t *locals, *globals;
     const uint8_t *parameters;

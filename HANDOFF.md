@@ -7773,3 +7773,73 @@ catalog/IDs and VM Sample/Stop/Volume/Playing dispatch, actor/action sound
 lifecycle, spatial effects and Ogg music, then recovered frame scheduler/scene
 population/possession integration. Full game remains incomplete. Commit/push
 this bounded verified audio checkpoint at user's explicit request.
+
+## 2026-11-10: sound IDs, original VM sound dispatch and live variant selection
+
+User asked to continue twice. Continued from b834f04; first added original sound
+metadata/VM decoding, then recovered variant selection and connected that
+selector to actual prototype footstep/wing playback. No complete-game claim.
+
+- `messiah_cmp_sounds`: full-CMP-validated section0 span, count1954, stride264,
+  name bound120. Loader4b2ebb and48a652 establish direct sound-ID table order.
+  All1831nonempty records' stored IDs140 match ordinal;123empty slots.
+  1830names resolve in local archives. ID741 (PC/SOUND/ACTOR/COP/4BACKUP.WAV)
+  is absent; no fallback guessed. The catalog checker reports that coverage gap.
+- `messiah_variable_bits`: bounded44db10-style raw8byte record reference,
+  globals, parameter redirects and raw immediate parameter payloads. Never
+  converts serialized+4 tokens to native pointers. Explicit errors on unsafe
+  indices; no fabricated zero position.
+- Native VM sound types5/44/57/77 implemented with decoded request callbacks.
+  These are top-level types, NOT Call4 subcodes. Original enabled gate is exact1;
+  service configuration0unknown fails,1enabled requires sink,2explicit disabled
+  skips operands. Play/Stop may use actor position for negative signedword8 or
+  a raw vector ownership token otherwise. Volume always selects current actor.
+- Type77 clears coreflag04000000 before decoding/query, then sets it for a hit.
+  World bridge forwards services and uses owned Direction mutation. No automatic
+  suspend/resume scheduler implied. Missing services fail; earlier flag clear
+  remains on a later error as in original sequencing.
+- tools/check_sound_dispatch.py:16384complete original dispatch comparisons,
+  4096pertype, real scalar/reference helpers; only terminal audio functions
+  hooked. Includes disabled gate and77 flag mutations. PASS.
+- `messiah_sound_select`: original48ab1f..48ad1a class/threshold/link/repeat
+  selection, supplied class and percentage snapshots, mode2, byte122 override,
+  bounded links/traversal. This begins AFTER delay/availability and finishes
+  BEFORE loading/voice allocation/history commit. No manager-stage overclaim.
+  tools/check_sound_select.py:8192/8192 synthetic+original-corpus comparisons PASS.
+- Prototype audio now owns a validated CMP copy and ten WAVs (adds wing2/3/4).
+  Steps and wings call recovered selector. PRNG is existing439d30 helper with
+  explicit separate prototype snapshot1,2,3; maskUINT32_MAX/mode0/history0.
+  This is not original shared RNG cadence or startup seed. Frame scheduler and
+  event timing remain prototype. Unsupported selections signal explicit error.
+
+Validation/evidence:
+- Twelve host tests PASS normal and ASan/UBSan, including new soundscript tests,
+  full world sound forwarding/owned wait flags and hostile selector indices/
+  budget cases. Virtual SDL controller regression PASS. Logs
+  artifacts/sound-final-host-tests.log and sound-final-asan-tests.log.
+- Sanitized PC360tick demo PASS, SDLdummy (driver leak check disabled). Normal
+  PC readback PASS;4audio events/2variant selections. Movement remains
+  endpoint(-570.757,31,6580.78), jumps1/landings2/resets0/grounded1,
+  animation220/40/100/6transitions, framing0.507708/zero clipped frames.
+- Exact OpenOrbis SELF tested:
+  dfa823495dcfc25753e4858c266fe41a95137549f0db285963844f989cbe659d.
+  Isolated shadPS4 completes360ticks, native_audio_demo=PASS and
+  native_play_demo=PASS. Guest logs exit0; emulator then hits its own
+  process.cpp exit SIGTRAP. Core limit0 in launcher; do not call this a guest
+  gameplay crash or mistake it for a complete interactive stability test.
+- Actual audio output recorded on a temporary private null sink, routing only
+  descendant test-app streams. PC960000samples/539946nonzero/peak16809;
+  native2803200samples/2133910nonzero/peak16285, bothPASS. Initial test harness
+  raced a disappearing completed stream; fixed by checking stream liveness.
+  Artifacts sound-variants-{pc,native}-loopback.json and native-app.log preserve
+  final results. /tmp/messiah_audio_loopback.py is the exact temporary launcher.
+  Test sink/recorder/emulator stopped and play-demo marker removed.
+- Oracle JSONs: artifacts/sound-dispatch-oracle.json, sound-selection-oracle.json,
+  sound-catalog.json. Original assets, disassembly, captures and binaries local.
+
+Next required: full sound-manager connection between VM callbacks and playback,
+including actor/position ownership, delay gates, class snapshot collection,
+resource/cache/voice lifecycle and original decibel volume/stop behavior. Do
+not substitute linear prototype gain for exact original SampleVolume. Then
+connect action sounds/music/spatialization and recovered world frame scheduling/
+scene population/possession. Physical PS4, PKG and complete game still unverified.

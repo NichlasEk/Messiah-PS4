@@ -8,6 +8,8 @@ PlayAudio *play_audio_create(const char *app);
 void play_audio_destroy(PlayAudio *);
 void play_audio_pause(PlayAudio *, int paused);
 /* One simulation tick. Steps follow grounded travel (70 units/foot contact).
+ * Step/wing variants use the original selection primitive with an explicit
+ * prototype PRNG snapshot and class mask; original scheduler remains separate.
  * Jump starts a wing sample; landing after a jump starts Bob's landing voice.
  */
 void play_audio_tick(PlayAudio *, float travel, int grounded, unsigned jumps,

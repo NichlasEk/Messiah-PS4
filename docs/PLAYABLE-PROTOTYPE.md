@@ -93,3 +93,8 @@ covering radial dead zone, normalized diagonal motion, one-shot buttons,
 failed/disconnected reads and reconnection. Native byte axes now have the same
 radial response curve as SDL signed axes. These are software input checks;
 physical hardware and the emulator's full controller delivery path remain unverified.
+
+
+Footstep and wing variants now use the recovered sound selector and cached CMP
+IDs, with an explicit independent prototype RNG snapshot. Event timing remains
+prototype behavior; see [audio integration and limits](AUDIO.md).

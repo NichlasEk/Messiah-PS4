@@ -60,6 +60,48 @@ static int integer_operand(const MessiahScalarScope *scope,uint8_t flags,uint8_t
     }
     *mask=result;return 0;
 }
+int messiah_script_sound_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,int available,MessiahScriptSound *out) {
+    if (!op || size!=32 || !out || (available!=0 && available!=1) ||
+        (op[0]!=5 && op[0]!=44 && op[0]!=57 && op[0]!=77)) return -1;
+    MessiahScriptSound next={.type=op[0],.enabled=(uint8_t)available};
+    if (!available) {*out=next;return 0;}
+    if (op[1]==255) return -1;
+    next.id=u32(op+4);
+    next.actor_position=op[0]==57 || (u16(op+8)&0x8000)!=0;
+    if (!next.actor_position && messiah_variable_bits(scope,op[1],1,(uint16_t)u16(op+8),&next.position_bits)) return -1;
+    uint32_t bits;
+    if (op[0]==5) {
+        int32_t a=(int32_t)u16(op+10),b=(int32_t)u16(op+2);
+        if (a>=32768) a-=65536;
+        if (b>=32768) b-=65536;
+        if (integer_operand(scope,op[1],2,(uint32_t)a,&bits)) return -1;
+        next.volume=bits<0x80000000u?(int32_t)bits:(int32_t)((int64_t)bits-4294967296LL);
+        if (integer_operand(scope,op[1],4,(uint32_t)b,&bits)) return -1;
+        next.parameter=bits<0x80000000u?(int32_t)bits:(int32_t)((int64_t)bits-4294967296LL);
+    } else if (op[0]==57) {
+        int32_t a=(int32_t)u16(op+8);if (a>=32768) a-=65536;
+        if (integer_operand(scope,op[1],1,(uint32_t)a,&bits)) return -1;
+        next.volume=bits<0x80000000u?(int32_t)bits:(int32_t)((int64_t)bits-4294967296LL);
+    }
+    *out=next;return 0;
+}
+static int sound_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || (r->calls->sound_available!=1 && r->calls->sound_available!=2)) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    if (op[0]==77 && (!r->calls->direction ||
+        r->calls->direction(r->calls->context,38,UINT32_C(0x4000000)))) return -1;
+    MessiahScriptSound request;
+    if (messiah_script_sound_decode(op,size,&scope,r->calls->sound_available==1,&request)) return -1;
+    if (!request.enabled) return 0;
+    if (op[0]==77) {
+        int playing;
+        if (!r->calls->sound_playing || r->calls->sound_playing(r->calls->context,&request,&playing)) return -1;
+        return playing?r->calls->direction(r->calls->context,36,UINT32_C(0x4000000)):0;
+    }
+    return r->calls->sound?r->calls->sound(r->calls->context,&request):-1;
+}
 int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,
     MessiahScriptCameraSequence *request) {
     if (!op || !request || size<32 || op[0]!=60 || op[1]==255) return -1;
@@ -376,7 +418,8 @@ static int action(void *context,size_t node,int *value) {
                 return -1;
             }
             chain_value=nested.value;
-        } else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
+        } else if (op[0]==5 || op[0]==44 || op[0]==57 || op[0]==77) { if (sound_operation(r,op,span.length)) return -1; }
+        else if (op[0]==23) { if (print_operation(r,op,span.length)) return -1; }
         else if (op[0]==15 || op[0]==16) { if (camera_pair_operation(r,op,span.length)) return -1; }
         else if (op[0]==60) {
             if (!r->calls || !r->calls->camera_sequence ||

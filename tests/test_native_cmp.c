@@ -32,6 +32,14 @@ typedef struct { unsigned queries;float clearance;const MessiahCmpProgram *calle
 static int world_script_aim_capture(void *context,int32_t mask,float unused) {
     int *calls=context;assert(mask==152 && unused==10000);++*calls;return 0;
 }
+static int world_sound_capture(void *context,const MessiahScriptSound *request) {
+    assert(request->type==5 && request->id==6 && request->actor_position);
+    ++*(unsigned *)context;return 0;
+}
+static int world_sound_playing(void *context,const MessiahScriptSound *request,int *playing) {
+    assert(request->type==77 && request->id==6 && request->actor_position);
+    ++*(unsigned *)context;*playing=1;return 0;
+}
 static int world_script_query(void *context,int16_t id,int32_t mask,int32_t *out) {
     ScriptExternal *external=context;(void)mask;++external->queries;
     if (id!=999) return -1;
@@ -1306,6 +1314,22 @@ static void actor_model_spec_boundaries(void) {
         assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&calls,&budget,&report));
         memcpy(&result,global_data+4,4);
         assert(result==(float)a->contact.queries.angle && report.operations==1 && !context.queries);
+        {
+            uint8_t saved_op[32];memcpy(saved_op,bytes+104,32);memset(bytes+104,0,32);
+            unsigned sound_count=0;uint32_t flags=a->actor.core.flags;
+            MessiahScriptCalls audio={.context=&sound_count,.max_call_depth=1,.sound_available=1,
+                .sound=world_sound_capture,.sound_playing=world_sound_playing};
+            bytes[104]=5;bytes[108]=6;bytes[112]=bytes[113]=255;bytes[114]=100;budget=100;
+            assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&audio,&budget,&report));
+            assert(sound_count==1);
+            bytes[104]=77;budget=100;a->actor.core.flags&=~UINT32_C(0x4000000);
+            assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&audio,&budget,&report));
+            assert(sound_count==2 && (a->actor.core.flags&0x4000000));
+            audio.sound_available=2;budget=100;
+            assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&audio,&budget,&report));
+            assert(sound_count==2 && !(a->actor.core.flags&0x4000000));
+            a->actor.core.flags=flags;memcpy(bytes+104,saved_op,32);
+        }
         {
             uint8_t saved_op[32],vector_data[20]={0};memcpy(saved_op,bytes+104,32);
             vector_data[2]=2;vector_data[4]=8;

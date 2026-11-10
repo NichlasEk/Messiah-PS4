@@ -69,6 +69,46 @@ int main(void) {
   messiah_audio_mix(&m, out, 2);
   assert(out[0] == 32767 && out[2] == -32768);
   assert(!messiah_audio_play(&m, &w, 0, NAN, 1));
+  uint8_t table[264 * 4] = {0};
+  for (unsigned i = 0; i < 4; ++i) {
+    put32(table + i * 264 + 140, i);
+    put32(table + i * 264 + 212, UINT32_MAX);
+  }
+  table[125] = 25;
+  put32(table + 208, 2);
+  table[2 * 264 + 125] = 50;
+  table[3 * 264 + 125] = 100;
+  size_t selected = 99;
+  assert(!messiah_sound_select(table, 4, 0, UINT32_MAX, 60, UINT32_MAX, 0, 10,
+                               &selected) &&
+         selected == 3);
+  assert(
+      !messiah_sound_select(table, 4, 0, UINT32_MAX, 60, 3, 0, 10, &selected) &&
+      selected == 2);
+  assert(
+      !messiah_sound_select(table, 4, 0, UINT32_MAX, 20, 0, 0, 10, &selected) &&
+      selected == 2);
+  table[122] = 1;
+  assert(
+      !messiah_sound_select(table, 4, 0, UINT32_MAX, 20, 0, 0, 10, &selected) &&
+      selected == 0);
+  table[122] = 0;
+  assert(
+      !messiah_sound_select(table, 4, 0, UINT32_MAX, 20, 3, 2, 10, &selected) &&
+      selected == 3);
+  put32(table + 212, 0x2000);
+  assert(!messiah_sound_select(table, 4, 0, 0x6000, 20, UINT32_MAX, 0, 10,
+                               &selected) &&
+         selected == 2);
+  put32(table + 208, 99);
+  selected = 77;
+  assert(messiah_sound_select(table, 4, 0, 0x6000, 20, 0, 0, 10, &selected) ==
+             -1 &&
+         selected == 77);
+  put32(table + 208, 0);
+  assert(messiah_sound_select(table, 4, 0, 0x6000, 20, 0, 0, 1, &selected) ==
+             -2 &&
+         selected == 77);
   puts("native audio PCM parsing/resample/loop/pause/saturation/capacity PASS");
   return 0;
 }
