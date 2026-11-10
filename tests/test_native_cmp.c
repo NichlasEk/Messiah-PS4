@@ -272,6 +272,10 @@ static void actor_model_spec_boundaries(void) {
         uint8_t category=a->action_record[2];a->animation_ready=1;a->action_record[2]=4;
         assert(!messiah_world_scene_object_candidates(world,first,&scene,1,1000,slots,128,&count));
         assert(count==1 && slots[0]==0);
+        const float positions[1][3]={{0,0,-10}},origin[3]={0,0,0},facing[3]={0,0,1};
+        scene.positions=positions;MessiahSceneObjectAim aim={0,101,SIZE_MAX};
+        assert(!messiah_world_scene_object_select(world,first,&scene,1,origin,facing,0,1000,10,&aim));
+        assert(aim.selected==0 && aim.angle_limit==0);
         a->action_record[2]=2;
         assert(!messiah_world_scene_object_candidates(world,first,&scene,1,1000,slots,128,&count) && !count);
         a->animation_ready=0;a->action_record[2]=category;

@@ -18,6 +18,12 @@ const MessiahSceneObjectRegistry *messiah_world_scene_objects(const MessiahWorld
 int messiah_world_scene_objects_register(MessiahWorldActors *world,uint32_t scene,
     MessiahSceneObjectRegistration *objects,size_t count,size_t budget,size_t *added);
 int messiah_world_scene_objects_remove(MessiahWorldActors *world,uint32_t scene);
+/* Candidate gates plus angular ranking using owned registry/action category.
+ * Origin/facing/mode and bounds are actual caller snapshots, not invented defaults. */
+int messiah_world_scene_object_select(MessiahWorldActors *world,uint64_t actor,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,
+    const float origin[3],const float facing[3],int32_t mode,
+    size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim);
 /* Uses owned registry and actual prepared actor action_record[2]. Unknown
  * action returns-4 only for an object whose flags need its category. */
 int messiah_world_scene_object_candidates(MessiahWorldActors *world,uint64_t actor,

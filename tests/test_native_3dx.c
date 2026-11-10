@@ -1418,6 +1418,38 @@ static void dcr_palette_boundaries(void) {
 }
 int main(int argc,char **argv) {
     {
+        const float origin[3]={0,0,0},facing[3]={0,0,1};
+        float point[3]={0,0,-10};
+        MessiahSceneObjectAim aim={0,100,SIZE_MAX};
+        assert(!messiah_scn_object_rank(point,origin,facing,0,1,&aim)); /* Strict distance. */
+        assert(aim.selected==SIZE_MAX);
+        aim.distance_squared_limit=101;
+        assert(messiah_scn_object_rank(point,origin,facing,0,1,&aim)==1 && aim.selected==1);
+        point[2]=-9;
+        assert(messiah_scn_object_rank(point,origin,facing,0,2,&aim)==1);
+        point[2]=-10;
+        assert(messiah_scn_object_rank(point,origin,facing,0,3,&aim)==1 && aim.selected==3);
+        assert(aim.distance_squared_limit==101 && aim.angle_limit==0); /* Farther tie can win. */
+        point[1]=NAN;MessiahSceneObjectAim before=aim;
+        assert(messiah_scn_object_rank(point,origin,facing,0,4,&aim)==-1);
+        assert(!memcmp(&aim,&before,sizeof aim));
+        assert(messiah_scn_object_rank(point,origin,facing,-1,4,&aim)==1 && aim.selected==4);
+        aim.angle_limit=181;point[0]=point[1]=point[2]=0;
+        assert(messiah_scn_object_rank(point,origin,facing,0,5,&aim)==1);
+        assert(aim.angle_limit>=180 && aim.angle_limit<181);
+        MessiahSceneObjectRegistry registry={0};
+        registry.object[0]=20;registry.scene[0]=3;registry.object[5]=10;registry.scene[5]=3;
+        MessiahSceneObjectRegistration objects[2]={{10,0x800,0},{20,0x800,0}};
+        const float positions[2][3]={{0,0,-10},{0,0,-9}};
+        MessiahSceneObjectSnapshot scene={3,1,1,objects,2,positions};
+        aim=(MessiahSceneObjectAim){0,101,SIZE_MAX};before=aim;
+        assert(messiah_scn_object_select(&registry,&scene,1,-1,origin,facing,0,1000,3,&aim)==-2);
+        assert(!memcmp(&aim,&before,sizeof aim));
+        assert(!messiah_scn_object_select(&registry,&scene,1,-1,origin,facing,0,1000,10,&aim));
+        assert(aim.selected==5); /* Slot order, not descriptor order or nearest. */
+    }
+
+    {
         MessiahSceneObjectRegistry registry={0};
         MessiahSceneObjectRegistration objects[3]={{1,4,9},{2,0,8},{3,0x1000,7}};
         size_t added=99;

@@ -77,6 +77,7 @@ int messiah_scn_object_eligible(uint32_t flags,int32_t category);
 typedef struct {
     uint32_t scene;uint8_t enabled,loaded;
     const MessiahSceneObjectRegistration *objects;size_t count;
+    const float (*positions)[3]; /* Current object10 positions, same order as objects. */
 } MessiahSceneObjectSnapshot;
 /* Collect registry SLOT indices in original0..127 order after scene and flag
  * gates. Uses current snapshots, not registration-time flags. Missing referenced
@@ -87,4 +88,24 @@ typedef struct {
 int messiah_scn_object_candidates(const MessiahSceneObjectRegistry *registry,
     const MessiahSceneObjectSnapshot *scenes,size_t scene_count,int32_t category,
     size_t budget,uint8_t *slots,size_t capacity,size_t *count);
+typedef struct {
+    double angle_limit,distance_squared_limit;
+    size_t selected; /* Registry slot, SIZE_MAX if none. */
+} MessiahSceneObjectAim;
+/* Original4b7560..4b765a score/ranking after eligibility. Nonnegative mode
+ * uses XYZ, negative mode XZ. Facing is supplied as original stack10 vector,
+ * NOT normalized here. Delta rounds to float before length/angle calculation.
+ * Score equal to the stored angle bound replaces earlier slot; distance must be STRICTLY below bound,
+ * which does not shrink on selection. Coincident points take the original clamped 180-degree construction.
+ * Returns1 selected,0 rejected,-1 invalid; aim unchanged on error/rejection.
+ * Explicit finite data policy; no attachment or interaction effects. */
+int messiah_scn_object_rank(const float position[3],const float origin[3],
+    const float facing[3],int32_t mode,size_t slot,MessiahSceneObjectAim *aim);
+/* Compose live gates and ranking. Separate budgets for gate lookup and rank
+ * lookup; output aim atomic across all candidates. Missing positions return-4.
+ * Registry order is retained; no effects, visibility or caller threshold defaults. */
+int messiah_scn_object_select(const MessiahSceneObjectRegistry *registry,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,int32_t category,
+    const float origin[3],const float facing[3],int32_t mode,
+    size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim);
 #endif

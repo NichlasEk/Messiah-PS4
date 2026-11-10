@@ -1,5 +1,7 @@
 #include "messiah_scn.h"
 #include <string.h>
+#include <math.h>
+#include <float.h>
 static uint16_t u16(const uint8_t *p) {return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
 static uint32_t u32(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
@@ -142,4 +144,74 @@ int messiah_scn_object_candidates(const MessiahSceneObjectRegistry *registry,
     }
     if (found) memcpy(slots,next,found);
     *count=found;return 0;
+}
+
+int messiah_scn_object_rank(const float position[3],const float origin[3],
+    const float facing[3],int32_t mode,size_t slot,MessiahSceneObjectAim *aim) {
+    if (!position || !origin || !facing || !aim || slot>=128 ||
+        !isfinite(aim->angle_limit) || !isfinite(aim->distance_squared_limit)) return -1;
+    float delta[3]={0},direction[3]={0};
+    for (unsigned i=0;i<3;++i) {
+        if (mode<0 && i==1) continue;
+        if (!isfinite(position[i]) || !isfinite(origin[i]) || !isfinite(facing[i])) return -1;
+        long double value=(long double)position[i]-origin[i];
+        if (fabsl(value)>FLT_MAX) return -1;
+        delta[i]=(float)value;
+    }
+    long double squared=(long double)delta[2]*delta[2];
+    if (mode>=0) squared+=(long double)delta[1]*delta[1];
+    squared+=(long double)delta[0]*delta[0];
+    double distance=(double)squared;
+    long double dot=1;
+    if (squared!=0) {
+        long double inverse=1.0L/sqrtl(squared);
+        for (unsigned i=0;i<3;++i) direction[i]=(float)((long double)delta[i]*inverse);
+        dot=(long double)direction[2]*facing[2];
+        if (mode>=0) dot+=(long double)direction[1]*facing[1];
+        dot+=(long double)direction[0]*facing[0];
+        if (dot>1) dot=1;
+        if (dot<-1) dot=-1;
+    }
+    long double x=-dot,y=sqrtl((1+x)*(1-x)),angle;
+#if defined(__i386__) || defined(__x86_64__)
+    __asm__("fpatan" : "=t"(angle) : "0"(x),"u"(y) : "st(1)");
+#else
+    angle=atan2l(y,x);
+#endif
+    angle*=57.29577951307855;
+    angle*=11.377778053283691f;
+    angle=fabsl(angle*0.087890625f);
+    double score=(double)angle;
+    /* Original compares the unspilled angle to the stored bound. */
+    if ((long double)aim->angle_limit<angle || distance>=aim->distance_squared_limit) return 0;
+    aim->angle_limit=score;aim->selected=slot;return 1;
+}
+
+int messiah_scn_object_select(const MessiahSceneObjectRegistry *registry,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,int32_t category,
+    const float origin[3],const float facing[3],int32_t mode,
+    size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim) {
+    if (!aim || !origin || !facing) return -1;
+    uint8_t slots[128];size_t count=0;
+    int rc=messiah_scn_object_candidates(registry,scenes,scene_count,category,lookup_budget,slots,128,&count);
+    if (rc) return rc;
+    MessiahSceneObjectAim next=*aim;
+    for (size_t i=0;i<count;++i) {
+        const MessiahSceneObjectSnapshot *scene=NULL;size_t slot=slots[i];
+        for (size_t j=0;j<scene_count;++j) {
+            if (!rank_budget) return -2;
+            --rank_budget;
+            if (scenes[j].scene==registry->scene[slot]) {scene=scenes+j;break;}
+        }
+        if (!scene || !scene->positions) return -4;
+        for (size_t j=0;j<scene->count;++j) {
+            if (!rank_budget) return -2;
+            --rank_budget;
+            if (scene->objects[j].token!=registry->object[slot]) continue;
+            rc=messiah_scn_object_rank(scene->positions[j],origin,facing,mode,slot,&next);
+            if (rc<0) return rc;
+            break;
+        }
+    }
+    *aim=next;return 0;
 }

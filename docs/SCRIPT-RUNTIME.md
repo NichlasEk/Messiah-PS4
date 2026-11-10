@@ -5043,3 +5043,46 @@ attachment/status/orientation effects. This consumer is separate from existing
 actor-to-actor44a0d0 interaction_probe. Full scene activation and gameplay remain
 unfinished; no playable PS4 executable/PKG or physical console verification.
 Original assets remain local.
+
+
+### Scene-object angle/range ranking and registry composition
+
+Implemented4b7560..4b765a numeric ranking in messiah_scn_object_rank, after
+eligibility. Delta spills to float; nonnegative mode uses XYZ squared distance,
+negative mode XZ only. Normalize then clamp dot with supplied original facing;
+44e030/44df80 sign is irrelevant after final abs. Preserve original extended
+multiplications (double57.29577951307855, float11.377778053283691, float.087890625)
+and x86 FPATAN. Score comparison uses unspilled extended angle, stored winner
+angle is double. Distance is double-stored squared length, STRICT bound; bound
+never shrinks. Equal-to-stored angle can replace earlier slot, even farther
+away. Coincident points follow original unordered-dot clamp to+1 (approximately
+180-degree score), no invented direction. Nonfinite used values fail atomically;
+negative mode does not inspect unused Y inputs. Non-x86 atan2l fallback unverified.
+
+Extended MessiahSceneObjectSnapshot with current positions aligned with object
+descriptors. messiah_scn_object_select composes current gates, original slot
+order and ranking with separate lookup/rank budgets. World wrapper uses owned
+registry and actual prepared action category. Missing positions return-4;
+selection state commits only after all candidates succeed. No actor attachment,
+status/orientation effects or automatic threshold defaults are claimed.
+
+check_scene_object_rank.py runs4096 complete original candidate blocks including
+original angle helpers. All decisions match (1244 accepted); largest score delta
+2.842170943040401e-14 degrees. IMPORTANT oracle limitation: observation hooks
+prove every Unicorn FPATAN result has only a double-precision mantissa, whereas
+native x87 keeps extended precision. Initial bit-exact check exposed this at
+case3. Do NOT round production math to match the emulator artifact or describe
+this as bit-exact proof at all selection boundaries. Harness explicitly bounds
+score difference to1e-12 and requires exact decisions for these samples; hooks
+only observe, never substitute original arithmetic.
+
+Native tests cover strict range equality, farther equal-angle replacement,
+coincident/XZ-degenerate inputs, nonfinite rollback, registry slot versus
+snapshot order, failure after earlier accepted candidate, and owned-action
+selection. All8 host ASan/UBSan tests pass; PS4 static archive builds. No playable
+executable/PKG or physical PS4 gameplay verification.
+
+Next trace/implement selection effects4b72e3 onward and caller-provided geometry
+snapshots/threshold setup in4b64a0, then connect actual activation/scheduling.
+Original data stay local. User requested continuation manually; get_goal still
+reports paused for automatic scheduling, which must be resumed via user UI.
