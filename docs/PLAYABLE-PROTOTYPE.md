@@ -24,8 +24,16 @@ there is no streaming to the next room.
 
 This is a **PC control prototype**, not a completed Messiah game or PS4 build.
 Movement speed180, gravity600, jump260 and body radius30 are explicit prototype
-parameters. Original animation state transitions/root motion are not wired:
-Bob loops `BBRNIDLE.SKE` even while moving. No possession, combat, AI, audio,
+parameters. Animation now switches between `BOBNIDL1.SKE` (idle), `BWKCYC1P.XXX`
+(walk), and `BJMPBPOS.SKE` (air). Walking phase follows resolved horizontal
+travel, with a prototype stride of140 world units per cycle; blocked motion
+returns to idle. Idle/air advance30 rows per second, with the air pose held at
+the last row until landing. Changes blend from the outgoing row over8 fixed
+ticks using the existing quaternion/height blending path. Animation advances
+only on simulation ticks, not render calls. These mappings, stride and blend
+timing are prototype choices, not recovered original action scheduling/root
+motion. Rapid transitions can interrupt a blend; there is no separate landing
+clip yet. No possession, combat, AI, audio,
 saving or complete script scheduling is enabled. The original scene materials
 are shown without complete lighting/transparency processing; visible bright
 surfaces and other rendering differences remain. The PS4 target still builds
@@ -43,7 +51,10 @@ SDL_VIDEODRIVER=x11 xvfb-run -a ./tools/play-prototype.sh \
 `--demo` advances one fixed simulation step per rendered frame and supplies a
 short input sequence: settle, move forward, jump, then stop. It requires exactly
 one jump, two landings, no out-of-scene reset, a grounded ending and at least100
-units of horizontal movement. It tests the same movement/collision function as
+units of horizontal movement. When a capture filename is supplied, the demo also writes `.walk.ppm` and
+`.air.ppm` suffix snapshots at frames80 and110. The reference run reports
+220 idle ticks,40 walking ticks,100 airborne ticks and6 transitions.
+It tests the same movement/collision function as
 interactive input, but does not prove physical keyboard operation.
 
 360-frame reference: ticks360, jumps1, landings2, resets0, grounded1,

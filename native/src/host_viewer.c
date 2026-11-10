@@ -380,8 +380,12 @@ int main(int argc,char **argv) {
                 float forward=keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S],side=keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A];
                 int jump=jump_pending;jump_pending=0;
                 if(play_demo){forward=motion.ticks>=60 && motion.ticks<150;side=0;jump=motion.ticks==90;}
+                float old_position[3];memcpy(old_position,probe.position,12);
+                unsigned old_resets=motion.resets;
                 int step_status=play_step(&probe,&view,&motion,yaw,forward,side,jump);
                 if(step_status){fprintf(stderr,"play: step %u failed %d at %g,%g,%g\n",motion.ticks,step_status,probe.position[0],probe.position[1],probe.position[2]);goto cleanup;}
+                float travel=motion.resets==old_resets?hypotf(probe.position[0]-old_position[0],probe.position[2]-old_position[2]):0;
+                play_actor_tick(bob,travel,motion.grounded);
                 accumulator-=1.0/60;
             }
             for(unsigned k=0;k<3;++k)target[k]=probe.position[k];
@@ -418,6 +422,10 @@ int main(int argc,char **argv) {
             if(play_actor_draw(bob,feet,motion.yaw,motion.ticks)){fprintf(stderr,"play: Bob draw failed\n");goto cleanup;}
         }
         ++frames;
+        if(play_demo && capture && (frames==80 || frames==110)) {
+            char sample[4096];int n=snprintf(sample,sizeof sample,"%s.%s.ppm",capture,frames==80?"walk":"air");
+            if(n<0 || (size_t)n>=sizeof sample || screenshot(sample,w,h))goto cleanup;
+        }
         if(limit&&frames>=limit) {if(capture&&screenshot(capture,w,h))goto cleanup;running=0;}
         SDL_GL_SwapWindow(window);SDL_Delay(1);
     }

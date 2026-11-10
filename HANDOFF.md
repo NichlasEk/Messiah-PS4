@@ -7486,3 +7486,28 @@ This establishes actual local PC control and jumping, not original gameplay
 parity or PS4 behavior. Interactive viewer was left open for the user (tool
 session88398, logartifacts/play-interactive.log); verify current process before
 closing/restarting it. No input automation sent to unrelated windows.
+
+
+### Prototype locomotion animation follow-up
+
+User requested commit/push and work on walking animations. Verified62a4b7a
+already pushed/clean, then added owned three-clip views (all25 nodes):
+BOBNIDL1.SKE165rows idle, BWKCYC1P.XXX48rows walk, BJMPBPOS.SKE27rows air.
+play_actor_tick called once per successful60Hz physics tick with actual
+resolved horizontal displacement and grounded flag. Reset teleport excluded
+from travel. Walking phase = travel*rows/140; stationary/blocked returns idle,
+air overrides walking. Idle/air advance.5row/tick, air clamps finalrow.
+Transitions retain outgoing clip/row and blend quaternion/height for8ticks
+using existing messiah_pose_evaluate secondary stream. State counters/logs
+confirm render calls do not advance animation. This is prototype scheduling,
+NOT original action machine/root motion. Rapid blend interruption may snap;
+no dedicated landing animation. Model floor anchor now always evaluated from
+neutral idle row0 (minY -34.2969), independent of initial airborne state.
+
+Normal and ASan/UBSan viewer runs360frames pass:220idle/40walk/100air ticks,
+6transitions;1jump/2landings/0resets/grounded, original endpoint unchanged.
+Graphics leak detection disabled as previously. Final GL readbackPASS. Inspected
+artifacts/play-walk-contact-sheet.png: distinct walk, elevated jump, neutral
+idle with feet visible. Demo writes walk/air samples at80/110 when capture is
+provided. Local original-assets screenshots remain ignored. Only host prototype
+changed; no new PS4 executable/package or hardware-play claim.
