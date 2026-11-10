@@ -24,6 +24,18 @@ int messiah_world_scene_object_select(MessiahWorldActors *world,uint64_t actor,
     const MessiahSceneObjectSnapshot *scenes,size_t scene_count,
     const float origin[3],const float facing[3],int32_t mode,
     size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim);
+typedef struct { float point[3],radius,matrix[12]; } MessiahWorldObjectTarget;
+/* Select and commit original selected-object effects4b72e3..4b7549.
+ * Fresh aim.selected must be SIZE_MAX. reference is original stack28, distinct
+ * from ranking origin. target.matrix translation is retained from shared frame.
+ * Returns1 without changes when no object wins (other actor/no-target branches
+ * must be dispatched separately),0 committed,negative error with no changes.
+ * Resolves animation_source268 before changing either actor. No scheduling. */
+int messiah_world_scene_object_interact(MessiahWorldActors *world,uint64_t actor,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,
+    const float origin[3],const float facing[3],const float reference[3],int32_t mode,
+    size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim,
+    MessiahWorldObjectTarget *target);
 /* Uses owned registry and actual prepared actor action_record[2]. Unknown
  * action returns-4 only for an object whose flags need its category. */
 int messiah_world_scene_object_candidates(MessiahWorldActors *world,uint64_t actor,
@@ -264,6 +276,8 @@ typedef struct {
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
     uint64_t attached_next; /* Original230. Zero is an empty owned chain; processing nonempty chains is pending. */
     uint64_t animation_source; /* Original268, zero absent; explicit link, no population implied. */
+    uint32_t selected_object_scene,selected_object; /* Original240, scene-local identity. */
+    uint32_t runtime_field138; /* Original138, cleared on linked actor by object interaction. */
     uint64_t nearby_selected; /* original23c, zero absent */
     MessiahAIAim aim; /* original248 position and254 angle, allocation zero */
     MessiahAIState ai;

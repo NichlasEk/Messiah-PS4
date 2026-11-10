@@ -215,3 +215,28 @@ int messiah_scn_object_select(const MessiahSceneObjectRegistry *registry,
     }
     *aim=next;return 0;
 }
+
+static void object_cross(const float a[3],const float b[3],float out[3]) {
+    out[0]=(float)((long double)a[1]*b[2]-(long double)a[2]*b[1]);
+    out[1]=(float)((long double)a[2]*b[0]-(long double)a[0]*b[2]);
+    out[2]=(float)((long double)a[0]*b[1]-(long double)a[1]*b[0]);
+}
+int messiah_scn_object_frame(const float position[3],const float reference[3],float matrix[12]) {
+    if (!position || !reference || !matrix) return -1;
+    for (size_t i=0;i<3;++i) if (!isfinite(position[i]) || !isfinite(reference[i])) return -1;
+    float next[12],direction[3],up[3]={0,1,0};memcpy(next,matrix,sizeof next);
+    direction[0]=(float)((long double)position[0]-reference[0]);
+    direction[1]=(float)((long double)position[1]-reference[1]);
+    long double z=(long double)position[2]-reference[2];
+    long double squared=(long double)direction[0]*direction[0]+z*z;
+    squared+=(long double)direction[1]*direction[1];
+    if (!(squared>0) || !isfinite(squared)) return -1;
+    long double inverse=1/sqrtl(squared);
+    direction[2]=(float)z;
+    for (size_t i=0;i<3;++i) direction[i]=(float)((long double)direction[i]*inverse);
+    object_cross(direction,up,next);
+    object_cross(direction,next,next+6);
+    memcpy(next+3,direction,sizeof direction);
+    for (size_t i=0;i<9;++i) if (!isfinite(next[i])) return -1;
+    memcpy(matrix,next,sizeof next);return 0;
+}

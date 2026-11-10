@@ -5086,3 +5086,43 @@ Next trace/implement selection effects4b72e3 onward and caller-provided geometry
 snapshots/threshold setup in4b64a0, then connect actual activation/scheduling.
 Original data stay local. User requested continuation manually; get_goal still
 reports paused for automatic scheduling, which must be resumed via user UI.
+
+
+### Selected scene-object effects connected to owned actors
+
+messiah_world_scene_object_interact now composes registry gates/ranking with
+original selected-object branch4b72e3..4b7549/4b76a5. Requires fresh aim.selected
+SIZE_MAX and explicit original ranking origin/facing/mode/bounds plus separate
+stack28 reference. Successful selection publishes object position/radius150
+and frame; clears actor23c and actor188 bit8, and also linked actor268's23c,
+188 bit8 and138. Object240 is represented by scene+object tokens, not a host or
+serialized pointer. Changed identity sets186 bit200; repeated identity clears
+it; both set480. Other bits preserved. Missing linked actors fail before writes.
+
+messiah_scn_object_frame implements original direction and two cross products
+through420150. No cross-product renormalization. Retains shared frame's last
+three translation floats (caller supplies previous target.matrix). Original
+optional output matrix copy is represented by returned target.matrix; it does
+NOT overwrite actor orientation. Vertical direction yields zero cross rows,
+as original. Coincident/nonfinite geometry rejects atomically instead of
+publishing original NaNs. All actor/linked state, target and aim remain unchanged
+on failure. No winner returns1 unchanged: dispatch of alternative actor target
+or no-target clear branches is still needed, not silently treated as equivalent.
+Runtime field138 meaning remains unknown; introduced only to preserve exact clear.
+
+check_scene_object_effects.py executes4096 complete original selected branches,
+including actual cross helpers, no hooks. Native frame maximum observed error0;
+original actor writes checked against explicit expected transitions, separately
+covered by native composed world tests. Cases include repeated/new targets,
+linked/unlinked actors, optional matrix output, vertical direction, preserved
+translation. Native tests also cover distinct linked actor, self-link, equal
+object tokens in different scenes, missing-link rollback, degenerate geometry
+rollback and strict-distance no-winner preserving state. All8 host ASan/UBSan
+tests pass; PS4 static library builds. No playable executable/PKG, gameplay loop
+or physical PS4 verification. Assets stay local.
+
+Next: implement dispatch of remaining4b71c9/4b7660 branches, resolve caller
+geometry/threshold setup in4b64a0 and schedule this interaction with owned
+scene/actor updates. The API now commits actual actor effects for selected
+registered objects, but has not been inserted into a full game tick. Scene
+activation/material backend and other previously recorded blockers remain.

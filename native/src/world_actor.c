@@ -61,6 +61,38 @@ int messiah_world_scene_object_select(MessiahWorldActors *w,uint64_t actor,
     return messiah_scn_object_select(&w->scene_objects,scenes,scene_count,
         a->animation_ready?a->action_record[2]:-1,origin,facing,mode,lookup_budget,rank_budget,aim);
 }
+int messiah_world_scene_object_interact(MessiahWorldActors *w,uint64_t actor,
+    const MessiahSceneObjectSnapshot *scenes,size_t scene_count,
+    const float origin[3],const float facing[3],const float reference[3],int32_t mode,
+    size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim,
+    MessiahWorldObjectTarget *target) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,actor);
+    if (!a || !aim || !target || aim->selected!=SIZE_MAX) return -1;
+    MessiahSceneObjectAim selection=*aim;
+    int rc=messiah_world_scene_object_select(w,actor,scenes,scene_count,origin,facing,
+        mode,lookup_budget,rank_budget,&selection);
+    if (rc) return rc;
+    if (selection.selected==SIZE_MAX) return 1;
+    uint32_t scene=w->scene_objects.scene[selection.selected];
+    uint32_t object=w->scene_objects.object[selection.selected];
+    const float *position=NULL;
+    for (size_t i=0;i<scene_count;++i) if (scenes[i].scene==scene)
+        for (size_t j=0;j<scenes[i].count;++j) if (scenes[i].objects[j].token==object)
+            position=scenes[i].positions[j];
+    if (!position) return -4;
+    MessiahWorldActor *linked=NULL;
+    if (a->animation_source && !(linked=messiah_world_actor_get(w,a->animation_source))) return -4;
+    MessiahWorldObjectTarget next=*target;
+    if (messiah_scn_object_frame(position,reference,next.matrix)) return -1;
+    memcpy(next.point,position,sizeof next.point);next.radius=150;
+    a->nearby_selected=0;a->actor.actor_flags&=~8u;
+    if (linked) {linked->nearby_selected=0;linked->actor.actor_flags&=~8u;linked->runtime_field138=0;}
+    if (a->selected_object_scene==scene && a->selected_object==object)
+        a->runtime_flags186&=(uint16_t)~0x200u;
+    else {a->selected_object_scene=scene;a->selected_object=object;a->runtime_flags186|=0x200;}
+    a->runtime_flags186|=0x480;
+    *target=next;*aim=selection;return 0;
+}
 const MessiahGameState *messiah_world_game(const MessiahWorldActors *w) {
     return w?&w->game:NULL;
 }

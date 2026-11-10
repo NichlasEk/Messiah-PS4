@@ -276,6 +276,33 @@ static void actor_model_spec_boundaries(void) {
         scene.positions=positions;MessiahSceneObjectAim aim={0,101,SIZE_MAX};
         assert(!messiah_world_scene_object_select(world,first,&scene,1,origin,facing,0,1000,10,&aim));
         assert(aim.selected==0 && aim.angle_limit==0);
+        MessiahWorldActor saved_actor=*a;
+        MessiahWorldObjectTarget target={.matrix={1,0,0,0,1,0,0,0,1,7,8,9}};
+        a->actor.actor_flags|=8;a->nearby_selected=123;a->runtime_flags186=1;
+        a->animation_source=first;a->runtime_field138=99;
+        aim=(MessiahSceneObjectAim){0,101,SIZE_MAX};
+        assert(!messiah_world_scene_object_interact(world,first,&scene,1,origin,facing,origin,0,1000,10,&aim,&target));
+        assert(a->selected_object==77 && a->selected_object_scene==1 && a->runtime_flags186==0x681);
+        assert(!a->nearby_selected && !(a->actor.actor_flags&8) && !a->runtime_field138);
+        assert(target.point[2]==-10 && target.radius==150 && target.matrix[5]==-1);
+        assert(target.matrix[9]==7 && target.matrix[10]==8 && target.matrix[11]==9);
+        aim=(MessiahSceneObjectAim){0,101,SIZE_MAX};
+        assert(!messiah_world_scene_object_interact(world,first,&scene,1,origin,facing,origin,0,1000,10,&aim,&target));
+        assert(a->runtime_flags186==0x481); /* Same target clears changed bit. */
+        a->animation_source=999;
+        MessiahWorldActor before=*a;MessiahWorldObjectTarget before_target=target;
+        aim=(MessiahSceneObjectAim){0,101,SIZE_MAX};MessiahSceneObjectAim before_aim=aim;
+        assert(messiah_world_scene_object_interact(world,first,&scene,1,origin,facing,origin,0,1000,10,&aim,&target)==-4);
+        assert(!memcmp(a,&before,sizeof before) && !memcmp(&target,&before_target,sizeof target));
+        assert(!memcmp(&aim,&before_aim,sizeof aim));
+        a->animation_source=0;before=*a;
+        assert(messiah_world_scene_object_interact(world,first,&scene,1,origin,facing,positions[0],0,1000,10,&aim,&target)==-1);
+        assert(!memcmp(a,&before,sizeof before) && !memcmp(&target,&before_target,sizeof target));
+        assert(!memcmp(&aim,&before_aim,sizeof aim));
+        aim.distance_squared_limit=100;before_aim=aim;
+        assert(messiah_world_scene_object_interact(world,first,&scene,1,origin,facing,origin,0,1000,10,&aim,&target)==1);
+        assert(!memcmp(a,&before,sizeof before) && !memcmp(&aim,&before_aim,sizeof aim));
+        *a=saved_actor;
         a->action_record[2]=2;
         assert(!messiah_world_scene_object_candidates(world,first,&scene,1,1000,slots,128,&count) && !count);
         a->animation_ready=0;a->action_record[2]=category;
@@ -286,6 +313,22 @@ static void actor_model_spec_boundaries(void) {
     assert(a->actor.definition.actor_id==7 && messiah_model_instance_get(a->model_instance)->vector_capacity==120);
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,1,2,24,point,100000,&second));
     assert(first!=second && messiah_world_actor_get(world,first)==a);
+    {
+        MessiahWorldActor *b=messiah_world_actor_get(world,second),save_a=*a,save_b=*b;
+        MessiahSceneObjectRegistration object={77,4,0};size_t added;
+        const float positions[1][3]={{0,0,-10}},zero[3]={0,0,0},facing[3]={0,0,1};
+        MessiahSceneObjectSnapshot scene={2,1,1,&object,1,positions};
+        assert(!messiah_world_scene_objects_register(world,2,&object,1,129,&added));
+        a->animation_ready=1;a->action_record[2]=4;a->animation_source=second;
+        a->selected_object=77;a->selected_object_scene=1; /* Same token, other scene is a new identity. */
+        a->runtime_flags186=0;a->nearby_selected=123;a->runtime_field138=111;
+        b->nearby_selected=456;b->runtime_field138=789;b->actor.actor_flags=0x18;
+        MessiahWorldObjectTarget target={0};MessiahSceneObjectAim aim={0,101,SIZE_MAX};
+        assert(!messiah_world_scene_object_interact(world,first,&scene,1,zero,facing,zero,0,1000,10,&aim,&target));
+        assert(a->runtime_flags186==0x680 && a->selected_object_scene==2 && a->runtime_field138==111);
+        assert(!a->nearby_selected && !b->nearby_selected && !b->runtime_field138 && b->actor.actor_flags==0x10);
+        *a=save_a;*b=save_b;assert(!messiah_world_scene_objects_remove(world,2));
+    }
     {
         MessiahWorldActors *selection=NULL;uint64_t one,two,three;
         assert(!messiah_world_actors_create(3,100000,&selection));

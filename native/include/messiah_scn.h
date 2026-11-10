@@ -108,4 +108,9 @@ int messiah_scn_object_select(const MessiahSceneObjectRegistry *registry,
     const MessiahSceneObjectSnapshot *scenes,size_t scene_count,int32_t category,
     const float origin[3],const float facing[3],int32_t mode,
     size_t lookup_budget,size_t rank_budget,MessiahSceneObjectAim *aim);
+/* Selected-object frame from4b72e3..4b743b. Preserves matrix translation.
+ * Finite noncoincident inputs required; undefined zero-length original fails
+ * atomically. Cross products are intentionally NOT normalized. */
+int messiah_scn_object_frame(const float position[3],const float reference[3],
+    float matrix[12]);
 #endif
