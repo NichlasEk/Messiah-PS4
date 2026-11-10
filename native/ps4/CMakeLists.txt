@@ -3,9 +3,10 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h
  COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/embed-scene-shaders.py ${GLSLANG} ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h
  DEPENDS scene.vert scene.frag ${PROJECT_SOURCE_DIR}/tools/embed-scene-shaders.py VERBATIM)
-add_executable(messiah_gpu_scene main.c gpu.c ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h)
+add_executable(messiah_gpu_scene main.c gpu.c depth_probe.c ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h)
 target_include_directories(messiah_gpu_scene PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(messiah_gpu_scene PRIVATE messiah_assets)
+target_compile_options(messiah_gpu_scene PRIVATE -Wall -Wextra -Werror)
 if(CMAKE_CROSSCOMPILING)
  set(PS4_STACK "${PROJECT_SOURCE_DIR}/../ScummVM-PS4/.tools/opengnm-stack" CACHE PATH "Existing local OpenGNM/Vulkan stack")
  target_include_directories(messiah_gpu_scene PRIVATE "${PS4_STACK}/Vulkan-Headers/include" "${PS4_STACK}/opengnm/include")

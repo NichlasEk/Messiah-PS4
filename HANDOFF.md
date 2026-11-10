@@ -7546,3 +7546,47 @@ stop bounded run; stopped ONLY exact matching diagnostic shadps4 process with
 SIGTERM after screenshot. --override-root selects game folder, NOT user-data
 isolation; use portable user dir or XDG_DATA_HOME for future isolated profiles.
 Next add textures to this GPU path, then Bob and shared prototype simulation.
+
+
+### Textured native GPU rendering and actual depth correction
+
+Continued afterf50c5a4. GPU scene now loads all81 embedded8-bit S1R4textures,
+converts palettes toRGBA, uploads linear sampledSRGB images, builds per-material
+batches and draws perspective-correct UVs. Host and PS4 framebuffer paths both
+useSRGB. External STM/material effects remain unsupported; bright green surfaces
+also appear in hostreference. This backend still has no Bob or player simulation.
+
+Native first texture test failed EndCommandBuffer=-8. Read-only inspection of
+local vk_ps4_CmdDraw showed rejection of nonzero firstVertex with fetched inputs.
+Fixed application by rebinding vertex-buffer byte offset perbatch, drawingfirst0.
+Shared stack untouched. Next emulator screenshot drew textures but had occlusion
+differences. Added depth_probe.c: bignearblue triangle then smallerfarred.
+Host passed; native wrongly showed redcenter/blueborder, proving depth failure
+rather than a material-table snapshot bug. Source inspection found ICD depthclear
+bits remain active untilEndRenderPass. Fixed app with clear-only pass depthSTORE,
+EndRenderPass, then compatibleLOAD pass for scene draws. Dependencies include
+color/depth reads/writes and early/late fragment stages. No driver patch.
+
+Verified depth probe afterfix: host and shadPS4 each294912bluepixels, zero red,
+center(0,0,255). tools/check-gpu-depth.py verifies coverage/background/occlusion.
+Host depth/city captures have no Khronos validation warnings/errors. Finalscene
+artifacts/vulkan-city1-depth-fixed.ppm versusgpu-shadps4-city1-depth-fixed.png:
+RGBmeanabsoluteerror0.0001779514/255; only6of921600pixels differ>8 anychannel.
+Visually inspected matching room, texturing and depth. Emulator log300+frames,
+no physicalPS4proof. TestedSELF e5a70e1a004a812e5fa7ff76ce9b40681ea7acdb9da7f052a6dfc184eb9c69ef.
+All8native tests pass; virtualcontroller testpasses; PC360-frame playable demo
+still1jump/2landings/0resets/grounded,220idle/40walk/100air/6transitions.
+
+Emulator profile is now isolated: workdirbuild/gpu-ps4/emulator-run withuser/.
+App rootbuild/gpu-ps4/runtime containsignored S1R4.3dxsymlink. --env flag didnot
+reach OpenOrbisgetenv: the first intendeddepthrun actuallyrancity, nevercounted
+asdepthproof. Explicit empty/app0/depth-check reliably selectsdepthprobe. Latest
+markerremoved and no emulatorprocessleft. ControlDEPTHhostenvworksnormally.
+Earlier automatic-goal activation invalidated running toolsessionhandles; checked
+actualprocesses/logs before resuming remainingchecks. Full usergoal nowACTIVE.
+
+Next: factor Bob's ownedmodel/animation/mesh preparation outofPCOpenGL adapter,
+append its textures and posedmesh tothisGPU path, then share fixed-tick movement/
+collision/camera withPS4input. Keep prototype scheduling distinct from original
+actorVM/AI/lifecycle; original native runtime integration remains necessary.
+NoPKG yet and no physicalconsoleplay. tools/build-ps4-graphics.sh buildsSELFonly.
