@@ -5,6 +5,9 @@
 #include "play_model.h"
 #include "play_motion.h"
 #include "play_pad.h"
+#ifdef __PS4__
+#include "play_audio.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -278,6 +281,12 @@ int main(int argc, char **argv) {
     pad = scePadGetHandle(user, ORBIS_PAD_PORT_TYPE_STANDARD, 0);
   if (pad <= 0)
     return 1;
+  PlayAudio *audio = play_audio_create(app);
+  if (!audio) {
+    if (log)
+      fprintf(log, "native_audio=INIT_FAILED\n");
+    return 1;
+  }
   FILE *demo_marker = fopen("/app0/play-demo", "rb");
   int demo = demo_marker != NULL;
   if (demo_marker)
@@ -324,6 +333,7 @@ int main(int argc, char **argv) {
       side = 0;
       jump_pending = motion.ticks == 90;
     }
+    play_audio_pause(audio, paused);
     if (paused)
       jump_pending = 0;
     if (actor) {
@@ -342,6 +352,8 @@ int main(int argc, char **argv) {
                                     collision.position[2] - old[2])
                            : 0;
         play_model_tick(actor, travel, motion.grounded);
+        play_audio_tick(audio, travel, motion.grounded, motion.jumps,
+                        motion.resets);
         accumulator -= 1.0 / 60;
       }
       memcpy(target, collision.position, sizeof target);
@@ -387,8 +399,28 @@ int main(int argc, char **argv) {
               frames, count, motion.ticks, motion.jumps, motion.landings,
               collision.position[0], collision.position[1],
               collision.position[2]);
+    if (log && frames % 60 == 0) {
+      uint64_t mixed, nonzero;
+      unsigned events;
+      int error;
+      play_audio_stats(audio, &mixed, &nonzero, &events, &error);
+      fprintf(log,
+              "native_audio mixed_frames=%llu nonzero_samples=%llu events=%u "
+              "error=%d\n",
+              (unsigned long long)mixed, (unsigned long long)nonzero, events,
+              error);
+      if (error)
+        return 1;
+    }
     if (demo && motion.ticks >= 360) {
-      int pass = !framing_clipped && motion.jumps == 1 &&
+      uint64_t mixed, nonzero;
+      unsigned events;
+      int audio_error;
+      play_audio_stats(audio, &mixed, &nonzero, &events, &audio_error);
+      int audio_pass = !audio_error && mixed && nonzero && events == 4;
+      if (log)
+        fprintf(log, "native_audio_demo=%s\n", audio_pass ? "PASS" : "FAIL");
+      int pass = audio_pass && !framing_clipped && motion.jumps == 1 &&
                  motion.landings == 2 && !motion.resets && motion.grounded &&
                  fabsf(collision.position[0] - collision.spawn[0]) < .01f &&
                  fabsf(collision.position[1] - 31) < .01f &&
@@ -405,6 +437,7 @@ int main(int argc, char **argv) {
       break;
     }
   }
+  play_audio_destroy(audio);
   scePadClose(pad);
   if (log)
     fclose(log);

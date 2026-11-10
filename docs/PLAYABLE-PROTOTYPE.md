@@ -48,8 +48,9 @@ ticks using the existing quaternion/height blending path. Animation advances
 only on simulation ticks, not render calls. These mappings, stride and blend
 timing are prototype choices, not recovered original action scheduling/root
 motion. Rapid transitions can interrupt a blend; there is no separate landing
-clip yet. No possession, combat, AI, audio,
-saving or complete script scheduling is enabled. The original scene materials
+clip yet. [Prototype audio](AUDIO.md) now adds ambience, footstep, wing and
+landing sounds. No possession, combat, AI, music, saving or complete script
+scheduling is enabled. The original scene materials
 are shown without complete lighting/transparency processing; visible bright
 surfaces and other rendering differences remain. This SDL/OpenGL backend is host-only. The separate native Vulkan PS4
 executable now shares the model, movement and framing code; its 360-tick

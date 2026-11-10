@@ -22,29 +22,37 @@ only scoped project code/docs and validated changes. No original engine source
 is available in this investigation; runtime feasibility must be reassessed
 against measured script/engine coverage, not assumed from a successful renderer.
 
-## Current evidence and immediate sequence
+## Current evidence and immediate sequence (2026-11-10)
 
-- PC viewer has decoded 3DX geometry, UVs, textures and diagnostic STM playback.
-- Native C library decodes STM and complete supplied 3DX geometry/resources;
-  cross-compiles for OpenOrbis and passes differential corpus checks.
-- A standalone C SDL/OpenGL host renderer uses that library and matches the
-  Python reference screenshot exactly for Acs02. No PS4 rendering yet.
-- CMP serialization is structurally decoded to EOF; source includes/call shapes
-  are cataloged. VM semantics and execution remain unimplemented. See
-  `SCRIPT-RUNTIME.md`; next map dispatch/relocation and a small host program.
-- Next: quantify character runtime requirements, establish world
-  placement/visibility, and select/link the PS4 graphics backend.
-- Scene SCN records are a catalog of 3DX references. Their remaining fields have
-  not been identified as world transforms. Resolve placement/visibility before
-  combining all sets under an assumption that they share world coordinates.
-- Trace original timing and render/material state; retain explicit diagnostic
-  modes until game behavior is established.
-- In parallel conceptually (not by spawning agents): inventory script VM inputs,
-  engine calls and character deformation requirements to identify fundamental
-  blockers early. Do not spend the entire effort polishing a static viewer.
+The native PS4 SELF now renders textured City1 and animated Bob, sharing
+prototype movement, scene collision, jump and posed-camera framing with the
+controllable Linux PC prototype. Deterministic 360-tick PC/shadPS4 runs agree
+on endpoint and counters. Native ScePad mappings have synthetic/virtual tests;
+physical controller and console verification remain separate gates.
 
-PS4 graphics candidates remain the native stack documented in
-`docs/INVESTIGATION.md`. On this run OpenOrbis headers at
-`/opt/openorbis/OpenOrbis/PS4Toolchain` were verified. The existing Doom3 native
-stack README and SeriousSam toolchain were read as references. No sibling code
-or binary was copied into this repository; no graphics backend has been linked.
+The first shared audio implementation reads the original effect/speech
+archives and plays ambience, footsteps, wing and landing sounds on SDL and
+SceAudioOut. All1,582 WAVs match an independent decoder; recorded PC and shadPS4
+output confirms signal delivery. See `AUDIO.md`. Music, original sample IDs,
+script/action sound scheduling and spatial audio remain incomplete.
+
+The recovered native runtime already includes substantial oracle-tested VM,
+actor, action, collision, camera, trigger and scene components. These are not
+yet all connected to the prototype frame loop. Use the end of `HANDOFF.md` and
+`SCRIPT-RUNTIME.md` for actual service coverage; diagnostic tests are not a
+complete playable opening segment.
+
+Continue toward the opening-segment gate in this order:
+
+1. Decode/bind original sample descriptors and VM Sample/Stop/Volume/Playing
+   services, actor/action sound ownership, then music and spatialization.
+2. Connect the recovered world/script/action/physics services to one owned
+   frame scheduler and renderer, retaining explicit failures for missing
+   services. Replace prototype mappings only with verified original behavior.
+3. Populate and activate the opening scenes with their actors/triggers;
+   implement possession, required AI/combat and progression, then save/load.
+4. Package and validate the exact executable on physical PS4, preserving the
+   tested artifact/hash. Broaden campaign/stability checks after the opening.
+
+Original assets stay local and external to public source. Keep host tests,
+shadPS4 execution, packaging/delivery and physical-console evidence distinct.

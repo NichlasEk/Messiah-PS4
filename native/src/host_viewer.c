@@ -4,6 +4,7 @@
 #include "play_actor.h"
 #include "play_motion.h"
 #include "play_input.h"
+#include "play_audio.h"
 #include "messiah_scene_collision.h"
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -189,6 +190,7 @@ int main(int argc,char **argv) {
         if(argc>6 || (argc>5 && !demo))return 2;
     }
     PlayInput controller={0};int play_paused=0;
+    PlayAudio *audio=NULL;
     PlayActor *bob=NULL;PlayMotion motion={0};double accumulator=0;int jump_pending=0;
     CollisionProbe probe={0};
     int result=1,initialized=0;size_t size=0;unsigned frames=0,animated=0;
@@ -258,6 +260,10 @@ int main(int argc,char **argv) {
         probe.spawn[1]+=60;memcpy(probe.position,probe.spawn,12);probe.ready=1;
         play_input_init(&controller);
         bob=play_actor_create(app);if(!bob){fprintf(stderr,"play: Bob load failed\n");goto cleanup;}
+        if(!getenv("MESSIAH_NO_AUDIO")) {
+            audio=play_audio_create(app);
+            if(!audio){fprintf(stderr,"play: audio initialization failed\n");goto cleanup;}
+        }
         distance=220;yaw=180;pitch=15;
         for(unsigned j=0;j<3;++j)target[j]=probe.position[j];
         SDL_SetWindowTitle(window,"Messiah prototype | WASD: move | Space: jump | drag: camera | R: respawn | Esc: exit");
@@ -308,6 +314,7 @@ int main(int argc,char **argv) {
             if(controller.pause){play_paused=!play_paused;controller.pause=0;}
             if(controller.reset){memcpy(probe.position,probe.spawn,12);motion.velocity=0;motion.grounded=0;++motion.resets;controller.reset=0;}
             if(controller.jump){jump_pending=1;controller.jump=0;}
+            play_audio_pause(audio,play_paused);
             if(play_paused)jump_pending=0;
             else {yaw+=controller.look_x*120*fmin(dt,.1);pitch=fmax(-70,fmin(80,pitch+controller.look_y*90*fmin(dt,.1)));}
             SDL_SetWindowTitle(window,play_paused?"Messiah - paused | Options / P: resume":"Messiah | WASD / left stick: move | Space / Cross: jump | right stick: camera | Options / P: pause");
@@ -326,6 +333,7 @@ int main(int argc,char **argv) {
                 if(step_status){fprintf(stderr,"play: step %u failed %d at %g,%g,%g\n",motion.ticks,step_status,probe.position[0],probe.position[1],probe.position[2]);goto cleanup;}
                 float travel=motion.resets==old_resets?hypotf(probe.position[0]-old_position[0],probe.position[2]-old_position[2]):0;
                 play_actor_tick(bob,travel,motion.grounded);
+                play_audio_tick(audio,travel,motion.grounded,motion.jumps,motion.resets);
                 accumulator-=1.0/60;
             }
             for(unsigned k=0;k<3;++k)target[k]=probe.position[k];
@@ -390,12 +398,20 @@ int main(int argc,char **argv) {
     if(probe.ready && !play)printf("collision_probe moves=%u contacts=%u mode=%s\n",probe.moves,probe.contacts,demo?"demo":"interactive");
     if(play)printf("play_framing max_extent=%g clipped_frames=%u\n",framing_max,framing_clipped);
     if(play)printf("play_prototype ticks=%u jumps=%u landings=%u resets=%u grounded=%d position=%g,%g,%g contacts=%u\n",motion.ticks,motion.jumps,motion.landings,motion.resets,motion.grounded,probe.position[0],probe.position[1],probe.position[2],probe.contacts);
+    if(play_demo && audio) {
+        uint64_t mixed,nonzero;unsigned events;int error;
+        play_audio_stats(audio,&mixed,&nonzero,&events,&error);
+        if(error || !mixed || !nonzero || events!=4) {
+            fprintf(stderr,"play: audio demo failed: frames=%llu nonzero=%llu events=%u error=%d\n",(unsigned long long)mixed,(unsigned long long)nonzero,events,error);goto cleanup;
+        }
+    }
     if(play_demo && (framing_clipped || motion.jumps!=1 || motion.landings!=2 || motion.resets || !motion.grounded ||
         hypot(probe.position[0]-probe.spawn[0],probe.position[2]-probe.spawn[2])<100)) {
         fprintf(stderr,"play: demo movement/jump/ground assertions failed\n");goto cleanup;
     }
     result=0;
 cleanup:
+    play_audio_destroy(audio);
     play_input_close(&controller);
     play_actor_destroy(bob);
     probe_free(&probe);

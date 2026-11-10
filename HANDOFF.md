@@ -7712,3 +7712,64 @@ Camera/input checkpoint prepared for commit and push at user request; based on
 HEAD8dc4199. User also requested a visible interactive shadPS4 window.
 Launch with the isolated build/gpu-ps4/emulator-run profile and no play-demo
 or depth-check marker; keep the interactive window open for the user.
+
+## 2026-11-10: first shared native audio slice
+
+User confirmed visible prototype worked before closure, requested the rest of
+actual gameplay including audio, then explicitly requested commit and push.
+The visible Wayland run was killed by systemd at15:06:47 when its parent scope
+failed with oom-kill, not by a demo timer; earlier X11 SDL startup had trapped.
+No automatic interactive relaunch. Bounded audio emulator tests disable core
+dumps in their launcher to avoid huge crash-dump pressure.
+
+Implemented `messiah_audio.h` / `native/src/audio.c`: bounded borrowed RIFF PCM
+8/16bit mono/stereo views, validated IDX lookups (case/slash normalization,
+first-match semantics), 32voice mixer, rational sample-rate cursors, linear
+interpolation, looping, independent channel gains, stop handles, pause and
+saturation. Caller owns synchronization/sample lifetimes. All archive records
+are validated before returning a name match. No original sample-ID/VM claims.
+
+Shared `play_audio.c` seeks seven original WAVs from seffx/espeek without loading
+whole archives. Explicit prototype events are low-volume City1 loop, sequential
+Bob foot variants every70grounded units, wing on jump and voice on landing after
+jump. These are prototype travel/jump mappings, not original keyframes/sample
+selection. SDL callback+device lock and native ScePthread+mutex+512frame
+SceAudioOut sink use identical mixer code. Checked startup/output/shutdown;
+thread joined before freeing sample data. Pause silences without advancing
+voice phases. PC can use MESSIAH_NO_AUDIO=1 for graphics-only diagnostics.
+
+Validation:
+- All480effect and1102speech WAVs parse. Full source PCM hashes and metadata
+  match Python wave for63,572,477source frames. tools/check_audio.py reproduces
+  comparison; artifacts/audio-corpus-comparison.json is local evidence.
+- Eleven host tests PASS, normal and ASan/UBSan. Native audio tests cover hostile
+  container/index sizes, exact samples, resample/loop/pause, stale handles,
+  capacity, stereo gains and clipping. Virtual SDL controller regression PASS.
+- PC360tick normal output and sanitized SDL-dummy run PASS. Texture readback,
+  endpoint(-570.757,31,6580.78), jumps1/landings2/resets0, 220idle/40walk/100air/
+  6transitions and framing0.507708/zero clipped frames unchanged. Graphics leak
+  detection remains disabled. Logs artifacts/audio-asan-tests.log and
+  play-audio-asan-01.log. Both final demos now require4sound events, nonzero mixed
+  output and no device error in addition to movement/camera assertions.
+- Recorded actual SDL output through a temporary null sink: final PC test PASS,
+  960000recorded samples,551660nonzero,peak16444. Original PULSE_SINK env was
+  ignored by default-device selection; initial silent capture was a routing
+  failure, fixed in harness by moving only the test-app stream to its test sink.
+- Native SELF SHA256:
+  b0d5002f9d5fb1023f0333c16f95b8c94b054d3a9061668486ec3fff5a6e1b1f.
+  Exact artifact passes360ticks in isolated shadPS4: native_audio_demo=PASS and
+  native_play_demo=PASS, same endpoint/counters/framing; audio events4/error0.
+  Final native output capture2870400samples/2164060nonzero/peak16246. Audio wall
+  clock is independent from deterministic demo ticks. This confirms host-server
+  signal delivery through SceAudioOut, not physical speaker/console audibility.
+- Local evidence artifacts/audio-pc-loopback.json, audio-native-loopback.json,
+  audio-native-app.log, audio-pc-run.log and audio-*-final-check.log. Raw captures
+  ignored/local. Exact temporary launcher /tmp/messiah_audio_loopback.py.
+  Test recorder/emulator stopped, temporary Pulse module unloaded, play-demo
+  removed. Original game data remains local; no PKG/physicalPS4 result.
+
+Updated docs/AUDIO.md and current mission sequence. Next: original sample
+catalog/IDs and VM Sample/Stop/Volume/Playing dispatch, actor/action sound
+lifecycle, spatial effects and Ogg music, then recovered frame scheduler/scene
+population/possession integration. Full game remains incomplete. Commit/push
+this bounded verified audio checkpoint at user's explicit request.

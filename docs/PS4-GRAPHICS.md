@@ -86,7 +86,9 @@ The historical depth-fix SELF SHA-256 was
 ## Shared prototype camera and input checkpoint (2026-11-10)
 
 The current SELF SHA-256 is
-`ce7d9f80a5043de498d0552227284929aaeff866eb0e39957372ebf372868038`.
+`ce7d9f80a5043de498d0552227284929aaeff866eb0e39957372ebf372868038`
+at the camera checkpoint; the subsequent audio SELF and its verification are
+listed in [AUDIO.md](AUDIO.md).
 PC OpenGL and native PS4 camera fitting use current posed world bounds, rather
 than the collision sphere center, keeping the jump flip in view. The fit uses
 vertical FOV 50 degrees, the actual aspect ratio and a 15% viewport margin;
@@ -107,3 +109,8 @@ test pass. The native decoder is tested with synthetic raw ScePad samples;
 this does not establish physical controller or emulator controller transport.
 No physical PS4 test, PKG, full scene lifecycle, original action scheduling,
 AI/combat/possession/audio/save or complete-game validation exists yet.
+
+
+Native SceAudioOut now plays shared prototype ambience and Bob sound events.
+See [audio architecture, current evidence and limits](AUDIO.md). Original
+script/action audio scheduling and music remain incomplete.
