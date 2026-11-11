@@ -41,6 +41,10 @@ int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
 /* Original44db10 reference resolution: reads raw +4 bits without scalar
  * interpretation. Immediate call parameters return their raw payload. Indices
  * and buffers are bounded; the result is a token/value, never a host pointer. */
+enum { MESSIAH_VARIABLE_IMMEDIATE=0,MESSIAH_VARIABLE_LOCAL=1,MESSIAH_VARIABLE_GLOBAL=2 };
+typedef struct {uint32_t bits,index;uint8_t space;} MessiahVariableReference;
+int messiah_variable_reference(const MessiahScalarScope *scope,uint8_t flags,
+    uint8_t selector,uint16_t index,MessiahVariableReference *reference);
 int messiah_variable_bits(const MessiahScalarScope *scope,uint8_t flags,
     uint8_t selector,uint16_t index,uint32_t *bits);
 

@@ -148,6 +148,12 @@ int messiah_3dx_vertex(const Messiah3dx *v,uint32_t mesh,uint32_t vertex,float l
     }
     return 0;
 }
+int messiah_3dx_mesh_drawable(const Messiah3dx *v,uint32_t mesh) {
+    if (!v || !v->data || !v->meshes || mesh>=v->mesh_count) return -1;
+    size_t offset=v->meshes[mesh].object_offset;
+    if (offset>v->size || v->size-offset<208) return -1;
+    return !(u32(v->data+offset+204)&UINT32_C(0x8008));
+}
 int messiah_3dx_polygon(const Messiah3dx *v,uint32_t mesh,int quad,uint32_t polygon,
                         uint16_t indices[4],float uv[8],int32_t *material) {
     if(!v||!v->data||mesh>=v->mesh_count||!indices||!uv||!material||(quad!=0&&quad!=1)) return -1;

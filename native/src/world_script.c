@@ -1,6 +1,7 @@
 #include "messiah_world_actor.h"
 #include "messiah_model_instance.h"
 #include "messiah_vector.h"
+#include <string.h>
 typedef struct {
     MessiahWorldActors *world;
     uint64_t handle;
@@ -69,6 +70,14 @@ static int rotation_delta(void *context,const uint8_t *op,size_t size,const Mess
     MessiahScalarScope view={scope->locals,scope->globals,scope->parameters,
         scope->local_count,scope->global_count,scope->parameter_count};
     return messiah_script_rotation_add(op,size,&view,a->rotation_delta);
+}
+static int set_frame(void *context,uint32_t phase) {
+    WorldScript *c=context;
+    if (c->external && c->external->set_frame)
+        return c->external->set_frame(c->external->context,phase);
+    MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a) return -1;
+    a->playback.phase=phase;return 0;
 }
 static int animation_velocity(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
@@ -200,13 +209,32 @@ static int forward_init_actor(void *context,const uint8_t *op,size_t size,const 
     WorldScript *c=context;
     return c->external->init_actor(c->external->context,op,size,scope);
 }
+static int sound_snapshot(WorldScript *c,const MessiahScriptSound *request,MessiahScriptSound *next) {
+    *next=*request;next->owner=c->handle;
+    MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
+    if (!a) return -1;
+    if (request->type==57 || ((request->type==44 || request->type==77) && request->actor_position)) return 0;
+    if (request->actor_position) {
+        if (!a->position.valid) return -1;
+        memcpy(next->position,a->position.positions[0],12);next->position_valid=1;return 0;
+    }
+    MessiahActorVariables *variables;
+    if (request->position_space==MESSIAH_VARIABLE_LOCAL) variables=&a->actor.variables;
+    else if (request->position_space==MESSIAH_VARIABLE_GLOBAL) variables=c->globals;
+    else return 0; /* Immediate token requires an explicit external resolver. */
+    uint8_t *payload;
+    if (messiah_actor_variable_vector(variables,request->position_index,&payload)) return -1;
+    memcpy(next->position,payload,12);next->position_valid=1;return 0;
+}
 static int forward_sound_playing(void *context,const MessiahScriptSound *request,int *playing) {
-    WorldScript *c=context;
-    return c->external->sound_playing(c->external->context,request,playing);
+    WorldScript *c=context;MessiahScriptSound next;
+    if (sound_snapshot(c,request,&next)) return -1;
+    return c->external->sound_playing(c->external->sound_context?c->external->sound_context:c->external->context,&next,playing);
 }
 static int forward_sound(void *context,const MessiahScriptSound *request) {
-    WorldScript *c=context;
-    return c->external->sound(c->external->context,request);
+    WorldScript *c=context;MessiahScriptSound next;
+    if (sound_snapshot(c,request,&next)) return -1;
+    return c->external->sound(c->external->sound_context?c->external->sound_context:c->external->context,&next);
 }
 int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t handle,
     const uint8_t *data,size_t size,const MessiahCmpProgram *program,
@@ -218,7 +246,7 @@ int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t han
     WorldScript context={world,handle,external,globals,data,size,camera};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
         .camera_timeline=forward_camera_timeline,.camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
-        .query=query,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .query=query,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
         calls.suppress_print=external->suppress_print;

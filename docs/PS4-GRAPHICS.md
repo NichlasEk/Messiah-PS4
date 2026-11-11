@@ -114,3 +114,55 @@ AI/combat/possession/audio/save or complete-game validation exists yet.
 Native SceAudioOut now plays shared prototype ambience and Bob sound events.
 See [audio architecture, current evidence and limits](AUDIO.md). Original
 script/action audio scheduling and music remain incomplete.
+
+
+The VM audio probe uses `/app0/sound-script-check` and exits after its bounded
+play/query/volume/stop/cleanup check. Keep it absent for normal play; the final
+SELF and detailed audio evidence are recorded in [AUDIO.md](AUDIO.md).
+
+
+### 2026-11-11 flight refinement
+
+Current tested SELF: `build/gpu-ps4/runtime/eboot.bin`, SHA256
+`86062847cfe1c572d554e34e13d53713b87d75cae4800c3a1da34f8deefcd7d1`.
+Adds compiled wing control2672 with original actions579/578 and a prototype
+flap/glide controller. Cross jumps; release and press again in air to flap;
+hold to glide, release to fall. PC and native360tick flight and ordinary
+regression demos pass; details in `artifacts/flap-report.json`.
+Prior tested766b6cab SELF is preserved under `artifacts/ps4-rollback/`.
+No PKG or physical-console test. The known shadPS4 exit trap after guest PASS
+remains separate from gameplay results. See PLAYABLE-PROTOTYPE.md for limits.
+
+
+### 2026-11-11 animation event fix
+
+Latest tested SELF SHA256 `4c42310f8a8f1927abec0e735fa5838e77b931ad7cb1959950e7d8d647a772d5` at
+`build/gpu-ps4/runtime/eboot.bin`. Repairs animation-end publication to script
+queries and event consumption/reset. Compiled jump/fall routines are prepared
+and tested; live jump physics is unchanged. Native flight demo PASS, with the
+same known emulator exit trap afterward. Evidence: `artifacts/jump-event-report.json`.
+Previous tested86062847 SELF is retained under `artifacts/ps4-rollback/`.
+
+
+### 2026-11-11 live scripted jump
+
+Current tested SELF SHA256 `83ce29e45934c4c2a835ac138ce5f5b6730efb6ae6961e9e8460d77c0313d936` at
+`build/gpu-ps4/runtime/eboot.bin`. Compiled Sub_Jump/InitFall now supply live
+vertical movement through scene collision. Tap Cross for a short jump; holding
+runs jump -> flap -> glide. Native held and tap demos PASS, with audio loopback;
+PC additionally passes the second-press flight demo. All15 host/sanitizer tests
+and real-scene jump trajectories pass. See `artifacts/live-jump-report.json`.
+Previous tested4c42310f SELF remains under `artifacts/ps4-rollback/`.
+Original ground-entry/root motion and full air/fall physics remain pending.
+No physical-console test or PKG; known emulator exit trap persists after PASS.
+
+
+### Human-feedback candidate: orientation and smoothing
+
+Current SELF SHA256 `2f328dae72454b3e09fa698333410dee132ce53f6efe483d0a3d7b950d45bbb7`. Shared camera/strafe handedness
+corrects mirrored scene lettering; PlayRender interpolates two tick meshes for
+presentation; short ordinary ground misses no longer immediately force landing
+animation. Host/sanitizer tests and native held-jump demo PASS. See
+`artifacts/smooth-mirror-report.json`. Human comparison is pending in the new PC
+window; physical PS4 remains untested. Previous83ce29e4 artifact is preserved in
+`artifacts/pre-smooth-mirror/` under its full hash.

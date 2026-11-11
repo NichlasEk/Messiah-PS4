@@ -923,6 +923,27 @@ static void test_frame_query(void) {
         assert(value==(high<32768?(int32_t)high:(int32_t)high-65536));
     }
 }
+static int accept_frame(void *context,uint32_t phase) {
+    *(uint32_t *)context=phase;return 0;
+}
+static void test_set_frame(void) {
+    uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=28;data[108]=11;
+    uint8_t records[32];MessiahCommandLinks links;MessiahCmpCommand command;MessiahCmpSpan operation;
+    MessiahCmpProgram program={records,&links,&command,&operation,1,1,0,0,{0,0}};
+    assert(!messiah_cmp_load_program(data,sizeof data,0,&program));
+    uint32_t phase=123;MessiahMutableScalarScope scope={0};MessiahScalarRun report;size_t budget=100;
+    MessiahScriptCalls calls={.context=&phase,.max_call_depth=1,.set_frame=accept_frame};
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(phase==11u<<16 && report.operations==1);
+    calls.set_frame=NULL;budget=100;phase=123;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(phase==123 && report.operations==0);
+    assert(messiah_script_set_frame_decode(data+104,31,NULL,&phase));assert(phase==123);
+    int32_t negative=-1;memcpy(data+108,&negative,4);
+    assert(!messiah_script_set_frame_decode(data+104,32,NULL,&phase));assert(phase==0xffff0000u);
+    data[105]=1;phase=123;
+    assert(messiah_script_set_frame_decode(data+104,32,NULL,&phase));assert(phase==123);
+}
 static void test_velocity_add(void) {
     uint8_t op[32]={6};float x=1,y=-2,z=3,velocity[3]={4,5,6};
     memcpy(op+4,&x,4);memcpy(op+12,&y,4);memcpy(op+16,&z,4);
@@ -1334,6 +1355,7 @@ int main(void) {
     test_offset_change();
     test_attached_dispatch();
     test_apply_rotation();
+    test_set_frame();
     test_rotation_add();
     test_velocity_add();
     test_frame_query();

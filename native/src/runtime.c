@@ -69,7 +69,11 @@ int messiah_script_sound_decode(const uint8_t *op,size_t size,
     if (op[1]==255) return -1;
     next.id=u32(op+4);
     next.actor_position=op[0]==57 || (u16(op+8)&0x8000)!=0;
-    if (!next.actor_position && messiah_variable_bits(scope,op[1],1,(uint16_t)u16(op+8),&next.position_bits)) return -1;
+    if (!next.actor_position) {
+        MessiahVariableReference reference;
+        if (messiah_variable_reference(scope,op[1],1,(uint16_t)u16(op+8),&reference)) return -1;
+        next.position_bits=reference.bits;next.position_space=reference.space;next.position_index=reference.index;
+    }
     uint32_t bits;
     if (op[0]==5) {
         int32_t a=(int32_t)u16(op+10),b=(int32_t)u16(op+2);
@@ -95,12 +99,13 @@ static int sound_operation(Runtime *r,const uint8_t *op,size_t size) {
     MessiahScriptSound request;
     if (messiah_script_sound_decode(op,size,&scope,r->calls->sound_available==1,&request)) return -1;
     if (!request.enabled) return 0;
+    void *sound_context=r->calls->sound_context?r->calls->sound_context:r->calls->context;
     if (op[0]==77) {
         int playing;
-        if (!r->calls->sound_playing || r->calls->sound_playing(r->calls->context,&request,&playing)) return -1;
+        if (!r->calls->sound_playing || r->calls->sound_playing(sound_context,&request,&playing)) return -1;
         return playing?r->calls->direction(r->calls->context,36,UINT32_C(0x4000000)):0;
     }
-    return r->calls->sound?r->calls->sound(r->calls->context,&request):-1;
+    return r->calls->sound?r->calls->sound(sound_context,&request):-1;
 }
 int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,
     MessiahScriptCameraSequence *request) {
@@ -147,6 +152,21 @@ int messiah_script_ai_vision_decode(const uint8_t *op,size_t size,
     uint32_t value;
     if (integer_operand(scope,op[1],1,(uint32_t)operand,&value)) return -1;
     *enabled=value!=0;return 0;
+}
+int messiah_script_set_frame_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint32_t *phase) {
+    if (!op || size!=32 || op[0]!=28 || op[1]==255 || !phase) return -1;
+    uint32_t frame;
+    if (integer_operand(scope,op[1],1,u32(op+4),&frame)) return -1;
+    *phase=frame<<16;return 0;
+}
+static int set_frame_operation(Runtime *r,const uint8_t *op,size_t size) {
+    if (!r->calls || !r->calls->set_frame) return -1;
+    MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+        r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+    uint32_t phase;
+    if (messiah_script_set_frame_decode(op,size,&scope,&phase)) return -1;
+    return r->calls->set_frame(r->calls->context,phase);
 }
 int messiah_script_spawn_action_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,uint32_t *id) {
@@ -452,6 +472,7 @@ static int action(void *context,size_t node,int *value) {
             if (!r->calls || !r->calls->light_operation ||
                 r->calls->light_operation(r->calls->context,op,span.length,r->scope)) return -1;
         }
+        else if (op[0]==28) { if (set_frame_operation(r,op,span.length)) return -1; }
         else if (op[0]==7) { if (spawn_action_operation(r,op,span.length)) return -1; }
         else if (op[0]==50) { if (actor_flag_operation(r,op,span.length)) return -1; }
         else if (op[0]==4) { if (model_operation(r,op)) return -1; }

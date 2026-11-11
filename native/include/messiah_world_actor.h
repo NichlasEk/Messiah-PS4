@@ -12,6 +12,7 @@
 #include "messiah_runtime.h"
 #include "messiah_game.h"
 #include "messiah_keyboard.h"
+#include "messiah_sound.h"
 /* Native ownership container, not original list order or scheduler semantics. */
 typedef struct MessiahWorldActors MessiahWorldActors;
 const MessiahSceneObjectRegistry *messiah_world_scene_objects(const MessiahWorldActors *world);
@@ -268,14 +269,20 @@ typedef struct MessiahWorldActionResource MessiahWorldActionResource;
 typedef struct { uint64_t handle;uint8_t kind; } MessiahWorldAIContact;
 typedef struct {
     MessiahActorInstance actor;
+    MessiahSoundSpeech speech; /* Actor+16e ID and+16d countdown. Owned actor
+                               * state, independent of audio-device lifetime. */
     MessiahActorPosition position;
     /* Original1a0/1a8 and6c. Allocation initializes zero; body Y is live
      * actor.core.body_offset. Possession must copy the complete body geometry. */
     float body_offset_xz[2],trigger_normal[3];
     float feet_offset_xz[2]; /* Original1ac/1b4, constructor zero; Y is core.feet_offset. */
     float nearby_offset[3];uint8_t nearby_offset_valid; /* original54, explicit snapshot */
-    uint64_t attached_next; /* Original230. Zero is an empty owned chain; processing nonempty chains is pending. */
+    uint64_t attached_next; /* Original230. Speech countdown traversal implemented;
+                            * other attached-chain update stages remain pending. */
     uint64_t animation_source; /* Original268, zero absent; explicit link, no population implied. */
+    uint64_t model_orientation_source; /* Original model+4c -> actor78 binding.
+                                       * Evaluated explicitly without advancing actor clock. */
+    uint16_t attachment_mode; /* Original actor224, low16 attachment argument. */
     uint32_t selected_object_scene,selected_object; /* Original240, scene-local identity. */
     uint32_t runtime_field138; /* Original138, cleared on linked actor by object interaction. */
     uint64_t nearby_selected; /* original23c, zero absent */
@@ -302,7 +309,9 @@ typedef struct {
     float *poses; /* Owned node_count*12 matrices, replaced on successful update. */
     size_t pose_count;
     uint32_t pose_updates;
-    uint16_t animation_events;
+    uint16_t animation_events; /* Diagnostic mirror after clock update. Original
+                               * +180 lives in actor.core.header_flags; queries
+                               * and subsequent clocks must use that field. */
     uint16_t runtime_flags186; /* Mutable actor+186, distinct from core.header_flags(+180). */
     float rotation_alternate[12]; /* Original108; parented spawn or type20 rotation stage initializes it. */
     float rotation_delta[3]; /* Original60/64/68, accumulated then applied by orientation stage. */
@@ -334,7 +343,27 @@ int messiah_world_actor_check_triggers(MessiahWorldActors *world,uint64_t actor,
  * asset budget implied. 0 success,-1 invalid,-2 capacity/budget,-3 allocation.
  * Outputs unchanged on failure. */
 int messiah_world_actors_create(size_t capacity,size_t registry_limit,MessiahWorldActors **out);
+/* Original463020..463058 speech countdown stage over actor230 chain. One actor
+ * update, not a whole frame. Validates the complete chain before mutation;
+ * zero root/unknown link returns-1, cycles/exhausted budget return-2.
+ * Does not move audio cursors, tick other actors or perform possession. */
+int messiah_world_actor_step_speech(MessiahWorldActors *world,uint64_t root,size_t budget);
+typedef struct { uint64_t *handles;size_t count; } MessiahWorldActiveList;
+/* Supplied original ordered lists5d25b0/5d25b4, not registry slot order. Lists
+ * remain caller-owned and are updated on success. Full actor count <=budget.
+ * Atomic validation/allocation errors, -4 for unimplemented player release.
+ * Lists must not overlap each other or world memory. No possession/body-copy
+ * or linked pose evaluation. Negative mode stores a reference, not a matrix copy. */
+int messiah_world_actor_attach(MessiahWorldActors *world,uint64_t parent,uint64_t child,
+    int32_t mode,int32_t player_attachment,MessiahWorldActiveList active[2],size_t budget);
 void messiah_world_actors_destroy(MessiahWorldActors *world);
+/* One optional native audio ownership sink. Every successful removal publishes
+ * its live handle before releasing it; destruction publishes each live handle
+ * then0 to invalidate the sink's world pointer. Callback must not mutate world.
+ * Install returns-1 if another sink is already installed. Clear requires the
+ * same context token; NULL callback unregisters. No original-engine ABI claim. */
+int messiah_world_audio_sink(MessiahWorldActors *world,void *context,
+    void (*removed)(void *context,uint64_t handle));
 /* Caller supplies an already loaded matching model and valid scene token.
  * Model remains borrowed and must outlive all actors using it. CMP is not
  * retained. This standalone spawn initializes identity orientation, with no
@@ -493,6 +522,14 @@ int messiah_world_actor_reset_offset(MessiahWorldActors *world,uint64_t handle,
 int messiah_world_actor_apply_rotation(MessiahWorldActors *world,uint64_t handle,
     uint8_t is_player,float camera[3]);
 int messiah_world_actor_update_pose(MessiahWorldActors *world,uint64_t handle,
+    size_t memory_limit);
+/* Evaluate an attached model's prepared animation against its live bound
+ * actor78 matrix (full transform, including translation). No clock/blend advance,
+ * action rotation, root-motion application or child-position override. Produces
+ * ordinary owned poses consumable by skinning. Original temporary Y-height
+ * round-trip is published to the source matrix. Atomic native failures.
+ * Bone overrides and full attachment/frame/render scheduling remain pending. */
+int messiah_world_actor_evaluate_bound_pose(MessiahWorldActors *world,uint64_t handle,
     size_t memory_limit);
 /* Post-pose physical motion448a20 for type bit20 only. Uses copied action
  * flags, core gravity/terminal velocity and persistent physical_velocity;

@@ -82,10 +82,8 @@ static int load_texture(Texture *t,const Messiah3dx *v,unsigned index,const char
     return 0;
 }
 static void camera(double *matrix,const double *target,double distance,double yaw,double pitch) {
-    yaw*=PI/180;pitch*=PI/180;
-    double right[3]={cos(yaw),0,-sin(yaw)};
-    double off[3]={sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch)};
-    double up[3]={off[1]*right[2],off[2]*right[0]-off[0]*right[2],-off[1]*right[0]};
+    double right[3],off[3],up[3];
+    play_camera_axes(yaw,pitch,right,up,off);
     const double *axes[3]={right,up,off};
     memset(matrix,0,16*sizeof(*matrix));matrix[15]=1;
     for(unsigned r=0;r<3;++r) for(unsigned c=0;c<3;++c) {
@@ -170,7 +168,7 @@ static void probe_draw(const CollisionProbe *p) {
     glLineWidth(1);glColor3f(1,1,1);glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);
 }
 int main(int argc,char **argv) {
-    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm] [--collision-demo]\n       or: scene.3dx --play APP_DIR [frames=0] [capture.ppm|-] [--demo]\n",argv[0]);return 2;}
+    if(argc<2) {fprintf(stderr,"usage: %s model.3dx [frames=0] [diagnostic_fps=0] [capture.ppm] [--collision-demo]\n       or: scene.3dx --play APP_DIR [frames=0] [capture.ppm|-] [--demo|--flight-demo|--jump-demo]\n",argv[0]);return 2;}
     int play=argc>2 && !strcmp(argv[2],"--play"),play_demo=0;
     unsigned limit=0;double fps=0;char *end;const char *capture=NULL,*app=NULL;
     int demo=0;
@@ -180,7 +178,7 @@ int main(int argc,char **argv) {
         app=argv[3];fps=15;
         if(argc>4){unsigned long n=strtoul(argv[4],&end,10);if(!argv[4][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
         if(argc>5 && strcmp(argv[5],"-"))capture=argv[5];
-        if(argc>6){if(strcmp(argv[6],"--demo") || !limit)return 2;play_demo=1;}
+        if(argc>6){if(!limit)return 2;play_demo=!strcmp(argv[6],"--demo")?1:!strcmp(argv[6],"--flight-demo")?2:!strcmp(argv[6],"--jump-demo")?3:0;if(!play_demo)return 2;}
         if(capture && !limit)return 2;
     } else {
         if(argc>2) {unsigned long n=strtoul(argv[2],&end,10);if(!argv[2][0]||*end||n>1000000)return 2;limit=(unsigned)n;}
@@ -191,7 +189,7 @@ int main(int argc,char **argv) {
     }
     PlayInput controller={0};int play_paused=0;
     PlayAudio *audio=NULL;
-    PlayActor *bob=NULL;PlayMotion motion={0};double accumulator=0;int jump_pending=0;
+    PlayCamera follow={0};PlayActor *bob=NULL;PlayMotion motion={0};double accumulator=0,render_alpha=1;int jump_pending=0;
     CollisionProbe probe={0};
     int result=1,initialized=0;size_t size=0;unsigned frames=0,animated=0;
     uint8_t *data=read_file(argv[1],&size);char *directory=directory_of(argv[1]);
@@ -218,7 +216,7 @@ int main(int argc,char **argv) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,24);
     window=SDL_CreateWindow("Messiah native C | drag: orbit | wheel: zoom | WASD/QE | C: collision probe | Space: pause | arrows: step | Home: reset",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,1100,800,SDL_WINDOW_OPENGL|SDL_WINDOW_RESIZABLE);
     if(!window || !(context=SDL_GL_CreateContext(window)))goto cleanup;
-    SDL_GL_SetSwapInterval(1);glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glClearColor(.07f,.09f,.12f,1);
+    int swap_sync=SDL_GL_SetSwapInterval(1)==0;glEnable(GL_DEPTH_TEST);glEnable(GL_TEXTURE_2D);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glClearColor(.07f,.09f,.12f,1);
     GLint max_texture;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&max_texture);
     for(unsigned i=0;i<nt;++i) {
         Texture *t=&textures[i];
@@ -235,6 +233,7 @@ int main(int argc,char **argv) {
     for(unsigned mat=0;mat<nt;++mat) {
         glBindTexture(GL_TEXTURE_2D,textures[mat].id);glBegin(GL_TRIANGLES);
         for(unsigned i=0;i<nm;++i)for(int q=0;q<2;++q)for(unsigned j=0;j<(q?meshes[i].quads:meshes[i].triangles);++j) {
+            if(messiah_3dx_mesh_drawable(&view,i)!=1)continue;
             uint16_t ids[4];float uv[8];int32_t material;messiah_3dx_polygon(&view,i,q,j,ids,uv,&material);
             if(material!=(int32_t)mat)continue;
             const unsigned order[]={0,1,3,1,2,3};
@@ -257,16 +256,18 @@ int main(int argc,char **argv) {
     }
     if(play) {
         if(probe_workspace(&probe,&view) || messiah_3dx_spawn_point(data,size,probe.spawn)){fprintf(stderr,"play: workspace/spawn failed\n");goto cleanup;}
-        probe.spawn[1]+=60;memcpy(probe.position,probe.spawn,12);probe.ready=1;
         play_input_init(&controller);
-        bob=play_actor_create(app);if(!bob){fprintf(stderr,"play: Bob load failed\n");goto cleanup;}
+        bob=play_actor_create(app,probe.spawn);if(!bob){fprintf(stderr,"play: Bob load failed\n");goto cleanup;}
+        probe.spawn[1]+=60;memcpy(probe.position,probe.spawn,12);probe.ready=1;
+        motion.yaw=play_actor_start_yaw(bob);
         if(!getenv("MESSIAH_NO_AUDIO")) {
             audio=play_audio_create(app);
             if(!audio){fprintf(stderr,"play: audio initialization failed\n");goto cleanup;}
+            if(getenv("MESSIAH_AUDIO_SCRIPT_PROBE")){result=play_audio_script_probe(audio)?1:0;goto cleanup;}
         }
         distance=220;yaw=180;pitch=15;
         for(unsigned j=0;j<3;++j)target[j]=probe.position[j];
-        SDL_SetWindowTitle(window,"Messiah prototype | WASD: move | Space: jump | drag: camera | R: respawn | Esc: exit");
+        SDL_SetWindowTitle(window,"Messiah prototype | WASD: move | Space: jump; press again: flap; hold: glide | drag: camera | R: respawn | Esc: exit");
         last=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency();
     }
     while(running) {
@@ -275,8 +276,13 @@ int main(int argc,char **argv) {
         while(SDL_PollEvent(&event)) {
             if(play)play_input_event(&controller,&event);
             if(event.type==SDL_QUIT)running=0;
-            if(event.type==SDL_MOUSEMOTION&&(event.motion.state&SDL_BUTTON_LMASK)) {yaw+=event.motion.xrel*.3;pitch=fmax(-89,fmin(89,pitch+event.motion.yrel*.3));}
-            if(event.type==SDL_MOUSEWHEEL) {
+            if(play && !play_demo && event.type==SDL_WINDOWEVENT &&
+               event.window.event==SDL_WINDOWEVENT_FOCUS_LOST) {
+                play_paused=1;jump_pending=0;dt=0;
+                controller.jump=controller.pause=controller.recenter=controller.reset=0;
+            }
+            if((!play || !play_paused)&&event.type==SDL_MOUSEMOTION&&(event.motion.state&SDL_BUTTON_LMASK)) {yaw+=event.motion.xrel*.3;pitch=fmax(-89,fmin(89,pitch+event.motion.yrel*.3));}
+            if((!play || !play_paused)&&event.type==SDL_MOUSEWHEEL) {
                 double steps=event.wheel.preciseY?event.wheel.preciseY:event.wheel.y;
                 if(event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED)steps=-steps;
                 distance=fmax(play?60:(probe.active?2:radius*.02),fmin(radius*100,distance*exp(-fmax(-100,fmin(100,steps))*.12)));
@@ -284,6 +290,7 @@ int main(int argc,char **argv) {
             if(event.type==SDL_KEYDOWN&&!event.key.repeat) {
                 if(event.key.keysym.sym==SDLK_ESCAPE)running=0;
                 if(event.key.keysym.sym==SDLK_SPACE && play)jump_pending=1;
+                if(event.key.keysym.sym==SDLK_HOME && play)controller.recenter=1;
                 if(event.key.keysym.sym==SDLK_p && play)controller.pause=1;
                 if(event.key.keysym.sym==SDLK_c && !play) {
                     if(!probe.ready && probe_init(&probe,&view))fprintf(stderr,"No collision probe contact found in this scene\n");
@@ -299,9 +306,7 @@ int main(int argc,char **argv) {
                     }
                 }
                 if(event.key.keysym.sym==SDLK_r && (probe.active || play)) {
-                    motion.velocity=0;motion.grounded=0;++motion.resets;
-                    memcpy(probe.position,probe.spawn,sizeof probe.position);memcpy(probe.previous,probe.spawn,sizeof probe.previous);
-                    memcpy(probe.requested,probe.spawn,sizeof probe.requested);
+                    play_reset(&probe,&motion);jump_pending=0;
                 }
                 if(event.key.keysym.sym==SDLK_SPACE && !play)paused=!paused;
                 if(event.key.keysym.sym==SDLK_RIGHT){position=floor(position)+1;paused=1;}
@@ -311,13 +316,17 @@ int main(int argc,char **argv) {
         }
         if(play) {
             play_input_poll(&controller);
-            if(controller.pause){play_paused=!play_paused;controller.pause=0;}
-            if(controller.reset){memcpy(probe.position,probe.spawn,12);motion.velocity=0;motion.grounded=0;++motion.resets;controller.reset=0;}
+            if(controller.pause){play_paused=!play_paused;controller.pause=0;dt=0;}
+            if(controller.reset){play_reset(&probe,&motion);jump_pending=0;controller.reset=0;}
             if(controller.jump){jump_pending=1;controller.jump=0;}
+            if(controller.recenter) {
+                yaw=motion.yaw;pitch=15;distance=220;follow.ready=0;
+                controller.recenter=0;
+            }
             play_audio_pause(audio,play_paused);
             if(play_paused)jump_pending=0;
             else {yaw+=controller.look_x*120*fmin(dt,.1);pitch=fmax(-70,fmin(80,pitch+controller.look_y*90*fmin(dt,.1)));}
-            SDL_SetWindowTitle(window,play_paused?"Messiah - paused | Options / P: resume":"Messiah | WASD / left stick: move | Space / Cross: jump | right stick: camera | Options / P: pause");
+            SDL_SetWindowTitle(window,play_paused?"Messiah - paused | Options / P: resume":"Messiah | WASD / left stick: move | Space / Cross: jump; press again: flap; hold: glide | Home / R3: camera behind Bob | Options / P: pause");
         }
         const Uint8 *keys=SDL_GetKeyboardState(NULL);double matrix[16];
         camera(matrix,target,distance,yaw,pitch);
@@ -326,16 +335,25 @@ int main(int argc,char **argv) {
             while(accumulator>=1.0/60) {
                 float forward=keys[SDL_SCANCODE_W]-keys[SDL_SCANCODE_S]-controller.move_y,side=keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A]+controller.move_x;
                 int jump=jump_pending;jump_pending=0;
-                if(play_demo){forward=motion.ticks>=60 && motion.ticks<150;side=0;jump=motion.ticks==90;}
+                int held=keys[SDL_SCANCODE_SPACE] || controller.jump_held;
+                if(play_demo){forward=motion.ticks>=60 && motion.ticks<210;side=0;jump=motion.ticks==90;held=jump;}
+                if(play_demo==2){forward=motion.ticks>=60 && motion.ticks<240;jump=motion.ticks==90 || motion.ticks==102;held=jump || (motion.ticks>=102 && motion.ticks<140);}
+                if(play_demo==3){forward=motion.ticks>=60 && motion.ticks<240;jump=motion.ticks==90;held=motion.ticks>=90 && motion.ticks<140;}
+                if(play_actor_movement_locked(bob)){forward=0;side=0;}
                 float old_position[3];memcpy(old_position,probe.position,12);
                 unsigned old_resets=motion.resets;
-                int step_status=play_step(&probe,&view,&motion,yaw,forward,side,jump);
+                float vertical_step;
+                int flight=play_actor_air_step(bob,motion.grounded,motion.velocity,jump,held,fabsf(forward)+fabsf(side)>.01f,&vertical_step);
+                if(flight<0)goto cleanup;
+                int step_status=play_step_air(&probe,&view,&motion,yaw,forward,side,jump,flight?&vertical_step:NULL);
                 if(step_status){fprintf(stderr,"play: step %u failed %d at %g,%g,%g\n",motion.ticks,step_status,probe.position[0],probe.position[1],probe.position[2]);goto cleanup;}
                 float travel=motion.resets==old_resets?hypotf(probe.position[0]-old_position[0],probe.position[2]-old_position[2]):0;
-                play_actor_tick(bob,travel,motion.grounded);
-                play_audio_tick(audio,travel,motion.grounded,motion.jumps,motion.resets);
+                if(play_actor_sync(bob,probe.position,motion.yaw,motion.resets))goto cleanup;
+                if(play_actor_tick(bob,travel,motion.grounded,motion.velocity))goto cleanup;
+                play_audio_tick(audio,travel,motion.grounded,motion.jumps,motion.resets,probe.position);
                 accumulator-=1.0/60;
             }
+            if(!play_paused)render_alpha=play_demo?1:fmin(1,accumulator*60);
             for(unsigned k=0;k<3;++k)target[k]=probe.position[k];
         }
         float desired[3];int moving=0;
@@ -363,11 +381,12 @@ int main(int argc,char **argv) {
         glFrustum(-right,right,-top,top,near,radius*220);
         double draw_distance=distance;
         if(play) {
-            float feet[3]={probe.position[0],probe.position[1]-30,probe.position[2]};
             PlayBounds bounds;
-            if(play_actor_prepare(bob,feet,motion.yaw,&bounds) ||
-               play_camera_fit(&bounds,yaw,pitch,(double)w/h,distance,target,&draw_distance) ||
+            if(play_actor_sync(bob,probe.position,motion.yaw,motion.resets) ||
+               play_actor_prepare(bob,render_alpha,&bounds) ||
+               play_camera_follow(&follow,&bounds,yaw,pitch,(double)w/h,distance,play_paused?0:(play_demo?1.0/60:dt),motion.resets,target,&draw_distance) ||
                play_camera_distance(&probe,&view,target,yaw,pitch,draw_distance,&draw_distance))goto cleanup;
+            follow.distance=draw_distance;
             double extent=play_camera_extent(&bounds,target,yaw,pitch,(double)w/h,draw_distance);
             framing_max=fmax(framing_max,extent);framing_clipped+=extent>1;
         }
@@ -377,12 +396,12 @@ int main(int argc,char **argv) {
             if(play_actor_draw(bob)){fprintf(stderr,"play: Bob draw failed\n");goto cleanup;}
         }
         ++frames;
-        if(play_demo && capture && (frames==80 || frames==110)) {
-            char sample[4096];int n=snprintf(sample,sizeof sample,"%s.%s.ppm",capture,frames==80?"walk":"air");
+        if(play_demo && capture && (frames==80 || frames==110 || (play_demo>=2 && frames==130))) {
+            char sample[4096];int n=snprintf(sample,sizeof sample,"%s.%s.ppm",capture,frames==80?"walk":frames==130?"glide":"air");
             if(n<0 || (size_t)n>=sizeof sample || screenshot(sample,w,h))goto cleanup;
         }
         if(limit&&frames>=limit) {if(capture&&screenshot(capture,w,h))goto cleanup;running=0;}
-        SDL_GL_SwapWindow(window);SDL_Delay(1);
+        SDL_GL_SwapWindow(window);if(!play || !swap_sync)SDL_Delay(1);
     }
     /* Actual driver readback, including the final animated frames. */
     glPixelStorei(GL_PACK_ALIGNMENT,1);
@@ -401,12 +420,13 @@ int main(int argc,char **argv) {
     if(play_demo && audio) {
         uint64_t mixed,nonzero;unsigned events;int error;
         play_audio_stats(audio,&mixed,&nonzero,&events,&error);
-        if(error || !mixed || !nonzero || events!=4) {
+        if(error || !mixed || !nonzero || events!=(play_demo==1?5u:6u)) {
             fprintf(stderr,"play: audio demo failed: frames=%llu nonzero=%llu events=%u error=%d\n",(unsigned long long)mixed,(unsigned long long)nonzero,events,error);goto cleanup;
         }
     }
     if(play_demo && (framing_clipped || motion.jumps!=1 || motion.landings!=2 || motion.resets || !motion.grounded ||
-        hypot(probe.position[0]-probe.spawn[0],probe.position[2]-probe.spawn[2])<100)) {
+        fabsf(probe.position[0]-probe.spawn[0])>.01f || fabsf(probe.position[1]-31)>.01f ||
+        fabsf(probe.position[2]-probe.spawn[2]-(play_demo>=2?393:303))>.01f)) {
         fprintf(stderr,"play: demo movement/jump/ground assertions failed\n");goto cleanup;
     }
     result=0;

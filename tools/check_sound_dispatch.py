@@ -16,7 +16,7 @@ class Scope(c.Structure):
               ('local_count',c.c_size_t),('global_count',c.c_size_t),('parameter_count',c.c_size_t)]
 class Sound(c.Structure):
     _fields_=[('type',c.c_uint32),('id',c.c_uint32),('position',c.c_uint32),
-              ('volume',c.c_int32),('parameter',c.c_int32),('actor',c.c_uint8),('enabled',c.c_uint8)]
+              ('volume',c.c_int32),('parameter',c.c_int32),('actor',c.c_uint8),('enabled',c.c_uint8),('space',c.c_uint8),('valid',c.c_uint8),('index',c.c_uint32),('point',c.c_float*3),('owner',c.c_uint64)]
 
 def check(exe,library):
     import pefile

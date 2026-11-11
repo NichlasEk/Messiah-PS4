@@ -60,16 +60,16 @@ int messiah_scalar_resolve(const MessiahScalarScope *scope, uint8_t flags,
     return 0;
 }
 
-int messiah_variable_bits(const MessiahScalarScope *scope,uint8_t flags,
-    uint8_t selector,uint16_t operand,uint32_t *bits) {
-    if (!scope || !bits || (selector!=1 && selector!=2 && selector!=4 && selector!=8)) return -1;
+int messiah_variable_reference(const MessiahScalarScope *scope,uint8_t flags,
+    uint8_t selector,uint16_t operand,MessiahVariableReference *reference) {
+    if (!scope || !reference || (selector!=1 && selector!=2 && selector!=4 && selector!=8)) return -1;
     size_t index=operand;unsigned mask=(unsigned)(uint8_t)(selector<<4);
     int global=!!(flags&mask);
     if (!global && scope->parameters) {
         if (scope->parameter_count>SIZE_MAX/6 || index>=scope->parameter_count) return -1;
         const uint8_t *p=scope->parameters+index*6;
         unsigned kind=p[0]|(unsigned)p[1]<<8;
-        if (!kind) {*bits=read32(p+2);return 0;}
+        if (!kind) {*reference=(MessiahVariableReference){.bits=read32(p+2),.space=MESSIAH_VARIABLE_IMMEDIATE};return 0;}
         float mapped=read_float(p+2);
         if (!(mapped>=0) || mapped>65535) return -1;
         index=(size_t)mapped;global=!!(kind&mask);
@@ -77,9 +77,16 @@ int messiah_variable_bits(const MessiahScalarScope *scope,uint8_t flags,
     const uint8_t *table=global?scope->globals:scope->locals;
     size_t count=global?scope->global_count:scope->local_count;
     if (!table || count>SIZE_MAX/8 || index>=count) return -1;
-    *bits=read32(table+index*8+4);return 0;
+    *reference=(MessiahVariableReference){read32(table+index*8+4),(uint32_t)index,
+        global?MESSIAH_VARIABLE_GLOBAL:MESSIAH_VARIABLE_LOCAL};return 0;
 }
 
+int messiah_variable_bits(const MessiahScalarScope *scope,uint8_t flags,
+    uint8_t selector,uint16_t index,uint32_t *bits) {
+    MessiahVariableReference r;
+    if (!bits || messiah_variable_reference(scope,flags,selector,index,&r)) return -1;
+    *bits=r.bits;return 0;
+}
 static uint32_t condition_integer(float input) {
     double value=input;uint64_t bits;memcpy(&bits,&value,8);
     uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;

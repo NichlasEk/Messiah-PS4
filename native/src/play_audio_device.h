@@ -7,4 +7,5 @@ void play_audio_device_close(PlayAudioDevice *);
 void play_audio_device_lock(PlayAudioDevice *);
 void play_audio_device_unlock(PlayAudioDevice *);
 int play_audio_device_error(PlayAudioDevice *);
+void play_audio_device_wait(unsigned milliseconds);
 #endif

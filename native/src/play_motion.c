@@ -46,13 +46,26 @@ fail:
   probe_free(p);
   return -1;
 }
+void play_reset(CollisionProbe *p, PlayMotion *motion) {
+  memcpy(p->position, p->spawn, sizeof p->position);
+  memcpy(p->previous, p->spawn, sizeof p->previous);
+  memcpy(p->requested, p->spawn, sizeof p->requested);
+  motion->velocity = 0;
+  motion->grounded = 0;
+  ++motion->resets;
+}
 int play_step(CollisionProbe *p, const Messiah3dx *view, PlayMotion *motion,
               double yaw, float forward, float side, int jump) {
+  return play_step_air(p,view,motion,yaw,forward,side,jump,NULL);
+}
+int play_step_air(CollisionProbe *p, const Messiah3dx *view, PlayMotion *motion,
+              double yaw, float forward, float side, int jump, const float *vertical_step) {
+  if (vertical_step && (!isfinite(*vertical_step) || !isfinite(*vertical_step * 60))) return -1;
   PlayMotion next = *motion;
   float vx =
-      (float)(cos(yaw * PI / 180) * side - sin(yaw * PI / 180) * forward);
+      (float)(-cos(yaw * PI / 180) * side - sin(yaw * PI / 180) * forward);
   float vz =
-      (float)(-sin(yaw * PI / 180) * side - cos(yaw * PI / 180) * forward);
+      (float)(sin(yaw * PI / 180) * side - cos(yaw * PI / 180) * forward);
   float length = sqrtf(vx * vx + vz * vz);
   if (length > 1) {
     vx /= length;
@@ -65,7 +78,8 @@ int play_step(CollisionProbe *p, const Messiah3dx *view, PlayMotion *motion,
     next.grounded = 0;
     ++next.jumps;
   }
-  next.velocity -= 600.0f / 60;
+  if (vertical_step) next.velocity = *vertical_step * 60;
+  else next.velocity -= 600.0f / 60;
   MessiahCollisionMove move = {0};
   memcpy(move.sweep.start, p->position, 12);
   memcpy(move.sweep.end, p->position, 12);
@@ -106,10 +120,7 @@ int play_step(CollisionProbe *p, const Messiah3dx *view, PlayMotion *motion,
   ++p->moves;
   p->contacts += move.contacts;
   if (p->position[1] < p->spawn[1] - 1500) {
-    memcpy(p->position, p->spawn, 12);
-    next.velocity = 0;
-    next.grounded = 0;
-    ++next.resets;
+    play_reset(p, &next);
   }
   *motion = next;
   return 0;

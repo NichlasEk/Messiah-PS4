@@ -182,12 +182,19 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,
     const uint8_t *parameters,size_t count,const MessiahActorPosition *position,
     VectorPayload payload,void *context) {
-    if (!op || size!=32 || op[0]!=18 || op[1]==255) return -1;
+    if (!op || size<32 || op[0]!=18 || op[1]==255) return -1;
     unsigned code=word(op+10);
-    if (code!=10 && code!=32 && code!=33 && code!=15 && (code<25 || code>27)) return -1;
+    if (size!=(code==8?56u:32u)) return -1;
+    if (code!=8 && code!=10 && code!=32 && code!=33 && code!=15 && (code<25 || code>27)) return -1;
     MessiahActorVariables *source;size_t index;uint8_t *vector;
     if (resolve(locals,globals,parameters,count,op[1],1,word(op+8),&source,&index) ||
         payload(context,source,index,&vector)) return -1;
+    if (code==8) {
+        /* Original45a150 copies the loader-relocated inline payload as bits.
+         * Serialized+12 is an obsolete pointer, never a native address. */
+        for (unsigned i=0;i<3;++i) memmove(vector+i*4,op+32+i*4,4);
+        return 0;
+    }
     if (code==33) {
         if ((locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
             (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;

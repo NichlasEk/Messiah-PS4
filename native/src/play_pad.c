@@ -22,6 +22,7 @@ void play_pad_sample(PlayPad *p, int connected, uint32_t buttons, unsigned lx,
   }
   unsigned pressed = buttons & ~p->buttons;
   p->buttons = buttons;
+  p->recenter = !!(pressed & PLAY_PAD_R3);
   p->jump = !!(pressed & PLAY_PAD_CROSS);
   p->reset = !!(pressed & PLAY_PAD_TRIANGLE);
   p->pause = !!(pressed & PLAY_PAD_OPTIONS);

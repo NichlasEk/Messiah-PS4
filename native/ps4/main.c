@@ -3,6 +3,7 @@
 #include "messiah_3dx.h"
 #include "play_camera.h"
 #include "play_model.h"
+#include "play_render.h"
 #include "play_motion.h"
 #include "play_pad.h"
 #ifdef __PS4__
@@ -43,11 +44,8 @@ static void *read_file(const char *path, size_t *size) {
 static void project(const SceneVertex *source, SceneVertex *out, size_t count,
                     const float target[3], float yaw, float pitch,
                     float distance) {
-  float right[3] = {cosf(yaw), 0, -sinf(yaw)},
-        back[3] = {sinf(yaw) * cosf(pitch), sinf(pitch),
-                   cosf(yaw) * cosf(pitch)};
-  float up[3] = {back[1] * right[2], back[2] * right[0] - back[0] * right[2],
-                 -back[1] * right[0]};
+  double right[3],back[3],up[3];
+  play_camera_axes(yaw*180/3.141592653589793,pitch*180/3.141592653589793,right,up,back);
   const float near = 1, far = 30000, f = 1 / tanf(.436332313f);
   for (size_t i = 0; i < count; ++i) {
     float x = 0, y = 0, z = -distance;
@@ -65,12 +63,11 @@ static void project(const SceneVertex *source, SceneVertex *out, size_t count,
   }
 }
 /* Convert the shared posed model into material batches. */
-static int actor_vertices(PlayModel *model, const float position[3],
-                          float actor_yaw, SceneVertex *vertices,
+static int actor_vertices(PlayModel *model, SceneVertex *vertices,
                           size_t capacity, size_t first, SceneBatch *batches,
-                          unsigned texture_base) {
-  MessiahModelMesh *mesh = NULL;
-  if (play_model_mesh(model, position, actor_yaw, &mesh))
+                          unsigned texture_base, PlayRender *render, double alpha) {
+  const MessiahModelMesh *mesh = NULL;
+  if (play_render_sample(render, alpha, &mesh))
     return -1;
   const MessiahModelView *view = play_model_view(model);
   const PlayModelTexture *textures = play_model_textures(model);
@@ -101,7 +98,6 @@ static int actor_vertices(PlayModel *model, const float position[3],
   if (at == capacity)
     result = 0;
 done:
-  messiah_model_mesh_destroy(mesh);
   return result;
 }
 int scene_gpu_depth_check(const char *capture);
@@ -151,7 +147,8 @@ int main(int argc, char **argv) {
     return 1;
   size_t count = 0;
   for (unsigned i = 0; i < nm; ++i)
-    count += (size_t)meshes[i].triangles * 3 + (size_t)meshes[i].quads * 6;
+    if (messiah_3dx_mesh_drawable(&scene, i) == 1)
+      count += (size_t)meshes[i].triangles * 3 + (size_t)meshes[i].quads * 6;
   if (!count || count > 10000000)
     return 1;
   float target[3];
@@ -161,28 +158,30 @@ int main(int argc, char **argv) {
 #ifdef __PS4__
   const char *app =
       !strcmp(path, "/app0/S1R4.3dx") ? "/app0/app" : "/data/messiah";
-  actor = play_model_create(app);
+  actor = play_model_create(app, target);
   if (!actor)
     return 1;
 #else
-  if (argc == 4 && !(actor = play_model_create(argv[3])))
+  if (argc == 4 && !(actor = play_model_create(argv[3], target)))
     return 1;
 #endif
   CollisionProbe collision = {0};
   PlayMotion motion = {0};
+  PlayCamera follow = {0};
+  PlayRender render = {0};
   if (actor) {
+    motion.yaw = play_model_start_yaw(actor);
     if (probe_workspace(&collision, &scene))
       return 1;
     memcpy(collision.spawn, target, sizeof target);
     collision.spawn[1] += 60;
     memcpy(collision.position, collision.spawn, sizeof target);
   }
-  /* Feet are derived from the collision sphere center. */
-  float actor_position[3] = {target[0], target[1] + 30, target[2]};
   size_t scene_count = count, texture_count = nt, batch_count = nt;
   if (actor) {
     MessiahModelMesh *mesh = NULL;
-    if (play_model_mesh(actor, actor_position, 0, &mesh))
+    if (play_model_sync(actor, collision.position, motion.yaw, motion.resets) ||
+        play_model_mesh(actor, &mesh))
       return 1;
     count += mesh->triangle_count * 3;
     messiah_model_mesh_destroy(mesh);
@@ -229,6 +228,8 @@ int main(int argc, char **argv) {
           uint16_t ids[4];
           float uv[8];
           int32_t mat;
+          if (messiah_3dx_mesh_drawable(&scene, i) != 1)
+            continue;
           if (messiah_3dx_polygon(&scene, i, q, j, ids, uv, &mat))
             return 1;
           if (mat != (int32_t)material)
@@ -253,8 +254,8 @@ int main(int argc, char **argv) {
     fprintf(stderr, "Unsupported material reference\n");
     return 1;
   }
-  if (actor && actor_vertices(actor, actor_position, motion.yaw, source, count,
-                              scene_count, batches + nt, nt))
+  if (actor && (play_render_capture(&render,actor,motion.resets) || actor_vertices(actor, source, count,
+                               scene_count, batches + nt, nt, &render, 1)))
     return 1;
   float yaw = 3.14159265f, pitch = .261799f, distance = actor ? 220 : 400;
   SceneGpu *gpu = scene_gpu_create(count, tex, texture_count);
@@ -287,13 +288,29 @@ int main(int argc, char **argv) {
       fprintf(log, "native_audio=INIT_FAILED\n");
     return 1;
   }
+  FILE *script_marker = fopen("/app0/sound-script-check", "rb");
+  if (script_marker) {
+    fclose(script_marker);
+    int result = play_audio_script_probe(audio);
+    if (log)
+      fprintf(log, "native_script_audio=%s\n", result ? "FAIL" : "PASS");
+    play_audio_destroy(audio);
+    scePadClose(pad);
+    if (log)
+      fclose(log);
+    return result ? 1 : 0;
+  }
   FILE *demo_marker = fopen("/app0/play-demo", "rb");
   int demo = demo_marker != NULL;
   if (demo_marker)
     fclose(demo_marker);
+  demo_marker = fopen("/app0/play-flight-demo", "rb");
+  if (demo_marker) { demo = 2; fclose(demo_marker); }
+  demo_marker = fopen("/app0/play-jump-demo", "rb");
+  if (demo_marker) { demo = 3; fclose(demo_marker); }
   uint64_t last = sceKernelGetProcessTime();
   unsigned frames = 0;
-  double accumulator = 0;
+  double accumulator = 0, render_alpha = 1;
   PlayPad input = {0};
   double framing_max = 0;
   unsigned framing_clipped = 0;
@@ -314,10 +331,14 @@ int main(int argc, char **argv) {
     if (!connected)
       jump_pending = 0;
     if (input.reset) {
-      memcpy(collision.position, collision.spawn, sizeof target);
-      motion.velocity = 0;
-      motion.grounded = 0;
-      ++motion.resets;
+      play_reset(&collision, &motion);
+      jump_pending = 0;
+    }
+    if (input.recenter) {
+      yaw = motion.yaw * 3.141592653589793 / 180;
+      pitch = .261799f;
+      distance = 220;
+      follow.ready = 0;
     }
     if (!paused) {
       yaw += input.look_x * dt * 2;
@@ -329,9 +350,14 @@ int main(int argc, char **argv) {
       paused = 0;
       yaw = 3.141592653589793f;
       pitch = .261799f;
-      forward = motion.ticks >= 60 && motion.ticks < 150;
+      forward = motion.ticks >= 60 && motion.ticks < 210;
       side = 0;
       jump_pending = motion.ticks == 90;
+      if (demo == 2) {
+        forward = motion.ticks >= 60 && motion.ticks < 240;
+        jump_pending = motion.ticks == 90 || motion.ticks == 102;
+      }
+      if (demo == 3) forward = motion.ticks >= 60 && motion.ticks < 240;
     }
     play_audio_pause(audio, paused);
     if (paused)
@@ -339,28 +365,40 @@ int main(int argc, char **argv) {
     if (actor) {
       accumulator += paused ? 0 : (demo ? 1.0 / 60 : dt);
       while (accumulator >= 1.0 / 60) {
+        int movement_locked = play_model_movement_locked(actor);
         float old[3];
         memcpy(old, collision.position, sizeof old);
         unsigned resets = motion.resets;
-        if (play_step(&collision, &scene, &motion,
-                      yaw * 180 / 3.141592653589793, forward, side,
-                      jump_pending))
+        float vertical_step;
+        int held = demo ? jump_pending : !!(input.buttons & PLAY_PAD_CROSS);
+        if (demo == 2 && motion.ticks >= 102 && motion.ticks < 140) held = 1;
+        if (demo == 3 && motion.ticks >= 90 && motion.ticks < 140) held = 1;
+        int flight = play_model_air_step(actor,motion.grounded,motion.velocity,
+                                         jump_pending,held,!movement_locked && fabsf(forward)+fabsf(side)>.01f,&vertical_step);
+        if (flight < 0) return 1;
+        if (play_step_air(&collision, &scene, &motion,
+                      yaw * 180 / 3.141592653589793,
+                      movement_locked ? 0 : forward, movement_locked ? 0 : side,
+                      jump_pending, flight ? &vertical_step : NULL))
           return 1;
         jump_pending = 0;
         float travel = resets == motion.resets
                            ? hypotf(collision.position[0] - old[0],
                                     collision.position[2] - old[2])
                            : 0;
-        play_model_tick(actor, travel, motion.grounded);
+        if (play_model_sync(actor, collision.position, motion.yaw, motion.resets)) return 1;
+        if (play_model_tick(actor, travel, motion.grounded, motion.velocity)) return 1;
+        if (play_render_capture(&render,actor,motion.resets)) return 1;
         play_audio_tick(audio, travel, motion.grounded, motion.jumps,
-                        motion.resets);
+                        motion.resets, collision.position);
         accumulator -= 1.0 / 60;
       }
       memcpy(target, collision.position, sizeof target);
-      memcpy(actor_position, target, sizeof target);
-      actor_position[1] -= 30;
-      if (actor_vertices(actor, actor_position, motion.yaw, source, count,
-                         scene_count, batches + nt, nt))
+      if (play_model_sync(actor, collision.position, motion.yaw, motion.resets)) return 1;
+      if (render.resets!=motion.resets && play_render_capture(&render,actor,motion.resets)) return 1;
+      if (!paused) render_alpha=demo?1:fmin(1,accumulator*60);
+      if (actor_vertices(actor, source, count,
+                         scene_count, batches + nt, nt, &render, render_alpha))
         return 1;
     }
     double camera_target[3] = {target[0], target[1], target[2]},
@@ -374,13 +412,15 @@ int main(int argc, char **argv) {
           bounds.high[k] = fmax(bounds.high[k], source[i].position[k]);
         }
       }
-      if (play_camera_fit(&bounds, yaw * 180 / 3.141592653589793,
+      if (play_camera_follow(&follow, &bounds, yaw * 180 / 3.141592653589793,
                           pitch * 180 / 3.141592653589793, 1280.0 / 720,
-                          distance, camera_target, &draw_distance) ||
+                          distance, paused ? 0 : (demo ? 1.0 / 60 : dt),
+                          motion.resets, camera_target, &draw_distance) ||
           play_camera_distance(
               &collision, &scene, camera_target, yaw * 180 / 3.141592653589793,
               pitch * 180 / 3.141592653589793, draw_distance, &draw_distance))
         return 1;
+      follow.distance = draw_distance;
       double extent = play_camera_extent(
           &bounds, camera_target, yaw * 180 / 3.141592653589793,
           pitch * 180 / 3.141592653589793, 1280.0 / 720, draw_distance);
@@ -417,14 +457,14 @@ int main(int argc, char **argv) {
       unsigned events;
       int audio_error;
       play_audio_stats(audio, &mixed, &nonzero, &events, &audio_error);
-      int audio_pass = !audio_error && mixed && nonzero && events == 4;
+      int audio_pass = !audio_error && mixed && nonzero && events == (demo == 1 ? 5u : 6u);
       if (log)
         fprintf(log, "native_audio_demo=%s\n", audio_pass ? "PASS" : "FAIL");
       int pass = audio_pass && !framing_clipped && motion.jumps == 1 &&
                  motion.landings == 2 && !motion.resets && motion.grounded &&
                  fabsf(collision.position[0] - collision.spawn[0]) < .01f &&
                  fabsf(collision.position[1] - 31) < .01f &&
-                 fabsf(collision.position[2] - collision.spawn[2] - 270) < .01f;
+                 fabsf(collision.position[2] - collision.spawn[2] - (demo >= 2 ? 393 : 303)) < .01f;
       if (log)
         fprintf(log, "play_framing max_extent=%g clipped_frames=%u\n",
                 framing_max, framing_clipped);
@@ -457,6 +497,7 @@ int main(int argc, char **argv) {
   free(meshes);
   free(textures);
   free(data);
+  play_render_destroy(&render);
   play_model_destroy(actor);
   probe_free(&collision);
   return 0;

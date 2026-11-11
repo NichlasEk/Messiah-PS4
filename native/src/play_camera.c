@@ -1,19 +1,19 @@
 #include "play_camera.h"
 #include <math.h>
 #define RAD 0.017453292519943295
-static void axes(double yaw, double pitch, double right[3], double up[3],
+void play_camera_axes(double yaw, double pitch, double right[3], double up[3],
                  double back[3]) {
   yaw *= RAD;
   pitch *= RAD;
-  right[0] = cos(yaw);
+  right[0] = -cos(yaw);
   right[1] = 0;
-  right[2] = -sin(yaw);
+  right[2] = sin(yaw);
   back[0] = sin(yaw) * cos(pitch);
   back[1] = sin(pitch);
   back[2] = cos(yaw) * cos(pitch);
-  up[0] = back[1] * right[2];
-  up[1] = back[2] * right[0] - back[0] * right[2];
-  up[2] = -back[1] * right[0];
+  up[0] = -back[1] * right[2];
+  up[1] = back[0] * right[2] - back[2] * right[0];
+  up[2] = back[1] * right[0];
 }
 static void corner(const PlayBounds *b, unsigned n, const double target[3],
                    const double right[3], const double up[3],
@@ -39,7 +39,7 @@ int play_camera_fit(const PlayBounds *b, double yaw, double pitch,
   for (unsigned k = 0; k < 3; ++k)
     target[k] = (b->low[k] + b->high[k]) * .5;
   double right[3], up[3], back[3], d = minimum, t = tan(25 * RAD) * .85;
-  axes(yaw, pitch, right, up, back);
+  play_camera_axes(yaw, pitch, right, up, back);
   for (unsigned n = 0; n < 8; ++n) {
     double x, y, z;
     corner(b, n, target, right, up, back, &x, &y, &z);
@@ -48,11 +48,48 @@ int play_camera_fit(const PlayBounds *b, double yaw, double pitch,
   *distance = d;
   return 0;
 }
+int play_camera_follow(PlayCamera *camera, const PlayBounds *b,
+                       double yaw, double pitch, double aspect, double minimum,
+                       double dt, unsigned resets, double target[3],
+                       double *distance) {
+  double desired[3], fit;
+  if (!camera || !target || !distance || !isfinite(dt) || dt < 0 ||
+      play_camera_fit(b, yaw, pitch, aspect, minimum, desired, &fit))
+    return -1;
+  PlayCamera next = *camera;
+  int snap = !next.ready || resets != next.resets;
+  double alpha = -expm1(-12 * fmin(dt, .1));
+  for (unsigned k = 0; k < 3; ++k) {
+    next.target[k] = snap ? desired[k] : next.target[k] +
+        alpha * (desired[k] - next.target[k]);
+    /* Bound follow lag even after a stalled frame or a large pose change. */
+    next.target[k] = fmax(desired[k] - 30,
+                         fmin(desired[k] + 30, next.target[k]));
+  }
+  double right[3], up[3], back[3], required = minimum;
+  double t = tan(25 * RAD) * .85;
+  play_camera_axes(yaw, pitch, right, up, back);
+  for (unsigned n = 0; n < 8; ++n) {
+    double x, y, z;
+    corner(b, n, next.target, right, up, back, &x, &y, &z);
+    required = fmax(required, z + fmax(1, fmax(fabs(x)/(t*aspect), fabs(y)/t)));
+  }
+  /* Expand immediately to keep the wings in frame, ease back after landing.
+   * Scene collision is applied afterwards and always wins. */
+  next.distance = snap ? required : fmax(required,
+      next.distance + alpha * (required - next.distance));
+  next.ready = 1;
+  next.resets = resets;
+  *camera = next;
+  for (unsigned k = 0; k < 3; ++k) target[k] = next.target[k];
+  *distance = next.distance;
+  return 0;
+}
 double play_camera_extent(const PlayBounds *b, const double target[3],
                           double yaw, double pitch, double aspect,
                           double distance) {
   double right[3], up[3], back[3], extent = 0, t = tan(25 * RAD);
-  axes(yaw, pitch, right, up, back);
+  play_camera_axes(yaw, pitch, right, up, back);
   for (unsigned n = 0; n < 8; ++n) {
     double x, y, z;
     corner(b, n, target, right, up, back, &x, &y, &z);

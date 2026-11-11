@@ -1,6 +1,7 @@
 # Messiah-PS4 handoff
 
-Active full-port assignment accepted 2026-11-09; see `docs/MISSION.md`.
+Full-port assignment accepted 2026-11-09; see `docs/MISSION.md`.
+Resumed at user request 2026-11-11; use the latest checkpoint at the end.
 Current checkpoint (2026-11-10): native PS4 SELF with textured City1, animated Bob
 and prototype movement/collision/camera passes shadPS4. No PKG or physical PS4
 validation yet. This file is chronological; use the latest sections at the end.
@@ -7843,3 +7844,923 @@ resource/cache/voice lifecycle and original decibel volume/stop behavior. Do
 not substitute linear prototype gain for exact original SampleVolume. Then
 connect action sounds/music/spatialization and recovered world frame scheduling/
 scene population/possession. Physical PS4, PKG and complete game still unverified.
+
+## 2026-11-10: VM sound callbacks connected to owned SDL/SceAudioOut playback
+
+User explicitly requested connecting the sound layer, then asked status while
+work continued. Implemented actual VM->owned sound bank->mixer->platform path,
+not only event decoding. Prototype event timing remains diagnostic. No claim
+that the original whole-game frame scheduler now runs.
+
+Core/control:
+- Added messiah_sound.h/sound.c: ordered active instance snapshots, actor/
+  attachment/position matching, first-match Stop/Volume/Playing semantics.
+  Exact signed16 wrap40*volume-4000 then clamp[-4000,0]; native PCM gain uses
+  centibels conversion. Zero Volume on a started buffer stops it; initial0
+  volume does not mean silence. Original nonspatial Stop ignores actor owner;
+  spatial Stop clears the relevant ownership field. Playing ignores stop flags
+  until cleanup, matching the represented original state.
+- tools/check_sound_controls.py passes20480complete original48a150/280/330/400
+  comparisons, only low-level buffer-stop hooked. Includes ordering, multiple
+  actors, wrap/extremes, strict .01 Manhattan and unordered NaN behavior.
+- Added mixer gain/active-handle APIs; they preserve cursor and reject stale
+  handles. Adapter clears a completed handle only at explicit cleanup stages.
+
+Playback/cache/world binding:
+- play_audio.c now lazily loads arbitrary selected original archive WAVs into
+ 64entry/64MiB cache; one bounded incoming WAV may temporarily add64MiB. Sample
+  bytes are pinned while voices remain in the32entry newest-first owned list.
+  WAV/index I/O runs outside audio device lock. Cache eviction never invalidates
+  live PCM pointers. Missing assets and capacity remain explicit failures.
+- PlayAudioScriptContext + separate MessiahScriptCalls.sound_context connect
+  all four operations while retaining independent general engine/Direction
+  context. Existing prototype now emits real VM Sample commands through those
+  callbacks; default ambient owner0 survives actor reset.
+- Found/fixed local/global vector-offset ambiguity: raw reference resolver now
+  also retains space/index, not only serialized+4 bits. World bridge resolves
+  each actual owner buffer, publishes live position and native actor handle.
+  Equal local/global offsets tested with distinct positions. Immediate tokens
+  require an explicit resolver; no raw-pointer dereference/fabricated position.
+- Optional play_audio_attach_world on a nonprototype bank registers removal
+  cleanup. Successful actor removal automatically stops/releases its sounds;
+  world teardown publishes owners then a final invalidation. Audio and world
+  can be destroyed in either order. Another sink cannot silently replace it.
+  This is a native ownership contract, not original deletion-timing parity.
+- Positive sample delays are owned/global-to-bank and advanced by explicit
+  play_audio_update ticks, once per world frame. Host publishes movement/class/
+  RNG snapshots; this does not invent original frame order/shared RNG cadence.
+  Negative delay modes and nonzero Sample parameter fail pending semantics.
+
+Verification:
+- Thirteen host tests PASS normal and ASan/UBSan. New hermetic test binds real
+  VM commands to mock-device PCM mixing: exact volume gains, multiple owners,
+  stop/query/cleanup, natural end, missing asset isolation, capacity and delay.
+  It exercises66sample names for64cache entries and both world/audio teardown
+  orders. Core world tests cover namespace provenance and removal notifications.
+  An interim test fixture naming collision was fixed; final logs come from
+  successful fresh builds, not execution of stale test binaries.
+- artifacts/sound-binding-host-tests.log and sound-binding-asan-tests.log;
+  sound-binding-dispatch-oracle.json retains16384matching dispatch comparisons.
+  Core control oracle: artifacts/sound-controls-oracle.json. Virtual SDL test
+  passes. Sanitized PC360tick demo passes SDLdummy, with driver leak detection
+  disabled as before; play-sound-binding-asan-01.log.
+- Actual device VM diagnostic: MESSIAH_AUDIO_SCRIPT_PROBE=1 on PC, or ignored
+  /app0/sound-script-check marker on SELF. Executes play/query/volume/query/
+  stop/query, checks flags and real mixer progress, then exits. Marker absent
+  for interactive play. PC and shadPS4 report script audio PASS with recorded
+  output. Separate normal360tick demos also pass with original endpoint/
+  counters/framing,4audioevents and4VMsoundcalls. Foot/wing selection preserved.
+- Final exact SELF tested in isolated shadPS4:
+  0c7c2bbdee577a246712ed97e2459983baec949757a773d9c7fdae676f7b5c09.
+  Both native_script_audio=PASS and separate native_audio_demo/native_play_demo
+  PASS. Logs artifacts/sound-binding-native-{probe,main}-complete-app.log.
+  Native probe loopback681600samples/9716nonzero/peak9223; native movement
+  2755200samples/2108406nonzero/peak16076. BothPASS, actual host-server signal.
+  PC probe/main captured results are sound-binding-pc-*-final-loopback.json.
+- Final launcher /tmp/messiah_audio_binding_loopback.py routes only descendant
+  test streams to private temporary sink. Recorder/module/own emulator stopped;
+  play-demo and sound-script-check markers removed. Core limit0. Original assets,
+  recordings, disassembly and binaries remain local. No PKG/physicalPS4 test.
+
+Remaining: complete original speech replacement, negative delays/extra Sample
+parameter, full actor-class collection/shared RNG and frame scheduling, then
+spatial attenuation/panning/reverb/random pitch and Ogg music. Owned spatial
+metadata/control is connected; output is nominal-rate stereo. Continue world/
+scene/action/possession integration after this bounded audio checkpoint.
+
+
+## User-requested pause — 2026-11-10T16:30:23+01:00
+
+User: "du kan ta en paus nu". Stop implementation and interactive launches;
+retain this worktree and local evidence. No active backend goal exists.
+
+- HEAD remains e69dc2a on main. This continuation has28 modified/untracked
+  project files, including this handoff; nothing from this continuation has
+  been committed or pushed. Existing committed/pushed work is preserved.
+- Sound binding implementation and documentation are saved above. Final fresh
+  host and ASan/UBSan builds each pass13tests, including cache eviction and both
+  world/audio teardown orders. See sound-binding-host-tests.log and
+  sound-binding-asan-tests.log. Do not count earlier stale test runs; the fixture
+  naming conflict was corrected and final builds verified successfully.
+- Exact tested SELF remains build/gpu-ps4/runtime/eboot.bin, SHA256
+  0c7c2bbdee577a246712ed97e2459983baec949757a773d9c7fdae676f7b5c09.
+  VM audio probe and360tick movement demo both passed in shadPS4 with actual
+  recorded output. Host/emulator evidence does not establish physical PS4.
+- At pause, both play-demo and sound-script-check markers are absent and there
+  are zero temporary Messiah test audio sinks. No new interactive launch.
+  Original assets/recordings/binaries remain local and ignored.
+- On resume, start with git diff and this final checkpoint. Review/commit/push
+  the saved sound binding before further expansion; do not rebuild or rerun
+  identical checks blindly. Remaining audio semantics and game integration are
+  listed in the preceding checkpoint. No PKG, physical test or full-game claim.
+
+## 2026-11-11: resumed; original sound cooldown ordering corrected
+
+User resumed work toward original-game parity. Preserved the existing uncommitted
+sound-binding checkpoint and inspected current code/original x86 locally.
+
+- Added messiah_sound_admit in sound.c/h: original delay admission with explicit
+  resource-manager presence, signed-negative countdowns, force bypass and reload.
+  Unknown manager state remains an explicit error when required.
+- Fixed live play_audio_script positive cooldown reload ordering: the original
+  reloads before selection/loading, including failed attempts; our adapter had
+  reloaded only after successful playback. New VM-to-mixer regression verifies
+  failed position resolution, skipped immediate retry and expiry/retry success.
+- tools/check_sound_delay.py passes218452 original-x86 comparisons over all65536
+  countdown values, manager presence/absence and force branches. The manager
+  lookup is hooked, not implemented by this oracle. See sound-delay-oracle.json.
+- Fresh host and ASan/UBSan/LeakSanitizer suites each pass13tests. Initial sanitizer
+  execution failed because LeakSanitizer cannot run under the sandbox's ptrace;
+  approved execution outside the sandbox passed. Logs sound-delay-{host,asan}-
+  tests.log and build logs are local in artifacts/. OpenOrbis static build passes.
+- Existing tested SELF is preserved. No new SELF/emulator/PKG/physicalPS4 test.
+  No commit/push performed; previous dirty changes remain intact.
+
+Next: recover/bind the low-level resource-manager presence used by negative
+countdowns (419400 ->4193c0 resource lookup and active-buffer list), speech actor
+state at+16d/+16e, and Sample parameter stored as signed16 at sound+202. Do not
+replace that resource-level query with actor-level SamplePlaying. Negative reloads
+and nonzero Sample parameter still fail in playback. Then continue frame/scene/
+action/possession integration per docs/MISSION.md. Full game remains incomplete.
+
+## 2026-11-11: negative sound delays connected to resource identity
+
+User: "topp ta nästa steg". Implemented next bounded sound-manager integration.
+
+- Original419400 ->4193c0 resolves ID to resource, then searches active buffers
+  by resource pointer. Added messiah_sound_resource_present over owned started
+  voices. Actor/position/stopping flags do not replace resource identity.
+- Live Sample now supplies this snapshot to delay admission under device lock;
+  signed-negative countdown/reload values work. Nonzero parameter still fails.
+  Nonempty catalog IDs must equal their ordinal, ensuring unique resource IDs.
+  Shared PCM names retain separate IDs; selected variants register their own ID.
+- Native lifetime remains explicit: stop/end are retained until play_audio_update;
+  owner removal retires immediately. No original whole-frame timing claim.
+- New tools/check_sound_resource.py executes original419400/4193c0 for8192cases;
+  only virtual active-list getter is hooked. PASS across missing resources,
+  sentinel/null/circular lists, multiple buffers and ID matches. Evidence:
+  artifacts/sound-resource-oracle.json. No complete backend-emulation claim.
+- Fresh host and ASan/UBSan/LeakSanitizer suites pass13tests. Added VM->PCM cases:
+  cross-owner gating, shared-WAV separate IDs, long tick updates, natural end,
+  stop-before-cleanup, owner removal, linked variant vs root, duplicate-ID reject.
+  artifacts/sound-negative-{host,asan}-tests.log and corresponding build logs.
+  OpenOrbis static libraries build; sound-negative-ps4-build.log.
+- Existing tested SELF preserved. No new GUI/emulator/PKG/physicalPS4 run, no
+  commit/push. Earlier dirty work remains intact. git diff --check passes.
+
+Next: nonzero Sample parameter (signed16 sound+202), speech replacement and
+actor countdown state+16d/+16e, then world frame/scene/action/possession wiring.
+Original stop wrapper41ad50 ->4162d0 marks buffer state and calls virtual stop;
+exact backend retirement/frame scheduling remains to recover independently.
+
+## 2026-11-11: Sample duration and owned speech replacement implemented
+
+User requested the next part. Continued in the existing dirty checkout.
+
+- Recovered Sample parameter as low16 duration at sound+202; original48ada0
+  decrements nonzero modulo16 until zero, clears loop and sets stopping. Native
+  helper handles explicit tick batches; -1 means65535ticks, zero no duration.
+  Spatial expiry stops the mixer voice; original nonspatial branch does not,
+  so native output preserves that distinction. Cleanup remains explicit.
+- Recovered speech root admission override48a67d and selected-speech transition
+  48a6e9: byte123 marks speech; actor+16e matches previous selection/root+136,
+  actor+16d overrides root delay. Prior nonzero ID is stopped, selected ID low16
+  and delay low8 become actor speech state before loading (even on failure).
+- Added bounded bank-owned speech states (4096owner cap); owner removal and bank
+  destruction free them. Explicit update ticks decrement speech byte counters.
+  Selected speech variants can create state even from nonspeech roots. Existing
+  world/script owner tokens work; original actor cadence/possession copying is
+  not wired. Speech-state copy in original43c4fd is a next target.
+- Selection history and consumed RNG now commit before resource load, retaining
+  original partial effects on failure. Missing files still report errors.
+- tools/check_sound_speech.py passes65536duration cases,8192speech transitions,
+  4spatial/nonspatial expiry branches against original x86. Terminal Stop/backend
+  and active-buffer query are hooked; spatial coordinate stage excluded. Evidence
+  artifacts/sound-speech-oracle.json; no full-engine equivalence claim.
+- Fresh host + ASan/UBSan/LeakSanitizer each pass13tests. Expanded VM->PCM checks
+  duration expiry, -1 wrapping, nonspatial behavior, speech replacement, missing
+  replacement file, multiple owners/shared cooldown and removal. Corrected test
+  expectation for shared root cooldown after another owner's request. Final
+  sound-speech-{host,asan}-tests.log are clean. OpenOrbis static libraries build.
+- Tested SELF preserved. No new emulator/PKG/physicalPS4 run or commit/push.
+  Documentation updated; git diff --check clean. Original data remains local.
+
+Next: original world frame/actor scheduling and speech-state copying/reset during
+possession (43c4fd and actor+16e writers), then opening-scene action/actor wiring,
+spatial audio and music. Sample duration and speech replacement are now connected;
+do not repeat them as missing work. Complete-game and physical-console gates remain.
+
+## 2026-11-11: world speech ownership and actor230 countdown stage
+
+User requested the next step. Corrected an investigation error before adding
+any possession behavior:43c4fd is particle-copy code around43af10, not an actor
+speech/possession copy.43deca is also particle context. Prior handoff next-step
+claims about those offsets are superseded. Do not infer actor speech copying
+from overlapping particle fields. Actual possession leads:44cb4e body geometry
+and4479b0 attachment; full possession remains unimplemented.
+
+- MessiahWorldActor now owns its speech ID/countdown. Attached play_audio resolves
+  the live world owner instead of maintaining a separate speech copy. Unknown
+  owners fail. Audio teardown/recreation preserves actor speech state; world
+  removal still stops/releases its voices. Standalone banks keep bounded state.
+  Attaching a bank with standalone speech records fails rather than discarding
+  state or merging token namespaces.
+- New messiah_world_actor_step_speech traverses actor230/attached_next chain and
+  decrements each nonzero byte once, preserving IDs. Full validation before
+  mutation rejects invalid links/cycles/budget exhaustion. Not a whole scheduler.
+- play_audio_update does not tick world-owned speech anymore. Caller must invoke
+  actor speech stage once for the appropriate active root. Diagnostic standalone
+  banks retain explicit ticks. No invented possession/copy/reset behavior.
+- tools/check_world_speech.py passes8192chains/130960actors against original
+ 463020..463058 without hooks, comparing complete record bytes. All256countdown
+  values covered; evidence artifacts/world-speech-oracle.json.
+- Fresh13host and13ASan/UBSan/LeakSanitizer tests pass. End-to-end world VM->PCM
+  fixture covers live owner writes, no double ticking, chain order/budgets/cycles,
+  expiry/replacement, state persistence across audio recreation, attach-state
+  rejection and teardown. Initial fixture registry allocation limit was too small
+  for3actors and was corrected. Final logs world-speech-{host,asan}-tests.log.
+  OpenOrbis static build passes; world-speech-ps4-build.log.
+- Existing tested SELF preserved; no new emulator/PKG/physicalPS4 execution,
+  commit or push. All previous dirty work retained; git diff --check clean.
+
+Next: connect the recovered actor-update stages into an explicit frame order;
+trace actual44cb/4479b0 possession/attachment rather than particle copy routines.
+Speech stage API is ready, but the prototype has not become the original whole
+world scheduler. Opening-scene actors/action/possession, spatial output/music
+and physical-console gates remain outstanding.
+
+## 2026-11-11: real actor attachment4479b0 and active-list removal
+
+User: "ta nästa". Implemented attachment core and native world adapter, following
+the actual actor routines rather than particle-copy offsets.
+
+- New native/include/messiah_attachment.h and native/src/attachment.c reproduce
+ 4479b0 plus4465a0/441840 list removal over bounded owned snapshots. Child inserts
+  at parent230, child268 points to parent,224 stores low16 mode,194 state flags
+  update,60/64/68 zero, and negative full32 mode binds model+4c to parent78.
+  Removal chooses5d25b0/b4 by type18d bit8, preserves child's stale26c/270 values.
+- messiah_world_actor_attach accepts explicit ordered native active-list arrays;
+  updates them and real world actors atomically on success. No guessed registry
+  order. Invalid handles/chains/cycles/duplicates/budgets and child chains that
+  would be orphaned fail before mutation. Current-player attachment with explicit
+ 4f89d0>=0 returns-4 because449c70 release is not implemented.
+- Native model_orientation_source is a live actor reference token, not a copied
+  matrix. update_pose explicitly rejects that pending linked-model path. No
+  attached-character rendering or full possession claim. Speech remains owned
+  by its original actor and linked speech countdown works after attachment.
+- tools/check_attachment.py:8192cases pass against full original4479b0/4465a0/
+ 441840 WITHOUT hooks, comparing complete actor bytes, list heads, model pointer
+  references. Excludes449c70 player-release branch. artifact attachment-oracle.json.
+- Fresh host and ASan/UBSan/LeakSanitizer each pass13tests including real world
+  attachment/list ownership, error atomicity and linked speech integration.
+  OpenOrbis static build passes. artifacts/attachment-{host,asan}-tests.log and
+  attachment-ps4-build.log. Existing tested SELF preserved; no new emulator/PKG/
+  physicalPS4 run or commit/push. Prior dirty work retained.
+
+Next: linked model+4c orientation evaluation, actual449c70 player release and
+44cb possession body/feet/camera/action effects, then connect active-list/frame
+scheduling. Attachment is now implemented as a world service but not yet invoked
+by the complete possession path or prototype game loop. Full game remains open.
+
+## 2026-11-11: live bound-parent pose evaluation and skinning
+
+User asked to take next step. Implemented explicit attached-model evaluation.
+
+- New messiah_world_actor_evaluate_bound_pose samples prepared animations using
+  the live model_orientation_source actor78 matrix (all12floats). Produces owned
+  skeletal poses consumable by skinning. No recursive source-binding traversal,
+  child-position substitution or action-rotation composition.
+- Refactored shared allocation/pose math from ordinary update_pose. Bound
+  evaluation does not advance actor phase OR blend countdown, nor apply root
+  motion or modify child requested/actual position. Ordinary update_pose still
+  refuses attached input to avoid overwriting the reference as461aa2 would.
+- Original4699e0 temporarily modifies matrix Y for actor height and restores it
+  with float rounding; native publishes restored Y to the source on success.
+  Failure remains atomic for parent, child and prior pose allocation.
+- Extended tools/check_pose_evaluate.py --attached executes original4479b0 and
+  full4699e0 without hooks.1024synthetic cases and396cases over99Bob animations
+  PASS; one single-row asset remains unsupported. Reports bound-pose-oracle.json
+  and bound-pose-bob-oracle.json. Fresh shared oracle library needed
+  collision_math.c along with pose.c/animation.c; initial missing-symbol load
+  was corrected before these successful runs.
+- End-to-end owned attachment->pose->skin test verifies90degree rotation and live
+  parent translation: vertex(1,2,3)->(103,202,299), then(113,202,279). Child clock,
+  blend countdown and position stay unchanged. Invalid source, NaN and memory
+  failures preserve parent/child/old poses. All13host and13ASan/UBSan/LeakSanitizer
+  tests PASS; OpenOrbis static libraries build. Logs bound-pose-{host,asan}-
+  tests.log and bound-pose-ps4-build.log.
+- No GUI/emulator/PKG/physicalPS4 launch; this is verified pose/vertex data, not
+  a visually tested possession scene. Existing tested SELF preserved. No commit/
+  push; earlier dirty work remains. git diff --check clean.
+
+Next: actual449c70 player release,44cb possession body/feet/action/camera effects,
+and attachment/render frame scheduling. Bound model evaluation now exists;
+positive-mode bone attachments and bone overrides remain separate unsupported
+paths. Full original frame loop and complete playable possession are not done.
+
+
+## 2026-11-11 — autonomous playable follow-camera candidate
+
+User requested a small autonomous project plan culminating in a more playable
+version. Completed bounded City1 exploration increment, documented in
+`docs/PLAYABLE-PROTOTYPE.md`: shared temporal camera follow, immediate expansion
+for pose fitting and gradual contraction, bounded target lag, collision after
+filtering, respawn snap; shared play_reset synchronizes all query positions and
+manual reset clears pending jump. No original camera parity is claimed.
+
+Host13/13 and ASan/UBSan/LSan13/13 pass. Actual PC360-frame demo and native
+shadPS4360-tick demo pass: final(-570.757,31,6580.78),1jump,2landings,
+0resets,4audio events, framing max0.7771/0clipped. Both loopbacks nonzero.
+Airborne PC capture visually inspected. Logs `artifacts/play-follow-*`;
+captures `artifacts/play-play-follow-main-final.ppm*`. Native run constrained
+to MemoryMax5G/MemorySwapMax0; temporary sink and marker cleaned by harness.
+
+Interactive launch: `./tools/play-prototype.sh`.
+Current native SELF `build/gpu-ps4/runtime/eboot.bin`, SHA256
+b83cbff878760794f8e9df9b70587c1fc3d11c954a18c4194b51b91fbc8db75e.
+Prior tested SELF preserved at
+`artifacts/ps4-rollback/0c7c2bbdee577a246712ed97e2459983baec949757a773d9c7fdae676f7b5c09/eboot.bin`.
+No PKG/delivery/physical PS4 check, commit or push. Existing unrelated dirty
+work preserved. Full possession/combat/AI/scene progression remain unfinished;
+next larger gameplay increment must connect original world/action scheduling,
+not relabel the attachment/pose helpers as playable possession. Bright scene
+surfaces/transparency remain visible rendering limitations.
+
+
+## 2026-11-11 — camera recenter and focus pause playable increment
+
+Home / SDL right-stick click / native R3 now restores camera behind Bob using
+his current facing, pitch15degrees, distance220, clearing the follow filter.
+SDL/native input edge tests cover press/hold/release/new press and disconnect.
+PC focus loss pauses, clears queued jump and accumulator, and keeps pause until
+P/Options; mouse orbit/zoom no longer runs during pause. Demo ignores focus.
+
+Validation:13/13 host,13/13 ASan/UBSan/LSan; virtual SDL controller test PASS.
+Actual viewer with a temporary SDL event injector exercised focus loss at
+frame30, regain60, P90, Home100: paused at31/61, running at91/101;120frames
+and texture readback PASS, zero clipped frames. This is injected-event evidence,
+not physical keyboard/controller testing. Log play-recenter-focus-events.log.
+Both PC360frames and shadPS4360ticks demos PASS, nonzero audio loopbacks,
+4sound events,1jump/2landings/0resets, maxextent0.7771/no clipping. Emulator
+bounded to5GiB RAM and no swap. Logs/artifact manifest:artifacts/play-recenter-*.
+
+Current SELF SHA256: 555f7d9f5dd820ac562c5a30790879222522da2e7d38f729490a878a35ca6061. Previous follow-camera
+SELF saved under artifacts/ps4-rollback/b83cbff878760794f8e9df9b70587c1fc3d11c954a18c4194b51b91fbc8db75e/eboot.bin.
+Launch PC with ./tools/play-prototype.sh. No PKG, physical PS4, commit or push.
+Possession/AI/combat/progression and scene transparency remain incomplete.
+
+
+## 2026-11-11 — initial object draw exclusion; green collision blocks removed
+
+User requested next playable increment. Investigated bright green geometry:
+material19 invbox is uniform RGB(0,255,128); affected objects have flag0x8000.
+Original main scene rendering at47ae1d checks runtime eligibility0x1000200,
+then47ae2e..47ae39 excludes flags0x8008 before483b10/483bb0 drawing. Added
+messiah_3dx_mesh_drawable: bounded immutable read of initial object+cc flags,
+only the0x8008 exclusion gate. Does NOT implement preceding runtime eligibility,
+full visibility/frustum or dynamic script flags. No color/name heuristics.
+
+Both host GL scene display list and native Vulkan vertex count/batches use gate.
+All110 City1 mesh descriptors/collision data remain;18objects/125triangles
+are not drawn. Native scene+Bob vertices now61911 (previous62286).
+Oracle tools/check_scene_draw_gate.py runs original test/jne without hooks:
+65536 lower16 combinations with random upper16 PASS. Unit invalid-span tests
+and13/13 host +13/13 ASan/UBSan/LSan PASS. PC360frames and shadPS4360ticks
+with audio loopbacks PASS; movement endpoint(-570.757,31,6580.78),1jump,
+2landings,0resets,4audio events, maxextent0.7771/0clipped unchanged.
+Airborne capture inspected:10289 exact green pixels before,0after. Evidence:
+artifacts/scene-draw-gate-*, image scene-draw-gate-air.png and PPM snapshots
+play-scene-draw-gate-main-final.ppm*. No physical PS4/PKG proof.
+
+Current SELF SHA256: 4ce0d4fa4a37fc493d10d8c32175e7be5ba67a20c77370157c264301ba8f3bf1. Previous candidate retained
+at artifacts/ps4-rollback/555f7d9f5dd820ac562c5a30790879222522da2e7d38f729490a878a35ca6061/eboot.bin.
+PC launch ./tools/play-prototype.sh. No commit/push. Emulator memory capped5GiB,
+no swap; temporary test process/sink/marker cleaned. Collision code untouched.
+Remaining: full world/action scheduling, possession/combat/AI/scene progression,
+lighting/transparency and dynamic object visibility updates.
+
+
+## 2026-11-11 — real City1 initialization attempt; inline vector blocker fixed
+
+User explicitly asked to try original City1 start/mission/intro integration.
+Found original InitScene2 source under ignored local MessiahScripts/Stages/
+scene2.hxx: compiled sub2069/program377. Separate from old Bob actor probes.
+Added script_probe --startup sub_id query104_snapshot query105_snapshot;
+empty inherited locals + actual CMP globals, explicit snapshots only, unknown
+services fail. Current first command was unsupported vector18/sub8; now fixed
+in vector.c shared resolver (56bytes, inline24bytes, copies first12 raw bits;
+never follows legacy pointer+12). Extended tools/check_vector.py:8192cases
+PASS original45a100/44db10, including sub8/local/global/parameter vectors.
+13/13 host and13/13 ASan/UBSan/LSan tests PASS, native-ps4 asset lib builds.
+
+Real sub2069 with snapshots0/0 now completes first vector and decodes Bob1439
+special startup in S1R4 at angles0,10103,0 (offset6257052), then returns error
+because actual player startup/restore/scene activation is absent. Does not
+create fake actor or execute later commands; no angle post-write on failure.
+Variants1/0 stop Call154 LoadPreloadDB;0/2 reaches sub2091 sound initialization,
+stopping Call140. Artifact report explicitly startup_complete:false. Full
+start state is not recovered; these are supplied query-result snapshots.
+
+Native camera metadata confirms S1R4 INTRO19+19keys/bounds0..1500 and INTRO2
+3+3/bounds0..500. Source intro sequence also needs cop population/animations,
+speech, effects and return of player control. Separate pc/intro.mve is
+Interplay640x480+stereo44100DPCM; no decoder integration. See documentation in
+docs/SCRIPT-RUNTIME.md and artifacts/city1-startup-*,city1-intro-*.
+Next implement original InitActor special startup/restore lifecycle before
+connecting initialization to playable viewer. Don't substitute normal spawn.
+No GUI/PS4 launch needed for this script prerequisite. Current tested SELF
+remains4ce0d4fa4a37fc493d10d8c32175e7be5ba67a20c77370157c264301ba8f3bf1.
+No commit/push. Existing dirty work retained.
+
+
+## 2026-11-11 — City1 script-request bridge in playable PC/native prototype
+
+User approved trying the first plan stage. Added play_startup.c/.h to shared
+play-model library. Execute real sub2069 fresh-start prefix with explicit
+queries104/105=0; owned globals/empty locals. Capture special InitActor and
+intentionally stop before execution. Only that exact boundary is accepted.
+PlayModel now consumes request.actor_id for model/core lookup and converts its
+Y angle to prototype degrees. Both PC and native initial PlayMotion yaw use it.
+Bob-only resources are still explicit: other IDs/nonzero X/Z fail. Actual
+request1439,angles0/10103/0,offset6257052,one completed vector operation.
+
+This is a useful playable request bridge, NOT full original actor startup.
+No original4450e0 registration/player lifecycle, InitActor angle post-write,
+preload, mission continuation or intro. Existing scene header spawn and
+prototype60-unit offset are retained. Correction: fresh original45ed70 uses
+already selected globals71530c/715308 and does not look up inline S1R4;
+scene activation is a preceding dependency, not work inside this branch.
+Saved-state branch is separate. Diagnostic probe failure message clarified.
+
+Tests:14/14 host,14/14 ASan/UBSan; actual CMP fixture checked on both builds
+using test_play_startup media/extracted/app/Messiah.cmp. Changed private-copy
+vector angle changes output; unsupported prefix and truncation fail atomically;
+original input unchanged. git diff --check clean. OpenOrbis ELF+SELF built.
+PC and shadPS4 360tick demos pass movement/audio;1jump,2landings,0resets,
+endpoint(-570.757,31,6580.78),4audioevents,framing max0.85/0clipped.
+Both logs prove the shared script request was used. Audio loopbacks PASS.
+Emulator scope requested MemoryMax5G/MemorySwapMax0, peak1.3G in journal.
+Guest finishes PASS and frees resources, then emulator traps in process.cpp291
+exit(status0). Thus gameplay demo PASS, emulator clean exit NOT PASS; journal
+confirms no core generated. Test marker/sink/process cleaned.
+
+Evidence artifacts/script-startup-report.json,script-startup-*-run.log,
+script-startup-native-main-complete-app.log,script-startup-*-loopback.json
+and play-script-startup-main-final.ppm snapshots. Runtime SELF SHA256:
+5529044e0b4cc5e57e98c3bf01ca71f704e34588a85e75afa5661fb25d25131a.
+Previous exact SELF kept in artifacts/ps4-rollback/
+4ce0d4fa4a37fc493d10d8c32175e7be5ba67a20c77370157c264301ba8f3bf1/eboot.bin.
+No PKG, physical console test, commit or push. Existing dirty work preserved.
+PC launch ./tools/play-prototype.sh. Next: implement bounded fresh constructor
+and player registration using prepared scene/model resources; then actually
+complete InitActor and reach LoadPreloadDB154 without skipping services.
+Only then populate original scene actors and drive intro sequence.
+
+
+## 2026-11-11 — playable Bob gets owned world registration and player selection
+
+User said take next step. PlayModel now owns a fresh1-actor registry, initializes
+known constructor stages via spawn_parented with actual captured Bob request,
+raw selected3DX spawn, native scene token1/serial0, parent0/matrixNULL. Applies
+fresh player gate from445813/445af9: no player and header180 bit2 clear, then
+recovered445000 selector. count1/player1/selected1,34 locals, private model
+instance, five initialized position snapshots and pending angles0/10103/0.
+World position(-570.757,225.087,6310.78), header-derived Y adjustment35.
+Both viewer create APIs now pass raw scene spawn before prototype offset60.
+Renderer requires valid selected player; scale and initial yaw use actor state.
+Destroy world before borrowed model. play_model_player exposes const snapshot.
+
+Scope: constructor snapshot ONLY, not world-driven locomotion/animation.
+Visible controller remains prototype; world position does not track movement.
+Do not use it for live mission queries. No full4450e0/activation lists/action
+scheduler/InitActor post-write/preload continuation/intro yet. Prefix still
+stops before InitActor. Next wire original initial action/pose and movement
+stages into this owned player, complete missing activation prerequisites,
+then continue actual InitActor and Call154 without skipping unknown services.
+
+Tests:15/15 host and15/15 ASan/UBSan; test_play_world media/extracted/app on
+both builds checks owned variables/model instances, five spawn snapshots,
+selection flags, yaw, two independent worlds and render after first destruction.
+Invalid/null/nonfinite inputs fail. PC360frames and shadPS4360ticks PASS,
+1jump/2landings/0resets, endpoint(-570.757,31,6580.78),4audioevents,
+framing0.85max/0clipped, both audio loopbacks PASS. Logs confirm world registration
+on both platforms. shadPS4 still traps at process.cpp291 exit(status0) after
+guest PASS; no clean-emulator-exit claim. Scope MemoryMax5368709120,
+MemorySwapMax0 verified live, peak760.7M. Test processes/marker/sink cleaned.
+
+Evidence artifacts/world-startup-report.json,world-startup-*-run.log,
+world-startup-native-main-complete-app.log,world-startup-*-loopback.json,
+play-world-startup-main-final.ppm snapshots. Current runtime SELF SHA256:
+2c9518493c3a63a8e9d6021812fc080c472b5de06c4f72a30c9b7f1fa7e241bb.
+Previous candidate kept at artifacts/ps4-rollback/
+5529044e0b4cc5e57e98c3bf01ca71f704e34588a85e75afa5661fb25d25131a/eboot.bin.
+No PKG/physical-console test/commit/push. Existing dirty work preserved.
+Launch PC: ./tools/play-prototype.sh. git diff --check passed.
+
+
+## 2026-11-11 — live prototype player placement and owned pose
+
+User said take next. Added play_model_sync/play_actor_sync: finite validated
+collision-center placement and yaw published to selected actor; position0
+current,position3 previous changed center, requested_position resolved center,
+orientation prototype yaw matrix. First sync or reset-counter change initializes
+all five position slots and clears animation phase/blend. Repeated sync is
+idempotent for previous-position history. PC/native sync each tick before
+animation and each render (handles paused resets without advancing time).
+
+Mesh API no longer accepts external position/yaw. Renderer reads selected actor
+position/orientation with explicit prototype30-unit center-to-feet offset.
+Actor owns25 local-space pose matrices and evaluated pose state; world destroys
+buffer before borrowed model. Prototype clip clock still advances only at60Hz.
+No original action/clock/body-coordinate/AI-bone semantics implied. Slots1/2/4
+retain initial/reset values. Do not feed prototype local-space bones into
+original world-space AI/attachment services. Mission prefix still stops at
+InitActor; full activation/action scheduler and preload/intro remain pending.
+
+15/15 host and15/15 ASan/UBSan tests PASS. Actual asset test_play_world on both
+builds additionally checks live state->mesh displacement, idempotent history,
+invalid center/yaw atomicity, tick-vs-render pose clock, paused reset/all5slots,
+blend reset and independent worlds/destruction. PC/native360tick demos PASS:
+1jump/2landings/0resets; registered final position and controller both
+(-570.757,31,6580.78),25pose nodes,frame6881280; idle220/walk40/air100,
+6transitions,framing0.85max/0clipped. Both audio loopbacks PASS,4events.
+OpenOrbis SELF SHA25691ee49680d11c80e2b9ebca1772ebf47db715ecb6b8974c42c50ea3c724f63cb.
+Prior exact SELF retained at artifacts/ps4-rollback/
+2c9518493c3a63a8e9d6021812fc080c472b5de06c4f72a30c9b7f1fa7e241bb/eboot.bin.
+
+Evidence artifacts/world-motion-report.json,world-motion-*-run.log,
+world-motion-native-main-complete-app.log,world-motion-*-loopback.json,
+play-world-motion-main-final.ppm snapshots. Emulator invoked in systemd scope
+with MemoryMax5G/MemorySwapMax0; journal peak756.6M. Known shadPS4 process.cpp291
+exit trap after guest PASS/status0 persists, no core generated. Process/marker/
+sink cleaned. No PKG/physicalPS4/commit/push. git diff --check clean.
+Launch ./tools/play-prototype.sh. Next connect original action preparation and
+activation requirements, replacing prototype timing/body conventions before
+continuing InitActor and LoadPreloadDB; do not fake missing services as success.
+
+
+## 2026-11-11 — original initial action resources drive visible idle
+
+User approved tackling action system. PlayModel now builds validated CMP action
+index, finds registered actor.current_action (Bob534), prepares through existing
+messiah_world_actor_prepare_animation. Owned action record/cache,3groups,
+selectedgroup0,51rows,speed52428, skeleton validated. Explicit prototype RNG
+words1/2/3; no original boot seed claim. Selected group sequence supplies
+PLAY_IDLE, replacing hardcodedBOBNIDL1 lookup. Resources stay owned by world
+through mesh/blend lifetime; missing action/resource fails startup.
+Selected neutral footheight now-32.4889 (was-34.2969).
+
+Only initial preparation/resource selection connected. Prototype animation
+phase remains .5/tick for idle/air and travel-derived walk; serialized speed
+is retained but unused. current_action remains534 even during prototype walk/
+air visuals. No original SpawnAction transitions, clock, connections, sound
+events or complete InitActor/mission/intro. Do not enable action queries or
+claim original action-driven gameplay. Next wire real transition requests and
+original clock with documented eligibility before attempting mission startup.
+
+15/15 host and15/15 ASan/UBSan PASS; actual asset test_play_world on both adds
+initial534,3groups,chosen0/51rows/speed52428, cachedrecord and per-world-resource
+ownership checks. Existing reset/pose/mesh tests pass. PC/native360tick demos
+PASS,1jump/2landings/0resets,endpoint(-570.757,31,6580.78),25poses,frame196608,
+4audioevents,framing0.85max/0clipped, loopbacks PASS. Logs prove action534 and
+selected group on both platforms. Native SELF SHA256:
+b0429537b05f5daefa8f6d3534241b39757ae62040a67c5f022a7d158bb3adea.
+Rollback artifacts/ps4-rollback/
+91ee49680d11c80e2b9ebca1772ebf47db715ecb6b8974c42c50ea3c724f63cb/eboot.bin.
+Evidence artifacts/initial-action-report.json,initial-action-*-run.log,
+initial-action-native-main-complete-app.log,initial-action-*-loopback.json,
+play-initial-action-main-final.ppm snapshots. Emulator systemd scope requested
+5GiB/no swap, journal peak866.3M. Known process.cpp291 exit trap after guest
+PASS/status0 persists, no core generated. Processes/sink/marker cleaned.
+No physicalPS4/PKG/commit/push. git diff --check clean. PC ./tools/play-prototype.sh.
+
+
+## 2026-11-11 — real positive action transitions, clock and blend binding
+
+User said take next. PlayModel now retains CMP action index/archive/RNG and
+uses world_actor_spawn_action on changes. Verified local aaid.hxx/bobActions:
+idle534,walk553,jump572(TESTFLAP14rows),fall580(BFLYLND5 8rows). Old possession
+BJMPBPOS and hardcoded walk/air file loading removed. Prototype selector uses
+grounded/travel>.05 plus velocity>0 jump elsefall; API tick now returns status
+and takes vertical velocity. Host/native stop on failed action/tick service.
+Current_action/previous_action now follow visible mode. Original no-op request
+that fails to select requested ID is rejected by bridge.
+
+Clock uses actor.actor_flags/core.flags/events, recovered clock_step then
+pose_bind once per60Hz prototype tick; original speed/loop/end flags/firsttick
+suppression/blend counts. Render consumes binding without clock/blend advance.
+All current/previous group resources remain cached. Initial idle resource is
+retained separately for stable neutral foot anchor. Reset requests idle then
+clears phase/previous/blend explicitly as prototype teleport. No original
+trigger/connection scheduler, physics/rootmotion eligibility or sound dispatch.
+Clock constraint-release/endrotation effects reject rather than silently skip.
+Transitions can commit before later-stage error; callers stop. InitActor and
+mission continuation remain incomplete. Four actions are not full gameplay.
+
+15/15host+15/15ASan/UBSan PASS. Asset test_play_world both builds checks actual
+534->553->572->580->534 changes, firsttick suppression, walk speed98304,
+1000fall-loop ticks, phase bounds, render invariance, reset and invalid inputs.
+PC/native360tick demos PASS,7transitions,220idle/40walk/100air ticks,
+1jump/2landings/0resets,endpoint(-570.757,31,6580.78),25poses/frame2883584.
+Framing0.817694max/0clipped,4audioevents,both loopbacks PASS.
+Current SELF0538c25c6e185300503ba0e1e7b6445b37689b60f365faa1e604c64200902ba2.
+Previous candidate retained at artifacts/ps4-rollback/
+b0429537b05f5daefa8f6d3534241b39757ae62040a67c5f022a7d158bb3adea/eboot.bin.
+Evidence artifacts/action-clock-report.json,action-clock-*-run.log,
+action-clock-native-main-complete-app.log,action-clock-*-loopback.json,
+play-action-clock-main-final.ppm snapshots. Emulator invoked5GiB/no swap scope,
+journal peak921.6M. Known process.cpp291 exit trap after guestPASS/status0
+persists; no core generated. Processes/sink/marker cleaned. No physicalPS4,
+PKG,commit,push. git diff --check clean. PC ./tools/play-prototype.sh.
+Next bridge actual script/trigger action requests and missing activation/
+scene services; don't report original timing cadence or full InitActor done.
+
+
+## 2026-11-11 — real compiled landing script in playable loop
+
+User asked to keep making gameplay closer to original. New play_landing.c/.h
+owns decoded original sub2583(Sub_InAirCheckGround),2585(ChangeStateToNormal),
+2546(SetCameraNormal) plus CMP-initialized globals. ImmutableCMP borrowed.
+Sub2583 called with immediate parameter588(BobTouchDown), actual actor locals.
+Query4 horizontal-contact bit0x80000 uses explicit prototype grounded observation;
+other bits/queries read actor. Original ceiling flag0x8000000 blocks landing.
+State callback uses existing actor state service; camera callbacks store real
+properties; SpawnAction calls real cache-backed action588. Lookup only those
+three subroutines, budget1000/maxdepth4; unknowns fail, earlier effects retained.
+Real source/compiled text checked locally: shared.hxx and Messiah.txt.
+
+PlayModel invokes routine while previous modejump/fall, respects denied landing.
+Successful script14ops/5conditions requests588,29rowBRNEND2P, blend5; keeps
+landing until original clock end (30ticks inclfirst suppression). Prototype
+horizontal-input gate blocks movement during hold, not jump. Pause/reset behavior
+retained. Actual script clears airborne state bits and setsnormal/headtrack;
+camera clearance100 and pairs stored, existing follow camera still renders.
+This is one actor-script branch, not full BobGen/global scheduler/physics,
+shared global lifecycle, InitActor completion, mission start or intro.
+
+15/15host+15/15ASan/UBSan PASS. Real-asset test_play_world on both checks nested
+script decision/no-ground/ceiling gates, normal-state restoration, camera write,
+588selection,29extra clock updates to release movement, thenwalk553. All earlier
+ownership/pose/loop/reset tests pass. PC/native360tick demos PASS final.
+Initial short demo failed audio4event assertion (only3: landing pause left no
+footstep). Extended walking input end150->210, keeping4event requirement.
+Native then correctly rejected old270-unit endpoint; expected displacement now
+303units(101movingticks*3), exact x/y/z assertion on BOTH backends. Failure logs
+retained; no weakened movement/audio assertions in final scenario.
+Final endpoint(-570.757,31,6613.78),1jump/2landings/0resets,150idle/50walk/
+100air/60landing ticks,8transitions,25poses/frame1127100,4audioevents,
+framing0.817694/0clipped; both loopbacksPASS. Logs show original script twice.
+
+Current SELF SHA256766b6cabdda8460e6fc3ab8c190890bd4e6efd51542511dd5f9960490c452756.
+Last tested prechange SELF preserved at artifacts/ps4-rollback/
+0538c25c6e185300503ba0e1e7b6445b37689b60f365faa1e604c64200902ba2/eboot.bin.
+Evidence artifacts/script-landing-report.json,script-landing-verified-*-run.log,
+script-landing-verified-native-main-complete-app.log and loopbacks;
+play-script-landing-verified-main-final.ppm captures. Earlier script-landing*
+failed-run artifacts remain labeled separately. Native scope5GiB/no swap
+verified during first native run; final same scoped settings peak759M.
+Known emulator process.cpp291 exit trap after guestPASS/status0 persists;
+no coregenerated. Test process/sink/marker cleaned. No PKG/physicalPS4/commit/
+push. git diff --check clean. PC launch ./tools/play-prototype.sh.
+Next extend live original script branches (flight/air control) with real input
+and contact observations, or complete missing startup/scene services; don't
+pretend isolated globals/camera properties constitute full mission execution.
+
+
+## 2026-11-11 — remote refinement: playable flap/glide and SetFrame
+
+User is remote until18:30 Europe/Paris and authorized autonomous refinement;
+no interactive or physical-console test requested from them during this work.
+Original private executable/data remain local. Repo remote verified unchanged.
+Worktree was already broadly dirty; no commit/push/PKG.
+
+Implemented type28 SetFrame decoder/service/default world adapter. Original
+45b910..45ea56 and44d990 resolver compared with native in8192 cases, full actor
+image unchanged except+168; NaN/Inf/integer rounding/wrapping/CallSub included.
+New tools/check_set_frame.py and artifacts/set-frame-oracle.json. Callback is
+appended to MessiahScriptCalls; clients using hand-written FFI structs must
+include current struct fields before attempting this opcode.
+
+play_landing now additionally owns compiled2672(Sub_BobFlapControl), including
+Move/query17/SetFrame and by-reference strength writes. play_flap_run stages
+outputs and exposes per-tick displacement, not acceleration. Real-asset test
+covers195 frame/strength cases, all phase branches and strength clamp.
+
+Playable PC/native adds original579 flap and578 glide resources. New airborne
+jump press activates prototype flight, held input after16ticks selects glide;
+release10flap ticks grows strength0.3 then falls, glide release falls immediately.
+Downward pull initialized from prototype velocity/60, decrement0.1/0.2 from
+CharMain defaults; scripted Move Y joins it as world displacement through the
+existing collision sweep. Air eligibility/horizontal movement/initial jump/
+588landing remain prototype; original actor state scheduler/root motion,
+mission globals, glide idle landing and injury gates are not complete.
+Compiled script and original animation playback are real; do not call this
+full original flight. Reset clears flight; paused loops do not advance it.
+
+15/15 host and15/15 ASan/UBSan tests PASS. Real-asset test_play_world PASS on
+both includes held->glide->release->fall->land,10tick release timeout/reset,
+phase updates, actual S1R4 ceiling/floor sweep: +5000 stops atY567.99 with
+zero vertical velocity, -5000 returnsY31/grounded. Invalid NaN movement leaves
+position/motion unchanged. Virtual SDL held-input test PASS host/sanitized.
+
+360tick flight demo PASS PC+shadPS4:1jump/2landings/0resets/grounded,
+final(-570.757,31,6703.78),393horizontal units,16flap/22glide ticks,5audioevents,
+framing max0.817694/0clipped. Captured wing/glide images inspected locally.
+Initial run correctly failed old4event expectation (now5 after extra walking);
+final flight expectation is exact5events/393units. Failure artifacts retained.
+Ordinary360tick regression PASS PC+shadPS4 unchanged303units/4events and
+endpoint(-570.757,31,6613.78). All four loopbacks nonzero/PASS.
+
+Current tested SELF SHA256:
+86062847cfe1c572d554e34e13d53713b87d75cae4800c3a1da34f8deefcd7d1
+Path build/gpu-ps4/runtime/eboot.bin. Prior tested SELF preserved at
+artifacts/ps4-rollback/766b6cabdda8460e6fc3ab8c190890bd4e6efd51542511dd5f9960490c452756/eboot.bin.
+Evidence artifacts/flap-report.json,flap-verified-*,flap-regression-*;
+play-flap-verified-main-final.ppm.{air,glide}.ppm and final/walk captures.
+Both emulator runs used systemd MemoryMax5GiB/MemorySwapMax0; active scope
+properties verified on flight run. Known process.cpp291 SIGTRAP after guest
+PASS/status0 persists; no claim of clean emulator shutdown. Test processes,
+private audio sinks and demo markers cleaned. No physical-console proof.
+
+PC interactive: ./tools/play-prototype.sh. Space/Cross jumps, release+press
+in air flaps; keep tapping to strengthen, hold to glide, release to fall.
+PC automated: ./tools/play-prototype.sh 360 artifacts/UNIQUE.ppm --flight-demo.
+Native /app0/play-flight-demo selects same scenario; remove marker afterward.
+Original --demo and /app0/play-demo preserved as separate regression scenario.
+Next: recover and integrate original Sub_Jump/DownwardPull and state eligibility,
+then full actor/scene startup services. Avoid promoting prototype flight shell
+or isolated landing-camera state into completed mission/intro scheduling.
+
+
+## 2026-11-11 — next bounded step: animation end -> original jump script
+
+User said take one piece at a time. Found concrete blocker preparing Sub_Jump:
+clock events are original actor+180 (tools/check_animation_clock.py confirms),
+query1 reads actor.core.header_flags, but world/playable clocks used a separate
+animation_events word and never published to the script field. Fixed both
+adapters to read/write core.header_flags. animation_events is diagnostic only;
+world struct layout retained. Other+180 bits preserved. Playable consumes bit8
+after script work/before clock, per461879..461891; reset clears it. World pose
+update leaves consumption to caller; world_probe already clears after scripts.
+Tests verify end query8, consumed query0, stale mirror cannot resurrect event,
+other flags preserved, error atomicity and reset clearing. Old exactevents==8
+test exposed preserved preexisting header bits; expectation now exact prior|8.
+
+play_landing loads six routines:2583,2585,2546,2672,2641,2637. New play_jump_run
+executes actual compiled Sub_Jump2641 and nested Sub_InitFall2637 with Bob's
+six parameters(counter,pull,3,0,0,580). Real CMP globals, actual actor queries,
+supplied phase, Move and State callbacks; scalar/movement outputs staged,
+earlier actor/global effects can remain on error. No new fake query answers.
+Tests advance real BobJump572 for15ticks (first increment suppressed), feed
+that clock's header into2641, prove held transition StateJump32->Flying4,
+no-event remains32, release atcounter3 invokes2637/580 and Falling2. Stationary
+minimum hold counter0 producespull13.6 and movement20.6 from real globals.
+IMPORTANT: play_jump_run is tested/prepared, not called in live air_step yet;
+initial jump physics and flap activation remain the prior prototype controls.
+Next integrate original jump eligibility, counter/pull and full movement through
+collision; don't discard Move effects or fake missing wall-angle observations.
+
+15/15host+15/15ASan/UBSan PASS; real-asset test_play_world PASS both, with jump
+branch, earlier195flap cases and ceiling/floor tests. Final PC flight demo and
+PC ordinary regression PASS, native flight demo PASS under verified5GiB RAM/
+zero swap cgroup. Native flight endpoint(-570.757,31,6703.78),393horizontal,
+1jump/2landings/0resets/grounded,5audioevents,zero clipped frames; PC ordinary
+retains303horizontal/4events. All three loopbacks nonzero/PASS.
+Current tested SELF SHA256 4c42310f8a8f1927abec0e735fa5838e77b931ad7cb1959950e7d8d647a772d5
+(build/gpu-ps4/runtime/eboot.bin). Prior tested86062847 SELF preserved under
+artifacts/ps4-rollback/86062847cfe1c572d554e34e13d53713b87d75cae4800c3a1da34f8deefcd7d1/eboot.bin.
+Intermediate2cc61a1a build was superseded before native verification.
+Evidence artifacts/jump-event-report.json,jump-event-asan-test.log,
+jump-event-final-pc-*,animation-event-regression-pc-*,animation-event-native-*.
+Earlier animation-event-pc-* covers pre-wrapper event repair only.
+Known shadPS4 process.cpp291 exit trap after guestPASS remains. No physical
+console/controller test, PKG, commit or push. Existing broad dirty work kept.
+
+
+## 2026-11-11 — compiled jump movement now drives playable collision
+
+User authorized next step with "kör på". Current live air_step API adds moving
+input; SDL/native adapters publish observed horizontal input after landing lock.
+Ground press enters PLAY_AIR, seeds CharMain default DownwardPull15/counter0,
+clears a prior action's end flag and sets jump state. Ground eligibility and
+same-tick entry remain prototype (full2626/animation root motion pending).
+Each jump tick executes real2641/2637 via play_jump_run, publishes held0x800 /
+no-direction1 bits, and sends actual Move Y to play_step_air. Counter/pull and
+original state control continuation/release/end. Jump572 retained through
+original animation completion. Held end enters flap strength-1 per BobGen;
+subsequent flap/glide handling retained. Released minimum-hold executes2637,
+selects580 and zero displacement that tick; ordinary prototype fall gravity
+resumes next tick. Zero collision-resolved ascent clears positive pull before
+next script tick. Reset clears jump counter too. Full wall-angle publication,
+horizontal air dynamics, falling gravity and original ground/jump eligibility
+remain pending; do not claim full original physics/mission flow.
+
+New live integration tests cover14,13,12,0 Move sequence after tap/release,
+held clock completion -> flap without another press, stationary20.6 first
+movement, ceiling velocity feedback, reset. Actual S1R4 simulation fromY31
+covers tap/held-moving/held-stationary trajectories: peaks70/136/193, touchdown
+ticks24/42/33, one jump/landing, zero resets each. Holding through landing does
+not cause repeated jumps. 15/15host+15/15ASan/UBSan PASS; real-asset tests PASS
+on both. Evidence artifacts/live-jump-{host,asan}-test.log.
+
+New --jump-demo/native play-jump-demo marker holds tick90..139, exercises full
+jump/flap/glide without second press. Existing --flight-demo still presses at
+90/102; ordinary --demo taps90. First runs correctly rejected old audio counts:
+shorter flight creates more ground steps. Exact expectations now5events/303units
+for tap and6events/393units for flight/held; no movement assertions relaxed.
+PC all three scenarios PASS, native held PASS; native tap final check recorded
+below when complete. No clipping, finalY31/grounded,1jump/2landings/0resets.
+PC held screenshot inspected locally; original wing pose visible in scene.
+
+Current built SELF SHA256:
+83ce29e45934c4c2a835ac138ce5f5b6730efb6ae6961e9e8460d77c0313d936
+Path build/gpu-ps4/runtime/eboot.bin. Prior tested4c42310f preserved at
+artifacts/ps4-rollback/4c42310f8a8f1927abec0e735fa5838e77b931ad7cb1959950e7d8d647a772d5/eboot.bin.
+Native checks use5GiB/no-swap systemd scopes; held scope verified live.
+Known emulator process.cpp291 exit trap after guestPASS/status0 remains.
+No PKG/physical console/controller test/commit/push; prior dirty work preserved.
+
+
+Final check: native tap also PASS with exact303units/5audioevents/Y31,1jump/
+2landings/0resets. Both native runs on same83ce29e4 SELF; all five PC/native
+loopbacks nonzero/PASS. artifacts/live-jump-report.json collects evidence;
+live-jump-{held,tap}-verified-native-main-complete-app.log captures guest gates.
+Test markers and private sinks cleaned. PC launch ./tools/play-prototype.sh;
+tap Space/Cross for short jump, hold for jump->flap->glide. Next bounded step:
+recover original falling/air movement or full ground-entry2626; preserve current
+verified candidate before further motion changes.
+
+
+## 2026-11-11 — first human test: jerks and mirrored text
+
+User home; started PC service messiah-interactive-test on Wayland2/workspace3.
+Initial stuck report coincided with paused title; explained P/focus behavior.
+User then reported intermittent jerkiness and supplied mirrored EXIT/CIGS
+screenshots. User closed first window normally. Captured journal to
+artifacts/first-human-play.log:28463frames/7562ticks/28jumps/141landings/7resets,
+406animation transitions,24clipped frames, NVIDIA RTX4090; exited normally.
+Counts are a diagnostic clue, not proof all landings are false positives.
+
+Raw embedded textures EXIT2 and ATMBOT4 text is correctly oriented. Native
+reader supplies EXIT sign atX=-1672 with U increasing along+Z. Camera was RH
+screen-right=-Z when looking-X, hence mirrored text. Added shared
+play_camera_axes left-handed screen-right: yaw90 ->+Z,yaw180 ->+X, up unchanged.
+Host GL and native projection use it; strafe mapping matches it. No UV/pixel
+changes. Tests assert6 real EXIT edges project increasing U left-to-right and
+real-scene strafe moves right at yaw90/180. Full-scene view now horizontally
+corrected; this necessarily also changes the apparent layout of the level.
+
+New play_render.c/.h owns previous/current/sample mesh snapshots. Capture once
+per simulation tick, sample vertex positions at accumulator*60 on render frames.
+World actor/phase/collision remain current and unmodified by samples. Camera
+bounds and Bob drawing use same sampled mesh. Reset discards history, pause
+retains fraction; PC focus loss no longer discards accumulator fraction, pause
+changes setdt0. Native and SDL adapters share implementation. Up to16.7ms added
+presentation latency. Skinning moves from every display refresh to fixed ticks;
+render samples reuse output allocation. Diagnostic demos usealpha1 to preserve
+fixed-tick endpoint checks; real interactive loop uses fractional sampling.
+Also removed forced1ms post-swap sleep on PC when vsync setup succeeds.
+
+Ordinary idle/walk retains locomotion across at most3 slow falling ticks
+(velocity-30..0) before entering fall. Physics still advances/collides, real
+scripted jumps bypass grace, sustained fall still uses original landing588.
+Tests20 transient misses avoid landing lock; sustained fall does not.
+
+15/15host and15/15ASan/UBSan PASS. Real-asset tests PASS both incl145 fractional
+mesh samples without actor mutation, reset snap, sign orientation, strafe,
+existing jump trajectories and ceiling/floor. PC/native held-jump demos PASS:
+393units/Y31/1jump/2landings/0resets/6audioevents,zero clipping. Both loopbacks
+PASS. Native scope5GiB/no swap verified; known process.cpp291 exit trap remains.
+Evidence artifacts/smooth-mirror-report.json,smooth-mirror-{host,asan}-test.log,
+smooth-mirror-final-*; screenshots inspected. Original texture atlas in/tmp only.
+Current SELF SHA256 2f328dae72454b3e09fa698333410dee132ce53f6efe483d0a3d7b950d45bbb7; host SHA256 70980b4079fb14c879253de69aa46aae8a23747cb16362ed0da7b74210ca3c2b.
+Prior user-tested host and83ce29e4 SELF preserved under artifacts/pre-smooth-mirror/
+by full SHA256. No PKG/physical console/commit/push. Broad dirty work preserved.
+
+Launched new interactive user service messiah-smooth-interactive with exact new
+host binary,5GiB/no swap and Wayland2. Leave it running for user's retest; do not
+kill unrelated windows. Logs: journalctl --user -u messiah-smooth-interactive.
+Actual perceived smoothness and texture readability need user confirmation;
+do not call all jitter fixed. Existing tight-space camera collisions may still
+clip; full original motion/mission/intro remains unfinished. Optional async
+question about where jerks occur was sent; screenshots steered texture task.
+
+
+## 2026-11-11 — user accepts improvement and authorizes commit/push
+
+User says the new version is better and explicitly requests commit/push plus
+next-step recommendation. This is human PC acceptance of the improvement,
+not a claim every movement issue is solved or physical PS4 validation.
+Current milestone includes the accumulated source/test/docs changes since
+e69dc2a: sound ownership/services, actor attachment/startup/placement, original
+jump/flap/landing routines, camera/input fixes and render interpolation.
+Private media, artifacts, build outputs and local tool environments stay ignored.
+Final precommit host15/15 and real-asset test pass; sanitizer suite checked too.
+
+Recommended next bounded step: complete the actual City1 InitActor path for Bob
+so sub2069 can continue instead of the current captured-request stop. Inspect
+preload/scene activation and constructor post-writes; fail on unsupported next
+services rather than inventing success. Then add one real NPC/trigger and a
+short playable mission flow. Intro follows once startup/actors/camera sequencing
+have real ownership/lifecycle. Keep current user-accepted binaries as rollback.
+Do not begin broad new engine work merely because the user asked what is next.

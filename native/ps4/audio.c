@@ -79,3 +79,5 @@ void play_audio_device_unlock(PlayAudioDevice *d) {
   scePthreadMutexUnlock(&d->mutex);
 }
 int play_audio_device_error(PlayAudioDevice *d) { return d->error; }
+
+void play_audio_device_wait(unsigned milliseconds) { sceKernelUsleep(milliseconds*1000u); }

@@ -17,7 +17,7 @@ def check(exe,library):
     fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Variables),c.POINTER(Variables),c.c_void_p,c.c_size_t,c.POINTER(Position)]
     rng=random.Random(18);parameters=0
     for case in range(8192):
-        code=(15,25,26,27,32,10)[case%6];flags=rng.choice([0,16,32,48]);use_params=case%3!=0
+        code=(15,25,26,27,32,10,8)[case%7];flags=rng.choice([0,16,32,48]);use_params=case%3!=0
         source=rng.choice([0,2]);target=rng.choice([0,2] if code in (10,32) else [1,3]);table=[]
         second_offset=rng.choice([32,36,40,44]) if code in (10,32) else 44
         for address in [local,glob]:
@@ -31,19 +31,22 @@ def check(exe,library):
         # Parameter flags are tested against selector<<4 (different for source/dest).
         parameter=struct.pack('<HfHf',rng.choice([1,16,32,48]),float(source),rng.choice([1,16,32,48]),float(target))
         pb=c.create_string_buffer(parameter);u.mem_write(params,parameter);u.mem_write(0x5ce328,struct.pack('<I',params if use_params else 0))
-        op=bytearray(32);op[0]=18;op[1]=flags
+        op=bytearray(56 if code==8 else 32);op[0]=18;op[1]=flags
+        if code==8:op[32:56]=rng.randbytes(24)
         struct.pack_into('<H',op,8,0 if use_params and not flags&16 else source)
         struct.pack_into('<H',op,2 if code in (10,32) else 4,1 if use_params and not flags&32 else target);struct.pack_into('<H',op,10,code)
         point=rng.randbytes(12);position=Position();c.memmove(c.addressof(position),point,12);position.valid=1;u.mem_write(actor+0x18,point)
         lb=c.create_string_buffer(bytes(table[0]));gb=c.create_string_buffer(bytes(table[1]));lv=Variables(c.addressof(lb),56,4,56);gv=Variables(c.addressof(gb),56,4,56)
-        buf=c.create_string_buffer(bytes(op));u.mem_write(base,bytes(op));u.mem_write(frame+8,struct.pack('<I',actor));u.mem_write(frame-0x3a8,struct.pack('<I',base))
+        buf=c.create_string_buffer(bytes(op));relocated_op=bytearray(op)
+        if code==8:struct.pack_into("<I",relocated_op,12,base+32)
+        u.mem_write(base,bytes(relocated_op));u.mem_write(frame+8,struct.pack('<I',actor));u.mem_write(frame-0x3a8,struct.pack('<I',base))
         u.reg_write(UC_X86_REG_ESP,frame-8192);u.reg_write(UC_X86_REG_EBP,frame);u.emu_start(0x45a100,0x45ea56,count=2000)
         assert u.reg_read(UC_X86_REG_EIP)==0x45ea56
-        assert not fn(buf,32,c.byref(lv),c.byref(gv),pb if use_params else None,2 if use_params else 0,c.byref(position))
+        assert not fn(buf,len(op),c.byref(lv),c.byref(gv),pb if use_params else None,2 if use_params else 0,c.byref(position))
         for address,out in [(local,lb),(glob,gb)]:
             expected=bytearray(u.mem_read(address,56));struct.pack_into('<I',expected,4,32);struct.pack_into('<I',expected,20,second_offset)
             assert out.raw[:56]==bytes(expected),(case,code,flags,use_params)
         parameters+=use_params
-    return dict(result='PASS',cases=8192,parameter_cases=parameters,scope='Original45a100/44db10 and sub10/15/25/26/27/32, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add include identical and overlapping payloads with sequential original semantics. No world placement.')
+    return dict(result='PASS',cases=8192,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/15/25/26/27/32, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add include identical and overlapping payloads with sequential original semantics. No world placement.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))

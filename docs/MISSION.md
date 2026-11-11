@@ -1,4 +1,7 @@
-# Active mission: playable Messiah on PS4
+# Assigned mission: playable Messiah on PS4
+
+Resumed at the user's explicit request on 2026-11-11. Retain the objective and
+acceptance gates below.
 
 The user explicitly assigned the complete port on 2026-11-09. Continue the
 work autonomously through implementation, diagnosis and verification; a PC
@@ -45,13 +48,22 @@ complete playable opening segment.
 
 Continue toward the opening-segment gate in this order:
 
-1. Original sound-table IDs, VM Sample/Stop/Volume/Playing dispatch and variant
-   selection now have oracle coverage. Connect the complete sound manager to
-   playback: actor/position ownership, delay/loading/history lifecycle and
-   action-triggered sounds, then music and spatialization.
+1. VM sound callbacks now connect to the bounded playback bank, with actor/
+   position ownership, native removal cleanup and verified volume/stop/query
+   controls. Negative delay/resource admission is now connected with snapshot
+   comparisons; original retirement frame timing remains unverified. Complete
+   actor/action/scene scheduling, then music and spatialization. Attached audio
+   uses world-owned speech state; its verified linked-actor countdown stage is
+   explicit. Trace actual possession44cb/4479b0; earlier43c4fd speech-copy lead
+   was a particle routine, not actor/possession evidence (see AUDIO.md).
 2. Connect the recovered world/script/action/physics services to one owned
    frame scheduler and renderer, retaining explicit failures for missing
    services. Replace prototype mappings only with verified original behavior.
+   Actor attachment4479b0 and active-list removal now have a native world adapter
+   using explicit ordered lists. Bound model poses can now be evaluated and
+   skinned from the live source transform without ticking actor/blend clocks.
+   Player release449c70, attachment/render frame scheduling and possession's
+   body/camera/action transitions remain separate missing stages.
 3. Populate and activate the opening scenes with their actors/triggers;
    implement possession, required AI/combat and progression, then save/load.
 4. Package and validate the exact executable on physical PS4, preserving the

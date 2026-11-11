@@ -6,6 +6,20 @@
 typedef struct {
   double low[3], high[3];
 } PlayBounds;
+typedef struct {
+  double target[3], distance;
+  unsigned resets;
+  int ready;
+} PlayCamera;
+/* Scene coordinates use left-handed forward. At yaw180, looking +Z,
+ * screen right is +X. Projection back still points towards the camera. */
+void play_camera_axes(double yaw, double pitch, double right[3], double up[3], double back[3]);
+/* Prototype follow filter. Reset counter changes snap after respawn; dt=0
+ * freezes the filter. Caller stores collision-clamped distance after success. */
+int play_camera_follow(PlayCamera *camera, const PlayBounds *bounds,
+                       double yaw, double pitch, double aspect, double minimum,
+                       double dt, unsigned resets, double target[3],
+                       double *distance);
 int play_camera_fit(const PlayBounds *bounds, double yaw, double pitch,
                     double aspect, double minimum_distance, double target[3],
                     double *distance);

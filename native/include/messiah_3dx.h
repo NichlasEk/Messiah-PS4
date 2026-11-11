@@ -35,6 +35,11 @@ int messiah_3dx_open(Messiah3dx *out, const void *data, size_t size,
                     MessiahTexture *textures, size_t texture_capacity);
 int messiah_3dx_vertex(const Messiah3dx *view, uint32_t mesh, uint32_t vertex,
                        float local[3], double world[3]);
+/* Initial object render exclusion at original47ae2e: flags+cc &0x8008.
+ * 1 permits drawing, 0 excludes it, -1 invalid span. This is only the static
+ * exclusion gate, not runtime visibility/frustum/scheduler selection.
+ * Collision geometry remains available regardless of this gate. */
+int messiah_3dx_mesh_drawable(const Messiah3dx *view, uint32_t mesh);
 int messiah_3dx_polygon(const Messiah3dx *view, uint32_t mesh, int quad,
                         uint32_t polygon, uint16_t indices[4], float uv[8], int32_t *material);
 typedef struct {

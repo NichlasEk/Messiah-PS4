@@ -1,5 +1,6 @@
 #include "messiah_world_actor.h"
 #include "messiah_pose.h"
+#include "messiah_attachment.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -32,8 +33,92 @@ struct MessiahWorldActors {
     MessiahKeyboard keyboard;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
+    void *audio_context;void (*audio_removed)(void *,uint64_t);
     Slot slots[];
 };
+static size_t attachment_index(const uint64_t *handles,size_t count,uint64_t handle) {
+    for (size_t i=0;i<count;++i) if (handles[i]==handle) return i;
+    return SIZE_MAX;
+}
+int messiah_world_actor_attach(MessiahWorldActors *w,uint64_t parent,uint64_t child,
+    int32_t mode,int32_t player_attachment,MessiahWorldActiveList active[2],size_t budget) {
+    if (!w || !active || !parent || !child || parent==child) return -1;
+    if (w->count>budget) return -2;
+    if (!w->count || w->count>SIZE_MAX/sizeof(MessiahAttachmentActor) ||
+        w->count>SIZE_MAX/sizeof(uint64_t)) return -1;
+    for (unsigned k=0;k<2;++k)
+        if (active[k].count>w->count || (active[k].count && !active[k].handles)) return -1;
+    MessiahAttachmentActor *records=calloc(w->count,sizeof *records);
+    uint64_t *handles=malloc(w->count*sizeof *handles);
+    if (!records || !handles) {free(records);free(handles);return -3;}
+    size_t n=0,heads[2]={SIZE_MAX,SIZE_MAX};int rc=-1;
+    for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle) handles[n++]=w->slots[i].handle;
+    size_t p=attachment_index(handles,n,parent),c=attachment_index(handles,n,child);
+    if (p==SIZE_MAX || c==SIZE_MAX) goto done;
+    if (w->player.player && attachment_index(handles,n,w->player.player)==SIZE_MAX) goto done;
+    for (size_t i=0;i<n;++i) {
+        MessiahWorldActor *a=messiah_world_actor_get(w,handles[i]);
+        records[i].attached=attachment_index(handles,n,a->attached_next);
+        records[i].source=attachment_index(handles,n,a->animation_source);
+        records[i].orientation_source=attachment_index(handles,n,a->model_orientation_source);
+        if ((a->attached_next && records[i].attached==SIZE_MAX) ||
+            (a->animation_source && records[i].source==SIZE_MAX) ||
+            (a->model_orientation_source && records[i].orientation_source==SIZE_MAX)) goto done;
+        records[i].previous=records[i].next=SIZE_MAX;
+        records[i].state=a->actor.state;records[i].type=a->actor.core.type;
+        records[i].mode=a->attachment_mode;
+        memcpy(records[i].rotation_delta,a->rotation_delta,12);
+    }
+    for (unsigned k=0;k<2;++k) {
+        size_t previous=SIZE_MAX;
+        for (size_t j=0;j<active[k].count;++j) {
+            size_t i=attachment_index(handles,n,active[k].handles[j]);
+            if (i==SIZE_MAX) goto done;
+            /* Reject duplicates before constructing links, including heads. */
+            for (unsigned l=0;l<=k;++l)
+                for (size_t m=0;m<(l==k?j:active[l].count);++m)
+                    if (active[l].handles[m]==handles[i]) goto done;
+            if (!j) heads[k]=i;
+            else records[previous].next=i;
+            records[i].previous=previous;previous=i;
+        }
+    }
+    rc=messiah_attachment_apply(records,n,heads,p,c,mode,
+        attachment_index(handles,n,w->player.player),player_attachment,budget);
+    if (rc) goto done;
+    MessiahWorldActor *pa=messiah_world_actor_get(w,parent),*ca=messiah_world_actor_get(w,child);
+    pa->attached_next=child;
+    ca->attached_next=records[c].attached==SIZE_MAX?0:handles[records[c].attached];
+    ca->animation_source=parent;ca->attachment_mode=records[c].mode;
+    ca->actor.state=records[c].state;
+    memcpy(ca->rotation_delta,records[c].rotation_delta,12);
+    ca->model_orientation_source=records[c].orientation_source==SIZE_MAX?0:handles[records[c].orientation_source];
+    for (unsigned k=0;k<2;++k)
+        for (size_t j=0;j<active[k].count;++j)
+            if (active[k].handles[j]==child) {
+                memmove(active[k].handles+j,active[k].handles+j+1,
+                    (active[k].count-j-1)*sizeof(uint64_t));
+                --active[k].count;break;
+            }
+done:
+    free(records);free(handles);return rc;
+}
+int messiah_world_actor_step_speech(MessiahWorldActors *w,uint64_t root,size_t budget) {
+    if (!w || !root) return -1;
+    uint64_t handle=root;size_t count=0;
+    while (handle) {
+        MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+        if (!a) return -1;
+        if (count>=budget || count>=w->count) return -2;
+        ++count;handle=a->attached_next;
+    }
+    for (handle=root;handle;) {
+        MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+        messiah_sound_speech_tick(&a->speech,1);
+        handle=a->attached_next;
+    }
+    return 0;
+}
 const MessiahSceneObjectRegistry *messiah_world_scene_objects(const MessiahWorldActors *w) {
     return w?&w->scene_objects:NULL;
 }
@@ -171,11 +256,17 @@ int messiah_world_actors_create(size_t capacity,size_t limit,MessiahWorldActors 
     MessiahWorldActors *w=calloc(1,bytes);if (!w) return -3;
     w->capacity=capacity;w->next=1;*out=w;return 0;
 }
+int messiah_world_audio_sink(MessiahWorldActors *w,void *context,void (*removed)(void *,uint64_t)) {
+    if (!w || (w->audio_removed && w->audio_context!=context)) return -1;
+    w->audio_context=removed?context:NULL;w->audio_removed=removed;return 0;
+}
 void messiah_world_actors_destroy(MessiahWorldActors *w) {
     if (!w) return;
     for (size_t i=0;i<w->capacity;++i) if (w->slots[i].handle) {
+        if(w->audio_removed)w->audio_removed(w->audio_context,w->slots[i].handle);
         release(&w->slots[i].state);messiah_model_destroy(w->slots[i].owned_model);
     }
+    if(w->audio_removed)w->audio_removed(w->audio_context,0);
     while (w->camera_resources) {
         CameraResource *r=w->camera_resources;w->camera_resources=r->next;
         free(r->sequences);free(r->keys);free(r);
@@ -654,6 +745,7 @@ int messiah_world_actor_remove(MessiahWorldActors *w,uint64_t handle) {
     for (size_t i=0;i<w->capacity;++i) if (&w->slots[i].state==a) {
         if (w->player.player==handle) w->player.player=0;
         if (w->player.selected==handle) w->player.selected=0;
+        if(w->audio_removed)w->audio_removed(w->audio_context,handle);
         release(a);messiah_model_destroy(w->slots[i].owned_model);
         w->slots[i].owned_model=NULL;w->slots[i].handle=0;--w->count;return 0;
     }
@@ -1222,22 +1314,14 @@ fail:
     return rc;
 }
 
-int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
-    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
-    if (!a || !a->animation_ready || !a->playback.group || !a->playback.action) return -1;
-    /* Pending60 rotation needs original orientation/camera stage before pose. */
-    for (unsigned i=0;i<3;++i) if (a->rotation_delta[i]!=0) return -4;
-    MessiahWorldActor next=*a;
-    MessiahAnimationClock clock={next.playback.phase,next.actor.actor_flags,next.actor.core.flags,next.animation_events};
-    MessiahAnimationClockEffect effect;
-    if (messiah_animation_clock_step(&clock,next.playback.group,next.playback.action,&effect)) return -1;
-    if (effect.release_constraint) return -4;
-    if (messiah_pose_end_rotation(effect.rotation_degrees,next.orientation,next.action_rotation)) return -1;
-    uint16_t action_rotation=(uint16_t)(next.playback.action[6]|(uint16_t)next.playback.action[7]<<8);
-    if (messiah_pose_action_transform(action_rotation,next.orientation,next.action_rotation,next.effective_orientation)) return -1;
-    next.playback.phase=clock.phase;
-    if (messiah_animation_pose_bind(&next.playback,&next.pose_binding)) return -1;
-    const MessiahModelInstanceView *instance=messiah_model_instance_get(next.model_instance);
+/* On success replaces only the scratch actor's pose pointer. Caller owns both
+ * the old allocation and the new one until its full transaction commits. */
+static int world_evaluate_pose(MessiahWorldActor *next,const float matrix[12],size_t limit,
+    int advance_binding) {
+    MessiahAnimationPlayback binding=next->playback;
+    if (messiah_animation_pose_bind(&binding,&next->pose_binding)) return -1;
+    if (advance_binding) next->playback=binding;
+    const MessiahModelInstanceView *instance=messiah_model_instance_get(next->model_instance);
     /* Linked node overrides are not yet composed by the skeletal evaluator. */
     if (!instance || instance->rotations.count) return -4;
     const MessiahModelView *model=messiah_model_get(instance->model);
@@ -1246,18 +1330,57 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
     if (bytes>limit/2) return -2;
     float height,first_scale,second_scale=1;
     memcpy(&height,model->geometry+8,sizeof height);
-    const MessiahActionAnimationGroup *first=next.pose_binding.first,*second=next.pose_binding.second;
+    const MessiahActionAnimationGroup *first=next->pose_binding.first,*second=next->pose_binding.second;
     if (!first || messiah_pose_animation_scale(height,&first->sequence,&first_scale) ||
         (second && messiah_pose_animation_scale(height,&second->sequence,&second_scale))) return -1;
-    next.pose.packed_frame=next.pose_binding.packed_frame;
-    next.pose.second_frame=next.pose_binding.second_frame;next.pose.blend=next.pose_binding.blend;
-    memcpy(next.pose.world,next.effective_orientation,sizeof next.pose.world);
-    memcpy(next.pose.world+9,next.position.positions[0],3*sizeof(float));
+    next->pose.packed_frame=next->pose_binding.packed_frame;
+    next->pose.second_frame=next->pose_binding.second_frame;next->pose.blend=next->pose_binding.blend;
+    memcpy(next->pose.world,matrix,sizeof next->pose.world);
     float *poses=malloc(bytes);if (!poses) return -3;
     if (messiah_pose_evaluate(model->geometry+model->node_offset,model->geometry_size-model->node_offset,
         model->node_count,&first->sequence,first->flags,first_scale,
         second?&second->sequence:NULL,second?second->flags:0,second_scale,NULL,
-        limit-bytes,&next.pose,poses,model->node_count*12,NULL,0)) {free(poses);return -1;}
+        limit-bytes,&next->pose,poses,model->node_count*12,NULL,0)) {free(poses);return -1;}
+    next->poses=poses;next->pose_count=model->node_count;
+    next->playback.model_flags=next->pose.flags;
+    ++next->pose_updates;
+    return 0;
+}
+int messiah_world_actor_evaluate_bound_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->animation_ready || !a->playback.group || !a->playback.action ||
+        !a->model_orientation_source) return -1;
+    MessiahWorldActor *source=messiah_world_actor_get(w,a->model_orientation_source);
+    if (!source) return -1;
+    MessiahWorldActor next=*a;
+    memcpy(next.effective_orientation,source->orientation,sizeof next.effective_orientation);
+    int rc=world_evaluate_pose(&next,source->orientation,limit,0);
+    if (rc) return rc;
+    /*4699e0 temporarily adds/subtracts actor height through model+4c. The
+     * float round trip can change source Y, so publish it only on success. */
+    float restored_y=next.pose.world[10];
+    free(a->poses);*a=next;source->orientation[10]=restored_y;
+    return 0;
+}
+int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t limit) {
+    MessiahWorldActor *a=messiah_world_actor_get(w,handle);
+    if (!a || !a->animation_ready || !a->playback.group || !a->playback.action) return -1;
+    if (a->model_orientation_source) return -4;
+    /* Pending60 rotation needs original orientation/camera stage before pose. */
+    for (unsigned i=0;i<3;++i) if (a->rotation_delta[i]!=0) return -4;
+    MessiahWorldActor next=*a;
+    MessiahAnimationClock clock={next.playback.phase,next.actor.actor_flags,next.actor.core.flags,next.actor.core.header_flags};
+    MessiahAnimationClockEffect effect;
+    if (messiah_animation_clock_step(&clock,next.playback.group,next.playback.action,&effect)) return -1;
+    if (effect.release_constraint) return -4;
+    if (messiah_pose_end_rotation(effect.rotation_degrees,next.orientation,next.action_rotation)) return -1;
+    uint16_t action_rotation=(uint16_t)(next.playback.action[6]|(uint16_t)next.playback.action[7]<<8);
+    if (messiah_pose_action_transform(action_rotation,next.orientation,next.action_rotation,next.effective_orientation)) return -1;
+    next.playback.phase=clock.phase;
+    float matrix[12];memcpy(matrix,next.effective_orientation,sizeof matrix);
+    memcpy(matrix+9,next.position.positions[0],3*sizeof(float));
+    int rc=world_evaluate_pose(&next,matrix,limit,1);if (rc) return rc;
+    const MessiahActionAnimationGroup *first=next.pose_binding.first;
     MessiahRootMotion movement;
     memcpy(movement.delta,next.pose.delta,sizeof movement.delta);
     memcpy(movement.position,next.position.positions[0],sizeof movement.position);
@@ -1267,13 +1390,14 @@ int messiah_world_actor_update_pose(MessiahWorldActors *w,uint64_t handle,size_t
         motion[j]=(int16_t)(v<32768?(int32_t)v:(int32_t)v-65536);
     }
     if (messiah_pose_root_motion(first->flags,next.runtime_flags186,motion,
-        next.animation_velocity,next.effective_orientation,&movement)) {free(poses);return -1;}
+        next.animation_velocity,next.effective_orientation,&movement)) {free(next.poses);return -1;}
     memcpy(next.pose.delta,movement.delta,sizeof movement.delta);
     memcpy(next.requested_position,movement.position,sizeof movement.position);
     next.playback.model_flags=next.pose.flags;
     next.actor.actor_flags=clock.state;next.actor.core.flags=clock.core_flags;
-    next.animation_events=clock.events;next.poses=poses;next.pose_count=model->node_count;
-    ++next.pose_updates;free(a->poses);*a=next;return 0;
+    next.actor.core.header_flags=clock.events;
+    next.animation_events=clock.events;
+    free(a->poses);*a=next;return 0;
 }
 
 int messiah_world_actor_check_triggers(MessiahWorldActors *w,uint64_t handle,

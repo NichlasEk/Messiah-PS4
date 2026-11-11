@@ -1706,6 +1706,8 @@ body Y=core.body_offset, facing80/8c/98=orientation[2/5/8]. Added owned body X/Z
 and trigger normal6c, initially zero, matching allocation4452aa..4452ca. Header
 copy442a85..442a91 writes body Y; SpawnAction already updates core radius/Y.
 Possession44cb4e..44cb8c copies full radius/offset and remains unimplemented.
+Attachment4479b0/list removal now has a native snapshot/world adapter; see the
+2026-11-11 attachment checkpoint at the end of this document.
 Trigger normal6c is distinct from collision publication normal1f4 in contact.
 
 Adapter publishes core8, actor188 and trigger6c on success or partial visited
@@ -5126,3 +5128,299 @@ geometry/threshold setup in4b64a0 and schedule this interaction with owned
 scene/actor updates. The API now commits actual actor effects for selected
 registered objects, but has not been inserted into a full game tick. Scene
 activation/material backend and other previously recorded blockers remain.
+
+### 2026-11-11: actor attachment and active-list removal
+
+Added messiah_attachment.h/attachment.c and messiah_world_actor_attach. This
+implements4479b0 plus its real4465a0/441840 list removal, except449c70 player
+release. The caller supplies both original ordered active lists5d25b0/5d25b4;
+registry slot order is not substituted. The native world adapter updates these
+caller-owned arrays only after all validation/allocation succeeds.
+
+Recovered effects:
+- Child268 becomes parent; child230 receives parent's old230; parent230 becomes
+  child. Child224 receives low16 mode, but orientation-binding branch tests the
+  full signed32 argument, as in original. Positive32768 is not a negative mode.
+- Child194 ORs10000; type18d bit10 additionally clears194 bit100. Child60/64/68
+  rotation deltas become zero. Speech IDs/countdowns are untouched.
+- Negative mode binds child model+4c to parent actor78. Native retains an owner
+  token in model_orientation_source; it does not copy a stale orientation matrix.
+  Linked model pose evaluation is still unsupported and update_pose returns-4
+  for this binding. This checkpoint does not claim rendered attachment.
+- Type18d bit8 selects the active list.441840 rewires previous26c/next270 neighbors
+  and head, preserving the removed child's own stale link bytes. The core
+  snapshot preserves those bytes; world API represents the live list as an array.
+
+Native validation rejects self/cyclic links, invalid indices/handles, duplicate
+list entries, inconsistent list types, missing child membership, preexisting
+child chains that would be orphaned, exhausted budgets and unsupported player
+release before mutation. If child is current player and explicit4f89d0 snapshot
+is nonnegative, returns-4 rather than skipping449c70. Full possession, body/feet
+geometry transfer44cb, resource activation and action/camera transitions remain
+unimplemented. The caller still owns original scheduling/list population.
+
+`tools/check_attachment.py` executes original4479b0,4465a0 and441840 without hooks
+for8192cases. Compares complete actor records, both global list heads and model
+orientation references. Covers empty companion lists, head/middle/tail removal,
+existing parent child, flag variants, full32/low16 mode distinctions and current
+player when4f89d0 is negative. The449c70 branch is explicitly excluded.
+Evidence: artifacts/attachment-oracle.json.
+
+All13host tests and13ASan/UBSan/LeakSanitizer tests pass. World integration tests
+exercise ordered-list removal/insertion, model binding, rotation/state effects,
+unchanged speech and subsequent linked-actor speech ticking. Invalid cycles,
+duplicates, self attachment, budgets and unsupported player release leave state
+unchanged. OpenOrbis static libraries compile. Logs attachment-{host,asan}-tests.log
+and attachment-ps4-build.log are local in artifacts/. Tested SELF is preserved;
+no new emulator, package or physical-console run is claimed.
+
+### 2026-11-11: bound model pose evaluation
+
+New messiah_world_actor_evaluate_bound_pose samples an attached model using its
+model_orientation_source actor's live78 matrix. It feeds the full12floats to the
+existing skeletal evaluator, including translation, and produces normal owned
+pose matrices usable by messiah_skin_record. It neither follows the source's
+own model binding recursively nor substitutes source position18, source effective
+orientation, child position or child's action-rotation matrix.
+
+This is a separate model-evaluation stage. The ordinary actor update461aa2 would
+replace model+4c with the child's own/action-composed matrix, so update_pose still
+rejects attached models; callers must select the bound evaluator at the proper
+frame stage. It does not advance the animation clock, blend countdown, apply
+root motion or update requested/actual child position. It samples current blend
+state through a local playback copy. Ordinary update_pose retains its original
+clock/blend behavior through a shared internal pose-evaluation helper.
+
+Original4699e0 temporarily adds/subtracts actor height through the bound matrix
+pointer. Float rounding may leave a changed source Y; successful native evaluation
+publishes that exact restored Y back to the source. Native failures are atomic
+for child state/old poses and the source matrix. Bone rotation overrides and
+bounds/view integration remain outside this world API, as before.
+
+Extended tools/check_pose_evaluate.py with --attached: executes complete4479b0
+attachment/list removal followed by complete4699e0, without hooks.1024synthetic
+cases PASS, plus396cases over99actual Bob animations PASS (one single-row asset
+remains unsupported by the existing pose evaluator). Tests compare poses, bound
+matrix writeback, root deltas, flags, heights and view poses. Local evidence:
+artifacts/bound-pose-oracle.json and bound-pose-bob-oracle.json.
+
+World integration tests attach a real owned actor, use a90degree parent matrix,
+then skin a vertex: (1,2,3) becomes(103,202,299), then(113,202,279) after changing
+only parent translation. Contrasting child/source positions and action matrices
+prove the intended source. Repeated evaluation preserves animation phase and
+blend countdown. Missing source, NaN matrix and memory-budget failure preserve
+both actors and existing pose allocation. All13normal and13ASan/UBSan/LeakSanitizer
+tests pass; OpenOrbis static libraries build. Evidence bound-pose-{host,asan}-
+tests.log and bound-pose-ps4-build.log. No interactive rendered-scene/emulator/
+physicalPS4 proof is claimed; existing tested SELF remains unchanged.
+
+This supersedes the earlier statement that bound model evaluation itself is
+unsupported. Full actor-chain/render scheduling, positive-mode bone attachment,
+player release449c70 and the rest of possession still need implementation.
+
+
+### City1 startup attempt and inline vector initialization (2026-11-11)
+
+The actual level initialization is `InitScene2` in the local original
+`MessiahScripts/Stages/scene2.hxx` (called from CharMain for VCurScene2),
+matching compiled subroutine2069 / program377. This is distinct from repeatedly
+running Bob1439's actor script after diagnostic pose/motion warmup.
+
+Added host `messiah_script_probe --startup SUB_ID INIT_CODE INITIATED_CODE`.
+This mode supplies explicit query-result snapshots for104/105, empty inherited
+locals and CMP global descriptors. It executes the original compiled program
+and decodes InitActor requests, then fails instead of pretending to provide
+player startup/restore. It neither runs full global initialization nor infers
+menu/save/new-game snapshots. Unknown queries and services still fail.
+
+Reproduce the bounded City1 experiment (exit1 is the unfinished service):
+
+```sh
+cmake --build build/native-host --target messiah_script_probe -j 2
+build/native-host/messiah_script_probe media/extracted/app/Messiah.cmp --startup 2069 0 0
+```
+
+First blocker was type18/sub8 at offset6256996, the inline vector constant for
+Gactorangle. Implemented this in the shared ordinary/particle vector resolver:
+56-byte operation =32-byte prefix +24-byte serialized payload; original45a150
+copies only the first12 payload bytes as raw bits. The obsolete pointer+12 is
+ignored, and the remaining12 payload bytes are not copied. Destination retains
+existing local/global/CallSub resolution and vector-type/bounds validation.
+Invalid lengths/destinations fail before writes. Oracle check_vector now
+includes sub8, arbitrary IEEE patterns and parameter destinations:8192cases
+PASS against unhooked original45a100/44db10;13/13 host and13/13 sanitized tests
+PASS. OpenOrbis asset library builds. The playable SELF was not replaced.
+
+After this fix, snapshots104=0/105=0 execute the vector and reach actual
+InitActor1439, special_startup1, sceneS1R4, angles(0,10103,0), no script override
+at offset6257052. The probe deliberately stops with no actor created and no
+post-command angle adjustment. Implementing this needs the genuine player
+startup/restore + scene activation path, not ordinary pending-actor enqueue.
+Snapshot104=1/105=0 skips player startup and stops at Call154 LoadPreloadDB.
+Snapshot104=0/105=2 skips population and reaches InitSceneSound2/sub2091,
+stopping at Call140. These are diagnostic branch probes, not successful starts.
+Reports/logs are `artifacts/city1-startup-*`; JSON explicitly says
+`startup_complete:false`.
+
+Intro evidence: original scene2 source starts CutScene("intro"), intro speech,
+police animation actions and later calls CutSceneEnd/PlayerInput. Native parsing
+of actualS1R4 finds INTRO with19position+19target keys over0..1500, and INTRO2
+with3+3 keys over0..500. These are track bounds, not assumed wall-clock seconds.
+The separate pc/intro.mve probes as Interplay video640x480 plus Interplay DPCM
+stereo44100Hz (`city1-intro-media.json`); no movie decoder was integrated.
+Mission/intro playback still needs population, frame scheduling, camera, sound
+and completion effects connected to live gameplay. No playable intro claim.
+
+
+## City1 prefix connected to the playable prototype (2026-11-11)
+
+`play_startup.c` runs the actual sub2069 prefix using the scalar interpreter,
+owned CMP globals, empty locals and explicit fresh-start queries104/105=0.
+Its InitActor callback captures the resolved request and intentionally fails;
+the wrapper accepts only that exact stop, not an arbitrary interpreter error.
+The output has no borrowed script pointers. Unknown queries/operations,
+malformed inputs and budget exhaustion fail without publishing a request.
+
+`play_model.c` consumes this request for model/core lookup and initial renderer
+yaw on both graphics backends. Bob-only resources/animation remain explicit;
+other actor IDs and X/Z rotations fail rather than silently loading Bob.
+The mutation test changes the preceding inline vector in a private CMP copy
+and checks the resulting angle changes. Unsupported-prefix/truncated-input
+cases fail, input remains immutable, and failure output remains unchanged.
+
+Correction to the earlier blocking description: original45ed70..45edad calls
+4450e0 directly using global71530c (position) and715308 (scene). It does not
+resolve the inline scene name in this fresh-start branch. Scene selection/loading
+precedes this command. The other45ebb0 branch handles an existing save context.
+The bridge captures the command only; it implements neither4450e0 nor restore.
+The old diagnostic `--startup` remains a failing execution probe. Full world
+registration/player lifecycle and continuing into Call154 LoadPreloadDB remain
+work ahead; do not report a completed mission or introductory sequence.
+
+
+### Playable registry/player registration stage
+
+PlayModel now owns a fresh world registry and calls the known constructor
+stages through `messiah_world_actor_spawn_parented`, with no parent/matrix,
+explicit selected-scene spawn, native scene1 and serial0. It then applies the
+fresh-player gate observed at445813/445af9 (no player, header180 bit2 clear)
+and uses the already recovered445000 selection operation. Bob is player and
+selected handle1; locals count34; header-derived spawn Y adjustment35.
+Scale and initial yaw now come from that actor. This does not complete4450e0:
+ordered activation lists, action preparation and full frame scheduling remain
+missing. Registry position is a constructor snapshot, not prototype live motion.
+The script prefix still intentionally stops at InitActor; it must not advance
+or apply the command post-write until the remaining services are implemented.
+
+
+### Live prototype placement/pose bridge
+
+The later play_model_sync bridge replaces the frozen constructor position in
+playable mode. It publishes resolved collision center to position0 and previous
+changed center to position3; reset initializes all five snapshots. Orientation
+is the prototype yaw matrix. Rendering now consumes this state exclusively,
+with30-unit center-to-feet offset, and the selected actor owns the local-space
+pose buffer/state. Prototype tick remains the animation clock. This does not
+claim original world-space bone transforms, action lifecycle, clock stages,
+body offsets or full InitActor completion; mission execution remains stopped.
+
+
+### Initial action preparation connected to playable startup
+
+PlayModel finds actor.current_action in the validated CMP action index and
+calls messiah_world_actor_prepare_animation before loading renderer clips.
+Bobinitial534 has3groups; explicit prototype RNG1/2/3 selects group0 (51rows,
+speed52428). The group-owned sequence feeds PLAY_IDLE and remains alive for
+blend references until world destruction. Skeleton and scale validation are
+retained. Action lookup/resource errors fail startup rather than reverting to
+the old filename. No SpawnAction transition, original clock, sound event or
+connection dispatch is introduced. Current_action still534 while prototype
+walk/air visuals run; do not advertise a complete action-driven actor yet.
+
+
+### Playable positive actions and original clock/binding
+
+The initial-only bridge is now extended to actions534/553/572/580, IDs verified
+against local aaid.hxx and bobActions.hxx. PlayModel persists its CMP index,
+archive and explicit RNG. Requests use messiah_world_actor_spawn_action and
+reject original no-ops when the requested ID was not actually selected.
+Clock uses actor.actor_flags (not actor.state), core flags and stored events;
+then original pose binding advances blend once per eligible prototype tick.
+Pose rendering consumes this snapshot without advancing it. Resources remain
+cached across rapid transitions to preserve previous-group references.
+
+No original trigger graph, connections, scene activation, full root motion,
+physics/cadence or script events are claimed. Clock constraint release and
+end rotation return failure rather than silently skipping effects. Transition
+may already have committed before a later tick-stage failure; callers stop.
+Prototype mode selection passes vertical velocity to distinguish jump/fall.
+InitActor/LoadPreloadDB and mission intro remain incomplete.
+
+
+### Live landing routine and nested state/camera calls
+
+New PlayLanding owns decoded programs2583/2585/2546 and CMP-initialized globals,
+borrowing immutable CMP. Top-level parameter0 is immediate588; actor locals
+remain owned by the live actor. Queries4 (explicit prototype horizontal-contact
+observation), actor queries, State, camera-property writes and SpawnAction are
+the only supplied services. Lookup rejects other subroutines; budget1000 and
+maxdepth4 bound execution. Failures stop play with earlier effects retained.
+
+This is the real compiled Sub_InAirCheckGround branch, not a hand-written
+translation. Tests cover no-ground and ceiling gates (no action/state writes),
+normal-state restoration, nested camera clearance100, action588 request and
+live cache-backed landing transition. The original camera properties are stored,
+not yet applied to the prototype camera renderer. Shared global/actor scheduler,
+full BobGen, scene activation and mission intro remain outside this bridge.
+
+
+## SetFrame (type28, 2026-11-11)
+
+`messiah_script_set_frame_decode` recovers original45b910..45ea56, including
+real44d990 operand resolution, signed-int-to-float rounding, custom x86 integer
+conversion and low16 wrapping before the unsigned16-bit shift. No animation
+length clamp is added. `MessiahScriptCalls.set_frame` is required; the world
+adapter writes only owned actor playback phase. Pose binding occurs later.
+An absent callback fails rather than silently skipping this operation.
+
+`tools/check_set_frame.py` compares8192 full original-handler executions with
+native output, including local/global/CallSub parameters and unusual float bit
+patterns. It checks the entire original actor image remains unchanged except
+phase at+168. `artifacts/set-frame-oracle.json` records PASS. Playable compiled
+sub2672 now uses this service for Bob's wing phase; full original frame/actor
+scheduling is not implied.
+
+
+## Animation completion reaches script queries (2026-11-11)
+
+The clock's `events` word is original actor+180 (see check_animation_clock.py),
+the same field queried by `VEndOfAnim`/query1. World and playable pose updates
+previously used a separate `animation_events` value without publishing it to
+`actor.core.header_flags`, so scripts could miss animation completion.
+
+Both clock adapters now read/write `actor.core.header_flags`; animation_events
+is only a diagnostic mirror after an update. A cleared event cannot be restored
+from that stale mirror, and other+180 bits are preserved. The playable loop
+consumes bit8 after script work/before the next clock, matching461879..461891;
+respawn clears it too. World pose update itself does not consume the event:
+its caller owns the script/clock ordering, as world_probe already does.
+
+The landing module additionally loads Sub_Jump2641 and Sub_InitFall2637.
+`play_jump_run` executes the actual compiled routines with Bob parameters
+(counter, downward pull,3,0,0,580), real CMP globals, supplied phase and actor
+trigger/end flags. Tests feed the actual BobJump clock completion into2641,
+verify32->4 when held, nested2637/580 and32->2 on release after minimum hold,
+and stationary minimum-hold movement. This runner is prepared and tested;
+its movement is not yet wired into the playable jump controller. Existing
+initial jump and flap-entry policy remain prototype behavior.
+
+
+### Sub_Jump movement integration
+
+`play_model_air_step` now invokes the previously tested2641/2637 runner in
+live PC/native jumps. It publishes held-jump and no-direction input bits,
+passes the original animation phase and completion field, and forwards Move Y
+to the same collision sweep used by flapping. Counter/pull updates and actor
+state decide whether to keep572, fall through580, or enter flight with strength-1.
+The ground gate, initial pull15 and horizontal/fall physics remain explicitly
+prototype; full2626 and wall-angle/global publication are not implemented.

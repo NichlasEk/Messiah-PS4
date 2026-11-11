@@ -47,6 +47,9 @@ typedef struct {
 uint32_t messiah_audio_play(MessiahAudioMixer *, const MessiahWave *, int loop,
                             float left, float right);
 int messiah_audio_stop(MessiahAudioMixer *, uint32_t handle);
+int messiah_audio_playing(const MessiahAudioMixer *,uint32_t handle);
+/* Changes gains without restarting the cursor; rejects stale handles. */
+int messiah_audio_gain(MessiahAudioMixer *,uint32_t handle,float left,float right);
 /* 48kHz interleaved signed16 stereo; linear resampling, saturated sum.
  * Paused output is silent and preserves all voice cursors. */
 void messiah_audio_mix(MessiahAudioMixer *, int16_t *output, size_t frames);

@@ -125,6 +125,26 @@ int messiah_audio_stop(MessiahAudioMixer *m, uint32_t handle) {
       }
   return -1;
 }
+int messiah_audio_playing(const MessiahAudioMixer *m, uint32_t handle) {
+  if (m && handle)
+    for (unsigned i = 0; i < MESSIAH_AUDIO_VOICES; ++i)
+      if (m->voices[i].handle == handle)
+        return 1;
+  return 0;
+}
+int messiah_audio_gain(MessiahAudioMixer *m, uint32_t handle, float left,
+                       float right) {
+  if (!m || !handle || !isfinite(left) || !isfinite(right) || left < 0 ||
+      left > 1 || right < 0 || right > 1)
+    return -1;
+  for (unsigned i = 0; i < MESSIAH_AUDIO_VOICES; ++i)
+    if (m->voices[i].handle == handle) {
+      m->voices[i].left = left;
+      m->voices[i].right = right;
+      return 0;
+    }
+  return -1;
+}
 static double sample(const MessiahWave *w, uint32_t frame, unsigned channel) {
   size_t at = ((size_t)frame * w->channels + (w->channels == 1 ? 0 : channel)) *
               (w->bits / 8);

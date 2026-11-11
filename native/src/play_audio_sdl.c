@@ -45,3 +45,5 @@ int play_audio_device_error(PlayAudioDevice *d) {
   (void)d;
   return 0;
 }
+
+void play_audio_device_wait(unsigned milliseconds) { SDL_Delay(milliseconds); }

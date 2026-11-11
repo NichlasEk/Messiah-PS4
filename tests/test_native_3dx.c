@@ -1418,6 +1418,24 @@ static void dcr_palette_boundaries(void) {
 }
 int main(int argc,char **argv) {
     {
+        uint8_t object[208]={0}; MessiahMesh mesh={0};
+        Messiah3dx view={0};view.data=object;view.size=sizeof object;
+        view.meshes=&mesh;view.mesh_count=1;
+        assert(messiah_3dx_mesh_drawable(&view,0)==1);
+        put32(object+204,0x208420);
+        assert(messiah_3dx_mesh_drawable(&view,0)==0);
+        assert(object[205]==0x84); /* Query never rewrites collision flags. */
+        put32(object+204,0x200008);
+        assert(messiah_3dx_mesh_drawable(&view,0)==0);
+        put32(object+204,0x204020);
+        assert(messiah_3dx_mesh_drawable(&view,0)==1);
+        assert(messiah_3dx_mesh_drawable(&view,1)==-1);
+        mesh.object_offset=SIZE_MAX;
+        assert(messiah_3dx_mesh_drawable(&view,0)==-1);
+        mesh.object_offset=1;
+        assert(messiah_3dx_mesh_drawable(&view,0)==-1);
+    }
+    {
         const float origin[3]={0,0,0},facing[3]={0,0,1};
         float point[3]={0,0,-10};
         MessiahSceneObjectAim aim={0,100,SIZE_MAX};

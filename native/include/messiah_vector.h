@@ -35,7 +35,9 @@ typedef struct {
 int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t size,
     const MessiahMutableScalarScope *active_scope);
 /* Owned local/global variable buffers; active CallSub parameter table is
- * borrowed. Type18 sub15 copies known current actor position into a vector;
+ * borrowed. Type18 sub8 copies the12 inline payload bytes (56-byte operation; only the first12 payload bytes are copied),
+ * ignoring the serialized pointer at+12. Other supported subcodes use32 bytes.
+ * Type18 sub15 copies known current actor position into a vector;
  * sub25/26/27 copy vector X/Y/Z bits into a scalar descriptor. Sub32 copies
  * a second vector; sub10 adds it componentwise (source word2 selector2).
  * Sub33 uses signedword2 angle selector2 and float4 length selector4 to set

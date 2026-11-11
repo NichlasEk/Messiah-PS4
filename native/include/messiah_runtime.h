@@ -75,6 +75,10 @@ typedef struct {
     uint32_t type,id,position_bits;
     int32_t volume,parameter;
     uint8_t actor_position,enabled;
+    uint8_t position_space,position_valid;
+    uint32_t position_index;
+    float position[3]; /* Optional resolved snapshot published by world bridge. */
+    uint64_t owner; /* Nonzero native actor token published by world bridge. */
 } MessiahScriptSound;
 int messiah_script_sound_decode(const uint8_t *op,size_t size,
     const MessiahScalarScope *scope,int available,MessiahScriptSound *request);
@@ -137,6 +141,11 @@ typedef struct {
     /* Type77 clears core flag0x4000000 first via Direction38, then uses this
      * query when audio is enabled, setting it via Direction36 on a hit. */
     int (*sound_playing)(void *context,const MessiahScriptSound *request,int *playing);
+    /* Optional separate context for sound callbacks; NULL retains context.
+     * Allows per-actor audio bindings without replacing other engine services. */
+    void *sound_context;
+    /* Type28 writes the decoded raw16.16 phase, without clamping or binding. */
+    int (*set_frame)(void *context,uint32_t phase);
 } MessiahScriptCalls;
 typedef struct {uint32_t index;const uint8_t *name;size_t name_size;} MessiahScriptCameraSequence;
 int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,
@@ -152,6 +161,11 @@ int messiah_script_camera_timeline_decode(const uint8_t *op,size_t size,
 int messiah_run_script_calls(const uint8_t *data,size_t size,const MessiahCmpProgram *program,
                              MessiahMutableScalarScope *scope,MessiahModelState *model,
                              const MessiahScriptCalls *calls,size_t *budget,MessiahScalarRun *report);
+/* Type28 SetFrame45b910: signed int32 operand converted to float, scalar
+ * selector1 resolution, original integer conversion, then unsigned shift16.
+ * No range clamp. Output unchanged on malformed/reference errors. */
+int messiah_script_set_frame_decode(const uint8_t *op,size_t size,
+    const MessiahScalarScope *scope,uint32_t *phase);
 /* Type6: resolve float4/12/16 with selectors1/2/4, add to actor150/154/158.
  * Original458cc0..458d67. All operands resolve before any write; preserves
  * float output rounding without clamping. Invalid operand leaves state intact. */

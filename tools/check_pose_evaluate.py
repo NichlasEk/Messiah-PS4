@@ -5,7 +5,7 @@ from check_animation import Animation,Track
 from check_animation_sequence import Sequence
 class State(c.Structure):
     _fields_=[('flags',c.c_uint32),('packed_frame',c.c_uint32),('second_frame',c.c_uint32),('blend',c.c_float),('previous_root',c.c_float*3),('delta',c.c_float*3),('world',c.c_float*12),('actor_height',c.c_float),('frame_height',c.c_float)]
-def check(exe,library,pc=None):
+def check(exe,library,pc=None,attached=False):
     import pefile
     from unicorn import Uc,UC_ARCH_X86,UC_MODE_32
     from unicorn.x86_const import UC_X86_REG_ESP,UC_X86_REG_EIP
@@ -14,6 +14,8 @@ def check(exe,library,pc=None):
     u.mem_map(pe.OPTIONAL_HEADER.ImageBase,(len(mapped)+4095)&~4095);u.mem_write(pe.OPTIONAL_HEADER.ImageBase,mapped)
     base=0x10000000;u.mem_map(base,0x400000)
     instance=base;dcr=base+1024;nodes=base+0x10000;actor=base+4096;world=base+4352;view=base+4416;delta=base+4480;poses=base+8192;vposes=base+12288;stack=base+0x18000;stop=stack+4096
+    parent=base+0x4000
+    if attached:world=parent+0x78
     lib=c.CDLL(str(library.resolve()))
     lib.messiah_animation_open.argtypes=[c.POINTER(Animation),c.c_void_p,c.c_size_t]
     lib.messiah_animation_sequence_open.argtypes=[c.POINTER(Sequence),c.POINTER(Animation),c.c_size_t]
@@ -78,6 +80,20 @@ def check(exe,library,pc=None):
         w(0,'<I',state.flags);w(8,'<4I',dcr,addresses[0],addresses[1] if second else 0,actor)
         w(0x1c,'<3f',*state.previous_root);w(0x34,'<IIf',state.packed_frame,state.second_frame,state.blend);w(0x4c,'<2I',world,view);w(0x5c,'<2I',poses,vposes)
         u.mem_write(world,bytes(state.world));u.mem_write(view,bytes(vf));u.mem_write(delta,bytes(state.delta))
+        if attached:
+            # Establish the real pointer with4479b0 and real list removal,
+            # then execute the model evaluator without actor clock/transform
+            # selection overwriting it. All routines run without hooks.
+            u.mem_write(actor+16,struct.pack('<I',instance))
+            u.mem_write(actor+0x18d,bytes([8 if n%2 else 0]))
+            u.mem_write(0x5d25b0,struct.pack('<II',0 if n%2 else actor,actor if n%2 else 0))
+            u.mem_write(0x715398,struct.pack('<I',0))
+            u.mem_write(instance+0x4c,struct.pack('<I',actor+0x78))
+            u.mem_write(stack,struct.pack('<IIIi',stop,parent,actor,-1))
+            u.reg_write(UC_X86_REG_ESP,stack)
+            u.emu_start(0x4479b0,stop,count=1000)
+            assert u.reg_read(UC_X86_REG_EIP)==stop
+            assert struct.unpack('<I',u.mem_read(instance+0x4c,4))[0]==world
         u.mem_write(stack,struct.pack('<IIIff',stop,instance,delta,scale,scale2));u.reg_write(UC_X86_REG_ESP,stack)
         u.emu_start(0x4699e0,stop,count=100000);assert u.reg_read(UC_X86_REG_EIP)==stop
         po=(c.c_float*(count*12))();vp=(c.c_float*(count*12))()
@@ -87,6 +103,6 @@ def check(exe,library,pc=None):
         for name,expected,addr in comparisons:
             actual=bytes(u.mem_read(addr,len(expected)));assert expected==actual,(n,name,expected.hex(),actual.hex())
         cases+=1
-    return dict(result='PASS',cases=cases,real_assets=len(corpus),single_row_unsupported=unsupported,scope='Complete original4699e0, no hooks; unlinked nodes, single/blended streams, view poses, root delta and flags. Bounds and linked transforms excluded.')
+    return dict(result='PASS',cases=cases,real_assets=len(corpus),single_row_unsupported=unsupported,attached=attached,scope=('Original4479b0 attachment followed by complete4699e0; parent matrix pointer and writeback. ' if attached else '')+'Complete original4699e0, no hooks; unlinked bones, single/blended streams, view poses, root delta and flags. Bounds, bone overrides and full actor/frame scheduling excluded.')
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);p.add_argument('--bob-pc',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library,a.bob_pc),indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);p.add_argument('--bob-pc',type=Path);p.add_argument('--attached',action='store_true');a=p.parse_args();print(json.dumps(check(a.exe,a.library,a.bob_pc,a.attached),indent=2))

@@ -30,6 +30,7 @@ typedef struct { const uint8_t *data; size_t size; CachedProgram *head; MessiahA
     MessiahActorPosition position;
     MessiahCollisionState collision;
     MessiahAIState ai;
+    int startup_probe; int32_t init_code, initiated;
 } ProgramCache;
 static void release_program(MessiahCmpProgram *p) {
     free(p->records); free(p->links); free(p->commands); free(p->operations);
@@ -71,6 +72,11 @@ static void call_fault(void *context,uint16_t id,const MessiahScalarRun *report)
 }
 static int unavailable_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     ProgramCache *cache=context;
+    if (cache->startup_probe && (id==104 || id==105)) {
+        *value=id==104?cache->init_code:cache->initiated;
+        fprintf(stderr,"startup_snapshot query=%d value=%d\n",id,*value);
+        return 0;
+    }
     /* Original VOAction reads unsigned actor+0x184 and ignores the mask.
      * This cache owns history only when the real SpawnAction service is active. */
     if (id==61 && cache->playback.action && value) {
@@ -239,6 +245,20 @@ static int vector_operation(void *context,const uint8_t *op,size_t size,
     return messiah_vector_operation(op,size,cache->local_variables,cache->global_variables,
         scope->parameters,scope->parameter_count,&cache->position);
 }
+/* Decode only. Fresh startup calls the immediate constructor at the already
+ * selected global spawn; saved startup has a separate restore branch. */
+static int startup_request(void *context,const uint8_t *op,size_t size,
+    const MessiahMutableScalarScope *scope) {
+    ProgramCache *cache=context;MessiahScriptInitActor request;
+    if (messiah_script_init_actor_decode(op,size,cache->local_variables,
+        cache->global_variables,scope->parameters,scope->parameter_count,&request)) return -1;
+    fprintf(stderr,"startup_request actor=%d special_startup=%u scene=%.*s angles=%g,%g,%g has_script=%u script=%d\n",
+        request.actor_id,request.startup,(int)request.scene_length,
+        request.scene_name?(const char *)request.scene_name:"",
+        request.angles[0],request.angles[1],request.angles[2],request.has_script,request.script);
+    fprintf(stderr,"BLOCKED: immediate actor constructor/player startup or saved-state restore unavailable; no actor created, no angle post-write, no skipped operation\n");
+    return -1;
+}
 static int script_print(void *context,const MessiahScriptPrint *output) {
     (void)context;
     if (fwrite(output->text,1,output->length,stderr)!=output->length) return -1;
@@ -253,7 +273,14 @@ static int number(const char *text,size_t *out) {
     *out=(size_t)value; return 0;
 }
 int main(int argc,char **argv) {
-    size_t ordinal,invocations=1;
+    size_t ordinal,invocations=1,startup_id=0,init_code=0,initiated=0;
+    int startup_mode=argc==6 && !strcmp(argv[2],"--startup");
+    if (startup_mode) {
+        if (number(argv[3],&startup_id) || startup_id>UINT16_MAX ||
+            number(argv[4],&init_code) || init_code>INT32_MAX ||
+            number(argv[5],&initiated) || initiated>INT32_MAX) return 2;
+        argv[2]="0";argc=3;
+    }
     int actor_mode=(argc==5 || argc==6 || argc==10 || argc==11 || argc==12) && !strcmp(argv[2],"--actor");
     int has_animations=actor_mode && (argc==10 || argc==11 || argc==12);
     const char *spawn_file=actor_mode && (argc==11 || argc==12)?argv[10]:NULL;
@@ -276,6 +303,7 @@ int main(int argc,char **argv) {
     }
     if (argc<3 || argc>4 || number(argv[2],&ordinal) ||
         (argc==4 && number(argv[3],&invocations)) || !invocations || invocations>100000) {
+        fprintf(stderr,"Startup probe: %s Messiah.cmp --startup subroutine-id init-code initiated-code (explicit snapshots)\n",argv[0]);
         fprintf(stderr,"Usage: %s Messiah.cmp program-ordinal [invocations:1..100000] OR Messiah.cmp --actor signed-id invocations [game-counter-snapshot:u32 [animation-directory seed0:u32 seed1:u32 seed2:u32 [spawn-set.3dx [ground-owner-flags:u16]]]]\n",argv[0]); return 2;
     }
     FILE *file=fopen(argv[1],"rb");
@@ -296,12 +324,17 @@ int main(int argc,char **argv) {
     }
     MessiahCameraState camera={0};
     MessiahCameraControls camera_controls={1,0,0}; /* Explicit probe policy; no frame/input controller yet. */
-    ProgramCache cache={.data=data,.size=size}; MessiahScriptCalls calls={.lookup=lookup,.context=&cache,.max_call_depth=32,
+    ProgramCache cache={.data=data,.size=size,.startup_probe=startup_mode,.init_code=(int32_t)init_code,.initiated=(int32_t)initiated}; MessiahScriptCalls calls={.lookup=lookup,.context=&cache,.max_call_depth=32,
         .fault=call_fault,.query=unavailable_query,.print=script_print,.actor_flag=actor_flag,
         .direction=direction,.state=state,.camera_ground_clearance=camera_clearance,
         .camera_pair=camera_pair,.vector_operation=vector_operation,.ai_update=ai_update};
     MessiahCmpStats stats; MessiahCmpProgram program={0}; MessiahCmpProgramInfo info,global;
     MessiahActorInstance actor={0};
+    if (startup_mode) {
+        if (messiah_cmp_find_subroutine(data,size,(uint16_t)startup_id,&ordinal)) goto done;
+        calls.init_actor=startup_request;
+        fprintf(stderr,"Explicit startup probe subroutine=%zu program=%zu query104=%zu query105=%zu; global descriptors from CMP, empty inherited locals; not a recovered full new-game snapshot\n",startup_id,ordinal,init_code,initiated);
+    }
     if (actor_mode) {
         int status=messiah_actor_instance_init(data,size,actor_id,&actor);
         if (status!=0 && status!=-2) { fprintf(stderr,"Actor initialization failed id=%d\n",(int)actor_id);goto done; }
@@ -348,7 +381,7 @@ int main(int argc,char **argv) {
             actor_id,ordinal,actor.state,actor.initial_action,actor.rank,actor.variables.count,actor.core.body_radius,actor.core.health);
     }
     if (messiah_cmp_scan(data,size,&stats,NULL,NULL) ||
-        messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=5 ||
+        messiah_cmp_program_info(data,size,ordinal,&info) || info.owner_kind!=(startup_mode?6u:5u) ||
         messiah_cmp_program_info(data,size,stats.programs-1,&global) || global.owner_kind!=0) {
         fprintf(stderr,"Invalid CMP or program requires an inherited/global invocation context\n"); goto done;
     }
@@ -359,7 +392,7 @@ int main(int argc,char **argv) {
     program.links=malloc(program.command_count*sizeof(*program.links)+1);
     program.commands=malloc(program.command_count*sizeof(*program.commands)+1);
     program.operations=malloc(program.operation_count*sizeof(*program.operations)+1);
-    if (!actor_mode) {
+    if (!actor_mode && !startup_mode) {
         int status=messiah_actor_variables_from_cmp(data,size,ordinal,&local_variables);
         if (status && status!=-2) goto done;
         locals=malloc(local_variables.size?local_variables.size:1);
@@ -367,6 +400,7 @@ int main(int argc,char **argv) {
         local_variables.data=locals;local_variables.capacity=local_variables.size;
         if (messiah_actor_variables_from_cmp(data,size,ordinal,&local_variables)) goto done;
     }
+    if (startup_mode) {locals=malloc(1);local_variables.data=locals;local_variables.capacity=1;}
     int global_status=messiah_global_variables_from_cmp(data,size,stats.programs-1,&global_variables);
     if (global_status && global_status!=-2) goto done;
     globals=malloc(global_variables.size?global_variables.size:1);
@@ -376,7 +410,7 @@ int main(int argc,char **argv) {
     if (!program.records || !program.links || !program.commands || !program.operations || !locals || !globals ||
         messiah_cmp_load_program(data,size,ordinal,&program)) goto done;
     cache.local_variables=actor_mode?&actor.variables:&local_variables;cache.global_variables=&global_variables;
-    MessiahMutableScalarScope scope={locals,globals,NULL,info.variable_count,global.variable_count,0};
+    MessiahMutableScalarScope scope={locals,globals,NULL,startup_mode?0:info.variable_count,global.variable_count,0};
     MessiahModelState model={{1,1,1}}; /* Explicit diagnostic initial state, not an actor default claim. */
     if (actor_mode) model=actor.model;
     size_t operations=0,conditions=0;
@@ -388,8 +422,9 @@ int main(int argc,char **argv) {
             if (report.failure==2 && report.fault_operation<program.operation_count) {
                 MessiahCmpSpan span=program.operations[report.fault_operation];
                 if (span.offset<=size && size-span.offset>=32)
-                    fprintf(stderr,"Operation type=%u flags=%u subcode=%u serialized_offset=%zu\n",
-                        data[span.offset],data[span.offset+1],data[span.offset+10]|(unsigned)data[span.offset+11]<<8,span.offset);
+                    fprintf(stderr,"Operation type=%u flags=%u subcode=%u call_code=%u serialized_offset=%zu\n",
+                        data[span.offset],data[span.offset+1],data[span.offset+10]|(unsigned)data[span.offset+11]<<8,
+                        data[span.offset]==4?(unsigned)data[span.offset+4]|(unsigned)data[span.offset+5]<<8:0,span.offset);
             }
             if (camera.valid&MESSIAH_CAMERA_GROUND_CLEARANCE) fprintf(stderr,"Camera ground clearance=%g (script property only)\n",camera.ground_clearance);
             if (camera.valid&MESSIAH_CAMERA_PAIR) fprintf(stderr,"Camera desired=%g,%g (script properties only)\n",camera.distance,camera.angle);

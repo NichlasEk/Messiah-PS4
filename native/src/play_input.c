@@ -41,6 +41,8 @@ void play_input_event(PlayInput *p, const SDL_Event *e) {
   if (e->type == SDL_CONTROLLERBUTTONDOWN && p->pad &&
       e->cbutton.which ==
           SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(p->pad))) {
+    if (e->cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSTICK)
+      p->recenter = 1;
     if (e->cbutton.button == SDL_CONTROLLER_BUTTON_A)
       p->jump = 1;
     if (e->cbutton.button == SDL_CONTROLLER_BUTTON_Y)
@@ -51,8 +53,10 @@ void play_input_event(PlayInput *p, const SDL_Event *e) {
 }
 void play_input_poll(PlayInput *p) {
   p->move_x = p->move_y = p->look_x = p->look_y = 0;
+  p->jump_held = 0;
   if (!p->pad || !SDL_GameControllerGetAttached(p->pad))
     return;
+  p->jump_held = SDL_GameControllerGetButton(p->pad, SDL_CONTROLLER_BUTTON_A);
   stick(SDL_GameControllerGetAxis(p->pad, SDL_CONTROLLER_AXIS_LEFTX),
         SDL_GameControllerGetAxis(p->pad, SDL_CONTROLLER_AXIS_LEFTY),
         &p->move_x, &p->move_y);

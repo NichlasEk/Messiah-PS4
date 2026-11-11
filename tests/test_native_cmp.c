@@ -4,6 +4,7 @@
 #include "messiah_actor.h"
 #include "messiah_ai.h"
 #include "messiah_world_actor.h"
+#include "messiah_skin.h"
 #include <math.h>
 #include <assert.h>
 #include <stdio.h>
@@ -39,6 +40,16 @@ static int world_sound_capture(void *context,const MessiahScriptSound *request) 
 static int world_sound_playing(void *context,const MessiahScriptSound *request,int *playing) {
     assert(request->type==77 && request->id==6 && request->actor_position);
     ++*(unsigned *)context;*playing=1;return 0;
+}
+typedef struct {uint64_t owner;float point[3];unsigned calls;uint8_t space;} SoundPositionTest;
+static int world_sound_position(void *context,const MessiahScriptSound *request) {
+    SoundPositionTest *c=context;
+    assert(request->owner==c->owner && request->position_valid && request->position_space==c->space);
+    assert(!memcmp(request->position,c->point,12));++c->calls;return 0;
+}
+typedef struct {uint64_t handles[8];size_t count;} RemovedAudioOwners;
+static void world_audio_owner_removed(void *context,uint64_t handle) {
+    RemovedAudioOwners *c=context;assert(c->count<8);c->handles[c->count++]=handle;
 }
 static int world_script_query(void *context,int16_t id,int32_t mask,int32_t *out) {
     ScriptExternal *external=context;(void)mask;++external->queries;
@@ -994,9 +1005,73 @@ static void actor_model_spec_boundaries(void) {
     assert(messiah_world_actor_update_pose(world,first,10000)==-1);
     assert(!memcmp(a,&before_pose,sizeof *a) && !memcmp(a->poses,previous_pose,sizeof previous_pose));
     a->pose.flags&=~0x10000u;
+    uint16_t header_before_clock=a->actor.core.header_flags;
     assert(!messiah_world_actor_update_pose(world,first,10000));
-    assert(a->pose_updates==2 && a->animation_events==8 && a->actor.active_time==0 && (a->actor.state&0x10000));
+    assert(a->pose_updates==2 && a->animation_events==(header_before_clock|8) && a->actor.active_time==0 && (a->actor.state&0x10000));
+    int32_t ended=-1;
+    assert(!messiah_actor_query(&a->actor,1,-1,&ended) && ended==8);
+    /* Script consumes +180 bit8 before next eligible clock. A stale diagnostic
+     * mirror must not resurrect it or overwrite another +180 flag. */
+    a->actor.core.header_flags=(a->actor.core.header_flags & (uint16_t)~8u) | 0x100;
+    uint16_t consumed_flags=a->actor.core.header_flags;
+    a->playback.phase=0;
+    assert(!messiah_world_actor_update_pose(world,first,10000));
+    assert(!messiah_actor_query(&a->actor,1,-1,&ended) && ended==0);
+    assert(a->actor.core.header_flags==consumed_flags && a->animation_events==consumed_flags);
     assert(!memcmp(a->requested_position,a->position.positions[0],3*sizeof(float)));
+    {
+        MessiahWorldActor *parent=messiah_world_actor_get(world,second);
+        MessiahWorldActor saved_child=*a,saved_parent=*parent;
+        float saved_pose[12];memcpy(saved_pose,a->poses,sizeof saved_pose);
+        a->attached_next=parent->attached_next=0;
+        a->actor.core.type=parent->actor.core.type=0;
+        uint64_t order[]={first,second};
+        MessiahWorldActiveList active[2]={{order,2},{NULL,0}};
+        assert(!messiah_world_actor_attach(world,second,first,-1,-1,active,2));
+        float matrix[12]={0,0,-1,0,1,0,1,0,0,100,200,300};
+        memcpy(parent->orientation,matrix,sizeof matrix);
+        /* A binding is directly to parent78, not parent's effective matrix,
+         * parent position18, child position, or a recursively bound ancestor. */
+        parent->model_orientation_source=first;
+        parent->effective_orientation[9]=-500;
+        a->action_record[6]=1;a->action_rotation[0]=123;
+        a->rotation_delta[0]=99;
+        a->playback.previous_group=a->playback.group;
+        a->playback.previous_frame=1;a->playback.blend_left=2;a->playback.blend_total=4;
+        MessiahWorldActor before=*a,parent_before=*parent;
+        assert(messiah_world_actor_update_pose(world,first,10000)==-4);
+        assert(messiah_world_actor_evaluate_bound_pose(world,first,0)==-2);
+        assert(!memcmp(a,&before,sizeof before) && !memcmp(parent,&parent_before,sizeof parent_before));
+        assert(!memcmp(a->poses,saved_pose,sizeof saved_pose));
+        a->model_orientation_source=UINT64_MAX;
+        MessiahWorldActor missing=*a;
+        assert(messiah_world_actor_evaluate_bound_pose(world,first,10000)==-1);
+        assert(!memcmp(a,&missing,sizeof missing));
+        a->model_orientation_source=second;
+        parent->orientation[0]=NAN;before=*a;parent_before=*parent;
+        assert(messiah_world_actor_evaluate_bound_pose(world,first,10000)==-1);
+        assert(!memcmp(a,&before,sizeof before) && !memcmp(parent,&parent_before,sizeof parent_before));
+        parent->orientation[0]=0;
+        assert(!messiah_world_actor_evaluate_bound_pose(world,first,10000));
+        assert(!memcmp(a->poses,matrix,sizeof matrix));
+        assert(a->playback.phase==saved_child.playback.phase);
+        assert(a->playback.blend_left==2 && a->pose.blend==0.5f);
+        assert(!memcmp(a->requested_position,saved_child.requested_position,12));
+        assert(!memcmp(a->position.positions,saved_child.position.positions,sizeof a->position.positions));
+        assert(a->rotation_delta[0]==99 && a->orientation[9]==saved_child.orientation[9]);
+        MessiahDcrVertex vertex={.node=0,.position={1,2,3},.weight=1};
+        uint8_t record[10]={0};MessiahSkinPoint point1,point2;
+        assert(!messiah_skin_record(record,sizeof record,&vertex,1,a->poses,a->pose_count,0,&point1));
+        assert(point1.position[0]==103 && point1.position[1]==202 && point1.position[2]==299);
+        parent->orientation[9]+=10;parent->orientation[11]-=20;
+        assert(!messiah_world_actor_evaluate_bound_pose(world,first,10000));
+        assert(!messiah_skin_record(record,sizeof record,&vertex,1,a->poses,a->pose_count,0,&point2));
+        assert(point2.position[0]==113 && point2.position[1]==202 && point2.position[2]==279);
+        assert(a->playback.phase==saved_child.playback.phase);
+        assert(a->playback.blend_left==2 && a->pose.blend==0.5f);
+        float *owned=a->poses;*a=saved_child;a->poses=owned;
+        memcpy(a->poses,saved_pose,sizeof saved_pose);*parent=saved_parent;
+    }
     {
         uint8_t bytes[136]={0},records[32];bytes[56]=1;bytes[75]=255;bytes[88]=1;bytes[104]=6;
         float x=5;memcpy(bytes+108,&x,4);
@@ -1317,7 +1392,7 @@ static void actor_model_spec_boundaries(void) {
         {
             uint8_t saved_op[32];memcpy(saved_op,bytes+104,32);memset(bytes+104,0,32);
             unsigned sound_count=0;uint32_t flags=a->actor.core.flags;
-            MessiahScriptCalls audio={.context=&sound_count,.max_call_depth=1,.sound_available=1,
+            MessiahScriptCalls audio={.context=&context,.sound_context=&sound_count,.max_call_depth=1,.sound_available=1,
                 .sound=world_sound_capture,.sound_playing=world_sound_playing};
             bytes[104]=5;bytes[108]=6;bytes[112]=bytes[113]=255;bytes[114]=100;budget=100;
             assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&audio,&budget,&report));
@@ -1328,7 +1403,23 @@ static void actor_model_spec_boundaries(void) {
             audio.sound_available=2;budget=100;
             assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&globals,&audio,&budget,&report));
             assert(sound_count==2 && !(a->actor.core.flags&0x4000000));
-            a->actor.core.flags=flags;memcpy(bytes+104,saved_op,32);
+            a->actor.core.flags=flags;
+            uint8_t local_vector[20]={0},global_vector[20]={0};
+            local_vector[2]=global_vector[2]=2;local_vector[4]=global_vector[4]=8;
+            float local_point[3]={1,2,3},global_point[3]={4,5,6};
+            memcpy(local_vector+8,local_point,12);memcpy(global_vector+8,global_point,12);
+            MessiahActorVariables previous=a->actor.variables;
+            a->actor.variables=(MessiahActorVariables){local_vector,20,1,20};
+            MessiahActorVariables vector_globals={global_vector,20,1,20};
+            SoundPositionTest positional={first,{1,2,3},0,MESSIAH_VARIABLE_LOCAL};
+            audio.sound=world_sound_position;audio.sound_context=&positional;audio.sound_available=1;
+            bytes[104]=5;bytes[105]=0;bytes[112]=bytes[113]=0;budget=100;
+            assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&vector_globals,&audio,&budget,&report));
+            assert(positional.calls==1);
+            positional.space=MESSIAH_VARIABLE_GLOBAL;memcpy(positional.point,global_point,12);bytes[105]=0x10;budget=100;
+            assert(!messiah_world_actor_run_script(world,first,bytes,sizeof bytes,&program,&vector_globals,&audio,&budget,&report));
+            assert(positional.calls==2);
+            a->actor.variables=previous;memcpy(bytes+104,saved_op,32);
         }
         {
             uint8_t saved_op[32],vector_data[20]={0};memcpy(saved_op,bytes+104,32);
@@ -1737,7 +1828,15 @@ static void actor_model_spec_boundaries(void) {
     assert(!messiah_world_actor_spawn(world,data,sizeof data,7,model,2,1,25,point,100000,&third));
     assert(third!=first && third!=second && !messiah_world_actor_get(world,first));
     assert(messiah_world_actor_get(world,second)->scene==2);
+    RemovedAudioOwners removed={0},other={0};
+    assert(!messiah_world_audio_sink(world,&removed,world_audio_owner_removed));
+    assert(messiah_world_audio_sink(world,&other,world_audio_owner_removed)==-1);
+    assert(!messiah_world_actor_remove(world,third));
+    assert(removed.count==1 && removed.handles[0]==third);
+    assert(messiah_world_actor_remove(world,third)==-1 && removed.count==1);
+    size_t remaining=messiah_world_actor_count(world);
     messiah_world_actors_destroy(world);messiah_world_actors_destroy(NULL);
+    assert(removed.count==remaining+2 && removed.handles[removed.count-1]==0);
     messiah_model_destroy(model);
     MessiahActorModelSpec before=out;
     for (size_t n=0;n<sizeof data;++n) {
@@ -2020,6 +2119,24 @@ static void particle_cache_lifetime(void) {
     messiah_particle_list_destroy(list);
 }
 int main(int argc,char **argv) {
+    {
+        uint8_t op[56]={18,16},storage[32]={0},before[32];
+        storage[2]=2;storage[4]=8;op[10]=8;
+        /* Inline vector contains arbitrary bits, including a NaN and -0.
+         * Legacy pointer bytes must never be dereferenced. */
+        memset(op+12,0xff,4);
+        const uint32_t payload[3]={0,0x7fc01234,0x80000000};
+        memcpy(op+32,payload,12);memset(op+44,0xa5,12);
+        MessiahActorVariables globals={storage,sizeof storage,1,sizeof storage};
+        assert(!messiah_vector_operation(op,sizeof op,NULL,&globals,NULL,0,NULL));
+        assert(!memcmp(storage+8,payload,12));
+        memcpy(before,storage,sizeof before);
+        assert(messiah_vector_operation(op,44,NULL,&globals,NULL,0,NULL)==-1);
+        assert(!memcmp(storage,before,sizeof before));
+        op[8]=1;
+        assert(messiah_vector_operation(op,sizeof op,NULL,&globals,NULL,0,NULL)==-1);
+        assert(!memcmp(storage,before,sizeof before));
+    }
     particle_spawn_pipeline();
     particle_script_cache_identity();
     particle_vector_vm();

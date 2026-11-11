@@ -6,11 +6,16 @@ with WASD, jump with Space, and orbit the camera with mouse drag. Run
 `./tools/play-prototype.sh`; see [controls and limitations](docs/PLAYABLE-PROTOTYPE.md).
 
 A native OpenOrbis executable now renders textured City1 and animated Bob,
-with shared prototype movement, jumping and collision verified in shadPS4.
+with shared movement and collision verified in shadPS4. Original compiled
+jump, flap and landing routines now drive parts of Bob's movement. Rendering
+interpolates fixed-tick poses, and scene lettering/side controls use corrected
+handedness; the latest PC movement improvements have been user-tested.
 See [PS4 graphics and controls](docs/PS4-GRAPHICS.md).
 [Native audio](docs/AUDIO.md) now supplies City1 ambience and prototype Bob
 footstep/jump/landing events on SDL and SceAudioOut, verified by recorded output
-on PC and shadPS4. Original audio scheduling and music remain incomplete. No installer PKG or
+on PC and shadPS4. VM sound callbacks now feed an owned playback bank with per-actor cleanup and
+original volume/stop/query controls. Original full scheduling, spatialization
+and music remain incomplete. No installer PKG or
 physical-console result exists yet, and this is not the complete game.
 No original engine source has been identified in this investigation. This project is unrelated to NetEase's Messiah engine.
 
