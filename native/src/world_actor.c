@@ -1436,7 +1436,7 @@ int messiah_world_actor_check_triggers(MessiahWorldActors *w,uint64_t handle,
     return status;
 }
 
-typedef struct { const MessiahWorldAISight *sight;MessiahWorldCollisionCarry carry; } WorldInteraction;
+typedef struct { const MessiahWorldAISight *sight;MessiahWorldCollisionCarry carry;uint32_t material; } WorldInteraction;
 static int interaction_ray(void *context,uint64_t scene,int32_t kind,
     const float start[3],const float end[3],uint32_t *flags) {
     WorldInteraction *c=context;const MessiahWorldAISight *s=c->sight;size_t selected=SIZE_MAX;
@@ -1449,7 +1449,18 @@ static int interaction_ray(void *context,uint64_t scene,int32_t kind,
     int status=messiah_world_move(s->scenes,s->scene_count,selected,s->scene_budget,&config,
         s->scene_workspace,s->object_workspace,&move);
     if (status) return status;
-    carry_from(&c->carry,&move);*flags=move.flags;return 0;
+    carry_from(&c->carry,&move);*flags=move.flags;c->material=move.material_flags;return 0;
+}
+int messiah_world_actor_foot_ray(MessiahWorldActors *world,uint64_t handle,const MessiahWorldAISight *sight,
+    const float start[3],const float end[3],uint32_t *flags,uint32_t *material) {
+    MessiahWorldActor *a=messiah_world_actor_get(world,handle);
+    if (!a || !sight || !start || !end || !flags || !material ||
+        (sight->scene_count && !sight->scenes)) return -1;
+    WorldInteraction context={sight,world->collision,0};
+    int rc=interaction_ray(&context,a->scene,0,start,end,flags);
+    if (rc) return rc;
+    world->collision=context.carry;*material=context.material;
+    return 0;
 }
 static uint32_t interaction_word(const uint8_t *p) {
     return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;
@@ -1485,7 +1496,7 @@ int messiah_world_actor_interaction_probe(MessiahWorldActors *w,uint64_t observe
             if (!v->scene_present) goto done;
         }
     }
-    WorldInteraction context={sight,w->collision};MessiahInteractionProbe result;
+    WorldInteraction context={sight,w->collision,0};MessiahInteractionProbe result;
     status=messiah_interaction_probe(items,count,observer,0,a->position.positions[0],a->orientation,
         interaction_word(a->ai.record+0x160),observer==player,mask,remaining,a->scene,
         interaction_ray,&context,&result);

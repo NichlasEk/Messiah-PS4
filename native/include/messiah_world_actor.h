@@ -439,6 +439,8 @@ typedef struct {
  * interaction effects. No actor attachment/counter mutation or population.
  * budget bounds snapshot/validation work; memory_limit bounds snapshot bytes.
  * Each collision traversal uses the separate supplied sight budgets. */
+int messiah_world_actor_foot_ray(MessiahWorldActors *,uint64_t actor,const MessiahWorldAISight *,
+    const float start[3],const float end[3],uint32_t *flags,uint32_t *material);
 int messiah_world_actor_interaction_probe(MessiahWorldActors *world,uint64_t observer,
     uint64_t player,const uint64_t *ordered,size_t count,int16_t type_mask,
     const MessiahWorldAISight *sight,size_t budget,size_t memory_limit,
