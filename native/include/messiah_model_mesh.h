@@ -17,6 +17,7 @@ typedef struct {
  * LOD, normals, lighting and GPU upload remain separate; this function does
  * not claim complete original renderer behavior.
  * memory_limit bounds all live allocation requests including temporary data.
+ * Zero-node rigid models take NULL poses and return local coordinates.
  * Return0/-1, *out unchanged on failure. Destroy successful result explicitly.
  * Model and poses may be released after construction. */
 int messiah_model_mesh_create(const MessiahModel *model,const float *poses,

@@ -15,7 +15,7 @@ void messiah_model_mesh_destroy(MessiahModelMesh *m) {
 int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
     size_t pose_count,int weighted,size_t budget,MessiahModelMesh **out) {
     const MessiahModelView *v=messiah_model_get(model);
-    if (!v || !poses || !out || !v->vertices || pose_count!=v->node_count) return -1;
+    if (!v || !out || pose_count!=v->node_count || (pose_count && (!poses || !v->vertices))) return -1;
     size_t points=0,triangles=0,maxrow=0,maxjoin=0,maxseam=0;
     for (size_t g=0;g<v->spans.group_count;++g) {
         const MessiahDcrGroup *r=v->groups+g;size_t n=r->record_count;
@@ -58,8 +58,17 @@ int messiah_model_mesh_create(const MessiahModel *model,const float *poses,
         const MessiahDcrGroup *r=v->groups+g;size_t base=m->point_count,n=r->record_count;bases[g]=base;
         for (size_t i=0;i<n;++i) {
             size_t off=r->records_offset+i*10;
-            if (messiah_skin_record(v->geometry+off,v->geometry_size-off,v->vertices,
-                v->spans.vertex_count,poses,pose_count,weighted,m->points+m->point_count)) goto fail;
+            MessiahSkinPoint *point=m->points+m->point_count;
+            const uint8_t *record=v->geometry+off;
+            if (pose_count) {
+                if (messiah_skin_record(record,v->geometry_size-off,v->vertices,
+                    v->spans.vertex_count,poses,pose_count,weighted,point)) goto fail;
+            } else {
+                /* Rigid DCR rows store signed local coordinates (PC 46dc60).
+                 * Actor-specific origin and world matrix belong to the instance. */
+                for (unsigned k=0;k<3;k++) point->position[k]=(int16_t)u16(record+2*k)*.1f;
+                point->uv[0]=record[6];point->uv[1]=record[7];
+            }
             ++m->point_count;
         }
         if (r->part_flags) {
