@@ -77,6 +77,27 @@ int messiah_collision_angle(const float a[2],const float b[2],double *angle) {
     return 0;
 }
 
+/* 44c656..44c779. Root axes are taken as stored, including model scale. */
+int messiah_collision_grab_mask(const float offset[2],const float root[2],
+    const float facing[2],float vertical) {
+    if (!finite_vector(offset) || !finite_vector(root) || !finite_vector(facing) ||
+        !isfinite(vertical)) return -1;
+    float direction[2]={offset[0],offset[1]};
+    double distance,position,body;
+    if (messiah_collision_normalize(direction,&distance) ||
+        messiah_collision_angle(root,facing,&body)) return -1;
+    if (distance==0) position=2048;
+    else if (messiah_collision_angle(root,direction,&position)) return -1;
+    position=(position<0?position+4096:position)*(360.0/4096);
+    body=(body<0?body+4096:body)*(360.0/4096);
+    int mask=0;
+    if ((position>=330 || position<=30) && body>=150 && body<=210) mask=1;
+    else if (position>30 && position<150 && body>240 && body<300) mask=2;
+    else if (position>=150 && position<=210 && (body>=330 || body<=30)) mask=4;
+    else if (position>210 && position<330 && body>60 && body<120) mask=8;
+    return mask | (vertical<0?16:0);
+}
+
 int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
                              const float facing[2],const float displacement[2]) {
     float n[2],f[2],d[2];

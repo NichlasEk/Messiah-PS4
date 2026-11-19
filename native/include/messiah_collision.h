@@ -63,6 +63,9 @@ int messiah_collision_ground_sweep(const float base[3],const float offset[3],
  * Invalid input returns -1 without changing outputs. */
 int messiah_collision_normalize(float vector[2],double *length);
 int messiah_collision_angle(const float a[2],const float b[2],double *angle);
+/* CheckForGrab sector bits and inverted-root bit for an eligible body. */
+int messiah_collision_grab_mask(const float offset[2],const float root[2],
+    const float facing[2],float vertical);
 /* Explicit X/Z contact normal, facing and displacement supplied by caller.
  * Does not find contacts or set material flags. Updates both angle valid bits
  * atomically; invalid input leaves state unchanged. */
