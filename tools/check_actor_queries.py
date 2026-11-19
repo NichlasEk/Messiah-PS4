@@ -62,7 +62,14 @@ def check(executable,library):
         uc.emu_start(0x44e1f0,stop,timeout=100000,count=1000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop or uc.reg_read(UC_X86_REG_EAX)!=previous:
             raise ValueError(f'Original previous-action read mismatch {case}')
-    return dict(result='PASS',comparisons=count,queries=15,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
+        ordinal=case&255
+        uc.mem_write(actor+0x16c,bytes([ordinal]))
+        uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,75,mask,output))
+        uc.reg_write(UC_X86_REG_ESP,stack)
+        uc.emu_start(0x44e1f0,stop,count=1000)
+        if uc.reg_read(UC_X86_REG_EIP)!=stop or uc.reg_read(UC_X86_REG_EAX)!=ordinal:
+            raise ValueError(f'Original animation ordinal mismatch {case}')
+    return dict(original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=15,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)

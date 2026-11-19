@@ -36,6 +36,7 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
         return 0;
     }
     if (id==95) return messiah_ai_aim_query(&a->aim,value);
+    if (id==75 && value) {*value=a->animation_ordinal;return 0;}
     if (id==61) {
         if (!a->animation_ready || !value) return -1;
         *value=a->previous_action;return 0;
