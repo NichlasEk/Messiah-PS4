@@ -14,11 +14,23 @@ CASES = {
     "controlled": (1000, ("play-controlled-script-demo",)),
     "jumps": (1380, ("play-guard-jump-demo",)),
     "stairs": (1880, ("play-guard-stair-demo",)),
+    "message": (1880, ("play-guard-stair-demo", "play-controlled-script-demo", "play-message-demo")),
     "controlled-stairs": (1880, ("play-guard-stair-demo", "play-controlled-script-demo")),
 }
 
 
 def route_completed(case, lines):
+    if case in ("controlled-stairs", "message"):
+        expected = [r"City1 objectives tick=\d+ rows=5", r"City1 objectives tick=\d+ rows=12"]
+        if case == "message":
+            expected.extend([r"City1 objective input tick=\d+ prompt_row=80",
+                             r"City1 message action tick=\d+ action=1552"])
+        remaining = iter(lines)
+        for pattern in expected:
+            if not any(re.fullmatch(pattern, line) for line in remaining):
+                return False
+        if case == "message":
+            return True
     if case in ("stairs", "controlled-stairs"):
         return any(re.fullmatch(r"City1 stairs leg=2 rest_ticks=60 airborne_ticks=0 center=.+", line)
                    for line in lines)
@@ -49,6 +61,9 @@ def main():
     root.mkdir()
     user = run / "user"
     (user / "data").mkdir(parents=True)
+    # A new shadPS4 profile otherwise offers to migrate the desktop user's saves.
+    for directory in ("savedata", "trophy", "inputs"):
+        (user / "home" / "1000" / directory).mkdir(parents=True)
     if args.config:
         shutil.copyfile(args.config, user / "config.json")
     (root / "app").symlink_to(app, target_is_directory=True)
