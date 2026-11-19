@@ -988,6 +988,10 @@ static void test_apply_rotation(void) {
 static int capture_attached(void *context,uint8_t mode) {
     *(unsigned *)context=mode;return 0;
 }
+static int count_collision_buffer_clears(void *context) {
+    ++*(unsigned *)context;
+    return 0;
+}
 static void test_attached_dispatch(void) {
     uint8_t data[136]={0};data[56]=1;data[75]=255;data[88]=1;data[104]=4;
     data[108]=1;data[113]=255;
@@ -1004,6 +1008,11 @@ static void test_attached_dispatch(void) {
     }
     calls.attached_actors=NULL;budget=100;
     assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    data[108]=122;budget=100;captured=0;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report)==-1);
+    calls.clear_collision_buffers=count_collision_buffer_clears;budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(captured==1 && report.operations==1);
 }
 typedef struct { unsigned calls;uint32_t contacts;int error; } OffsetTest;
 static int offset_collision(void *context,const float start[3],const float end[3],
