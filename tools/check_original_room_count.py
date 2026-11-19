@@ -40,16 +40,28 @@ def verify(executable):
     store(header+4, "H", 20)
     store(header+8, "B", 8)
     store(header+0x104, "I", 4)
-    for active in (0, 1):
+    saved = base + 8*4096
+    cases = 0
+    for active, saved_record, type_bits, saved_flags in (
+        (1, 0, 8, 0), (0, 0, 8, 0), (0, saved, 8, 0),
+        (0, saved, 8, 0x100), (0, saved, 0, 0),
+    ):
         store(room+0x16, "B", active)
+        store(queued+0x57, "I", saved_record)
+        store(header+8, "B", type_bits)
+        store(saved+0x20, "I", header)
+        store(saved+0x19, "B", 3)
+        store(saved+0x28, "I", saved_flags)
         for comparison, rank, passing in ((0,0,1), (1,3,1), (2,2,0), (3,3,0), (4,3,1), (5,2,1), (6,4,0)):
             for mask in (4, 8):
                 store(stack, "6I", base, room, mask, comparison, rank, 0x100)
                 cpu.reg_write(UC_X86_REG_ESP, stack)
                 cpu.emu_start(0x43f210, base, count=1000)
                 assert cpu.reg_read(UC_X86_REG_EIP) == base
-                assert cpu.reg_read(UC_X86_REG_EAX) == (passing if mask == 4 else 0)
-    print("PASS 28 PC actor counts across active and inactive rooms, class masks and rank comparisons")
+                counted = mask == 4 and type_bits == 8 and not saved_flags
+                assert cpu.reg_read(UC_X86_REG_EAX) == (passing if counted else 0)
+                cases += 1
+    print(f"PASS {cases} PC actor counts for live, freshly queued and saved actors, including saved flag/type exclusions")
 
 
 if __name__ == "__main__":
