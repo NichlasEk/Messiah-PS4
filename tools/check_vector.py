@@ -13,12 +13,14 @@ def check(exe,library):
     u.mem_map(pe.OPTIONAL_HEADER.ImageBase,(len(image)+4095)&~4095);u.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
     base=0x10000000;actor=base+4096;local=base+8192;glob=base+12288;params=base+16384;frame=base+49152;u.mem_map(base,65536)
     u.mem_write(actor+0x218,struct.pack('<I',local));u.mem_write(0x5d25c8,struct.pack('<I',glob))
-    lib=c.CDLL(str(library.resolve()));fn=lib.messiah_vector_operation
-    fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Variables),c.POINTER(Variables),c.c_void_p,c.c_size_t,c.POINTER(Position)]
+    lib=c.CDLL(str(library.resolve()));fn=lib.messiah_actor_vector_operation
+    fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Variables),c.POINTER(Variables),c.c_void_p,c.c_size_t,c.POINTER(Position),c.c_uint32]
     rng=random.Random(18);parameters=0
-    for case in range(8192):
+    for case in range(8192+512):
         codes=(15,25,26,27,32,10,11,8,28,29,30,54,55,56)
-        code=codes[case%len(codes)]
+        code=codes[case%len(codes)] if case<8192 else 40
+        direction=case & 255
+        u.mem_write(actor+8,struct.pack("<I",direction))
         component=code in (28,29,30,54,55,56)
         flags=rng.choice([0,16,32,48]);use_params=case%3!=0
         source=rng.choice([0,2]);target=rng.choice([0,2] if code in (10,11,32) else [1,3]);table=[]
@@ -56,11 +58,11 @@ def check(exe,library):
         u.mem_write(base,bytes(relocated_op));u.mem_write(frame+8,struct.pack('<I',actor));u.mem_write(frame-0x3a8,struct.pack('<I',base))
         u.reg_write(UC_X86_REG_ESP,frame-8192);u.reg_write(UC_X86_REG_EBP,frame);u.emu_start(0x45a100,0x45ea56,count=2000)
         assert u.reg_read(UC_X86_REG_EIP)==0x45ea56
-        assert not fn(buf,len(op),c.byref(lv),c.byref(gv),pb if use_params else None,2 if use_params else 0,c.byref(position))
+        assert not fn(buf,len(op),c.byref(lv),c.byref(gv),pb if use_params else None,2 if use_params else 0,c.byref(position),direction)
         for address,out in [(local,lb),(glob,gb)]:
             expected=bytearray(u.mem_read(address,56));struct.pack_into('<I',expected,4,32);struct.pack_into('<I',expected,20,second_offset)
             assert out.raw[:56]==bytes(expected),(case,code,flags,use_params)
         parameters+=use_params
-    return dict(result='PASS',cases=8192,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/11/15/25..30/32/54..56, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add/subtract include identical and overlapping payloads with sequential original semantics. No world placement.')
+    return dict(result='PASS',cases=8704,direction_cases=512,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/11/15/25..30/32/40/54..56, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add/subtract include identical and overlapping payloads with sequential original semantics. No world placement.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))

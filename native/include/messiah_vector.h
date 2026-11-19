@@ -49,6 +49,9 @@ int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t s
 int messiah_vector_operation(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,
     const uint8_t *parameters,size_t parameter_count,const MessiahActorPosition *position);
+int messiah_actor_vector_operation(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,const uint8_t *parameters,
+    size_t count,const MessiahActorPosition *position,uint32_t flags);
 struct MessiahParticleScriptState;
 typedef struct {
     struct MessiahParticleScriptState *state;

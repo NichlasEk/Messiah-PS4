@@ -183,8 +183,8 @@ static int vector_operation(void *context,const uint8_t *op,size_t size,const Me
     WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     MessiahActorVariables empty={0},*globals=c->globals?c->globals:&empty;
     if (!a || !scope || scope->locals!=a->actor.variables.data || scope->globals!=globals->data) return -1;
-    return messiah_vector_operation(op,size,&a->actor.variables,globals,
-        scope->parameters,scope->parameter_count,&a->position);
+    return messiah_actor_vector_operation(op,size,&a->actor.variables,globals,
+        scope->parameters,scope->parameter_count,&a->position,a->actor.core.flags);
 }
 static int forward_vector_operation(void *context,const uint8_t *op,size_t size,const MessiahMutableScalarScope *scope) {
     WorldScript *c=context;

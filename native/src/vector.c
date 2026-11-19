@@ -264,6 +264,25 @@ int messiah_vector_operation(const uint8_t *op,size_t size,
     const uint8_t *parameters,size_t count,const MessiahActorPosition *position) {
     return vector_operation_resolved(op,size,locals,globals,parameters,count,position,actor_vector_payload,NULL);
 }
+int messiah_actor_vector_operation(const uint8_t *op,size_t size,
+    MessiahActorVariables *locals,MessiahActorVariables *globals,const uint8_t *parameters,
+    size_t count,const MessiahActorPosition *position,uint32_t flags) {
+    if (!op || size<32 || op[0]!=18 || word(op+10)!=40)
+        return messiah_vector_operation(op,size,locals,globals,parameters,count,position);
+    MessiahActorVariables *owner;size_t index;uint8_t *vector;
+    if (size!=32 || op[1]==255 ||
+        resolve(locals,globals,parameters,count,op[1],1,word(op+8),&owner,&index) ||
+        messiah_actor_variable_vector(owner,index,&vector)) return -1;
+    /* Original 45a7e0, direction bits at actor+8. Forward and left
+     * take precedence when both opposing keys are held. */
+    float speed[3]={0};
+    if (flags&8) speed[2]=(flags&128)?-.4f:-1.f;
+    else if (flags&16) speed[2]=(flags&128)?.2f:.5f;
+    if (flags&32) speed[0]=(flags&128)?-.5f:-1.f;
+    else if (flags&64) speed[0]=(flags&128)?.5f:1.f;
+    memcpy(vector,speed,sizeof speed);
+    return 0;
+}
 typedef struct { MessiahActorVariables *locals;MessiahParticleScriptState *state; } ParticleVectors;
 static int particle_vector_payload(void *context,MessiahActorVariables *owner,size_t index,uint8_t **out) {
     ParticleVectors *vectors=context;
