@@ -136,6 +136,44 @@ int messiah_3dx_open(Messiah3dx *out, const void *input, size_t size,
     return 0;
 }
 
+int messiah_3dx_portal(const Messiah3dx *scene,size_t index,Messiah3dxPortal *out) {
+    if (!scene || !scene->data || !out || scene->size<128) return -1;
+    size_t count=u16(scene->data+22);
+    if (index>=count || count>(scene->size-128)/152) return -1;
+    const uint8_t *p=scene->data+128+152*index;
+    Messiah3dxPortal portal;
+    for (unsigned i=0;i<4;++i) for (unsigned j=0;j<3;++j) {
+        portal.vertices[i][j]=f32(p+12+i*12+j*4);
+        if (!isfinite(portal.vertices[i][j])) return -1;
+    }
+    for (unsigned i=0;i<5;++i) for (unsigned j=0;j<4;++j) {
+        portal.planes[i][j]=f32(p+60+i*16+j*4);
+        if (!isfinite(portal.planes[i][j])) return -1;
+    }
+    portal.destination=s16(p+140);portal.object_id=s16(p+142);
+    *out=portal;return 0;
+}
+static long double portal_distance(const float plane[4],const float point[3]) {
+    return (((long double)plane[2]*point[2]+(long double)plane[1]*point[1])+
+        (long double)plane[0]*point[0])+plane[3];
+}
+int messiah_3dx_portal_crossed(const Messiah3dxPortal *p,const float current[3],const float previous[3]) {
+    if (!p || !current || !previous) return -1;
+    if (p->destination==-1) return 0;
+    long double end=portal_distance(p->planes[0],current),start=portal_distance(p->planes[0],previous);
+    if (!isfinite(end) || !isfinite(start)) return -1;
+    if (end>=-7 || start<0) return 0;
+    long double t=1-(-end/(start-end));
+    float point[3];
+    for (unsigned j=0;j<3;++j)
+        point[j]=(float)(previous[j]+t*((long double)current[j]-previous[j]));
+    for (unsigned i=1;i<5;++i) {
+        long double edge=portal_distance(p->planes[i],point);
+        if (!isfinite(edge)) return -1;
+        if (edge>=20) return 0;
+    }
+    return 1;
+}
 int messiah_3dx_vertex(const Messiah3dx *v,uint32_t mesh,uint32_t vertex,float local[3],double world[3]) {
     if(!v||!v->data||mesh>=v->mesh_count||!local||!world) return -1;
     const MessiahMesh *m=&v->meshes[mesh];

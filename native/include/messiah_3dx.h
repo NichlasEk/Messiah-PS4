@@ -33,6 +33,14 @@ typedef struct {
 int messiah_3dx_open(Messiah3dx *out, const void *data, size_t size,
                     MessiahMesh *meshes, size_t mesh_capacity,
                     MessiahTexture *textures, size_t texture_capacity);
+/* First 3DX section, 152 bytes per portal. IDs refer to SCN IDs, not array indices. */
+typedef struct {
+    float vertices[4][3],planes[5][4];
+    int16_t destination,object_id;
+} Messiah3dxPortal;
+int messiah_3dx_portal(const Messiah3dx *scene,size_t index,Messiah3dxPortal *out);
+/* 421360..42148e camera segment test. Returns 1 on crossing, 0 outside. */
+int messiah_3dx_portal_crossed(const Messiah3dxPortal *,const float current[3],const float previous[3]);
 int messiah_3dx_vertex(const Messiah3dx *view, uint32_t mesh, uint32_t vertex,
                        float local[3], double world[3]);
 /* Initial object render exclusion at original47ae2e: flags+cc &0x8008.
