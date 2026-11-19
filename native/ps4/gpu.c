@@ -24,6 +24,9 @@ typedef struct {
   VkImageView view;
   VkDeviceMemory memory;
   VkDescriptorSet set;
+  VkDescriptorPool pool_owner;
+  unsigned width,height;
+  int dirty;
 } GpuTexture;
 struct SceneGpu {
   VkInstance instance;
@@ -52,8 +55,7 @@ struct SceneGpu {
   size_t texture_count;
   VkSampler sampler, actor_sampler;
   VkDescriptorSetLayout sets;
-  VkDescriptorPool descriptors;
-  int uploaded;
+  size_t uploaded;
 };
 static uint32_t memory_type(SceneGpu *g, uint32_t mask,
                             VkMemoryPropertyFlags wanted) {
@@ -107,12 +109,7 @@ static VkImageView view(SceneGpu *g, VkImage image, VkFormat format,
   VK(vkCreateImageView(g->device, &v, NULL, &result));
   return result;
 }
-static void load_textures(SceneGpu *g, const SceneTexture *textures,
-                          size_t count) {
-  g->texture_count = count;
-  g->textures = calloc(count, sizeof *g->textures);
-  if (!g->textures)
-    exit(1);
+static void create_samplers(SceneGpu *g) {
   VkDescriptorSetLayoutBinding binding = {
       0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,
       VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
@@ -121,14 +118,6 @@ static void load_textures(SceneGpu *g, const SceneTexture *textures,
       .bindingCount = 1,
       .pBindings = &binding};
   VK(vkCreateDescriptorSetLayout(g->device, &sl, NULL, &g->sets));
-  VkDescriptorPoolSize size = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                               (uint32_t)count};
-  VkDescriptorPoolCreateInfo pool = {
-      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-      .maxSets = (uint32_t)count,
-      .poolSizeCount = 1,
-      .pPoolSizes = &size};
-  VK(vkCreateDescriptorPool(g->device, &pool, NULL, &g->descriptors));
   VkSamplerCreateInfo sampler = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
                                  .magFilter = VK_FILTER_NEAREST,
                                  .minFilter = VK_FILTER_NEAREST,
@@ -142,8 +131,54 @@ static void load_textures(SceneGpu *g, const SceneTexture *textures,
   sampler.addressModeU = sampler.addressModeV = sampler.addressModeW =
       VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
   VK(vkCreateSampler(g->device, &sampler, NULL, &g->actor_sampler));
+}
+
+static void write_pixels(SceneGpu *g,GpuTexture *t,const unsigned char *rgba) {
+  VkMemoryRequirements allocation;
+  vkGetImageMemoryRequirements(g->device,t->image,&allocation);
+  VkImageSubresource sub = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0};
+  VkSubresourceLayout layout;
+  vkGetImageSubresourceLayout(g->device, t->image, &sub, &layout);
+  if (layout.rowPitch < t->width * 4 ||
+      layout.offset + layout.rowPitch * t->height > allocation.size)
+    exit(1);
+  void *mapped;
+  VK(vkMapMemory(g->device, t->memory, 0, VK_WHOLE_SIZE, 0, &mapped));
+  for (unsigned y = 0; y < t->height; ++y)
+    memcpy((char *)mapped + layout.offset + y * layout.rowPitch,
+           rgba + (size_t)y * t->width * 4, t->width * 4);
+  VkMappedMemoryRange range = {.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,
+                               .memory = t->memory,
+                               .size = VK_WHOLE_SIZE};
+  VK(vkFlushMappedMemoryRanges(g->device, 1, &range));
+  vkUnmapMemory(g->device, t->memory);
+}
+
+int scene_gpu_update_texture(SceneGpu *g,unsigned material,const unsigned char *rgba) {
+  if (!g || material>=g->texture_count || !rgba) return -1;
+  write_pixels(g,g->textures+material,rgba);
+  g->textures[material].dirty=1;
+  return 0;
+}
+int scene_gpu_add_textures(SceneGpu *g,const SceneTexture *textures,size_t count,unsigned *first) {
+  if (!g || !textures || !count || !first || count>UINT32_MAX-g->texture_count) return -1;
+  size_t total=g->texture_count+count;
+  if (total>SIZE_MAX/sizeof(GpuTexture)) return -1;
+  GpuTexture *all=realloc(g->textures,total*sizeof *all);
+  if (!all) return -1;
+  g->textures=all;
+  memset(all+g->texture_count,0,count*sizeof *all);
+  VkDescriptorPool pool_handle;
+  VkDescriptorPoolSize size = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                               (uint32_t)count};
+  VkDescriptorPoolCreateInfo pool = {
+      .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+      .maxSets = (uint32_t)count,
+      .poolSizeCount = 1,
+      .pPoolSizes = &size};
+  VK(vkCreateDescriptorPool(g->device, &pool, NULL, &pool_handle));
   for (size_t i = 0; i < count; ++i) {
-    GpuTexture *t = g->textures + i;
+    GpuTexture *t = all+g->texture_count+i;
     const SceneTexture *in = textures + i;
     if (!in->rgba || !in->width || !in->height || in->width > 4096 ||
         in->height > 4096)
@@ -163,26 +198,13 @@ static void load_textures(SceneGpu *g, const SceneTexture *textures,
     vkGetImageMemoryRequirements(g->device, t->image, &req);
     t->memory = allocate(g, req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
     VK(vkBindImageMemory(g->device, t->image, t->memory, 0));
-    VkImageSubresource sub = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0};
-    VkSubresourceLayout layout;
-    vkGetImageSubresourceLayout(g->device, t->image, &sub, &layout);
-    if (layout.rowPitch < in->width * 4 ||
-        layout.offset + layout.rowPitch * in->height > req.size)
-      exit(1);
-    void *mapped;
-    VK(vkMapMemory(g->device, t->memory, 0, VK_WHOLE_SIZE, 0, &mapped));
-    for (unsigned y = 0; y < in->height; ++y)
-      memcpy((char *)mapped + layout.offset + y * layout.rowPitch,
-             in->rgba + (size_t)y * in->width * 4, in->width * 4);
-    VkMappedMemoryRange range = {.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE,
-                                 .memory = t->memory,
-                                 .size = VK_WHOLE_SIZE};
-    VK(vkFlushMappedMemoryRanges(g->device, 1, &range));
-    vkUnmapMemory(g->device, t->memory);
+    t->width=in->width;
+    t->height=in->height;
+    write_pixels(g,t,in->rgba);
     t->view = view(g, t->image, im.format, VK_IMAGE_ASPECT_COLOR_BIT);
     VkDescriptorSetAllocateInfo ds = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-        .descriptorPool = g->descriptors,
+        .descriptorPool = pool_handle,
         .descriptorSetCount = 1,
         .pSetLayouts = &g->sets};
     VK(vkAllocateDescriptorSets(g->device, &ds, &t->set));
@@ -197,6 +219,35 @@ static void load_textures(SceneGpu *g, const SceneTexture *textures,
         .pImageInfo = &info};
     vkUpdateDescriptorSets(g->device, 1, &write, 0, NULL);
   }
+  all[g->texture_count].pool_owner=pool_handle;
+  *first=(unsigned)g->texture_count;
+  g->texture_count=total;
+  return 0;
+}
+static int reserve_vertices(SceneGpu *g,size_t vertices) {
+  if (vertices<=g->capacity) return 0;
+  if (vertices>10000000) return -1;
+  /* Each submission completes before draw returns. Replacing this buffer
+   * between frames cannot invalidate an in-flight batch. */
+  if (g->buffer) {
+    vkUnmapMemory(g->device,g->memory);
+    vkDestroyBuffer(g->device,g->buffer,NULL);
+    vkFreeMemory(g->device,g->memory,NULL);
+  }
+  VkBufferCreateInfo b = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+                          .size = (vertices + 3) * sizeof(SceneVertex),
+                          .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT};
+  VK(vkCreateBuffer(g->device, &b, NULL, &g->buffer));
+  VkMemoryRequirements req;
+  vkGetBufferMemoryRequirements(g->device, g->buffer, &req);
+  g->memory = allocate(g, req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+  VK(vkBindBufferMemory(g->device, g->buffer, g->memory, 0));
+  VK(vkMapMemory(g->device, g->memory, 0, VK_WHOLE_SIZE, 0, &g->mapped));
+  const SceneVertex background[] = {
+      {.position={-1,-1,0,1}}, {.position={3,-1,0,1}}, {.position={-1,3,0,1}}};
+  memcpy((SceneVertex *)g->mapped+vertices,background,sizeof background);
+  g->capacity=vertices;
+  return 0;
 }
 SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
                            size_t texture_count) {
@@ -206,7 +257,7 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
   SceneGpu *g = calloc(1, sizeof *g);
   if (!g)
     return NULL;
-  g->capacity = vertices;
+
   VkInstanceCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
   VK(vkCreateInstance(&ci, NULL, &g->instance));
   uint32_t n = 1;
@@ -353,19 +404,12 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
                                   .layers = 1};
     VK(vkCreateFramebuffer(g->device, &fb, NULL, &g->targets[i]));
   }
-  VkBufferCreateInfo b = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-                          .size = (vertices + 3) * sizeof(SceneVertex),
-                          .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT};
-  VK(vkCreateBuffer(g->device, &b, NULL, &g->buffer));
-  VkMemoryRequirements req;
-  vkGetBufferMemoryRequirements(g->device, g->buffer, &req);
-  g->memory = allocate(g, req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
-  VK(vkBindBufferMemory(g->device, g->buffer, g->memory, 0));
-  VK(vkMapMemory(g->device, g->memory, 0, VK_WHOLE_SIZE, 0, &g->mapped));
-  const SceneVertex background[] = {
-      {.position={-1,-1,0,1}}, {.position={3,-1,0,1}}, {.position={-1,3,0,1}}};
-  memcpy((SceneVertex *)g->mapped+vertices,background,sizeof background);
-  load_textures(g, textures, texture_count);
+  create_samplers(g);
+  unsigned first;
+  if (scene_gpu_add_textures(g,textures,texture_count,&first) || reserve_vertices(g,vertices)) {
+    scene_gpu_destroy(g);
+    return NULL;
+  }
   VkPipelineLayoutCreateInfo pl = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
       .setLayoutCount = 1,
@@ -472,7 +516,7 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
 }
 void scene_gpu_draw(SceneGpu *g, const SceneVertex *vertices, size_t count,
                     const SceneBatch *batches, size_t batch_count) {
-  if (count > g->capacity)
+  if (reserve_vertices(g,count))
     exit(1);
   uint32_t index = 0;
 #ifdef __PS4__
@@ -500,13 +544,13 @@ void scene_gpu_draw(SceneGpu *g, const SceneVertex *vertices, size_t count,
   vkCmdPipelineBarrier(g->command, VK_PIPELINE_STAGE_HOST_BIT,
                        VK_PIPELINE_STAGE_VERTEX_INPUT_BIT, 0, 1, &mb, 0, NULL,
                        0, NULL);
-  if (!g->uploaded)
-    for (size_t i = 0; i < g->texture_count; ++i) {
+  for (size_t i=0;i<g->texture_count;++i) {
+      if (i<g->uploaded && !g->textures[i].dirty) continue;
       VkImageMemoryBarrier barrier = {
           .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
           .srcAccessMask = VK_ACCESS_HOST_WRITE_BIT,
           .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
-          .oldLayout = VK_IMAGE_LAYOUT_PREINITIALIZED,
+          .oldLayout = i<g->uploaded?VK_IMAGE_LAYOUT_GENERAL:VK_IMAGE_LAYOUT_PREINITIALIZED,
           .newLayout = VK_IMAGE_LAYOUT_GENERAL,
           .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
           .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
@@ -515,7 +559,8 @@ void scene_gpu_draw(SceneGpu *g, const SceneVertex *vertices, size_t count,
       vkCmdPipelineBarrier(g->command, VK_PIPELINE_STAGE_HOST_BIT,
                            VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, NULL, 0,
                            NULL, 1, &barrier);
-    }
+      g->textures[i].dirty=0;
+  }
   VkClearValue clear[2] = {{.color = {.float32 = {.05f, .07f, .1f, 1}}},
                            {.depthStencil = {1, 0}}};
   VkRenderPassBeginInfo rp = {.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
@@ -585,7 +630,7 @@ void scene_gpu_draw(SceneGpu *g, const SceneVertex *vertices, size_t count,
   VK(vkResetFences(g->device, 1, &g->fence));
   VK(vkQueueSubmit(g->queue, 1, &submit, g->fence));
   VK(vkWaitForFences(g->device, 1, &g->fence, VK_TRUE, 2000000000ull));
-  g->uploaded = 1;
+  g->uploaded = g->texture_count;
 #ifdef __PS4__
   VkPresentInfoKHR present = {.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
                               .swapchainCount = 1,
@@ -624,7 +669,8 @@ void scene_gpu_destroy(SceneGpu *g) {
   VK(vkDeviceWaitIdle(g->device));
   vkDestroyFence(g->device, g->fence, NULL);
   vkDestroyCommandPool(g->device, g->pool, NULL);
-  vkDestroyDescriptorPool(g->device, g->descriptors, NULL);
+  for (size_t i=0;i<g->texture_count;++i)
+    if (g->textures[i].pool_owner) vkDestroyDescriptorPool(g->device,g->textures[i].pool_owner,NULL);
   for (size_t i = 0; i < g->texture_count; ++i) {
     vkDestroyImageView(g->device, g->textures[i].view, NULL);
     vkDestroyImage(g->device, g->textures[i].image, NULL);
@@ -637,7 +683,7 @@ void scene_gpu_destroy(SceneGpu *g) {
   vkDestroyPipeline(g->device, g->pipeline, NULL);
   vkDestroyPipelineLayout(g->device, g->layout, NULL);
   vkDestroyDescriptorSetLayout(g->device, g->sets, NULL);
-  vkUnmapMemory(g->device, g->memory);
+  if (g->mapped) vkUnmapMemory(g->device, g->memory);
   vkDestroyBuffer(g->device, g->buffer, NULL);
   vkFreeMemory(g->device, g->memory, NULL);
   for (uint32_t i = 0; i < g->count; ++i) {
