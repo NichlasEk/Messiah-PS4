@@ -16,6 +16,9 @@ typedef struct {
  * No sequential-ID assumption: record+2 is owner_flags, NOT upper index bits.
  * 0 success, -1 invalid; view unchanged on failure. */
 int messiah_scn_open(const void *data,size_t size,MessiahScn *out);
+/* First record flagged for initial spawning, in serialized order.
+ * Returns 1 when absent. The zero-based output changes only on success. */
+int messiah_scn_spawn_index(const MessiahScn *view,size_t *out);
 int messiah_scn_entry(const MessiahScn *view,size_t index,MessiahScnEntry *out);
 /* Initial owned state before resource loading. Original481022 clearsloaded,
  * writes byte25=255; optional selected scene overrides spawn/load bytes.

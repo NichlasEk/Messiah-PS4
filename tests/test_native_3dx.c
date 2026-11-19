@@ -786,6 +786,11 @@ static void scn_boundaries(void) {
     put32(data+36,0xdeadbeef);put32(data+40,0x12345678);
     MessiahScn view={0};MessiahScnEntry entry;MessiahScnInitial initial;
     assert(!messiah_scn_open(data,sizeof data,&view));
+    size_t start=99;
+    assert(!messiah_scn_spawn_index(&view,&start) && start==0);
+    data[28]=0;start=99;
+    assert(messiah_scn_spawn_index(&view,&start)==1 && start==99);
+    data[28]=1;
     assert(!messiah_scn_entry(&view,0,&entry));
     assert(entry.id==99 && entry.owner_flags==0x8001 && entry.serialized_model==0xdeadbeef);
     assert(!messiah_scn_initial(&view,0,SIZE_MAX,&initial));

@@ -28,6 +28,15 @@ int messiah_scn_entry(const MessiahScn *view,size_t index,MessiahScnEntry *out) 
     memcpy(next.opaque,p+24,4);next.serialized_model=u32(p+28);next.serialized_next=u32(p+32);
     *out=next;return 0;
 }
+int messiah_scn_spawn_index(const MessiahScn *view,size_t *out) {
+    if (!view || !out || !view->data || view->size!=8+(size_t)view->count*36) return -1;
+    for (size_t i=0;i<view->count;++i) {
+        MessiahScnEntry entry;
+        if (messiah_scn_entry(view,i,&entry)) return -1;
+        if (entry.initial_spawn) { *out=i;return 0; }
+    }
+    return 1;
+}
 int messiah_scn_initial(const MessiahScn *view,size_t index,size_t selected,MessiahScnInitial *out) {
     MessiahScnInitial next={0};
     if (!out || !view || (selected!=SIZE_MAX && selected>=view->count) ||
