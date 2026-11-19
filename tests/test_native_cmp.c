@@ -1783,7 +1783,10 @@ static void actor_model_spec_boundaries(void) {
         assert(messiah_world_ai_prepare(world,1,456,1000)==-1);
         assert(messiah_world_actor_reserve_ai_timers(world,first,2,0)==-2);
         assert(!messiah_world_actor_reserve_ai_timers(world,first,2,1000));
+        uint8_t valid=b->ai.valid;
+        b->ai.valid=0;
         assert(!messiah_world_actor_reserve_ai_timers(world,second,2,1000));
+        b->ai.valid=valid;
         MessiahScriptTargetCheck request={7,10,0};MessiahAITargetSchedule scheduled={0};
         a->actor.active_time=0;
         assert(!messiah_world_actor_check_target(world,first,&request,NULL,NULL,&scheduled));

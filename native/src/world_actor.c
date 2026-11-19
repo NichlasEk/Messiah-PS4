@@ -1098,7 +1098,8 @@ int messiah_world_ai_prepare(MessiahWorldActors *w,size_t capacity,uint32_t seed
 }
 int messiah_world_actor_reserve_ai_timers(MessiahWorldActors *w,uint64_t handle,size_t capacity,size_t limit) {
     MessiahWorldActor *a=messiah_world_actor_get(w,handle);
-    if (!a || !a->ai.valid) return -1;
+    /* Timed CreateActor is also used by effects without an AI record. */
+    if (!a) return -1;
     if (capacity<a->ai_timers.capacity) return -1;
     if (capacity>limit/sizeof(MessiahAITimer)) return -2;
     if (capacity==a->ai_timers.capacity) return 0;
