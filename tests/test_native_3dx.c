@@ -843,6 +843,18 @@ static void object_queue_ownership(void) {
     assert(!messiah_object_queue_add(&q,27,8,position,29) && q.count==1);
     assert(q.entries[0].owner==27 && q.entries[0].position[0]==44);
 }
+static void test_object_segment(void) {
+    MessiahTriggerNode nodes[]={{.next=1},{.next=2,.flags=2},{.next=3,.flags=2},{.next=SIZE_MAX}};
+    MessiahTriggerAnimationLink links[]={{0,1},{SIZE_MAX,1},{1,1},{2,1}};
+    Messiah3dxObjectAnimation tracks[3]={0};
+    MessiahTriggerScene scene={.nodes=nodes,.links=links,.resources=tracks,.count=4,.mesh_count=3};
+    assert(!messiah_trigger_scene_segment(&scene,0,8,40));
+    for (size_t i=0;i<2;++i) assert(tracks[i].first_segment==8 && tracks[i].last_segment==40);
+    assert(!tracks[2].first_segment && !tracks[2].last_segment);
+    assert(!messiah_trigger_scene_segment(&scene,1,2,5));
+    assert(tracks[1].first_segment==8 && tracks[1].last_segment==40);
+    assert(messiah_trigger_scene_segment(&scene,4,2,5)==-1);
+}
 static void test_object_phase(void) {
     uint8_t data[44+3*44]={0};
     data[12]=255;put16(data+22,65535);
@@ -1455,6 +1467,7 @@ static void dcr_palette_boundaries(void) {
     assert(out[0]==0xfff8f8f8u && out[1]==0xff000000u && out[2]==0xfff80000u);
 }
 int main(int argc,char **argv) {
+    test_object_segment();
     {
         uint8_t object[208]={0}; MessiahMesh mesh={0};
         Messiah3dx view={0};view.data=object;view.size=sizeof object;

@@ -67,6 +67,23 @@ fail:
 }
 /* 481b90..481ca0. Rotation and position are local to the optional
  * animated parent. The caller supplies its current world transform. */
+/* Original 44d0b0 writes the selected track and its consecutive flag-2 links. */
+int messiah_trigger_scene_segment(MessiahTriggerScene *s,size_t trigger,uint8_t first,uint8_t last) {
+    if (!s || trigger>=s->count) return -1;
+    for (size_t index=trigger,visited=0;index!=SIZE_MAX;index=s->nodes[index].next) {
+        if (index>=s->count || visited++>=s->count) return -1;
+        if (index!=trigger && !(s->nodes[index].flags&2)) break;
+        size_t mesh=s->links[index].animation;
+        if (mesh==SIZE_MAX) {
+            if (index==trigger) return 0;
+            continue;
+        }
+        if (mesh>=s->mesh_count) return -1;
+        s->resources[mesh].first_segment=first;
+        s->resources[mesh].last_segment=last;
+    }
+    return 0;
+}
 int messiah_object_pose(const uint8_t left[44],const uint8_t right[44],
     float fraction,const float parent[12],float out[12]) {
     if (!left || !right || !out || !isfinite(fraction) || fraction<0 || fraction>1) return -1;
