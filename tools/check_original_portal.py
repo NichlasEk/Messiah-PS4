@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EBX, UC_X86_REG_EIP, UC_X86_REG_ESI
+from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EBX, UC_X86_REG_EIP, UC_X86_REG_ESI, UC_X86_REG_EDX
 
 Vec = c.c_float * 3
 
@@ -72,7 +72,7 @@ def check_near(cpu, lib, portal, camera, sp, paths):
     print(f"PASS {sum(results)} PC versus native portal views: {results[1]} full viewport, {results[0]} other")
 
 
-def check(exe, lib, paths, near=False):
+def check(exe, lib, paths, near=False, actor=False):
     data = exe.read_bytes()
     if hashlib.sha256(data).hexdigest() != "4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1":
         raise ValueError("unexpected reference executable")
@@ -90,6 +90,10 @@ def check(exe, lib, paths, near=False):
     lib = c.CDLL(str(lib.resolve()))
     lib.messiah_3dx_portal.argtypes = [c.POINTER(Scene), c.c_size_t, c.POINTER(Portal)]
     lib.messiah_3dx_portal_crossed.argtypes = [c.POINTER(Portal), Vec, Vec]
+    if actor:
+        lib.messiah_3dx_body_crossed.argtypes = [c.POINTER(Portal), Vec, Vec]
+        for stop in (0x4228fc,0x42291a):
+            cpu.hook_add(UC_HOOK_CODE, lambda uc,*unused: uc.emu_stop(), begin=stop,end=stop)
     if near:
         return check_near(cpu, lib, portal, camera, sp, paths)
     rng = random.Random(0x421360)
@@ -115,6 +119,17 @@ def check(exe, lib, paths, near=False):
                 cpu.reg_write(UC_X86_REG_EBX, portal)
                 cpu.reg_write(UC_X86_REG_EBP, camera)
                 cpu.reg_write(UC_X86_REG_ESP, sp)
+                if actor:
+                    cpu.reg_write(UC_X86_REG_EDX,portal)
+                    cpu.reg_write(UC_X86_REG_EBX,camera+0x40)
+                    cpu.reg_write(UC_X86_REG_EBP,camera+0x64)
+                    cpu.emu_start(0x422710,0x4228d0,count=500)
+                    end = cpu.reg_read(UC_X86_REG_EIP)
+                    assert end in (0x4228d0,0x4228fc,0x42291a)
+                    expected = int(end==0x4228d0)
+                    assert lib.messiah_3dx_body_crossed(c.byref(p),a,b)==expected,(path.name,i,j)
+                    totals[expected]+=1
+                    continue
                 cpu.emu_start(0x421360, 0x42148e, count=500)
                 end = cpu.reg_read(UC_X86_REG_EIP)
                 if end not in (0x42148e,0x4214c2,0x421521):
@@ -132,5 +147,6 @@ if __name__ == '__main__':
     parser.add_argument('library', type=Path)
     parser.add_argument('scenes', type=Path, nargs='+')
     parser.add_argument('--near', action='store_true')
+    parser.add_argument('--actor', action='store_true')
     args = parser.parse_args()
-    check(args.exe, args.library, args.scenes, args.near)
+    check(args.exe, args.library, args.scenes, args.near, args.actor)

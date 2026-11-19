@@ -180,22 +180,34 @@ int messiah_3dx_portal_near_view(const Messiah3dxPortal *p,const float origin[3]
     }
     return 1;
 }
-int messiah_3dx_portal_crossed(const Messiah3dxPortal *p,const float current[3],const float previous[3]) {
+static int portal_segment(const Messiah3dxPortal *p,const float current[3],const float previous[3],int actor) {
     if (!p || !current || !previous) return -1;
     if (p->destination==-1) return 0;
     long double end=portal_distance(p->planes[0],current),start=portal_distance(p->planes[0],previous);
     if (!isfinite(end) || !isfinite(start)) return -1;
-    if (end>=-7 || start<0) return 0;
+    if ((actor?end>0:end>=-7) || start<0) return 0;
+    /* At two coplanar endpoints the PC actor routine produces unordered
+     * intersections. Its four JA branches fall through. */
+    if (actor && end==start) return 1;
     long double t=1-(-end/(start-end));
-    float point[3];
-    for (unsigned j=0;j<3;++j)
-        point[j]=(float)(previous[j]+t*((long double)current[j]-previous[j]));
+    long double point[3];
+    for (unsigned j=0;j<3;++j) {
+        long double v=previous[j]+t*((long double)current[j]-previous[j]);
+        point[j]=actor?(double)v:(float)v;
+    }
     for (unsigned i=1;i<5;++i) {
-        long double edge=portal_distance(p->planes[i],point);
+        const float *plane=p->planes[i];
+        long double edge=((plane[2]*point[2]+plane[1]*point[1])+plane[0]*point[0])+plane[3];
         if (!isfinite(edge)) return -1;
-        if (edge>=20) return 0;
+        if (actor?edge>0:edge>=20) return 0;
     }
     return 1;
+}
+int messiah_3dx_portal_crossed(const Messiah3dxPortal *p,const float current[3],const float previous[3]) {
+    return portal_segment(p,current,previous,0);
+}
+int messiah_3dx_body_crossed(const Messiah3dxPortal *p,const float current[3],const float previous[3]) {
+    return portal_segment(p,current,previous,1);
 }
 int messiah_3dx_vertex(const Messiah3dx *v,uint32_t mesh,uint32_t vertex,float local[3],double world[3]) {
     if(!v||!v->data||mesh>=v->mesh_count||!local||!world) return -1;

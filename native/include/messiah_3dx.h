@@ -44,6 +44,8 @@ int messiah_3dx_portal(const Messiah3dx *scene,size_t index,Messiah3dxPortal *ou
 int messiah_3dx_portal_near_view(const Messiah3dxPortal *,const float origin[3],const float view[12],float scale);
 /* 421360..42148e camera segment test. Returns 1 on crossing, 0 outside. */
 int messiah_3dx_portal_crossed(const Messiah3dxPortal *,const float current[3],const float previous[3]);
+/* Actor segment predicate from 422710..4228d0, including the aperture boundary. */
+int messiah_3dx_body_crossed(const Messiah3dxPortal *,const float current[3],const float previous[3]);
 int messiah_3dx_vertex(const Messiah3dx *view, uint32_t mesh, uint32_t vertex,
                        float local[3], double world[3]);
 /* Initial object render exclusion at original47ae2e: flags+cc &0x8008.
