@@ -258,6 +258,15 @@ static void test_callsub(void) {
     calls.lookup=NULL; budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),programs,&scope,NULL,&calls,&budget,&report)==-1);
 }
+static int print_query_reserved(void *context,int16_t id,int32_t mask,int32_t *value) {
+    (void)context;(void)id;(void)mask;*value=100000000;return 0;
+}
+static int fractional_query(void *context,int16_t id,float *value) {
+    (void)context;
+    if (id!=55) return -1;
+    *value=-0.625f;
+    return 0;
+}
 static int print_sink(void *context,const MessiahScriptPrint *output) {
     unsigned *count=context;
     assert(output->length==1 && output->text[0]=='%' && !output->has_value);
@@ -1467,6 +1476,13 @@ int main(void) {
     collision.valid=0; budget=100;
     assert(messiah_run_script_calls(data,sizeof(data),&program,&scope,NULL,&services,&budget,&report)==-1);
     assert(report.failure==1 && report.operations==0);
+    /* The equality condition and query assignment must both retain the fraction. */
+    services.query=print_query_reserved;services.query_float=fractional_query;
+    records[8]=55;setfloat(records+12,-0.625f);setfloat(data+140,55);budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&services,&budget,&report));
+    memcpy(&value,local+4,4);assert(value==-1.875f && report.conditions==1 && report.operations==2);
+    services.query_float=NULL;budget=100;
+    assert(messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&services,&budget,&report)==-1);
     MessiahGameState game={0},prior=game;answer=123;
     assert(messiah_game_query(&game,28,0,&answer)==-1 && answer==123);
     assert(messiah_game_counter_advance(&game)==-1 && !memcmp(&game,&prior,sizeof game));

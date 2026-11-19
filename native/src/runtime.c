@@ -264,19 +264,22 @@ static int actor_flag_operation(Runtime *r,const uint8_t *op,size_t size) {
     if (messiah_script_actor_flag_decode(op,size,&scope,&mode,&mask)) return -1;
     return r->calls->actor_flag(r->calls->context,mode,mask);
 }
-static int integer_query(Runtime *r,int16_t id,int32_t mask,int32_t *value) {
-    if (!r->calls || !r->calls->query || r->calls->query(r->calls->context,id,mask,value)) return -1;
-    /* Original uses this reserved result to select a separate float payload. */
-    return *value==100000000?-1:0;
+static int numeric_query(Runtime *r,int16_t id,int32_t mask,float *value) {
+    int32_t integer;
+    if (!r->calls || !r->calls->query || r->calls->query(r->calls->context,id,mask,&integer)) return -1;
+    if (integer==100000000)
+        return r->calls->query_float?r->calls->query_float(r->calls->context,id,value):-1;
+    *value=(float)integer;
+    return 0;
 }
 static int query_assignment(Runtime *r,const uint8_t *op) {
     float number=f32(op+4);
     if (!(number>=-32768.0f && number<=32767.0f)) return -1;
-    int32_t value;
-    if (integer_query(r,(int16_t)number,-1,&value)) return -1;
+    float rounded;
+    if (numeric_query(r,(int16_t)number,-1,&rounded)) return -1;
     uint8_t assignment[32]; memcpy(assignment,op,32);
     assignment[1]&=(uint8_t)~0x22; assignment[10]=8; assignment[11]=0;
-    float rounded=(float)value; uint32_t bits; memcpy(&bits,&rounded,4);
+    uint32_t bits; memcpy(&bits,&rounded,4);
     for (unsigned i=0;i<4;++i) assignment[4+i]=(uint8_t)(bits>>(i*8));
     return messiah_scalar_operation(assignment,32,r->scope);
 }
@@ -306,6 +309,16 @@ int messiah_script_velocity_add(const uint8_t *op,size_t size,
     memcpy(velocity,result,sizeof result);return 0;
 }
 static int model_operation(Runtime *r,const uint8_t *op) {
+    if (op[0]==4 && u32(op+4)==119) {
+        if (!r->calls || !r->calls->global_ambient) return -1;
+        MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+            r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+        const unsigned offsets[3]={8,10,2};
+        double rgb[3];
+        for (unsigned i=0;i<3;++i)
+            if (messiah_scalar_resolve(&scope,op[1],1u<<i,(int16_t)u16(op+offsets[i]),rgb+i)) return -1;
+        return r->calls->global_ambient(r->calls->context,rgb);
+    }
     if (op[0]==4 && u32(op+4)==126)
         return r->calls && r->calls->reset_offset?r->calls->reset_offset(r->calls->context):-1;
     if (op[0]==4 && u32(op+4)==1)
@@ -400,8 +413,8 @@ static int condition(void *context,size_t node,int *truth) {
     } else {
         if (!(right>=-2147483648.0 && right<=2147483647.0)) return -1;
         unsigned raw=u16(n+8); int16_t id=(int16_t)(raw<32768?(int)raw:(int)raw-65536);
-        int32_t value;
-        if (integer_query(r,id,(int32_t)right,&value)) return -1;
+        float value;
+        if (numeric_query(r,id,(int32_t)right,&value)) return -1;
         left=value;
         if (messiah_scalar_resolve(&scope,n[10],2,f32(n+12),&right)) return -1;
     }

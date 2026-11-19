@@ -9,11 +9,19 @@ typedef struct {
     MessiahActorVariables *globals;
     const uint8_t *data;size_t size;const MessiahWorldCameraScript *camera;
 } WorldScript;
+static int global_ambient(void *context,const double rgb[3]) {
+    WorldScript *c=context;
+    return messiah_world_set_ambient(c->world,rgb);
+}
+static int query_float(void *context,int16_t id,float *value) {
+    WorldScript *c=context;return messiah_world_axis_query(c->world,id,value);
+}
 static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     WorldScript *c=context;
     if (id==6) return messiah_world_random_query(c->world,value);
     if (id==5 || id==10 || id==11) return messiah_world_cheat_query(c->world,id,mask,value);
     if (id==17) return messiah_world_actor_frame_query(c->world,c->handle,value);
+    if (id>=54 && id<=56) { *value=100000000;return 0; }
     if (id==53 || id==78) return messiah_world_input_query(c->world,id,mask,value);
     if (id==21) return messiah_world_key_query(c->world,mask,value);
     if (id==27 || id==28 || id==77 || id==79 || id==103) return messiah_game_query(messiah_world_game(c->world),id,mask,value);
@@ -247,7 +255,7 @@ int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t han
     WorldScript context={world,handle,external,globals,data,size,camera};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
         .camera_timeline=forward_camera_timeline,.camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
-        .query=query,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .global_ambient=global_ambient,.query=query,.query_float=query_float,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
         calls.suppress_print=external->suppress_print;

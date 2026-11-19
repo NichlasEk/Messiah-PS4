@@ -89,7 +89,7 @@ typedef struct {
     void *context;
     unsigned max_call_depth; /* 1..64; independent of the shared instruction budget */
     void (*fault)(void *context,uint16_t id,const MessiahScalarRun *nested);
-    /* Integer-valued engine queries only; nonzero means unavailable. */
+    /* Original integer result. The reserved 100000000 selects query_float. */
     int (*query)(void *context,int16_t id,int32_t mask,int32_t *value);
     int (*print)(void *context,const MessiahScriptPrint *output);
     /* Host evaluates original debug actor filter; nonzero suppresses Print
@@ -146,6 +146,8 @@ typedef struct {
     void *sound_context;
     /* Type28 writes the decoded raw16.16 phase, without clamping or binding. */
     int (*set_frame)(void *context,uint32_t phase);
+    int (*global_ambient)(void *,const double rgb[3]);
+    int (*query_float)(void *context,int16_t id,float *value);
 } MessiahScriptCalls;
 typedef struct {uint32_t index;const uint8_t *name;size_t name_size;} MessiahScriptCameraSequence;
 int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,
