@@ -26,6 +26,8 @@ typedef struct {
  * Successful output must be destroyed before replacement by caller. */
 int messiah_trigger_scene_create(const Messiah3dx *view,size_t per_item_budget,
     size_t byte_limit,MessiahTriggerScene **out);
+int messiah_object_pose(const uint8_t left[44],const uint8_t right[44],
+    float fraction,const float parent[12],float out[12]);
 void messiah_trigger_scene_tick_clocks(MessiahTriggerScene *);
 void messiah_trigger_scene_destroy(MessiahTriggerScene *scene);
 /* Original linked activation using owned node->mesh->animation bindings. */

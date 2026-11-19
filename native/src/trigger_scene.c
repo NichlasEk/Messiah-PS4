@@ -1,4 +1,5 @@
 #include "messiah_trigger_scene.h"
+#include "messiah_pose.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -63,6 +64,25 @@ int messiah_trigger_scene_create(const Messiah3dx *view,size_t budget,size_t lim
     *out=s;return 0;
 fail:
     messiah_trigger_scene_destroy(s);return status;
+}
+/* 481b90..481ca0. Rotation and position are local to the optional
+ * animated parent. The caller supplies its current world transform. */
+int messiah_object_pose(const uint8_t left[44],const uint8_t right[44],
+    float fraction,const float parent[12],float out[12]) {
+    if (!left || !right || !out || !isfinite(fraction) || fraction<0 || fraction>1) return -1;
+    float q0[4],q1[4],q[4],matrix[12];
+    for (unsigned i=0;i<4;++i) {
+        q0[i]=f32(left+24+4*i);q1[i]=f32(right+24+4*i);
+    }
+    if (messiah_pose_interpolate(q0,q1,fraction,q) || messiah_pose_quaternion(q,matrix)) return -1;
+    for (unsigned i=0;i<3;++i) {
+        long double a=f32(left+4*i),b=f32(right+4*i);
+        matrix[9+i]=(float)((b-a)*fraction+a);
+        if (!isfinite(matrix[9+i])) return -1;
+    }
+    if (parent) return messiah_pose_compose(matrix,parent,out);
+    memcpy(out,matrix,sizeof matrix);
+    return 0;
 }
 /* Original 482e2d..482e5f and 4830d3..483113, independent forward tracks.
  * A query reaching linked playback or an unsupported boundary fails explicitly. */
