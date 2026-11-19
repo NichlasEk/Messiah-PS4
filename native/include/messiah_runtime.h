@@ -148,6 +148,8 @@ typedef struct {
     int (*set_frame)(void *context,uint32_t phase);
     int (*global_ambient)(void *,const double rgb[3]);
     int (*query_float)(void *context,int16_t id,float *value);
+    /* Call122 invalidates spatial candidate caches for both actor lists. */
+    int (*clear_collision_buffers)(void *);
 } MessiahScriptCalls;
 typedef struct {uint32_t index;const uint8_t *name;size_t name_size;} MessiahScriptCameraSequence;
 int messiah_script_camera_sequence_decode(const uint8_t *op,size_t size,

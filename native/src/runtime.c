@@ -319,6 +319,8 @@ static int model_operation(Runtime *r,const uint8_t *op) {
             if (messiah_scalar_resolve(&scope,op[1],1u<<i,(int16_t)u16(op+offsets[i]),rgb+i)) return -1;
         return r->calls->global_ambient(r->calls->context,rgb);
     }
+    if (op[0]==4 && u32(op+4)==122)
+        return r->calls && r->calls->clear_collision_buffers?r->calls->clear_collision_buffers(r->calls->context):-1;
     if (op[0]==4 && u32(op+4)==126)
         return r->calls && r->calls->reset_offset?r->calls->reset_offset(r->calls->context):-1;
     if (op[0]==4 && u32(op+4)==1)

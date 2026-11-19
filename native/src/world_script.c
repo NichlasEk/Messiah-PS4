@@ -60,6 +60,15 @@ static int material_effect(void *context,const uint8_t *op,size_t size,const Mes
         scope->local_count,scope->global_count,scope->parameter_count};
     return messiah_model_instance_effect23(a->model_instance,op,size,&input);
 }
+static int clear_collision_buffers(void *context) {
+    WorldScript *c=context;
+    if (c->external && c->external->clear_collision_buffers)
+        return c->external->clear_collision_buffers(c->external->context);
+    /* PC 4511b0 releases actor+1d0 on both live lists. The native collision
+     * service rebuilds candidates and reads current mesh flags on every sweep.
+     * There is no persistent candidate buffer to release in this backend. */
+    return 0;
+}
 static int reset_offset(void *context) {
     WorldScript *c=context;
     if (c->external && c->external->reset_offset)
@@ -255,7 +264,7 @@ int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t han
     WorldScript context={world,handle,external,globals,data,size,camera};
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
         .camera_timeline=forward_camera_timeline,.camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
-        .global_ambient=global_ambient,.query=query,.query_float=query_float,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+        .global_ambient=global_ambient,.query=query,.query_float=query_float,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.clear_collision_buffers=clear_collision_buffers,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
     if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
         calls.suppress_print=external->suppress_print;
