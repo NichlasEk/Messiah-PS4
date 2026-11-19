@@ -31,6 +31,7 @@ struct MessiahWorldActors {
     uint32_t camera_player_scene;
     CameraCommand *camera_commands;size_t camera_command_bytes;
     MessiahKeyboard keyboard;
+    uint32_t input_buttons,previous_input_buttons;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
     void *audio_context;void (*audio_removed)(void *,uint64_t);
@@ -195,6 +196,17 @@ int messiah_world_cheat_keys_set(MessiahWorldActors *w,uint32_t value) {
 }
 int messiah_world_keyboard_prepare(MessiahWorldActors *w,const uint8_t mode[256],int32_t suppressed) {
     return w?messiah_keyboard_prepare(&w->keyboard,mode,suppressed):-1;
+}
+void messiah_world_input_step(MessiahWorldActors *world,uint32_t buttons) {
+    if (!world) return;
+    world->previous_input_buttons=world->input_buttons;
+    world->input_buttons=buttons;
+}
+int messiah_world_input_query(const MessiahWorldActors *world,int16_t query,int32_t mask,int32_t *value) {
+    if (!world || !value || (query!=53 && query!=78)) return -1;
+    uint32_t buttons=query==53?world->input_buttons:world->previous_input_buttons;
+    *value=(int32_t)(buttons & (uint32_t)mask);
+    return 0;
 }
 int messiah_world_keyboard_step(MessiahWorldActors *w,const uint8_t raw[256]) {
     return w?messiah_keyboard_step(&w->keyboard,raw):-1;

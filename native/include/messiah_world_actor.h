@@ -54,6 +54,8 @@ int messiah_world_script_flags_set(MessiahWorldActors *world,uint32_t flags);
 int messiah_world_script_flag(MessiahWorldActors *world,uint16_t mode,int16_t bit);
 int messiah_world_cheat_keys_set(MessiahWorldActors *world,uint32_t value);
 int messiah_world_keyboard_prepare(MessiahWorldActors *world,const uint8_t mode[256],int32_t suppressed);
+void messiah_world_input_step(MessiahWorldActors *,uint32_t buttons);
+int messiah_world_input_query(const MessiahWorldActors *,int16_t query,int32_t mask,int32_t *value);
 int messiah_world_keyboard_step(MessiahWorldActors *world,const uint8_t raw[256]);
 int messiah_world_key_query(const MessiahWorldActors *world,int32_t index,int32_t *value);
 int messiah_world_random_set(MessiahWorldActors *world,const uint32_t words[3]);

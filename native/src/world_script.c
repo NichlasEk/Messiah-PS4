@@ -14,6 +14,7 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     if (id==6) return messiah_world_random_query(c->world,value);
     if (id==5 || id==10 || id==11) return messiah_world_cheat_query(c->world,id,mask,value);
     if (id==17) return messiah_world_actor_frame_query(c->world,c->handle,value);
+    if (id==53 || id==78) return messiah_world_input_query(c->world,id,mask,value);
     if (id==21) return messiah_world_key_query(c->world,mask,value);
     if (id==27 || id==28 || id==77 || id==79 || id==103) return messiah_game_query(messiah_world_game(c->world),id,mask,value);
     if (id==18 || id==44 || id==26 || id==23)
