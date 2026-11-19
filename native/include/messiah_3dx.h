@@ -42,6 +42,8 @@ int messiah_3dx_portal(const Messiah3dx *scene,size_t index,Messiah3dxPortal *ou
 /* Direct camera room, full-viewport proximity branch of 421550. A zero result
  * still permits visibility through the separately clipped portal polygon. */
 int messiah_3dx_portal_near_view(const Messiah3dxPortal *,const float origin[3],const float view[12],float scale);
+int messiah_3dx_portal_visible(const Messiah3dxPortal *,const float origin[3],const float view[12],
+    float scale,int width,int height);
 /* 421360..42148e camera segment test. Returns 1 on crossing, 0 outside. */
 int messiah_3dx_portal_crossed(const Messiah3dxPortal *,const float current[3],const float previous[3]);
 /* Actor segment predicate from 422710..4228d0, including the aperture boundary. */

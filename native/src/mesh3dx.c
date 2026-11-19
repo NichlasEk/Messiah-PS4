@@ -158,17 +158,8 @@ static long double portal_distance(const float plane[4],const float point[3]) {
     return (((long double)plane[2]*point[2]+(long double)plane[1]*point[1])+
         (long double)plane[0]*point[0])+plane[3];
 }
-int messiah_3dx_portal_near_view(const Messiah3dxPortal *p,const float origin[3],const float view[12],float scale) {
-    if (!p || !origin || !view || !isfinite(scale)) return -1;
-    double sides[5];
-    for (unsigned j=0;j<5;++j) {
-        sides[j]=(double)portal_distance(p->planes[j],origin);
-        if (!isfinite(sides[j])) return -1;
-    }
-    if (sides[0]<-8 || sides[0]>8) {
-      if (sides[0]>=200 || sides[1]>=300 || sides[2]>=300 || sides[3]>=300 || sides[4]>=300) return 0;
-    }
-    if (sides[0]>10) {
+static int portal_facing(const Messiah3dxPortal *p,double distance,const float view[12],float scale) {
+    if (distance>10) {
       MessiahLightProjection projected[3]={0};
       for (unsigned j=0;j<3;++j)
         if (messiah_light_project(p->vertices[j],view,scale,projected+j)) return -1;
@@ -179,6 +170,70 @@ int messiah_3dx_portal_near_view(const Messiah3dxPortal *p,const float origin[3]
       }
     }
     return 1;
+}
+int messiah_3dx_portal_near_view(const Messiah3dxPortal *p,const float origin[3],const float view[12],float scale) {
+    if (!p || !origin || !view || !isfinite(scale)) return -1;
+    double sides[5];
+    for (unsigned j=0;j<5;++j) {
+        sides[j]=(double)portal_distance(p->planes[j],origin);
+        if (!isfinite(sides[j])) return -1;
+    }
+    if (sides[0]<-8 || sides[0]>8) {
+      if (sides[0]>=200 || sides[1]>=300 || sides[2]>=300 || sides[3]>=300 || sides[4]>=300) return 0;
+    }
+    return portal_facing(p,sides[0],view,scale);
+}
+/* Direct-room rectangle branch. A convex quad clipped against five planes
+ * has at most nine vertices. The clipped screen bounds must have area. */
+int messiah_3dx_portal_visible(const Messiah3dxPortal *p,const float origin[3],
+    const float view[12],float scale,int width,int height) {
+    if (width<=0 || height<=0 || !(scale>0)) return -1;
+    int near=messiah_3dx_portal_near_view(p,origin,view,scale);
+    if (near) return near;
+    int facing=portal_facing(p,(double)portal_distance(p->planes[0],origin),view,scale);
+    if (facing<=0) return facing;
+    const double planes[5][4]={
+        {0,0,1,-4},{scale,0,width*.5,0},{-scale,0,width*.5,0},
+        {0,scale,height*.5,0},{0,-scale,height*.5,0}
+    };
+    double polygon[2][10][3];
+    size_t count=4;
+    for (size_t i=0;i<count;++i) {
+        MessiahLightProjection point={0};
+        if (messiah_light_project(p->vertices[i],view,scale,&point)) return -1;
+        for (unsigned k=0;k<3;++k) polygon[0][i][k]=point.position[k];
+    }
+    for (unsigned plane=0;plane<5;++plane) {
+        double (*src)[3]=polygon[plane%2],(*dst)[3]=polygon[(plane+1)%2];
+        const double *n=planes[plane];
+        size_t written=0;
+        for (size_t i=0;i<count;++i) {
+            const double *a=src[(i+count-1)%count],*b=src[i];
+            double da=n[0]*a[0]+n[1]*a[1]+n[2]*a[2]+n[3];
+            double db=n[0]*b[0]+n[1]*b[1]+n[2]*b[2]+n[3];
+            if ((da<0 && db>0) || (da>0 && db<0)) {
+                if (written>=10) return -1;
+                double t=da/(da-db);
+                for (unsigned k=0;k<3;++k) dst[written][k]=a[k]+t*(b[k]-a[k]);
+                ++written;
+            }
+            if (db>=0) {
+                if (written>=10) return -1;
+                memcpy(dst[written++],b,sizeof dst[0]);
+            }
+        }
+        if (written<3) return 0;
+        count=written;
+    }
+    double low[2]={INFINITY,INFINITY},high[2]={-INFINITY,-INFINITY};
+    for (size_t i=0;i<count;++i) {
+        for (unsigned k=0;k<2;++k) {
+            double projected=polygon[1][i][k]/polygon[1][i][2];
+            if (projected<low[k]) low[k]=projected;
+            if (projected>high[k]) high[k]=projected;
+        }
+    }
+    return high[0]>low[0] && high[1]>low[1];
 }
 static int portal_segment(const Messiah3dxPortal *p,const float current[3],const float previous[3],int actor) {
     if (!p || !current || !previous) return -1;
