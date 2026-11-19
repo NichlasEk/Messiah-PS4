@@ -101,17 +101,22 @@ static int actor_vertices(PlayModel *model, SceneVertex *vertices,
 done:
   return result;
 }
-int scene_gpu_depth_check(const char *capture);
+int scene_gpu_depth_check(const char *capture,int moved);
 int main(int argc, char **argv) {
 #ifdef __PS4__
-  FILE *probe = fopen("/app0/depth-check", "rb");
+  FILE *probe = fopen("/app0/clear-check", "rb");
   if (probe) {
     fclose(probe);
-    return scene_gpu_depth_check(NULL);
+    return scene_gpu_depth_check(NULL,1);
+  }
+  probe = fopen("/app0/depth-check", "rb");
+  if (probe) {
+    fclose(probe);
+    return scene_gpu_depth_check(NULL,0);
   }
 #endif
   if (getenv("MESSIAH_GPU_DEPTH_CHECK"))
-    return scene_gpu_depth_check(argc == 3 ? argv[2] : NULL);
+    return scene_gpu_depth_check(argc == 3 ? argv[2] : NULL,argc==3 && !strcmp(argv[1],"--clear"));
 #ifdef __PS4__
   const char *path = "/data/messiah/pc/3dxprj/S1R4.3dx";
   FILE *log = fopen("/data/messiah-gpu.log", "a");
@@ -168,7 +173,9 @@ int main(int argc, char **argv) {
 #endif
   CollisionProbe collision = {0};
   PlayMotion motion = {0};
+#ifdef __PS4__
   PlayCamera follow = {0};
+#endif
   PlayRender render = {0};
   if (actor) {
     motion.yaw = play_model_start_yaw(actor);

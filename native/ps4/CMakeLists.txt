@@ -2,7 +2,7 @@ find_program(GLSLANG glslangValidator REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h
  COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/embed-scene-shaders.py ${GLSLANG} ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h
- DEPENDS scene.vert scene.frag ${PROJECT_SOURCE_DIR}/tools/embed-scene-shaders.py VERBATIM)
+ DEPENDS scene.vert scene.frag background.frag ${PROJECT_SOURCE_DIR}/tools/embed-scene-shaders.py VERBATIM)
 add_executable(messiah_gpu_scene main.c gpu.c depth_probe.c ${CMAKE_CURRENT_BINARY_DIR}/scene_shaders.h)
 target_include_directories(messiah_gpu_scene PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(messiah_gpu_scene PRIVATE messiah_play_model)

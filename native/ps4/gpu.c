@@ -38,7 +38,7 @@ struct SceneGpu {
   VkDeviceMemory color_memory, depth_memory;
   VkRenderPass pass, clear_pass;
   VkPipelineLayout layout;
-  VkPipeline pipeline;
+  VkPipeline pipeline,background_pipeline;
   VkBuffer buffer;
   VkDeviceMemory memory;
   void *mapped;
@@ -287,7 +287,7 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
   VkAttachmentDescription a[2] = {
       {.format = color,
        .samples = VK_SAMPLE_COUNT_1_BIT,
-       .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+       .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
        .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
        .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
@@ -335,7 +335,8 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
   VK(vkCreateRenderPass(g->device, &rp, NULL, &g->clear_pass));
   /* Current OpenGNM ICD clears DB_RENDER_CONTROL only at EndRenderPass.
    * End the clear-only pass before any scene draw; LOAD preserves its depth. */
-  a[0].loadOp = a[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+  a[0].loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+  a[1].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
   a[0].initialLayout = final;
   a[1].initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
   VK(vkCreateRenderPass(g->device, &rp, NULL, &g->pass));
@@ -353,7 +354,7 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
     VK(vkCreateFramebuffer(g->device, &fb, NULL, &g->targets[i]));
   }
   VkBufferCreateInfo b = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-                          .size = vertices * sizeof(SceneVertex),
+                          .size = (vertices + 3) * sizeof(SceneVertex),
                           .usage = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT};
   VK(vkCreateBuffer(g->device, &b, NULL, &g->buffer));
   VkMemoryRequirements req;
@@ -361,6 +362,9 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
   g->memory = allocate(g, req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
   VK(vkBindBufferMemory(g->device, g->buffer, g->memory, 0));
   VK(vkMapMemory(g->device, g->memory, 0, VK_WHOLE_SIZE, 0, &g->mapped));
+  const SceneVertex background[] = {
+      {.position={-1,-1,0,1}}, {.position={3,-1,0,1}}, {.position={-1,3,0,1}}};
+  memcpy((SceneVertex *)g->mapped+vertices,background,sizeof background);
   load_textures(g, textures, texture_count);
   VkPipelineLayoutCreateInfo pl = {
       .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
@@ -440,6 +444,15 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
       .renderPass = g->pass};
   VK(vkCreateGraphicsPipelines(g->device, VK_NULL_HANDLE, 1, &pi, NULL,
                                &g->pipeline));
+  ds.depthTestEnable=VK_FALSE;
+  ds.depthWriteEnable=VK_FALSE;
+  VkShaderModule background_frag_module;
+  sm.codeSize=sizeof background_frag;
+  sm.pCode=background_frag;
+  VK(vkCreateShaderModule(g->device,&sm,NULL,&background_frag_module));
+  stages[1].module=background_frag_module;
+  VK(vkCreateGraphicsPipelines(g->device,VK_NULL_HANDLE,1,&pi,NULL,&g->background_pipeline));
+  vkDestroyShaderModule(g->device,background_frag_module,NULL);
   for (unsigned i = 0; i < 2; ++i)
     vkDestroyShaderModule(g->device, modules[i], NULL);
   VkCommandPoolCreateInfo cp = {
@@ -517,6 +530,12 @@ void scene_gpu_draw(SceneGpu *g, const SceneVertex *vertices, size_t count,
   rp.clearValueCount = 0;
   rp.pClearValues = NULL;
   vkCmdBeginRenderPass(g->command, &rp, VK_SUBPASS_CONTENTS_INLINE);
+  /* A moving-triangle capture exposed previous scanout colors despite a
+   * successful attachment clear. Initialize every pixel with depth disabled. */
+  VkDeviceSize background_offset=g->capacity*sizeof(SceneVertex);
+  vkCmdBindPipeline(g->command,VK_PIPELINE_BIND_POINT_GRAPHICS,g->background_pipeline);
+  vkCmdBindVertexBuffers(g->command,0,1,&g->buffer,&background_offset);
+  vkCmdDraw(g->command,3,1,0,0);
   VkDeviceSize offset = 0;
   vkCmdBindPipeline(g->command, VK_PIPELINE_BIND_POINT_GRAPHICS, g->pipeline);
   vkCmdBindVertexBuffers(g->command, 0, 1, &g->buffer, &offset);
@@ -614,6 +633,7 @@ void scene_gpu_destroy(SceneGpu *g) {
   free(g->textures);
   vkDestroySampler(g->device, g->sampler, NULL);
   vkDestroySampler(g->device, g->actor_sampler, NULL);
+  vkDestroyPipeline(g->device,g->background_pipeline,NULL);
   vkDestroyPipeline(g->device, g->pipeline, NULL);
   vkDestroyPipelineLayout(g->device, g->layout, NULL);
   vkDestroyDescriptorSetLayout(g->device, g->sets, NULL);

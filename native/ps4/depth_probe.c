@@ -1,6 +1,6 @@
 #include "gpu.h"
 #include <stdio.h>
-int scene_gpu_depth_check(const char *capture) {
+int scene_gpu_depth_check(const char *capture,int moved) {
   const unsigned char red[4] = {255, 0, 0, 255}, blue[4] = {0, 0, 255, 255};
   const SceneTexture textures[2] = {{1, 1, red, 0}, {1, 1, blue, 0}};
   SceneVertex vertices[6] = {
@@ -11,6 +11,16 @@ int scene_gpu_depth_check(const char *capture) {
   SceneGpu *gpu = scene_gpu_create(6, textures, 2);
   if (!gpu)
     return 1;
+  if (moved) {
+    /* Paint the center of every presentation image. Later frames must erase
+     * both its blue fragment and its near depth before drawing again. */
+    for (unsigned i=0;i<8;++i)
+      scene_gpu_draw(gpu,vertices,6,batches,2);
+    for (size_t i=0;i<3;++i) {
+      vertices[i].position[0]=vertices[i].position[0]*.25f+.65f;
+      vertices[i].position[1]*=.25f;
+    }
+  }
 #ifdef __PS4__
   (void)capture;
   for (unsigned frame = 0;; ++frame) {
