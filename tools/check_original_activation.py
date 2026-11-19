@@ -60,34 +60,37 @@ def check(path):
     for mode in (0, 1, 2):
         for target in (-1, 4, 12):
             for selected in (False, True):
-                for sample_pair in ((65535,65535),(341,65535),(13,26)):
-                    observed.clear()
-                    word(0x715398, actor if selected else 0)
-                    word(actor+8, 0xffffffff)
-                    word(actor+0x188, 0x1234)
-                    word(actor+0x238, request)
-                    cpu.mem_write(animation, bytes(64))
-                    cpu.mem_write(animation+30, struct.pack("<H", 9))
-                    run(0x449410, actor, label, target&65535, mode)
-                    assert read(actor+8) == 0xffffbfff and read(actor+0x188) == 0x1a34
-                    assert read(actor+0x238) == request
-                    assert struct.unpack("<IhHIIHH", cpu.mem_read(request,20)) == (label,target,mode,0,trigger,65535,65535)
-                    run(0x4494a0, actor, *sample_pair)
-                    assert struct.unpack("<HH", cpu.mem_read(request+16,4)) == sample_pair
-                    run(0x449500, actor)
-                    expected = [("free",request)]
-                    if selected:
-                        expected.append(("message",100,100,label,250,0x41200000))
-                    if mode:
-                        frame = 32000 if mode==1 or target<0 else target
-                        direction = 255 if mode==2 and 0<=target<9 else 1
-                        expected.append(("chain",0,frame,direction,1))
-                        assert cpu.mem_read(animation,1)==b'\x01' and cpu.mem_read(animation+2,1)==bytes([direction])
-                    expected.extend(("sound",s,trigger+12,actor,100,mesh) for s in sample_pair if s!=65535)
-                    expected.append(("free",request))
-                    assert observed == expected, (mode,target,observed,expected)
-                    assert read(actor+0x238)==0 and read(actor+0x188)==0x1234
-                    cases += 1
+                for sample_pair in ((65535,65535),(341,65535),(13,26),(0,26),(13,0)):
+                    # A position-only trigger can still emit a sound with the activating actor.
+                    for attachment in ((0, mesh) if mode == 0 else (mesh,)):
+                        word(trigger+0x38, attachment)
+                        observed.clear()
+                        word(0x715398, actor if selected else 0)
+                        word(actor+8, 0xffffffff)
+                        word(actor+0x188, 0x1234)
+                        word(actor+0x238, request)
+                        cpu.mem_write(animation, bytes(64))
+                        cpu.mem_write(animation+30, struct.pack("<H", 9))
+                        run(0x449410, actor, label, target&65535, mode)
+                        assert read(actor+8) == 0xffffbfff and read(actor+0x188) == 0x1a34
+                        assert read(actor+0x238) == request
+                        assert struct.unpack("<IhHIIHH", cpu.mem_read(request,20)) == (label,target,mode,0,trigger,65535,65535)
+                        run(0x4494a0, actor, *sample_pair)
+                        assert struct.unpack("<HH", cpu.mem_read(request+16,4)) == sample_pair
+                        run(0x449500, actor)
+                        expected = [("free",request)]
+                        if selected:
+                            expected.append(("message",100,100,label,250,0x41200000))
+                        if mode:
+                            frame = 32000 if mode==1 or target<0 else target
+                            direction = 255 if mode==2 and 0<=target<9 else 1
+                            expected.append(("chain",0,frame,direction,1))
+                            assert cpu.mem_read(animation,1)==b'\x01' and cpu.mem_read(animation+2,1)==bytes([direction])
+                        expected.extend(("sound",s,trigger+12,actor,100,attachment) for s in sample_pair if s not in (0,65535))
+                        expected.append(("free",request))
+                        assert observed == expected, (mode,target,observed,expected)
+                        assert read(actor+0x238)==0 and read(actor+0x188)==0x1234
+                        cases += 1
     print(f"PASS {cases} original activation requests, including frame selection, message, sound and disposal")
 
 
