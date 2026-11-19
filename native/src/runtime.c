@@ -384,6 +384,8 @@ static int model_operation(Runtime *r,const uint8_t *op) {
         if (messiah_script_target_check_decode(op,32,&scope,&request)) return -1;
         return r->calls->ai_target_check(r->calls->context,&request);
     }
+    if (op[0]==4 && (u32(op+4)==223 || u32(op+4)==234))
+        return r->calls && r->calls->mark_enemy?r->calls->mark_enemy(r->calls->context,u32(op+4)==223):-1;
     if (op[0]==4 && u32(op+4)==208) {
         if (!r->calls || !r->calls->ai_update) return -1;
         return r->calls->ai_update(r->calls->context);

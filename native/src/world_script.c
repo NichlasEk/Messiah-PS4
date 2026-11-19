@@ -219,6 +219,19 @@ static int forward_interact(void *context,int16_t mode,int16_t mask) {
 static int forward_check_triggers(void *context) {
     WorldScript *c=context;return c->external->check_triggers(c->external->context);
 }
+/* 4bcfd0 uses the current player. 4bd020 uses the calling actor. */
+static int mark_enemy(void *context,int player) {
+    WorldScript *c=context;
+    uint64_t handle=player?messiah_world_player(c->world)->player:c->handle;
+    MessiahWorldActor *a=messiah_world_actor_get(c->world,handle);
+    if (!a) return -1;
+    if (!a->ai.valid) return player?0:-1;
+    a->ai.record[0x163]|=0x80;
+    memset(a->ai.record+0x164,0xff,4);
+    int32_t timer=-30;
+    memcpy(a->ai.record+0x14,&timer,4);
+    return 0;
+}
 static int forward_ai_update(void *context) {
     WorldScript *c=context;
     return c->external->ai_update(c->external->context);
@@ -272,6 +285,7 @@ int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t han
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
         .camera_timeline=forward_camera_timeline,.camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
         .global_ambient=global_ambient,.query=query,.query_float=query_float,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.clear_collision_buffers=clear_collision_buffers,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+    calls.mark_enemy=mark_enemy;
     if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
         calls.suppress_print=external->suppress_print;
