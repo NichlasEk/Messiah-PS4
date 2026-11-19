@@ -4,8 +4,8 @@
 #include <stdint.h>
 /* Shared game snapshot, not an actor or a full scheduler. Unknown fields fail
  * query instead of silently acting as zero. Hosts restore/set known snapshots. */
-typedef struct { uint32_t counter,valid;uint8_t ai_vision;uint32_t cheat_codes[3],cheat_keys,script_flags;int32_t last_script_flag;uint32_t level_index;uint8_t camera_override;uint32_t script_random[3]; } MessiahGameState;
-enum { MESSIAH_GAME_COUNTER=1, MESSIAH_GAME_AI_VISION=2, MESSIAH_GAME_CHEAT_CODES=4, MESSIAH_GAME_CHEAT_KEYS=8, MESSIAH_GAME_SCRIPT_FLAGS=16, MESSIAH_GAME_LAST_SCRIPT_FLAG=32, MESSIAH_GAME_LEVEL_INDEX=64, MESSIAH_GAME_CAMERA_OVERRIDE=128, MESSIAH_GAME_SCRIPT_RANDOM=256 };
+typedef struct { uint32_t counter,valid;uint8_t ai_vision;uint32_t cheat_codes[3],cheat_keys,script_flags;int32_t last_script_flag;uint32_t level_index;uint8_t camera_override;uint32_t script_random[3];uint32_t initiated_flags; } MessiahGameState;
+enum { MESSIAH_GAME_COUNTER=1, MESSIAH_GAME_AI_VISION=2, MESSIAH_GAME_CHEAT_CODES=4, MESSIAH_GAME_CHEAT_KEYS=8, MESSIAH_GAME_SCRIPT_FLAGS=16, MESSIAH_GAME_LAST_SCRIPT_FLAG=32, MESSIAH_GAME_LEVEL_INDEX=64, MESSIAH_GAME_CAMERA_OVERRIDE=128, MESSIAH_GAME_SCRIPT_RANDOM=256, MESSIAH_GAME_INITIATED_FLAGS=512 };
 /* Explicit snapshot of original5d44cc/c8/c4; query consumes masked bits. */
 int messiah_game_cheats_set(MessiahGameState *game,const uint32_t codes[3]);
 int messiah_game_cheat_query(MessiahGameState *game,int16_t id,int32_t mask,int32_t *value);
@@ -40,4 +40,10 @@ int messiah_game_level_index_set(MessiahGameState *game,uint32_t index);
 int messiah_game_level_index_initialize(MessiahGameState *game,int8_t index);
 /* Queries28/77 ignore mask, read715390/4fdb50 without consuming state. */
 int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int32_t *value);
+/* Separate5ce314 bitset and shared5ce310 last-index snapshot. Query104 reads
+ * last ignoring mask;105 returns mask when its masked bit is set, otherwise0.
+ * Query105 mask-1 tests bit31, unlike query103 whole-mask semantics. */
+int messiah_game_initiated_set(MessiahGameState *,uint32_t flags,int32_t last);
+/* Call136 raw signed word8: clear last index, OR1<<(bit&31). */
+int messiah_game_script_initiated(MessiahGameState *,int16_t bit);
 #endif

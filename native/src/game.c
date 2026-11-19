@@ -20,6 +20,12 @@ int messiah_game_query(const MessiahGameState *game,int16_t id,int32_t mask,int3
     else if (id==79 && (game->valid&MESSIAH_GAME_CAMERA_OVERRIDE)) {
         *value=game->camera_override<128?game->camera_override:(int32_t)game->camera_override-256;return 0;
     }
+    else if (id==104 && (game->valid&MESSIAH_GAME_LAST_SCRIPT_FLAG)) {
+        *value=game->last_script_flag;return 0;
+    }
+    else if (id==105 && (game->valid&MESSIAH_GAME_INITIATED_FLAGS)) {
+        *value=(game->initiated_flags&(UINT32_C(1)<<((uint32_t)mask&31)))?mask:0;return 0;
+    }
     else if (id==103 && (game->valid&MESSIAH_GAME_SCRIPT_FLAGS)) {
         if (mask==-1) bits=game->script_flags;
         else { *value=(game->script_flags&(UINT32_C(1)<<((uint32_t)mask&31)))?mask:0;return 0; }
@@ -95,4 +101,15 @@ int32_t messiah_script_random_next(uint32_t words[3]) {
     a-=b^next;b+=a+next;
     words[0]=next;words[1]=a;words[2]=b;
     uint32_t high=a>>16;return high<32768?(int32_t)high:(int32_t)high-65536;
+}
+
+int messiah_game_initiated_set(MessiahGameState *game,uint32_t flags,int32_t last) {
+    if (!game) return -1;
+    game->initiated_flags=flags;game->last_script_flag=last;
+    game->valid|=MESSIAH_GAME_INITIATED_FLAGS|MESSIAH_GAME_LAST_SCRIPT_FLAG;return 0;
+}
+int messiah_game_script_initiated(MessiahGameState *game,int16_t bit) {
+    if (!game || !(game->valid&MESSIAH_GAME_INITIATED_FLAGS)) return -1;
+    game->last_script_flag=0;game->valid|=MESSIAH_GAME_LAST_SCRIPT_FLAG;
+    game->initiated_flags|=UINT32_C(1)<<((uint32_t)bit&31);return 0;
 }
