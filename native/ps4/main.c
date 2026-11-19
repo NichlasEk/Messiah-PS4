@@ -1,6 +1,7 @@
 /* Vulkan scene diagnostic: distinct from the playable PC prototype. */
 #include "gpu.h"
 #include "messiah_3dx.h"
+#include "play_frame_stats.h"
 #include "play_camera.h"
 #include "play_model.h"
 #include "play_render.h"
@@ -308,6 +309,7 @@ int main(int argc, char **argv) {
   if (demo_marker) { demo = 2; fclose(demo_marker); }
   demo_marker = fopen("/app0/play-jump-demo", "rb");
   if (demo_marker) { demo = 3; fclose(demo_marker); }
+  PlayFrameStats stats={0};
   uint64_t last = sceKernelGetProcessTime();
   unsigned frames = 0;
   double accumulator = 0, render_alpha = 1;
@@ -318,6 +320,7 @@ int main(int argc, char **argv) {
   for (;;) {
     OrbisPadData state = {0};
     uint64_t now = sceKernelGetProcessTime();
+    play_frame_record(&stats,(double)(now-last)/1000000,log);
     float dt = fminf((float)(now - last) / 1000000, .1f);
     last = now;
     float forward = 0, side = 0;

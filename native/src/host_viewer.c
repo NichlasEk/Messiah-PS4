@@ -1,5 +1,6 @@
 /* Native host bring-up; OpenGL/SDL here are a host backend, not PS4 graphics. */
 #include "messiah_3dx.h"
+#include "play_frame_stats.h"
 #include "messiah_stm.h"
 #include "play_actor.h"
 #include "play_motion.h"
@@ -270,8 +271,10 @@ int main(int argc,char **argv) {
         SDL_SetWindowTitle(window,"Messiah prototype | WASD: move | Space: jump; press again: flap; hold: glide | drag: camera | R: respawn | Esc: exit");
         last=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency();
     }
+    PlayFrameStats stats={0};
     while(running) {
         double now=(double)SDL_GetPerformanceCounter()/SDL_GetPerformanceFrequency(),dt=now-last;last=now;
+        if (play) play_frame_record(&stats,dt,stdout);
         SDL_Event event;
         while(SDL_PollEvent(&event)) {
             if(play)play_input_event(&controller,&event);
