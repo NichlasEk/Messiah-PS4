@@ -1,0 +1,121 @@
+"""Run a private shadPS4 gameplay fixture and verify the guest's completion record."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import time
+
+CASES = {
+    "intro": (1000, None),
+    "jumps": (1380, "play-guard-jump-demo"),
+    "stairs": (1880, "play-guard-stair-demo"),
+}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("emulator", type=Path)
+    parser.add_argument("case", choices=CASES)
+    parser.add_argument("--app", type=Path, default=Path("media/extracted/app"))
+    parser.add_argument("--eboot", type=Path, default=Path("build/gpu-ps4/runtime/eboot.bin"))
+    parser.add_argument("--output", type=Path, default=Path("build/shad-checks"))
+    parser.add_argument("--config", type=Path, help="optional emulator config.json to copy")
+    parser.add_argument("--timeout", type=int, default=420)
+    args = parser.parse_args()
+    if args.timeout <= 0:
+        parser.error("--timeout must be positive")
+    app = args.app.resolve(strict=True)
+    scene = (app / "pc/3dxprj/S1R4.3dx").resolve(strict=True)
+    emulator = args.emulator.resolve(strict=True)
+    args.output.mkdir(parents=True, exist_ok=True)
+    run = Path(tempfile.mkdtemp(prefix=args.case+"-", dir=args.output.resolve()))
+    root = run / "app0"
+    root.mkdir()
+    user = run / "user"
+    (user / "data").mkdir(parents=True)
+    if args.config:
+        shutil.copyfile(args.config, user / "config.json")
+    (root / "app").symlink_to(app, target_is_directory=True)
+    (root / "S1R4.3dx").symlink_to(scene)
+    elf = root / "eboot.bin"
+    shutil.copyfile(args.eboot, elf)
+    ticks, marker = CASES[args.case]
+    for flag in ("play-demo", "play-intro-demo", "play-intro-long", marker):
+        if flag:
+            (root / flag).touch()
+    print(run, flush=True)
+    guest = user / "data/messiah-gpu.log"
+    emulator_log = run / "shad.log"
+    shutdown_confirmed = False
+    timed_out = False
+    emulator_memory = []
+    with emulator_log.open("wb") as log, emulator_log.open("rb") as monitor:
+        process = subprocess.Popen([emulator, "--override-root", root, "-g", elf],
+                                   cwd=run, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        started = time.monotonic()
+        deadline = started + args.timeout
+        next_sample = started
+        tail = b""
+        try:
+            while process.poll() is None:
+                now = time.monotonic()
+                if now >= next_sample:
+                    try:
+                        status = Path(f"/proc/{process.pid}/status").read_text()
+                    except (FileNotFoundError, ProcessLookupError):
+                        status = ""
+                    rss = re.search(r"^VmRSS:\s+(\d+) kB", status, re.M)
+                    if rss:
+                        emulator_memory.append(dict(seconds=round(now-started,1), rss_kib=int(rss[1])))
+                    next_sample = now + 5
+                tail = (tail + monitor.read(262144))[-262200:]
+                if b"Exiting with status code 0" in tail:
+                    shutdown_confirmed = True
+                    break
+                if time.monotonic() >= deadline:
+                    timed_out = True
+                    break
+                time.sleep(0.3)
+        finally:
+            if shutdown_confirmed:
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    pass
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+        code = process.returncode
+    lines = guest.read_text(errors="replace").splitlines() if guest.exists() else []
+    completed = f"native_play_demo=PASS ticks={ticks} resets=0 grounded=1"
+    stop_markers = ("resident script stop actor=", "effect script stop actor=", "resident action script stop actor=")
+    stops = [line for line in lines if any(marker in line for marker in stop_markers)]
+    # Action-script diagnostics are printed on stdout and reach the emulator
+    # log even when the guest's separate gameplay log has no matching entry.
+    with emulator_log.open(errors="replace") as log:
+        for line in log:
+            if any(marker in line for marker in stop_markers):
+                stops.append(line.rstrip())
+
+    passed = not timed_out and (code == 0 or shutdown_confirmed) and completed in lines and not stops
+    if args.case == "stairs":
+        passed &= any(re.fullmatch(r"City1 stairs leg=2 rest_ticks=60 airborne_ticks=0 center=.+", line)
+                      for line in lines)
+    result = dict(case=args.case, passed=passed, emulator_exit=code, guest_exit_confirmed=shutdown_confirmed, timed_out=timed_out, sha256=hashlib.sha256(elf.read_bytes()).hexdigest(),
+                  completion=[line for line in lines if line.startswith("native_play_demo=")],
+                  script_stops=stops, emulator_memory=emulator_memory, frame_windows=[line for line in lines if line.startswith("frame_window ")])
+    (run / "result.json").write_text(json.dumps(result, indent=2)+"\n")
+    print(json.dumps(result))
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
