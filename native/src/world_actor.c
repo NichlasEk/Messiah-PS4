@@ -32,6 +32,8 @@ struct MessiahWorldActors {
     CameraCommand *camera_commands;size_t camera_command_bytes;
     MessiahKeyboard keyboard;
     uint32_t scene_sound_pending,scene_sound_gate;
+    float ambient[3];
+    float input_axes[3];
     uint32_t input_buttons,previous_input_buttons;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
@@ -198,6 +200,17 @@ int messiah_world_cheat_keys_set(MessiahWorldActors *w,uint32_t value) {
 int messiah_world_keyboard_prepare(MessiahWorldActors *w,const uint8_t mode[256],int32_t suppressed) {
     return w?messiah_keyboard_prepare(&w->keyboard,mode,suppressed):-1;
 }
+void messiah_world_input_axes(MessiahWorldActors *world,float turn,float forward,float side) {
+    if (!world) return;
+    world->input_axes[0]=turn;
+    world->input_axes[1]=forward;
+    world->input_axes[2]=side;
+}
+int messiah_world_axis_query(const MessiahWorldActors *world,int16_t id,float *value) {
+    if (!world || !value || id<54 || id>56) return -1;
+    *value=world->input_axes[id-54];
+    return 0;
+}
 void messiah_world_input_step(MessiahWorldActors *world,uint32_t buttons) {
     if (!world) return;
     world->previous_input_buttons=world->input_buttons;
@@ -236,6 +249,19 @@ int messiah_world_bind_initiated(MessiahWorldActors *w,const MessiahGameState *s
 }
 int messiah_world_script_initiated(MessiahWorldActors *w,int16_t bit) {
     return w?messiah_game_script_initiated(&w->game,bit):-1;
+}
+const float *messiah_world_ambient(const MessiahWorldActors *world) {
+    return world?world->ambient:NULL;
+}
+int messiah_world_set_ambient(MessiahWorldActors *world,const double rgb[3]) {
+    if (!world || !rgb) return -1;
+    float result[3];
+    for (unsigned i=0;i<3;++i) {
+        result[i]=(float)((long double)rgb[i]*(1.0f/255.0f));
+        if (!isfinite(result[i])) return -1;
+    }
+    memcpy(world->ambient,result,sizeof result);
+    return 0;
 }
 int messiah_world_begin_level_loop(MessiahWorldActors *w) {
     if (!w) return -1;
@@ -287,6 +313,7 @@ int messiah_world_actors_create(size_t capacity,size_t limit,MessiahWorldActors 
     size_t bytes=sizeof(MessiahWorldActors)+capacity*sizeof(Slot);
     if (bytes>limit) return -2;
     MessiahWorldActors *w=calloc(1,bytes);if (!w) return -3;
+    for (unsigned i=0;i<3;++i) w->ambient[i]=1;
     w->capacity=capacity;w->next=1;*out=w;return 0;
 }
 int messiah_world_audio_sink(MessiahWorldActors *w,void *context,void (*removed)(void *,uint64_t)) {
@@ -1526,6 +1553,19 @@ done:
     free(items);return status;
 }
 
+int32_t messiah_player_context_action(uint32_t actor_flags,uint32_t directions,uint8_t type,int has_item) {
+    int32_t action=0;
+    if (actor_flags&2) action=1;
+    else if (actor_flags&4) action=2;
+    else if (actor_flags&0x2000) action=7;
+    else if (directions&0x20000) action=6;
+    if (type!=8) {
+        if (directions&0x800000) {
+            if (!action) action=has_item?3:4;
+        } else if (has_item) action=5;
+    }
+    return action;
+}
 int messiah_world_script_flags_set(MessiahWorldActors *w,uint32_t flags) {
     return w?messiah_game_script_flags_set(&w->game,flags):-1;
 }
