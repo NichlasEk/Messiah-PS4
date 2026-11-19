@@ -65,7 +65,13 @@ def check(executable):
     model, matrix, aim, header, reticle, item_ai, owner_ai = [base + n for n in
         (6144, 6400, 6656, 6912, 7168, 7424, 9216)]
     pack = struct.pack
-    for category in (2, 3, 10):
+    contact = base + 18432
+    # 4b6669 visits only live, targetable actors in a nonzero contact slot.
+    # AI+1c may still remember an actor in any of these cases.
+    contacts = ((False, 0, 0, 0, 0), (True, 0, 8, 0, 0),
+                (True, 1, 0, 0, 0), (True, 1, 8, 0x100, 0),
+                (True, 1, 8, 0, 0x400))
+    for category, (remembered, kind, actor_type, state, flags) in itertools.product((2, 3, 10), contacts):
         cpu.mem_write(equipment, bytes(0x274))
         cpu.mem_write(owner, bytes(0x274))
         word(equipment + 0x268, owner)
@@ -78,6 +84,13 @@ def check(executable):
         cpu.mem_write(reticle, bytes(16))
         word(equipment + 0x258, item_ai)
         word(owner + 0x258, owner_ai)
+        word(owner_ai + 0x1c, contact if remembered else 0)
+        word(owner_ai + 0xb8, int(remembered))
+        word(owner_ai + 0xbc, contact)
+        cpu.mem_write(owner_ai + 0xc0, bytes([kind]))
+        cpu.mem_write(contact + 0x18d, bytes([actor_type]))
+        word(contact + 0x194, state)
+        word(contact + 0x188, flags)
         cpu.mem_write(owner + 0x180, pack('<H', 0x92))
         for who in (equipment, owner):
             word(who + 0x188, 0x2000008)
@@ -100,7 +113,7 @@ def check(executable):
         assert cpu.mem_read(equipment + 0x186, 2) == pack('<H', flags)
         expected = bytes(16) if category in (3, 10) else pack('<BBhBBBBIf', 0, 255, 0, 2, 2, 255, 255, 0x40555555, 14)
         assert cpu.mem_read(reticle, 16) == expected
-    print('PASS original no-target AI matrix, ownership, actor flags and reticle in three categories')
+    print('PASS original no-target AI matrix, ownership, actor flags and reticle in 15 category/contact combinations')
 
 
 
