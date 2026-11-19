@@ -69,6 +69,7 @@ int messiah_collision_grab_mask(const float offset[2],const float root[2],
 /* Explicit X/Z contact normal, facing and displacement supplied by caller.
  * Does not find contacts or set material flags. Updates both angle valid bits
  * atomically; invalid input leaves state unchanged. */
+int messiah_trigger_quadrant(const float normal[3],const float orientation[12],int mode,float *value);
 int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
                              const float facing[2],const float displacement[2]);
 typedef struct {

@@ -98,6 +98,24 @@ int messiah_collision_grab_mask(const float offset[2],const float root[2],
     return mask | (vertical<0?16:0);
 }
 
+/* PC 44ff50 returns degrees; 450050 uses inclusive edges at 45 and 225.
+ * The binary uses 1024/3072 as its bounds in two-way mode. */
+int messiah_trigger_quadrant(const float normal[3],const float orientation[12],int mode,float *value) {
+    if (!normal || !orientation || !value) return -1;
+    float n[2]={normal[0],normal[2]},f[2]={orientation[2],-orientation[8]};
+    double length;
+    if (messiah_collision_normalize(n,&length) || messiah_collision_normalize(f,&length)) return -1;
+    long double dot=(long double)n[1]*f[1]+(long double)n[0]*f[0];
+    long double degrees=acosl(fmaxl(-1,fminl(1,dot)))*57.29577951307855;
+    if ((long double)f[1]*n[0]-(long double)f[0]*n[1]>0) degrees=-degrees;
+    if (degrees<0) degrees+=360;
+    if (!mode) *value=degrees>1024 && degrees<3072?0:1;
+    else if (degrees<=45 || degrees>=315) *value=0;
+    else if (degrees<135) *value=1;
+    else if (degrees<=225) *value=2;
+    else *value=3;
+    return 0;
+}
 int messiah_collision_angles(MessiahCollisionState *state,const float normal[2],
                              const float facing[2],const float displacement[2]) {
     float n[2],f[2],d[2];
