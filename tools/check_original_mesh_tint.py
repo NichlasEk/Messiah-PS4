@@ -64,6 +64,14 @@ def verify(path):
             assert phase==start<<16
             assert (first,last)==((3,9) if loop<0 else (loop,end))
             assert struct.unpack("<H",cpu.mem_read(textures+13*50+42,2))[0]==start
+    for kind in (2,3,4,7,19,20,23,24):
+        write(effect,"H",kind)
+        run(0x44d2d0,0,51,0,600,0)
+        assert struct.unpack("<iii",cpu.mem_read(effect+12,12))==(0,600,0)
+        run(0x44d2d0,0,51,2,-9,-1)
+        expected=(2,-9,-1) if kind in (23,24) else (2,-9 if kind==19 else 600,0)
+        assert struct.unpack("<iii",cpu.mem_read(effect+12,12))==expected
+    print("PASS original EXPSet signed parameter handling for eight additional types")
     print("PASS original animated material types 1 and 17, immediate frame and retained loop bounds")
     print("PASS original type-10 writes and all RGB corners of two triangles and two quads")
 
