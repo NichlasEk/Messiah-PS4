@@ -11,6 +11,7 @@ import time
 
 CASES = {
     "intro": (1000, None),
+    "controlled": (1000, "play-controlled-script-demo"),
     "jumps": (1380, "play-guard-jump-demo"),
     "stairs": (1880, "play-guard-stair-demo"),
 }
