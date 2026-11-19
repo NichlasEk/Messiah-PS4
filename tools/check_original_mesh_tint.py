@@ -71,6 +71,31 @@ def verify(path):
         run(0x44d2d0,0,51,2,-9,-1)
         expected=(2,-9,-1) if kind in (23,24) else (2,-9 if kind==19 else 600,0)
         assert struct.unpack("<iii",cpu.mem_read(effect+12,12))==expected
+    # Allocate one 36-byte effect record for each first-seen kind. Point the
+    # allocator at a fresh block on each call, even when the PC skips allocation.
+    allocator = scene + 0x2000
+    write(0x4fda64, "I", allocator)
+    cpu.mem_write(allocator, b"\xa1"+struct.pack("<I",allocator+8)+b"\xc3")
+    def word(address):
+        return struct.unpack("<I", cpu.mem_read(address, 4))[0]
+
+    for kinds in ((6,)*12+(10,)*4, (10,6,10), (17,1,6,17,10,1)):
+        write(mesh+0xec,"I",0)
+        first_material = {}
+        for index, kind in enumerate(kinds):
+            material = scene + 0x3000 + index*56
+            block = scene + 0x5000 + index*36
+            write(allocator+8,"I",block)
+            write(material+0x34, "HB", index, kind)
+            run(0x4c85d0, mesh, material, 0)
+            first_material.setdefault(kind, material)
+            record = word(mesh+0xec)
+            for expected in reversed(first_material):
+                assert struct.unpack("<H",cpu.mem_read(record,2))[0] == expected
+                assert word(record+4) == first_material[expected]
+                record = word(record+32)
+            assert record == 0
+    print("PASS original ordered mesh effects, including repeated kinds and City1 platform mesh")
     print("PASS original EXPSet signed parameter handling for eight additional types")
     print("PASS original animated material types 1 and 17, immediate frame and retained loop bounds")
     print("PASS original type-10 writes and all RGB corners of two triangles and two quads")
