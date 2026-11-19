@@ -50,6 +50,21 @@ def verify(path):
         for start,stride,corners in ((tri,55,3),(quad,68,4)):
             for i in range(2):
                 assert bytes(cpu.mem_read(start+i*stride+corners*2,corners*3))==rgb*corners
+    # For animated materials the writer resolves the signed texture index in
+    # the effect polygon, writes a 16-bit display frame, then expands its clock.
+    polygon, textures = scene + 0x800, scene + 0x1000
+    write(effect+4,"I",polygon)
+    write(polygon+0x34,"h",13)
+    write(0x714518,"I",textures)
+    for kind in (1,17):
+        write(effect,"H",kind)
+        for start,loop,end in ((65,107,128),(0,3,9),(8,-1,-1)):
+            run(0x44d2d0,0,51,start,loop,end)
+            phase,first,last = struct.unpack("<Iii",cpu.mem_read(effect+12,12))
+            assert phase==start<<16
+            assert (first,last)==((3,9) if loop<0 else (loop,end))
+            assert struct.unpack("<H",cpu.mem_read(textures+13*50+42,2))[0]==start
+    print("PASS original animated material types 1 and 17, immediate frame and retained loop bounds")
     print("PASS original type-10 writes and all RGB corners of two triangles and two quads")
 
 if __name__=="__main__":
