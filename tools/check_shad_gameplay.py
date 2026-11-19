@@ -16,6 +16,16 @@ CASES = {
 }
 
 
+def route_completed(case, lines):
+    if case == "stairs":
+        return any(re.fullmatch(r"City1 stairs leg=2 rest_ticks=60 airborne_ticks=0 center=.+", line)
+                   for line in lines)
+    if case == "jumps":
+        return any(re.fullmatch(r"frames=1380 vertices=\d+ ticks=1380 jumps=4 landings=5 position=.+", line)
+                   for line in lines)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("emulator", type=Path)
@@ -106,9 +116,7 @@ def main():
                 stops.append(line.rstrip())
 
     passed = not timed_out and (code == 0 or shutdown_confirmed) and completed in lines and not stops
-    if args.case == "stairs":
-        passed &= any(re.fullmatch(r"City1 stairs leg=2 rest_ticks=60 airborne_ticks=0 center=.+", line)
-                      for line in lines)
+    passed = passed and route_completed(args.case, lines)
     result = dict(case=args.case, passed=passed, emulator_exit=code, guest_exit_confirmed=shutdown_confirmed, timed_out=timed_out, sha256=hashlib.sha256(elf.read_bytes()).hexdigest(),
                   completion=[line for line in lines if line.startswith("native_play_demo=")],
                   script_stops=stops, emulator_memory=emulator_memory, frame_windows=[line for line in lines if line.startswith("frame_window ")])
