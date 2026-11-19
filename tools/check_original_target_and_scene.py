@@ -52,6 +52,27 @@ def check(executable):
                     expected[0x30:0x34] = struct.pack('<I', scene)
                 call(0x4b96a0, actor)
                 assert bytes(cpu.mem_read(ai, 444)) == expected
+    # The controlled player may differ from the actor executing the script.
+    player_ai = ai+512
+    write(0x715398, 'I', target)
+    write(actor+0x258, 'I', ai)
+    for routine in (0x4bcfd0, 0x4bd020):
+        for player_has_ai in (False, True):
+            write(target+0x258, 'I', player_ai if player_has_ai else 0)
+            expected = {}
+            for address, seed in ((ai,37),(player_ai,83)):
+                data = bytes((seed+i)%256 for i in range(444))
+                cpu.mem_write(address,data)
+                expected[address] = bytearray(data)
+            changed = ai if routine==0x4bd020 else (player_ai if player_has_ai else None)
+            if changed:
+                expected[changed][0x163] |= 0x80
+                struct.pack_into('<i',expected[changed],0x164,-1)
+                struct.pack_into('<i',expected[changed],0x14,-30)
+            call(routine,actor)
+            for address, data in expected.items():
+                assert cpu.mem_read(address,444) == data
+    print('PASS original player and actor hostility calls preserve all other AI fields')
     write(0x715320, 'I', scene)
     write(scene, 'H', 54)
     for enabled in (0, 1):
