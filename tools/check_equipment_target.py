@@ -70,7 +70,7 @@ def check(executable):
     # AI+1c may still remember an actor in any of these cases.
     contacts = ((False, 0, 0, 0, 0), (True, 0, 8, 0, 0),
                 (True, 1, 0, 0, 0), (True, 1, 8, 0x100, 0),
-                (True, 1, 8, 0, 0x400))
+                (True, 1, 8, 0, 0x400), (True, 1, 8, 0, 0))
     for category, (remembered, kind, actor_type, state, flags) in itertools.product((2, 3, 10), contacts):
         cpu.mem_write(equipment, bytes(0x274))
         cpu.mem_write(owner, bytes(0x274))
@@ -89,6 +89,7 @@ def check(executable):
         word(owner_ai + 0xbc, contact)
         cpu.mem_write(owner_ai + 0xc0, bytes([kind]))
         cpu.mem_write(contact + 0x18d, bytes([actor_type]))
+        cpu.mem_write(contact + 0x18, pack('<3f', 100, 200, 450))
         word(contact + 0x194, state)
         word(contact + 0x188, flags)
         cpu.mem_write(owner + 0x180, pack('<H', 0x92))
@@ -113,7 +114,30 @@ def check(executable):
         assert cpu.mem_read(equipment + 0x186, 2) == pack('<H', flags)
         expected = bytes(16) if category in (3, 10) else pack('<BBhBBBBIf', 0, 255, 0, 2, 2, 255, 255, 0x40555555, 14)
         assert cpu.mem_read(reticle, 16) == expected
-    print('PASS original no-target AI matrix, ownership, actor flags and reticle in 15 category/contact combinations')
+    print('PASS original no-target AI matrix, ownership, actor flags and reticle in 18 category/contact combinations')
+
+    # Capture the winning actor just before the NPC owner comparison.
+    cpu.mem_write(owner + 0x90, pack("<3f", 1, 0, 0))
+    cpu.mem_write(owner + 0x18, pack("<3f", 100, 200, 300))
+    cpu.hook_add(UC_HOOK_CODE, active_branch, begin=0x4b6705, end=0x4b6705)
+    cpu.mem_write(owner_ai + 0xc0, bytes([1]))
+    word(contact + 0x194, 0)
+    word(contact + 0x188, 0)
+    cases = 0
+    for aperture in (1, 89, 91, 179, 181):
+        for x, z, angle in ((-100, 300, 0), (100, 450, 90), (350, 300, 180), (100, 300, 180)):
+            cpu.mem_write(item_ai + 0xac, pack('<h', aperture))
+            cpu.mem_write(contact + 0x18, pack('<3f', x, 200, z))
+            cpu.reg_write(UC_X86_REG_ESP, stack)
+            cpu.mem_write(stack, pack('<5I', end, equipment, source, 32767, offset))
+            cpu.ctl_flush_tb()
+            cpu.emu_start(0x492720, end, count=20000)
+            assert cpu.reg_read(UC_X86_REG_EIP) == 0x4b6705
+            sp = cpu.reg_read(UC_X86_REG_ESP)
+            chosen, = struct.unpack('<I', cpu.mem_read(sp + 0x128, 4))
+            assert bool(chosen) == (angle <= aperture), (x, z, chosen, aperture)
+            cases += 1
+    print(f'PASS original NPC horizontal aim cone in {cases} cases')
 
 
 
