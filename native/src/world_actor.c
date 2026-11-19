@@ -31,6 +31,7 @@ struct MessiahWorldActors {
     uint32_t camera_player_scene;
     CameraCommand *camera_commands;size_t camera_command_bytes;
     MessiahKeyboard keyboard;
+    uint32_t scene_sound_pending,scene_sound_gate;
     uint32_t input_buttons,previous_input_buttons;
     MessiahWorldAI ai;
     MessiahWorldNearby nearby;
@@ -227,6 +228,26 @@ int messiah_world_random_query(MessiahWorldActors *w,int32_t *value) {
 }
 int messiah_world_camera_override_set(MessiahWorldActors *w,uint8_t value) {
     return w?messiah_game_camera_override_set(&w->game,value):-1;
+}
+int messiah_world_bind_initiated(MessiahWorldActors *w,const MessiahGameState *startup) {
+    uint32_t required=MESSIAH_GAME_INITIATED_FLAGS|MESSIAH_GAME_LAST_SCRIPT_FLAG;
+    if (!w || !startup || (startup->valid&required)!=required) return -1;
+    return messiah_game_initiated_set(&w->game,startup->initiated_flags,startup->last_script_flag);
+}
+int messiah_world_script_initiated(MessiahWorldActors *w,int16_t bit) {
+    return w?messiah_game_script_initiated(&w->game,bit):-1;
+}
+int messiah_world_begin_level_loop(MessiahWorldActors *w) {
+    if (!w) return -1;
+    /* Original 443fe8..444009 publishes both latches and sets VGameCounter. */
+    w->scene_sound_gate=w->scene_sound_pending=1;
+    return messiah_game_counter_set(&w->game,2);
+}
+int messiah_world_take_scene_sound_init(MessiahWorldActors *w,int32_t *value) {
+    if (!w || !value) return -1;
+    *value=(int32_t)w->scene_sound_pending;
+    w->scene_sound_gate=w->scene_sound_pending=0;
+    return 0;
 }
 int messiah_world_counter_set(MessiahWorldActors *w,uint32_t counter) {
     return w?messiah_game_counter_set(&w->game,counter):-1;

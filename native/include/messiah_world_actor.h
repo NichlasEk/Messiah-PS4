@@ -63,6 +63,10 @@ int messiah_world_scalar_random(MessiahWorldActors *world,const uint8_t *op,size
     const MessiahMutableScalarScope *scope);
 int messiah_world_random_query(MessiahWorldActors *world,int32_t *value);
 int messiah_world_camera_override_set(MessiahWorldActors *world,uint8_t value);
+int messiah_world_bind_initiated(MessiahWorldActors *,const MessiahGameState *startup);
+int messiah_world_script_initiated(MessiahWorldActors *,int16_t bit);
+int messiah_world_begin_level_loop(MessiahWorldActors *);
+int messiah_world_take_scene_sound_init(MessiahWorldActors *,int32_t *);
 int messiah_world_counter_set(MessiahWorldActors *world,uint32_t counter);
 int messiah_world_counter_advance(MessiahWorldActors *world);
 
