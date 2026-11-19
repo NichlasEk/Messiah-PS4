@@ -13,6 +13,17 @@ static uint32_t dword(const uint8_t *p) {
 static int32_t signed_dword(uint32_t value) {
     return value<UINT32_C(0x80000000)?(int32_t)value:(int32_t)((int64_t)value-INT64_C(4294967296));
 }
+static uint32_t script_integer_bits(double value) {
+    /* Original4600a4 integer conversion, including masked x86 shifts. */
+    uint64_t bits;memcpy(&bits,&value,8);
+    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
+    unsigned exponent=(high>>20)&0x7ff;
+    if (exponent>0x3fe) {
+        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
+        if (high&UINT32_C(0x80000000)) result=0-result;
+    }
+    return result;
+}
 static int resolve(MessiahActorVariables *locals,MessiahActorVariables *globals,
     const uint8_t *parameters,size_t count,uint8_t flags,unsigned selector,
     size_t index,MessiahActorVariables **owner,size_t *resolved) {
@@ -120,15 +131,7 @@ int messiah_script_particle_decode(const uint8_t *op,size_t size,
         locals?locals->count:0,globals?globals->count:0,count};
     double value;
     if (messiah_scalar_resolve(&scope,op[1],4,(float)signed_dword(dword(op+12)),&value)) return -1;
-    /* Original4600a4 integer conversion, including masked x86 shifts. */
-    uint64_t bits;memcpy(&bits,&value,8);
-    uint32_t high=(uint32_t)(bits>>32),low=(uint32_t)bits,result=0;
-    unsigned exponent=(high>>20)&0x7ff;
-    if (exponent>0x3fe) {
-        result=((high<<11)|(low>>21)|UINT32_C(0x80000000))>>((0x41e - exponent)&31);
-        if (high&UINT32_C(0x80000000)) result=0-result;
-    }
-    next.override_value=signed_dword(result);*out=next;return 0;
+    next.override_value=signed_dword(script_integer_bits(value));*out=next;return 0;
 }
 int messiah_script_light_decode(const uint8_t *op,size_t size,
     MessiahActorVariables *locals,MessiahActorVariables *globals,
@@ -167,6 +170,35 @@ int messiah_script_light_operation(void *context,const uint8_t *op,size_t size,
         active_scope->globals!=(c->globals?c->globals->data:NULL) ||
         active_scope->local_count!=(c->locals?c->locals->count:0) ||
         active_scope->global_count!=(c->globals?c->globals->count:0)) return -1;
+    if (size==32 && op && op[0]==61) {
+        /* 45da70 / 460e90: first matching template ID and live XYZ. */
+        MessiahActorVariables *owner;size_t index;uint8_t *payload;
+        MessiahScalarScope scope={active_scope->locals,active_scope->globals,active_scope->parameters,
+            active_scope->local_count,active_scope->global_count,active_scope->parameter_count};
+        double duration;
+        if (resolve(c->locals,c->globals,scope.parameters,scope.parameter_count,op[1],2,word(op+8),&owner,&index) ||
+            messiah_actor_variable_vector(owner,index,&payload) ||
+            messiah_scalar_resolve(&scope,op[1],4,real(op+16),&duration) || !isfinite(duration) ||
+            !c->registry || !c->templates || c->registry->count>c->registry->capacity ||
+            (c->registry->count && !c->registry->entries)) return -1;
+        if (c->registry->count>c->budget) return -2;
+        for (size_t i=0;i<c->registry->count;++i) {
+            MessiahLightEntry *entry=c->registry->entries+i;
+            if (entry->template_index>=c->template_bytes/103) return -1;
+            if (dword(c->templates+entry->template_index*103+4)!=dword(op+4)) continue;
+            const float *at=entry->runtime.light.position;
+            if (at[0]!=real(payload) || at[1]!=real(payload+4) || at[2]!=real(payload+8)) continue;
+            if (duration==0) {
+                --c->registry->count;
+                memmove(entry,entry+1,(c->registry->count-i)*sizeof *entry);
+            } else {
+                entry->runtime.factor=0;
+                entry->runtime.remaining=entry->runtime.total=script_integer_bits(duration);
+            }
+            break;
+        }
+        return 0;
+    }
     MessiahScriptLight light;
     if (messiah_script_light_decode(op,size,c->locals,c->globals,active_scope->parameters,
         active_scope->parameter_count,&light)) return -1;

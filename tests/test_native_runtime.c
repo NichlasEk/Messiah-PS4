@@ -118,6 +118,22 @@ static void test_script_light(void) {
     variables[18]=1;
     assert(messiah_script_light_decode(data+104,32,&locals,NULL,NULL,0,&decoded)==-1);
     assert(!memcmp(&decoded,&saved,sizeof decoded));
+    /* KillLight matches the live coordinates and template identifier. */
+    calls.light_operation=messiah_script_light_operation;
+    data[104]=61;data[108]=7;template[4]=7;
+    setfloat(data+120,32);
+    entry.runtime.light.position[0]=4;
+    budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(entry.runtime.factor==1 && registry.count==1);
+    setfloat(variables+24,4);
+    budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(entry.runtime.factor==0 && entry.runtime.remaining==32 && entry.runtime.total==32);
+    setfloat(data+120,0);
+    budget=100;
+    assert(!messiah_run_script_calls(data,sizeof data,&program,&scope,NULL,&calls,&budget,&report));
+    assert(registry.count==0 && context.next_id==2);
 }
 static int game_query(void *context,int16_t id,int32_t mask,int32_t *value) {
     return messiah_game_query(context,id,mask,value);
