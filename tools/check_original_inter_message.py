@@ -41,11 +41,17 @@ def verify(executable):
     assert cpu.mem_read(0x5b80a0,1)==b"\x01"
     cpu.mem_write(0x4fdb28,struct.pack("<I",1))
     cpu.mem_write(0x4fdf3c,struct.pack("<I",1))
-    for milliseconds, key, pad, previous, mouse, old_mouse, expected in (
-            (999,1,0,0,0,0,False),(1000,1,0,0,0,0,False),
-            (1001,0,0,0,0,0,False),(1001,1,0,0,0,0,True),
-            (1001,0,1,1,0,0,False),(1001,0,1,0,0,0,True),
-            (1001,0,0,0,1,1,False),(1001,0,0,0,1,0,True)):
+    # Replace the tutorial renderer with RET. The time comparison and all input
+    # checks below still execute the PC instructions for both panel types.
+    cpu.mem_write(0x42ba40,bytes([0xc3]))
+    for mode, milliseconds, key, pad, previous, mouse, old_mouse, expected in (
+            (1,999,1,0,0,0,0,False),(1,1000,1,0,0,0,0,False),
+            (1,1001,0,0,0,0,0,False),(1,1001,1,0,0,0,0,True),
+            (1,1001,0,1,1,0,0,False),(1,1001,0,1,0,0,0,True),
+            (1,1001,0,0,0,1,1,False),(1,1001,0,0,0,1,0,True),
+            (0,799,1,0,0,0,0,False),(0,800,1,0,0,0,0,False),
+            (0,801,1,0,0,0,0,True),(0,801,0,0,0,0,0,False)):
+        cpu.mem_write(0x5b80a0,bytes([mode]))
         counter = frequency*10 + (milliseconds*frequency+999)//1000
         cpu.mem_write(0x4fe1a4,bytes(256))
         cpu.mem_write(0x4fe1a4+63,bytes([key]))
@@ -63,7 +69,7 @@ def verify(executable):
             cpu.hook_del(hook)
         end=cpu.reg_read(UC_X86_REG_EIP)
         assert end in (0x42c6e0,0x42c942) and (end==0x42c6e0)==expected
-        print(f"ms={milliseconds} key={key} pad={pad}/{previous} mouse={mouse}/{old_mouse} dismiss={int(expected)}")
+        print(f"inter_message={mode} ms={milliseconds} key={key} pad={pad}/{previous} mouse={mouse}/{old_mouse} dismiss={int(expected)}")
 
 
 if __name__ == "__main__":

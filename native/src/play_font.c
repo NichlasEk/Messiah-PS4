@@ -60,22 +60,49 @@ int play_font_open(const uint8_t *data,size_t size,PlayFont *out) {
             pixel[3]=255;
         }
     }
+    memset(font.rgba+4*(PLAY_FONT_ATLAS*PLAY_FONT_ATLAS-1),255,4);
     *out=font;
     return 0;
+}
+static const unsigned char *color_tag(const unsigned char *p,uint8_t rgb[3]) {
+    uint8_t next[3];
+    if (*p++!='[') return NULL;
+    for (unsigned i=0;i<3;++i) {
+        unsigned n=0;
+        if (*p<'0' || *p>'9') return NULL;
+        do {n=n*10+(*p++-'0');if (n>255) return NULL;} while (*p>='0' && *p<='9');
+        if (*p++!=(i==2?']':':')) return NULL;
+        next[i]=(uint8_t)n;
+    }
+    memcpy(rgb,next,3);return p;
+}
+static float font_run(const PlayFont *font,const char *text,float x,float y,
+    int use_colors,PlayTextEmit emit,void *context) {
+    float start=x;
+    uint8_t rgb[3]={255,255,255};
+    for (const unsigned char *p=(const unsigned char *)text;*p;) {
+        if (use_colors && *p=='[') {
+            const unsigned char *end=color_tag(p,rgb);
+            if (end) {p=end;continue;}
+        }
+        unsigned index=glyph_index[*p++];
+        if (index>=font->count) index=0;
+        PlayFontGlyph g=font->glyphs[index];
+        if (index && emit) {
+            PlayTextQuad q={x,y,g.w,g.h,(float)g.x/PLAY_FONT_ATLAS,(float)g.y/PLAY_FONT_ATLAS,
+                            (float)g.w/PLAY_FONT_ATLAS,(float)g.h/PLAY_FONT_ATLAS,{rgb[0],rgb[1],rgb[2]}};
+            emit(context,&q);
+        }
+        x+=g.w;
+    }
+    return x-start;
+}
+float play_font_tutorial_line(const PlayFont *font,const char *text,float x,float y,PlayTextEmit emit,void *context) {
+    return font_run(font,text,x,y,1,emit,context);
 }
 void play_font_line(const PlayFont *font,const char *text,int32_t row,PlayTextEmit emit,void *context) {
     if (!font || !font->count || !text || !emit) return;
     /* 463b50 centers an eight-unit cell string. 49082a advances by glyph width. */
     float x=320.0f-4.0f*strlen(text),y=(float)row-4;
-    for (const unsigned char *p=(const unsigned char *)text;*p;++p) {
-        unsigned index=glyph_index[*p];
-        if (index>=font->count) index=0;
-        PlayFontGlyph g=font->glyphs[index];
-        if (index) {
-            PlayTextQuad q={x,y,g.w,g.h,(float)g.x/PLAY_FONT_ATLAS,(float)g.y/PLAY_FONT_ATLAS,
-                            (float)g.w/PLAY_FONT_ATLAS,(float)g.h/PLAY_FONT_ATLAS};
-            emit(context,&q);
-        }
-        x+=g.w;
-    }
+    font_run(font,text,x,y,0,emit,context);
 }
