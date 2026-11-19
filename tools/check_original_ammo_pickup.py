@@ -75,6 +75,42 @@ def verify(path):
             assert cpu.reg_read(UC_X86_REG_EAX) == (expected if armed else 0)
         count += 1
         accepted += int(transfer)
+    for controlled, flags, mode in itertools.product((False,True),(0,2),(-1,12)):
+        cpu.mem_write(base,bytes(0x2000))
+        put(guard+0x180,'H',flags)
+        put(gun+0x18d,'B',16)
+        put(gun+0x10,'II',base+0x1a00,header)
+        put(header+13,'B',14)
+        put(gun+0x228,'II',vector,matrix)
+        put(0x715398,'I',guard if controlled else 0)
+        put(0x71451c,'f',0)
+        put(0x5d25b0,'II',gun,0)
+        put(stack+0xbc,'I',stop)
+        put(stack+0xc4,'i',mode)
+        cpu.reg_write(UC_X86_REG_ESP,stack)
+        cpu.reg_write(UC_X86_REG_EBP,guard)
+        cpu.reg_write(UC_X86_REG_ESI,gun)
+        cpu.reg_write(UC_X86_REG_EBX,0x100)
+        cpu.emu_start(0x44a3a7,stop,count=1500)
+        assert cpu.reg_read(UC_X86_REG_EIP)==stop
+        assert get(guard+0x230,'I')==(gun,) and get(gun+0x268,'I')==(guard,)
+        assert get(gun+0x224,'h')==(mode,) and get(0x5d25b0,'I')==(0,)
+        assert get(guard+8,'I')==(0x800000,) and get(guard+0x180,'H')==(flags|128,)
+        assert get(guard+0x186,'H')==(0 if flags else 1,)
+        assert get(0x71451c,'f')==(100 if controlled else 0,)
+    guard_ai,weapon_ai=base+0x3000,base+0x4000
+    put(guard+0x258,'I',guard_ai)
+    put(gun+0x258,'I',weapon_ai)
+    for actor_class,allowed in ((0,0),(1,1),(1,2),(0xffffffff,0x80000000)):
+        put(guard_ai+0x160,'I',actor_class)
+        put(weapon_ai+0x168,'I',allowed)
+        put(stack,'6I',stop,guard,0,240,0xffffffff,base+0xe000)
+        cpu.reg_write(UC_X86_REG_ESP,stack)
+        cpu.emu_start(0x44e1f0,stop,count=1000)
+        assert cpu.reg_read(UC_X86_REG_EIP)==stop
+        assert cpu.reg_read(UC_X86_REG_EAX)==int(not (actor_class & allowed))
+    print('PASS 4 PC queries of permitted weapon classes on an equipped actor')
+    print('PASS 8 PC weapon pickups from ray success through attachment, active-list removal and flags')
     for attached, flags, category, delta in itertools.product((False,True),(0,2),(5,10,18),(-20,-1,15,32767)):
         cpu.mem_write(base,bytes(0x2000))
         put(ammo+0x18d,'B',32)
