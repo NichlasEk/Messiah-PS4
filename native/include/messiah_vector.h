@@ -42,7 +42,8 @@ int messiah_script_init_actor_operation(void *context,const uint8_t *op,size_t s
  * a second vector; sub10 adds it componentwise (source word2 selector2).
  * Sub33 uses signedword2 angle selector2 and float4 length selector4 to set
  * (-sin(angle)*length,0,cos(angle)*length), with original4096-unit angle scale.
- * Copy/add preserve original sequential component alias behavior. Returns -1
+ * Sub12 multiplies components. Sub41 rotates X/Z by degrees from selector2.
+ * Binary operations preserve original sequential component alias behavior. Returns -1
  * without writes for unsupported operations, unknown position, invalid spans,
  * immediate parameter destinations or non-scalar copy destinations.
  * Parameter indices outside [0,65535] fail rather than original wrap/overread. */

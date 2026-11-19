@@ -186,7 +186,7 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
     unsigned code=word(op+10);
     if (size!=(code==8?56u:32u)) return -1;
     int add_component=code>=54 && code<=56;
-    if (!add_component && code!=8 && code!=10 && code!=11 && code!=32 && code!=33 && code!=15 && (code<25 || code>30)) return -1;
+    if (!add_component && code!=8 && code!=10 && code!=11 && code!=12 && code!=32 && code!=33 && code!=41 && code!=15 && (code<25 || code>30)) return -1;
     MessiahActorVariables *source;size_t index;uint8_t *vector;
     if (resolve(locals,globals,parameters,count,op[1],1,word(op+8),&source,&index) ||
         payload(context,source,index,&vector)) return -1;
@@ -206,6 +206,25 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
         uint8_t *dest=vector+4*(add_component?code-54:code-28);
         float component=add_component?(float)((long double)value+real(dest)):(float)value;
         memcpy(dest,&component,4);
+        return 0;
+    }
+    if (code==41) {
+        MessiahScalarScope scope={locals?locals->data:NULL,globals?globals->data:NULL,parameters,
+            locals?locals->count:0,globals?globals->count:0,count};
+        double degrees;
+        if (messiah_scalar_resolve(&scope,op[1],2,real(op+4),&degrees)) return -1;
+        long double radians=(long double)degrees*0x1.1df46cp-6f;
+        long double cosine,sine;
+#if defined(__i386__) || defined(__x86_64__)
+        __asm__("fcos" : "=t"(cosine) : "0"(radians));
+        __asm__("fsin" : "=t"(sine) : "0"((long double)(double)radians));
+#else
+        cosine=cosl(radians);sine=sinl((double)radians);
+#endif
+        cosine=(double)cosine;
+        long double x=real(vector),z=real(vector+8);
+        float rx=(float)(cosine*x-sine*z),rz=(float)(sine*x+cosine*z);
+        memcpy(vector,&rx,4);memcpy(vector+8,&rz,4);
         return 0;
     }
     if (code==33) {
@@ -230,7 +249,7 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
         memcpy(vector,&x,4);memcpy(vector+8,&z,4);memcpy(vector+4,&y,4);
         return 0;
     }
-    if (code==10 || code==11 || code==32) {
+    if (code==10 || code==11 || code==12 || code==32) {
         MessiahActorVariables *other;size_t other_index;uint8_t *input;
         if (resolve(locals,globals,parameters,count,op[1],2,word(op+2),&other,&other_index) ||
             payload(context,other,other_index,&input)) return -1;
@@ -239,7 +258,10 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
             if (code==32) {uint8_t bits[4];memcpy(bits,input+i*4,4);memcpy(vector+i*4,bits,4);}
             else {
                 long double from=real(input+i*4), to=real(vector+i*4);
-                float value=(float)(code==11 ? to-from : from+to);
+                float value;
+                if (code==12) value=(float)(from*to);
+                else if (code==11) value=(float)(to-from);
+                else value=(float)(from+to);
                 memcpy(vector+i*4,&value,4);
             }
         }

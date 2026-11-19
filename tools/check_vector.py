@@ -17,21 +17,21 @@ def check(exe,library):
     fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Variables),c.POINTER(Variables),c.c_void_p,c.c_size_t,c.POINTER(Position),c.c_uint32]
     rng=random.Random(18);parameters=0
     for case in range(8192+512):
-        codes=(15,25,26,27,32,10,11,8,28,29,30,54,55,56)
+        codes=(15,25,26,27,32,10,11,12,8,41,28,29,30,54,55,56)
         code=codes[case%len(codes)] if case<8192 else 40
         direction=case & 255
         u.mem_write(actor+8,struct.pack("<I",direction))
-        component=code in (28,29,30,54,55,56)
+        component=code in (41,28,29,30,54,55,56)
         flags=rng.choice([0,16,32,48]);use_params=case%3!=0
-        source=rng.choice([0,2]);target=rng.choice([0,2] if code in (10,11,32) else [1,3]);table=[]
-        second_offset=rng.choice([32,36,40,44]) if code in (10,11,32) else 44
+        source=rng.choice([0,2]);target=rng.choice([0,2] if code in (10,11,12,32) else [1,3]);table=[]
+        second_offset=rng.choice([32,36,40,44]) if code in (10,11,12,32) else 44
         for address in [local,glob]:
             b=bytearray(rng.randbytes(56))
             for i,t in enumerate([2,1,5,4]):b[i*8+2]=t
             struct.pack_into('<I',b,4,32);struct.pack_into('<I',b,20,second_offset)
             if component:
                 for at in (12,28):struct.pack_into('<f',b,at,rng.uniform(-10000,10000))
-            if code in (10,11) or component:
+            if code in (10,11,12) or component:
                 for at in range(32,56,4):struct.pack_into('<f',b,at,rng.uniform(-1e20,1e20))
             table.append(b);relocated=bytearray(b)
             struct.pack_into('<I',relocated,4,address+32);struct.pack_into('<I',relocated,20,address+second_offset);u.mem_write(address,bytes(relocated))
@@ -41,7 +41,7 @@ def check(exe,library):
         op=bytearray(56 if code==8 else 32);op[0]=18;op[1]=flags
         if code==8:op[32:56]=rng.randbytes(24)
         struct.pack_into('<H',op,8,0 if use_params and not flags&16 else source)
-        struct.pack_into('<H',op,2 if code in (10,11,32) else 4,1 if use_params and not flags&32 else target);struct.pack_into('<H',op,10,code)
+        struct.pack_into('<H',op,2 if code in (10,11,12,32) else 4,1 if use_params and not flags&32 else target);struct.pack_into('<H',op,10,code)
         if component:
             if case%2==0:
                 flags=(flags&16)|rng.choice((2,32))
@@ -63,6 +63,6 @@ def check(exe,library):
             expected=bytearray(u.mem_read(address,56));struct.pack_into('<I',expected,4,32);struct.pack_into('<I',expected,20,second_offset)
             assert out.raw[:56]==bytes(expected),(case,code,flags,use_params)
         parameters+=use_params
-    return dict(result='PASS',cases=8704,direction_cases=512,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/11/15/25..30/32/40/54..56, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add/subtract include identical and overlapping payloads with sequential original semantics. No world placement.')
+    return dict(result='PASS',cases=8704,direction_cases=512,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/11/12/15/25..30/32/40/41/54..56, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add/subtract/multiply include identical and overlapping payloads with sequential original semantics. No world placement.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))
