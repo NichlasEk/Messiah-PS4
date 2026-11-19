@@ -374,6 +374,11 @@ static void dcr_model_lifecycle(void) {
     const MessiahModelView *v=messiah_model_get(model);
     assert(v && v->node_count==1 && v->spans.vertex_count==1 && v->vertices[0].position[0]==20);
     assert(v->part_count==1 && v->texture_count==1 && v->material_flags==17);
+    uint8_t part_high=v->geometry[65];
+    assert(!messiah_model_part_chroma(model,1,0x80) && v->geometry[65]==(part_high|4));
+    assert(!messiah_model_part_chroma(model,2,0) && v->geometry[65]==(part_high|4));
+    assert(!messiah_model_part_chroma(model,0,0x100) && v->geometry[65]==(part_high&~4));
+    assert(v->geometry[64]==data[64] && messiah_model_part_chroma(model,UINT32_MAX,0)==-1);
     assert(v->geometry[102]==67 && v->geometry[103]==54);
     assert(v->groups[0].records_offset==96 && v->groups[0].record_count==2);
     float value;memcpy(&value,v->geometry+160,4);assert(value==14);

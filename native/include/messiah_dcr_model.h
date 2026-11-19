@@ -34,9 +34,11 @@ int messiah_model_create_cached(const void *dcr,size_t dcr_size,
  * dependency resolution, GPU handles or source resource loading is implied. */
 int messiah_model_create_shared(const void *dcr,size_t dcr_size,
     const MessiahModel *source,float scale,unsigned flags,size_t budget,MessiahModel **out);
+/* Script type51 updates part flags+20 in the loaded DCR resource. */
+int messiah_model_part_chroma(const MessiahModel *model,uint32_t selector,uint32_t mask);
 /* Mutable original material+6 state per texture. Shared children alias texture0
- * of the source, even after source destruction. Const model resource geometry
- * remains immutable; this explicitly mutable state is not thread safe. Getter
+ * of the source, even after source destruction. This per-texture state is separate
+ * from DCR part flags and is not thread safe. Getter
  * output unchanged on invalid index. No GPU update/upload is performed here. */
 int messiah_model_material_get(const MessiahModel *model,size_t texture,uint16_t *flags);
 int messiah_model_material_set(const MessiahModel *model,size_t texture,uint16_t flags);

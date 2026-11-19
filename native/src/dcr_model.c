@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 typedef struct { size_t references,count;uint16_t flags[]; } MaterialState;
-struct MessiahModel { MessiahModelView view;MaterialState *materials; };
+struct MessiahModel { MessiahModelView view;uint8_t *geometry;MaterialState *materials; };
 static unsigned word(const uint8_t *p) {return p[0]|(unsigned)p[1]<<8;}
 static uint32_t dword(const uint8_t *p) {return word(p)|(uint32_t)word(p+2)<<16;}
 static void store_float(uint8_t *p,float value) {
@@ -47,7 +47,7 @@ static int model_create(const MessiahModel *source,const void *dcr,size_t dcr_si
     MessiahDcrMaterialPart *parts=calloc(v->part_count?v->part_count:1,sizeof(*parts));
     MessiahDcrMaterialTexture *textures=calloc(v->texture_count?v->texture_count:1,sizeof(*textures));
     MessiahDcrVertex *vertices=(flags&0x40)?calloc(spans.vertex_count?spans.vertex_count:1,sizeof(*vertices)):NULL;
-    v->geometry=geometry;v->cache=owned_cache;v->groups=groups;v->parts=parts;
+    model->geometry=geometry;v->geometry=geometry;v->cache=owned_cache;v->groups=groups;v->parts=parts;
     v->textures=textures;v->vertices=vertices;
     result=-3;
     if (!scaled || !prepared || !geometry || !owned_cache || !nodes || !groups || !parts || !textures || ((flags&0x40) && !vertices)) goto finish;
@@ -123,6 +123,17 @@ int messiah_model_create_shared(const void *dcr,size_t dcr_size,
     if (!shared) return -1;
     return model_create(source,dcr,dcr_size,shared->cache,shared->cache_size,scale,
         shared->depth,flags|0x80,shared->material_flags,budget,out);
+}
+
+int messiah_model_part_chroma(const MessiahModel *model,uint32_t selector,uint32_t mask) {
+    if (!model || selector>INT32_MAX) return -1;
+    size_t part=selector?selector-1:0;
+    if (part>=model->view.part_count) return 0;
+    size_t offset=dword(model->geometry+40+4*part);
+    /* Each part header was validated during model_create. PC 45cdb2. */
+    uint8_t *high=model->geometry+offset+21;
+    *high=(uint8_t)((*high&~4u)|((mask&0x80)?4u:0u));
+    return 0;
 }
 
 int messiah_model_material_get(const MessiahModel *model,size_t texture,uint16_t *flags) {
