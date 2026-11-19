@@ -10,15 +10,16 @@ import tempfile
 import time
 
 CASES = {
-    "intro": (1000, None),
-    "controlled": (1000, "play-controlled-script-demo"),
-    "jumps": (1380, "play-guard-jump-demo"),
-    "stairs": (1880, "play-guard-stair-demo"),
+    "intro": (1000, ()),
+    "controlled": (1000, ("play-controlled-script-demo",)),
+    "jumps": (1380, ("play-guard-jump-demo",)),
+    "stairs": (1880, ("play-guard-stair-demo",)),
+    "controlled-stairs": (1880, ("play-guard-stair-demo", "play-controlled-script-demo")),
 }
 
 
 def route_completed(case, lines):
-    if case == "stairs":
+    if case in ("stairs", "controlled-stairs"):
         return any(re.fullmatch(r"City1 stairs leg=2 rest_ticks=60 airborne_ticks=0 center=.+", line)
                    for line in lines)
     if case == "jumps":
@@ -54,10 +55,9 @@ def main():
     (root / "S1R4.3dx").symlink_to(scene)
     elf = root / "eboot.bin"
     shutil.copyfile(args.eboot, elf)
-    ticks, marker = CASES[args.case]
-    for flag in ("play-demo", "play-intro-demo", "play-intro-long", marker):
-        if flag:
-            (root / flag).touch()
+    ticks, markers = CASES[args.case]
+    for flag in ("play-demo", "play-intro-demo", "play-intro-long", *markers):
+        (root / flag).touch()
     print(run, flush=True)
     guest = user / "data/messiah-gpu.log"
     emulator_log = run / "shad.log"
@@ -92,18 +92,19 @@ def main():
                     break
                 time.sleep(0.3)
         finally:
-            if shutdown_confirmed:
-                try:
-                    process.wait(timeout=2)
-                except subprocess.TimeoutExpired:
-                    pass
             if process.poll() is None:
-                process.terminate()
-                try:
-                    process.wait(timeout=5)
-                except subprocess.TimeoutExpired:
+                if shutdown_confirmed:
+                    # The guest has exited. This emulator can rapidly allocate
+                    # memory in its remaining frontend during shutdown.
                     process.kill()
                     process.wait()
+                else:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
         code = process.returncode
     lines = guest.read_text(errors="replace").splitlines() if guest.exists() else []
     completed = f"native_play_demo=PASS ticks={ticks} resets=0 grounded=1"

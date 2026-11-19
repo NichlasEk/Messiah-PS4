@@ -1,0 +1,58 @@
+"""Run the original EXPSet writer and its type-10 polygon-color update."""
+import argparse
+import hashlib
+from pathlib import Path
+import struct
+
+import pefile
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+
+def verify(path):
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != "4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1":
+        raise ValueError("unsupported reference executable")
+    pe = pefile.PE(data=data)
+    image = pe.get_memory_mapped_image()
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    cpu.mem_map(0x400000, (len(image) + 4095) & ~4095)
+    cpu.mem_write(0x400000, image)
+
+    scene=0x10000000
+    cpu.mem_map(scene,0x10000)
+    mesh,geom,tri,quad,trigger,effect,stack,stop=(scene+i for i in
+        (0x100,0x300,0x400,0x500,0x600,0x700,0xf000,0xff00))
+    def write(where,fmt,*values):
+        cpu.mem_write(where,struct.pack("<"+fmt,*values))
+    def run(address,*args):
+        write(stack,"I"+"I"*len(args),stop,*[int(arg)&0xffffffff for arg in args])
+        cpu.reg_write(UC_X86_REG_ESP,stack)
+        cpu.emu_start(address,stop,count=10000)
+        assert cpu.reg_read(UC_X86_REG_EIP)==stop
+    write(0x5d2594,"I",trigger)
+    write(0x5d2598,"I",scene)
+    write(trigger+42,"H",0x80)
+    write(scene+0x3c,"I",mesh)
+    write(mesh+0xd0,"h",51)
+    write(mesh+0xdc,"I",geom)
+    write(mesh+0xec,"I",effect)
+    write(effect,"H",10)
+    write(geom+4,"II",2,2)
+    write(geom+24,"II",tri,quad)
+    expected_third = 0
+    for mode,color,third in ((1,0x020202,0),(-1,0x00ff00,7),(1,-3,-1)):
+        run(0x44d2d0,0,51,mode,color,third)
+        if third >= 0:
+            expected_third = third
+        assert struct.unpack("<iii",cpu.mem_read(effect+12,12))==(1,color,expected_third)
+        run(0x4c4eb0,0,mesh,0,effect)
+        rgb=(color&0xffffff).to_bytes(3,"big")
+        for start,stride,corners in ((tri,55,3),(quad,68,4)):
+            for i in range(2):
+                assert bytes(cpu.mem_read(start+i*stride+corners*2,corners*3))==rgb*corners
+    print("PASS original type-10 writes and all RGB corners of two triangles and two quads")
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("executable",type=Path)
+    verify(parser.parse_args().executable)
