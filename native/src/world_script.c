@@ -126,15 +126,21 @@ static int actor_flag(void *context,uint16_t mode,uint32_t mask) {
 static int direction(void *context,uint16_t mode,uint32_t mask) {
     WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     if (!a) return -1;
-    if (mode>=42 && mode<=44) return c->external && c->external->direction?
-        c->external->direction(c->external->context,mode,mask):-1;
+    if (mode>=42 && mode<=44) {
+        if (c->external && c->external->direction) return c->external->direction(c->external->context,mode,mask);
+        MessiahWorldActor *linked=messiah_world_actor_get(c->world,a->animation_source);
+        return messiah_actor_direction(&a->actor,linked?&linked->actor.core.flags:NULL,mode,mask);
+    }
     return messiah_actor_direction(&a->actor,NULL,mode,mask);
 }
 static int state(void *context,uint16_t mode,uint32_t mask,uint32_t replacement) {
     WorldScript *c=context;MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     if (!a) return -1;
-    if (mode==44) return c->external && c->external->state?
-        c->external->state(c->external->context,mode,mask,replacement):-1;
+    if (mode==44) {
+        if (c->external && c->external->state) return c->external->state(c->external->context,mode,mask,replacement);
+        MessiahWorldActor *linked=messiah_world_actor_get(c->world,a->animation_source);
+        return messiah_actor_state(&a->actor,linked?&linked->actor.state:NULL,mode,mask,replacement);
+    }
     return messiah_actor_state(&a->actor,NULL,mode,mask,replacement);
 }
 static const MessiahCmpProgram * forward_lookup(void *context,uint16_t id) {
