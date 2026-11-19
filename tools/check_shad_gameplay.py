@@ -81,7 +81,7 @@ def main():
     print(run, flush=True)
     guest = user / "data/messiah-gpu.log"
     emulator_log = run / "shad.log"
-    shutdown_confirmed = False
+    guest_exit_code = None
     timed_out = False
     emulator_memory = []
     with emulator_log.open("wb") as log, emulator_log.open("rb") as monitor:
@@ -107,8 +107,9 @@ def main():
                         emulator_memory.append(dict(seconds=round(now-started,1), rss_kib=int(rss[1])))
                     next_sample = now + 5
                 tail = (tail + monitor.read(262144))[-262200:]
-                if b"Exiting with status code 0" in tail:
-                    shutdown_confirmed = True
+                exit_record = re.search(rb"Exiting with status code (-?\d+)(?=[^0-9])", tail)
+                if exit_record:
+                    guest_exit_code = int(exit_record[1])
                     break
                 if time.monotonic() >= deadline:
                     timed_out = True
@@ -116,7 +117,7 @@ def main():
                 time.sleep(0.3)
         finally:
             if process.poll() is None:
-                if shutdown_confirmed:
+                if guest_exit_code is not None:
                     # The guest has exited. This emulator can rapidly allocate
                     # memory in its remaining frontend during shutdown.
                     process.kill()
@@ -137,12 +138,16 @@ def main():
     # log even when the guest's separate gameplay log has no matching entry.
     with emulator_log.open(errors="replace") as log:
         for line in log:
+            if guest_exit_code is None:
+                exit_record = re.search(r"Exiting with status code (-?\d+)\b", line)
+                if exit_record:
+                    guest_exit_code = int(exit_record[1])
             if any(marker in line for marker in stop_markers):
                 stops.append(line.rstrip())
 
-    passed = not timed_out and (code == 0 or shutdown_confirmed) and completed in lines and not stops
+    passed = not timed_out and (guest_exit_code == 0 or (guest_exit_code is None and code == 0)) and completed in lines and not stops
     passed = passed and route_completed(args.case, lines)
-    result = dict(case=args.case, passed=passed, emulator_exit=code, guest_exit_confirmed=shutdown_confirmed, timed_out=timed_out, sha256=hashlib.sha256(elf.read_bytes()).hexdigest(),
+    result = dict(case=args.case, passed=passed, emulator_exit=code, guest_exit_confirmed=guest_exit_code is not None, guest_exit_code=guest_exit_code, timed_out=timed_out, sha256=hashlib.sha256(elf.read_bytes()).hexdigest(),
                   completion=[line for line in lines if line.startswith("native_play_demo=")],
                   script_stops=stops, emulator_memory=emulator_memory, frame_windows=[line for line in lines if line.startswith("frame_window ")])
     (run / "result.json").write_text(json.dumps(result, indent=2)+"\n")
