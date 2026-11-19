@@ -1,4 +1,5 @@
 #include "messiah_3dx.h"
+#include "messiah_light.h"
 #include <math.h>
 #include <string.h>
 
@@ -156,6 +157,28 @@ int messiah_3dx_portal(const Messiah3dx *scene,size_t index,Messiah3dxPortal *ou
 static long double portal_distance(const float plane[4],const float point[3]) {
     return (((long double)plane[2]*point[2]+(long double)plane[1]*point[1])+
         (long double)plane[0]*point[0])+plane[3];
+}
+int messiah_3dx_portal_near_view(const Messiah3dxPortal *p,const float origin[3],const float view[12],float scale) {
+    if (!p || !origin || !view || !isfinite(scale)) return -1;
+    double sides[5];
+    for (unsigned j=0;j<5;++j) {
+        sides[j]=(double)portal_distance(p->planes[j],origin);
+        if (!isfinite(sides[j])) return -1;
+    }
+    if (sides[0]<-8 || sides[0]>8) {
+      if (sides[0]>=200 || sides[1]>=300 || sides[2]>=300 || sides[3]>=300 || sides[4]>=300) return 0;
+    }
+    if (sides[0]>10) {
+      MessiahLightProjection projected[3]={0};
+      for (unsigned j=0;j<3;++j)
+        if (messiah_light_project(p->vertices[j],view,scale,projected+j)) return -1;
+      if (projected[0].position[2]>0 && projected[1].position[2]>0 && projected[2].position[2]>0) {
+        const float *x=projected[0].screen,*y=projected[1].screen,*z=projected[2].screen;
+        if (((long double)y[0]-z[0])*((long double)x[1]-y[1])<
+            ((long double)y[1]-z[1])*((long double)x[0]-y[0])) return 0;
+      }
+    }
+    return 1;
 }
 int messiah_3dx_portal_crossed(const Messiah3dxPortal *p,const float current[3],const float previous[3]) {
     if (!p || !current || !previous) return -1;

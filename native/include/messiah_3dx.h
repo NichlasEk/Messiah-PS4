@@ -39,6 +39,9 @@ typedef struct {
     int16_t destination,object_id;
 } Messiah3dxPortal;
 int messiah_3dx_portal(const Messiah3dx *scene,size_t index,Messiah3dxPortal *out);
+/* Direct camera room, full-viewport proximity branch of 421550. A zero result
+ * still permits visibility through the separately clipped portal polygon. */
+int messiah_3dx_portal_near_view(const Messiah3dxPortal *,const float origin[3],const float view[12],float scale);
 /* 421360..42148e camera segment test. Returns 1 on crossing, 0 outside. */
 int messiah_3dx_portal_crossed(const Messiah3dxPortal *,const float current[3],const float previous[3]);
 int messiah_3dx_vertex(const Messiah3dx *view, uint32_t mesh, uint32_t vertex,
