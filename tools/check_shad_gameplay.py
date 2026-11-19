@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -15,21 +16,24 @@ CASES = {
     "jumps": (1380, ("play-guard-jump-demo",)),
     "stairs": (1880, ("play-guard-stair-demo",)),
     "message": (1880, ("play-guard-stair-demo", "play-controlled-script-demo", "play-message-demo")),
+    "message-trace": (1880, ("play-guard-stair-demo", "play-controlled-script-demo", "play-message-demo", "play-trace-input")),
     "controlled-stairs": (1880, ("play-guard-stair-demo", "play-controlled-script-demo")),
 }
 
 
 def route_completed(case, lines):
-    if case in ("controlled-stairs", "message"):
+    if case in ("controlled-stairs", "message", "message-trace"):
         expected = [r"City1 objectives tick=\d+ rows=5", r"City1 objectives tick=\d+ rows=12"]
-        if case == "message":
+        if case in ("message", "message-trace"):
             expected.extend([r"City1 objective input tick=\d+ prompt_row=80",
                              r"City1 message action tick=\d+ action=1552"])
+        if case == "message-trace":
+            expected.insert(-1, r"global input tick=\d+ before=1 after=2 dazed=1 timer=0 .+")
         remaining = iter(lines)
         for pattern in expected:
             if not any(re.fullmatch(pattern, line) for line in remaining):
                 return False
-        if case == "message":
+        if case in ("message", "message-trace"):
             return True
     if case in ("stairs", "controlled-stairs"):
         return any(re.fullmatch(r"City1 stairs leg=2 rest_ticks=60 airborne_ticks=0 center=.+", line)
@@ -48,6 +52,7 @@ def main():
     parser.add_argument("--eboot", type=Path, default=Path("build/gpu-ps4/runtime/eboot.bin"))
     parser.add_argument("--output", type=Path, default=Path("build/shad-checks"))
     parser.add_argument("--config", type=Path, help="optional emulator config.json to copy")
+    parser.add_argument("--silent", action="store_true", help="Use SDL dummy audio in the emulator process")
     parser.add_argument("--timeout", type=int, default=420)
     args = parser.parse_args()
     if args.timeout <= 0:
@@ -80,8 +85,11 @@ def main():
     timed_out = False
     emulator_memory = []
     with emulator_log.open("wb") as log, emulator_log.open("rb") as monitor:
+        environment = os.environ.copy()
+        if args.silent:
+            environment.update(SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")
         process = subprocess.Popen([emulator, "--override-root", root, "-g", elf],
-                                   cwd=run, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                                   cwd=run, env=environment, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         started = time.monotonic()
         deadline = started + args.timeout
         next_sample = started
