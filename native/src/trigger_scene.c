@@ -11,7 +11,7 @@ static float f32(const uint8_t *p) {
 void messiah_trigger_scene_destroy(MessiahTriggerScene *s) {
     if (!s) return;
     free(s->nodes);free(s->contacts);free(s->records);free(s->links);
-    free(s->animations);free(s->resources);free(s->animation_present);free(s->cameras);free(s);
+    free(s->clocks);free(s->animations);free(s->resources);free(s->animation_present);free(s->cameras);free(s);
 }
 static int charge(size_t *bytes,size_t count,size_t size,size_t limit) {
     if (*bytes>limit || (size && count>(limit-*bytes)/size)) return -2;
@@ -24,13 +24,14 @@ int messiah_trigger_scene_create(const Messiah3dx *view,size_t budget,size_t lim
     if (bytes>limit || charge(&bytes,n,sizeof(MessiahTriggerNode),limit) ||
         charge(&bytes,n,sizeof(MessiahTriggerContact),limit) || charge(&bytes,n,sizeof(Messiah3dxTrigger),limit) ||
         charge(&bytes,n,sizeof(MessiahTriggerAnimationLink),limit) || charge(&bytes,m,sizeof(MessiahTriggerAnimation),limit) ||
-        charge(&bytes,m,sizeof(Messiah3dxObjectAnimation),limit) || charge(&bytes,m,1,limit) ||
+        charge(&bytes,m,sizeof(Messiah3dxObjectAnimation),limit) || charge(&bytes,m,sizeof(struct MessiahObjectClock),limit) || charge(&bytes,m,1,limit) ||
         charge(&bytes,c,sizeof(MessiahTriggerCameraPoint),limit)) return -2;
     MessiahTriggerScene *s=calloc(1,sizeof *s);if (!s) return -2;
     s->source=*view;s->count=n;s->mesh_count=m;s->camera_count=c;s->allocated_bytes=bytes;
 #define ALLOC(field,count) do { if (count) {s->field=calloc(count,sizeof *s->field);if (!s->field) {messiah_trigger_scene_destroy(s);return -2;}} } while(0)
     ALLOC(nodes,n);ALLOC(contacts,n);ALLOC(records,n);ALLOC(links,n);
-    ALLOC(animations,m);ALLOC(resources,m);ALLOC(animation_present,m);ALLOC(cameras,c);
+    s->process_keyframes=s->process_scroll_uv=1;
+    ALLOC(clocks,m);ALLOC(animations,m);ALLOC(resources,m);ALLOC(animation_present,m);ALLOC(cameras,c);
 #undef ALLOC
     int status;
     for (size_t i=0;i<m;++i) {
@@ -38,6 +39,9 @@ int messiah_trigger_scene_create(const Messiah3dx *view,size_t budget,size_t lim
         if (status==1) continue;
         if (status) goto fail;
         Messiah3dxObjectAnimation *r=s->resources+i;s->animation_present[i]=1;
+        const uint8_t *header=view->data+r->record_offset;
+        memcpy(&s->clocks[i].phase,header+0x1c,4);
+        s->clocks[i].known=1;s->clocks[i].flags=header[3];
         s->animations[i]=(MessiahTriggerAnimation){r->state,r->mode,r->frame};
     }
     for (size_t i=0;i<n;++i) {
@@ -59,6 +63,31 @@ int messiah_trigger_scene_create(const Messiah3dx *view,size_t budget,size_t lim
     *out=s;return 0;
 fail:
     messiah_trigger_scene_destroy(s);return status;
+}
+/* Original 482e2d..482e5f and 4830d3..483113, independent forward tracks.
+ * A query reaching linked playback or an unsupported boundary fails explicitly. */
+void messiah_trigger_scene_tick_clocks(MessiahTriggerScene *scene) {
+    if (!scene || !scene->process_keyframes) return;
+    for (size_t i=0;i<scene->mesh_count;++i) {
+        struct MessiahObjectClock *clock=scene->clocks+i;
+        const MessiahTriggerAnimation *animation=scene->animations+i;
+        if (!clock->known || !animation->state) continue;
+        const Messiah3dxObjectAnimation *r=scene->resources+i;
+        const uint8_t *h=scene->source.data+r->record_offset;
+        uint32_t frame=clock->phase>>16;
+        if (animation->state!=1 || (int8_t)animation->mode<0 || h[12]!=255 ||
+            u16(h+22)!=UINT16_MAX || frame>=r->last_keyframe) {clock->known=0;continue;}
+        if (clock->flags&0x40) {clock->flags&=(uint8_t)~0x40;continue;}
+        const uint8_t *key=scene->source.data+r->frames_offset+44*frame;
+        uint32_t next=clock->phase+(uint32_t)animation->mode*u16(key+12);
+        uint32_t segment=next>>16;
+        if (segment!=frame) {
+            if (segment>=r->last_keyframe || (h[10] && segment>=h[11]) ||
+                memcmp(key+44+20,"\xff\xff\xff\xff",4)) {clock->known=0;continue;}
+            next&=UINT32_C(0xffff0000);
+        }
+        clock->phase=next;
+    }
 }
 int messiah_trigger_scene_activate(MessiahTriggerScene *s,size_t head,uint16_t frame,
     uint8_t mode,uint8_t state,size_t budget) {

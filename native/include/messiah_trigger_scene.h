@@ -17,6 +17,8 @@ typedef struct {
     MessiahTriggerAnimation *animations;
     Messiah3dxObjectAnimation *resources;
     uint8_t *animation_present;
+    struct MessiahObjectClock {uint32_t phase;uint8_t flags,known;} *clocks;
+    uint8_t process_keyframes,process_scroll_uv;
     MessiahTriggerCameraPoint *cameras;
 } MessiahTriggerScene;
 /* Requires an opened valid3DX view. Bounded allocations; per_item_budget bounds each existing loader invocation.
@@ -24,6 +26,7 @@ typedef struct {
  * Successful output must be destroyed before replacement by caller. */
 int messiah_trigger_scene_create(const Messiah3dx *view,size_t per_item_budget,
     size_t byte_limit,MessiahTriggerScene **out);
+void messiah_trigger_scene_tick_clocks(MessiahTriggerScene *);
 void messiah_trigger_scene_destroy(MessiahTriggerScene *scene);
 /* Original linked activation using owned node->mesh->animation bindings. */
 int messiah_trigger_scene_activate(MessiahTriggerScene *scene,size_t head,

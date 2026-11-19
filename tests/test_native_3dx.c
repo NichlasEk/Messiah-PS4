@@ -830,6 +830,26 @@ static void object_queue_ownership(void) {
     assert(!messiah_object_queue_add(&q,27,8,position,29) && q.count==1);
     assert(q.entries[0].owner==27 && q.entries[0].position[0]==44);
 }
+static void test_object_phase(void) {
+    uint8_t data[44+3*44]={0};
+    data[12]=255;put16(data+22,65535);
+    put16(data+44+12,364);put16(data+88+12,200);
+    put32(data+88+20,UINT32_MAX);
+    Messiah3dxObjectAnimation resource={.frames_offset=44,.last_keyframe=2};
+    MessiahTriggerAnimation live={1,1,255};
+    struct MessiahObjectClock clock={0,0,1};
+    MessiahTriggerScene scene={.mesh_count=1,.resources=&resource,.animations=&live,.clocks=&clock,
+        .source={.data=data,.size=sizeof data}};
+    messiah_trigger_scene_tick_clocks(&scene);assert(clock.phase==0 && clock.known);
+    scene.process_keyframes=1;clock.flags=0x40;
+    messiah_trigger_scene_tick_clocks(&scene);assert(!clock.flags && clock.phase==0);
+    for (unsigned tick=0;tick<180;++tick) messiah_trigger_scene_tick_clocks(&scene);
+    assert(clock.phase==65520 && clock.known);
+    messiah_trigger_scene_tick_clocks(&scene);assert(clock.phase==65536 && clock.known);
+    messiah_trigger_scene_tick_clocks(&scene);assert(clock.phase==65736 && clock.known);
+    scene.process_keyframes=0;
+    messiah_trigger_scene_tick_clocks(&scene);assert(clock.phase==65736);
+}
 static void trigger_scene_ownership(void) {
     uint8_t data[1024]={0},original[1024];MessiahMesh mesh={0};mesh.object_offset=512;
     Messiah3dx view={0};view.data=data;view.size=sizeof data;view.geometry_end=128;view.meshes=&mesh;view.mesh_count=1;
@@ -1541,6 +1561,7 @@ int main(int argc,char **argv) {
     camera_points_boundaries();
     object_animation_boundaries();
     object_queue_ownership();
+    test_object_phase();
     trigger_scene_ownership();
     binding_boundaries();
     group_boundaries();
