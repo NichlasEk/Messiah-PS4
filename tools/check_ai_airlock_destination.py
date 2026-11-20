@@ -1,4 +1,4 @@
-"""Replay the empty public navigation search from City1's airlock to Johnson's room."""
+"""Replay the empty public navigation search between City1's airlock and Johnson's room."""
 import argparse
 import hashlib
 import struct
@@ -19,6 +19,8 @@ def verify(app):
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, image)
     base = 0x10000000
     cpu.mem_map(base, 65536)
+    pool = base + 65536
+    cpu.mem_map(pool, 131072)
     scene_files = {p.name.lower(): p for p in (app / 'pc/3dxprj').iterdir()}
     for i, name in enumerate(('s1r25.3dx', 's1r3.3dx')):
         scene = base + 4096 * i
@@ -31,21 +33,42 @@ def verify(app):
         cpu.mem_write(model, data[:128])
         cpu.mem_write(model + 80, struct.pack('<I', table))
         groups = bytearray(data[offset:offset + 16 * count])
-        # Nodes are deliberately unmapped. The source has no matching public group.
+        cursor = offset + 16*count
+        nodes = pool + i*65536
+        links = nodes + 32768
+        first = 0
         for g in range(count):
-            struct.pack_into('<I', groups, g * 16 + 12, 0xdead0000)
+            amount, = struct.unpack_from('<H', groups, 16*g)
+            flags, = struct.unpack_from('<H', groups, 16*g+8)
+            struct.pack_into('<I', groups, 16*g+12, nodes+first*28)
+            records = cursor
+            cursor += amount*28
+            for j in range(amount):
+                record = bytearray(data[records+j*28:records+(j+1)*28])
+                struct.pack_into('<II', record, 20, links, 0)
+                cpu.mem_write(nodes+(first+j)*28, bytes(record))
+                for child in struct.unpack_from('<'+'I'*record[18], data, cursor):
+                    cpu.mem_write(links, struct.pack('<I', nodes+child*28))
+                    links += 4
+                cursor += 4*record[18] + (280 if flags&1 else 0)
+            first += amount
+        assert first*28 < 32768 and links <= nodes+65536
         cpu.mem_write(table, bytes(groups))
     cpu.mem_write(0x4248f0, b'\xc3')  # Console debug output
     begin, end, output, stack, stop = [base + offset for offset in (12288, 12304, 16384, 32768, 49152)]
-    cpu.mem_write(begin, struct.pack('<3f', -672, 77, 2531))
-    cpu.mem_write(end, struct.pack('<3f', -515.04, 35.58, 3766.04))
-    cpu.mem_write(output, bytes([0xa5]) * 128)
-    cpu.mem_write(stack, struct.pack('<7I', stop, base, begin, base + 4096, end, output, 0xffffffff))
-    cpu.reg_write(UC_X86_REG_ESP, stack)
-    cpu.emu_start(0x4cf870, stop, count=10000)
-    assert cpu.reg_read(UC_X86_REG_EIP) == stop and cpu.reg_read(UC_X86_REG_EAX) == 0
-    assert bytes(cpu.mem_read(output, 128)) == bytes([0xa5]) * 128
-    print('PASS original 4cf870 found no route or output nodes from S1R25 to S1R3')
+    for src, dst, a, b in (
+            (base, base+4096, (-672,77,2531), (-515.04,35.58,3766.04)),
+            (base+4096, base, (-744.807,73.175,4872.81), (-452.179,156,2812.97))):
+        cpu.mem_write(begin, struct.pack('<3f', *a))
+        cpu.mem_write(end, struct.pack('<3f', *b))
+        cpu.mem_write(output, bytes([0xa5])*128)
+        cpu.mem_write(stack, struct.pack('<7I',stop,src,begin,dst,end,output,0xffffffff))
+        cpu.reg_write(UC_X86_REG_ESP,stack)
+        cpu.emu_start(0x4cf870,stop,count=1000000)
+        assert cpu.reg_read(UC_X86_REG_EIP)==stop and cpu.reg_read(UC_X86_REG_EAX)==0
+        assert bytes(cpu.mem_read(output,128))==bytes([0xa5])*128
+    print('PASS original 4cf870 found no public route in either direction between S1R25 and S1R3')
+
 
 
 if __name__ == '__main__':
