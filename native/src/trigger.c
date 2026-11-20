@@ -1,6 +1,14 @@
 #include "messiah_trigger.h"
 #include <math.h>
 #include <string.h>
+int messiah_trigger_box_contains(const float position[3],const float center[3],const float extent[3]) {
+    if (!position || !center || !extent) return -1;
+    for (unsigned i=0;i<3;++i) {
+        double lower=(double)center[i]-extent[i],upper=(double)center[i]+extent[i];
+        if (!(position[i]>=lower) || position[i]>upper) return 0;
+    }
+    return 1;
+}
 int messiah_trigger_sphere_test(const float position[3],const float offset[3],
     uint16_t radius,const float center[3],float trigger_radius,uint8_t check,uint8_t *inside) {
     if (!position || !offset || !center || !inside) return -1;

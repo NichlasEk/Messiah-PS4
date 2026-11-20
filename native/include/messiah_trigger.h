@@ -2,6 +2,8 @@
 #define MESSIAH_TRIGGER_H
 #include <stdint.h>
 #include <stddef.h>
+/* Script call 133 checks inclusive bounds around the selected trigger. */
+int messiah_trigger_box_contains(const float position[3],const float center[3],const float extent[3]);
 /* Original43f956..43f9c4 spherical gate (non-plane triggers).
  * Actor position18 + body offset1a0, unsigned radius19c;
  * trigger position0c and radius24. Strict squared-distance comparison with
