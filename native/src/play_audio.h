@@ -5,6 +5,9 @@
 #include <stdint.h>
 typedef struct PlayAudio PlayAudio;
 struct MessiahWorldActors;
+/* Optional simulation-thread probe. The caller owns the trace until detached. */
+typedef struct { uint32_t sample; unsigned requests, starts; } PlaySampleTrace;
+void play_audio_trace_sample(PlayAudio *,PlaySampleTrace *);
 enum { PLAY_AUDIO_PROTOTYPE = 1 };
 /* Bounded lazy WAV cache (64entries/64MiB),32voices, SDL or SceAudioOut.
  * Calls, except device mixing, belong to one simulation thread. Asset I/O is

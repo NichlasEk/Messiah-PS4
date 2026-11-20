@@ -27,6 +27,7 @@ typedef struct SpeechOwner {
   struct SpeechOwner *next;
 } SpeechOwner;
 struct PlayAudio {
+  PlaySampleTrace *sample_trace;
   SpeechOwner *speech;
   size_t speech_count;
   MessiahWorldActors *world;
@@ -328,6 +329,9 @@ void play_audio_actor_moved(PlayAudio *a, uint64_t owner,
       memcpy(a->instances[i].position, position, 12);
   play_audio_device_unlock(a->device);
 }
+void play_audio_trace_sample(PlayAudio *a,PlaySampleTrace *trace) {
+  if (a) a->sample_trace=trace;
+}
 int play_audio_script(void *opaque, const MessiahScriptSound *r) {
   PlayAudioScriptContext *c = opaque;
   if (!c || !c->audio || !r)
@@ -367,6 +371,8 @@ int play_audio_script(void *opaque, const MessiahScriptSound *r) {
   }
   if (r->type != 5 || r->id >= a->count)
     return -1;
+  PlaySampleTrace *trace=a->sample_trace;
+  if (trace && trace->sample==r->id) ++trace->requests;
   const uint8_t *table = a->cmp + a->table.offset,
                 *root = table + (size_t)r->id * 264;
   if (!root[0])
@@ -459,6 +465,7 @@ int play_audio_script(void *opaque, const MessiahScriptSound *r) {
   a->sources[0] = owner;
   ++a->voices;
   ++a->cache[resource].refs;
+  if (handle && trace && trace->sample==r->id) ++trace->starts;
   ++a->events;
   ++a->script_calls;
   play_audio_device_unlock(a->device);
