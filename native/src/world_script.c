@@ -39,6 +39,9 @@ static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
         return messiah_world_actor_collision_query(c->world,c->handle,id,mask,value);
     MessiahWorldActor *a=messiah_world_actor_get(c->world,c->handle);
     if (!a) return -1;
+    if (id==241 && value) {
+        *value=a->nearby_selected!=0;return 0;
+    }
     if (id==42) {
         if (!value) return -1;
         uint32_t bits=a->previous_core_flags&(uint32_t)mask;

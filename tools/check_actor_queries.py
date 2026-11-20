@@ -57,6 +57,14 @@ def check(executable,library):
             expected=c.c_int32(uc.reg_read(UC_X86_REG_EAX)).value;actual=c.c_int32()
             if fn(c.byref(state),query,mask,c.byref(actual)) or actual.value!=expected:raise ValueError(f'Mismatch {case}/{query}')
             count+=1
+        # VAIhaslockedonactor tests the nearby actor pointer; its value is never dereferenced.
+        selected=(0,actor,0xffffffff,0x80000000)[case%4]
+        uc.mem_write(actor+0x23c,struct.pack('<I',selected))
+        uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,241,mask,output))
+        uc.reg_write(UC_X86_REG_ESP,stack)
+        uc.emu_start(0x44e1f0,stop,count=1000)
+        assert uc.reg_read(UC_X86_REG_EIP)==stop
+        assert uc.reg_read(UC_X86_REG_EAX)==bool(selected)
         fraction=(0., .25, .999, 1., -1., 1.01, -.019, 1e20)[case] if case<8 else state.core.feet_offset
         uc.mem_write(actor+0x1c4,struct.pack('<f',fraction))
         uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,25,mask,output))
@@ -80,7 +88,7 @@ def check(executable,library):
         uc.emu_start(0x44e1f0,stop,count=1000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop or uc.reg_read(UC_X86_REG_EAX)!=ordinal:
             raise ValueError(f'Original animation ordinal mismatch {case}')
-    return dict(contact_distance_comparisons=1024,original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=16,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
+    return dict(locked_actor_original_reads=1024,contact_distance_comparisons=1024,original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=16,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)
