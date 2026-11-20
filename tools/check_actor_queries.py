@@ -46,7 +46,7 @@ def check(executable,library):
             (0x180,'H',state.core.header_flags),(0x18d,'B',state.core.type),(0x19c,'H',state.core.body_radius),
             (0x1b0,'f',state.core.feet_offset),(0x19e,'H',state.core.feet_radius),(0x1dc,'h',state.core.health),(0x17e,'h',state.runtime_id)):
             uc.mem_write(actor+offset,struct.pack('<'+fmt,value))
-        for query in (1,2,3,4,7,16,22,31,45,46,47,50,52,66,67):
+        for query in (1,2,3,4,7,16,22,31,43,45,46,47,50,52,66,67):
             uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,query,mask,output));uc.reg_write(UC_X86_REG_ESP,stack)
             uc.emu_start(0x44e1f0,stop,timeout=100000,count=1000)
             if uc.reg_read(UC_X86_REG_EIP)!=stop:raise ValueError('Original bound')
@@ -69,7 +69,7 @@ def check(executable,library):
         uc.emu_start(0x44e1f0,stop,count=1000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop or uc.reg_read(UC_X86_REG_EAX)!=ordinal:
             raise ValueError(f'Original animation ordinal mismatch {case}')
-    return dict(original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=15,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
+    return dict(original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=16,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)

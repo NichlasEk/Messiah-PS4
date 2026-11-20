@@ -274,6 +274,7 @@ int messiah_actor_query(const MessiahActorInstance *actor,int16_t id,int32_t mas
     case 16: bits=actor->active_time;break;
     case 22: bits=actor->core.header_flags&(uint32_t)mask;break;
     case 31: bits=actor->core.type;break;
+    case 43: bits=actor->core.body_radius;break;
     case 45: *value=actor->runtime_id;return 0;
     case 46: bits=actor->core.feet_radius?actor->core.feet_radius:actor->core.body_radius;break;
     case 47: bits=actor->core.feet_radius?actor_integer_bits((double)((long double)actor->core.feet_offset-actor->core.feet_radius)):
