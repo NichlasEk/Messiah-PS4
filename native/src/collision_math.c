@@ -24,6 +24,20 @@ int messiah_collision_publish_actor(uint32_t flags,const float orientation[12],
     *state=next;return 0;
 }
 
+int messiah_collision_slope(float normal_y,int32_t degrees,uint16_t comparison) {
+    long double y=normal_y;
+    double angle=(double)(atan2l(sqrtl((1+y)*(1-y)),y)*57.29577951307855);
+    /* The x87 unordered flags and the near-vertical cutoff are observable. */
+    switch (comparison) {
+    case 1: return isnan(angle) || angle==degrees;
+    case 2: return !isnan(angle) && angle!=degrees;
+    case 3: return angle<degrees;
+    case 4: return angle<=degrees;
+    case 5: return isnan(angle) || (angle>degrees && angle<89.95);
+    case 6: return isnan(angle) || angle>=degrees;
+    default: return 0;
+    }
+}
 int messiah_collision_transform(const float input[3],const float matrix[12],
                                 int point,float output[3]) {
     float result[3];
