@@ -20,6 +20,12 @@ def check(exe,library):
     u.mem_write(actor+0x10,struct.pack('<I',model))
     u.mem_write(model+0x4c,struct.pack('<I',matrices))
     u.mem_write(model+0x5c,struct.pack('<I',matrices))
+    trigger=base+22000;mesh=base+22500;scene=base+23000
+    matrix=(0.,0.,-1.,0.,1.,0.,1.,0.,0.,12.,50.,-20.)
+    u.mem_write(mesh+0x9c,struct.pack('<12f',*matrix))
+    u.mem_write(0x715320,struct.pack('<I',scene))
+    u.mem_write(scene,struct.pack('<H',82)+b'\0\0S1R12\0')
+    u.mem_write(0x715f1c,b'S1R12\0')
     rng=random.Random(29)
     for case in range(4096):
         flags=rng.choice([0,16,32,48,4,20,36,52,68,84,100,116])
@@ -53,11 +59,39 @@ def check(exe,library):
         assert bytes(out.vectors)==bytes(u.mem_read(args[1],12))+bytes(u.mem_read(args[2],12))
         for address,outbuf,original in [(local,lb,table[0]),(glob,gb,table[1])]:
             assert outbuf.raw[:56]==bytes(original)
+        if case<1024:
+            # Original -3 uses the selected mesh, then passes detached world vectors.
+            # Finite inputs exercise real 467020/467080 and the real room-name lookup.
+            negative=bytearray(op);struct.pack_into('<h',negative,8,-3)
+            u.mem_write(base,bytes(negative))
+            for owner in (local,glob):
+                for off in (32,44):
+                    u.mem_write(owner+off,struct.pack('<3f',case+1.,off*.5,owner-local-15.))
+            u.mem_write(0x5d2594,struct.pack('<I',trigger))
+            u.mem_write(trigger+56,struct.pack('<I',mesh))
+            u.reg_write(UC_X86_REG_ESP,frame-8192)
+            u.emu_start(0x45b9b0,0x43af10,count=2000)
+            assert u.reg_read(UC_X86_REG_EIP)==0x43af10
+            args=struct.unpack('<9I',u.mem_read(u.reg_read(UC_X86_REG_ESP)+4,36))
+            assert args[3:5]==(0,0) and args[6]==0xfffffffd and args[7]&65535==82
+            for i,(flag,offset) in enumerate(((16,10),(32,2))):
+                owner=glob if flags&flag else local
+                ref=struct.unpack_from('<H',op,offset)[0]
+                ptr=struct.unpack('<I',u.mem_read(owner+ref*8+4,4))[0]
+                x,y,z=struct.unpack('<3f',u.mem_read(ptr,12))
+                expected=(z+12.,y+50.,-x-20.) if i==0 else (z,y,-x)
+                assert struct.unpack('<3f',u.mem_read(args[i+1],12))==expected
+            for current,linked in ((0,mesh),(trigger,0)):
+                u.mem_write(0x5d2594,struct.pack('<I',current))
+                u.mem_write(trigger+56,struct.pack('<I',linked))
+                u.reg_write(UC_X86_REG_ESP,frame-8192)
+                u.emu_start(0x45b9b0,0x45ea56,count=2000)
+                assert u.reg_read(UC_X86_REG_EIP)==0x45ea56
         # Invalid vector reference must not publish a partial request.
         bad=bytearray(op);struct.pack_into('<H',bad,10,99)
         before=bytes(out);badbuf=c.create_string_buffer(bytes(bad))
         assert fn(badbuf,32,c.byref(lv),c.byref(gv),None,0,c.byref(out))==-1
         assert bytes(out)==before
-    return dict(result='PASS',cases=4096,scope='Original45b9b0 through entry43af10, no hooks. Compared raw vectors, template, signed override after float rounding, mode, root/bone selector and original matrix/actor arguments. No particle constructor execution or negative transform modes.')
+    return dict(result='PASS',cases=4096,trigger_mesh_cases=1024,missing_trigger_or_mesh=2048,scope='Original45b9b0 through entry43af10, no hooks. Compared raw vectors, template, signed override after float rounding, mode, root/bone selector and original matrix/actor arguments. Includes selected-trigger transform -3 and missing trigger/mesh exits. Stops before particle construction.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))
