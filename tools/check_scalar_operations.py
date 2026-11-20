@@ -23,6 +23,10 @@ def compare(executable, library):
     uc.mem_map(base,65536);uc.reg_write(UC_X86_REG_FPCW,0x37f)
     uc.mem_write(actor+0x218,struct.pack('<I',local));uc.mem_write(0x5d25c8,struct.pack('<I',glob))
     uc.mem_write(frame+8,struct.pack('<I',actor));uc.mem_write(frame-0x3a8,struct.pack('<I',opaddr))
+    # Populate both overlapping trig tables with the original startup loop.
+    uc.reg_write(UC_X86_REG_ESP,frame-8192)
+    uc.emu_start(0x439cd6,0x439d23,count=60000)
+    assert uc.reg_read(UC_X86_REG_EIP)==0x439d23
     class Scope(c.Structure):
         _fields_=[('locals',c.c_void_p),('globals',c.c_void_p),('parameters',c.c_void_p),
                   ('local_count',c.c_size_t),('global_count',c.c_size_t),('parameter_count',c.c_size_t)]
@@ -35,7 +39,7 @@ def compare(executable, library):
     rng=random.Random(17);pairs.extend((rng.getrandbits(32),rng.getrandbits(32)) for _ in range(200))
     count=0;snan_adjustments=0
     for left,right in pairs:
-        for code in (8,10,11,12,13):
+        for code in (8,10,11,12,13,63,64):
             for flags in (0,0x10,2,0x12,0x20,0x30):
                 op=bytearray(32);op[0]=17;op[1]=flags
                 struct.pack_into('<I',op,4,0x3f800000 if flags&0x22 else right)
@@ -58,7 +62,7 @@ def compare(executable, library):
                 if status or local_buffer.raw[:16]!=expected_local or global_buffer.raw[:16]!=expected_global:
                     raise ValueError(f'Write mismatch code={code},flags={flags},bits={left:08x},{right:08x},status={status}, native={local_buffer.raw[:16].hex()}, original={bytes(uc.mem_read(local,16)).hex()}')
                 count+=1
-    return {'comparisons':count,'codes':[8,10,11,12,13],'unicorn_snan_quiet_adjustments':snan_adjustments,'result':'PASS',
+    return {'comparisons':count,'codes':[8,10,11,12,13,63,64],'unicorn_snan_quiet_adjustments':snan_adjustments,'result':'PASS',
             'scope':'Type-17 scalar writes, immediate/local/global sources; no gameplay proof.'}
 
 

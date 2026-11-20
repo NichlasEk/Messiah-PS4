@@ -1,6 +1,7 @@
 #include "messiah_program.h"
 #include "messiah_game.h"
 #include <string.h>
+#include <math.h>
 #ifdef __FAST_MATH__
 #error "Script conditions require IEEE unordered comparisons; disable fast-math"
 #endif
@@ -122,7 +123,7 @@ static int scalar_operation(const uint8_t *op, size_t size,
                              const MessiahMutableScalarScope *scope,uint32_t *random) {
     if (!op || size < 32 || !scope || op[0] != 17) return -1;
     unsigned code = op[10] | (unsigned)op[11] << 8;
-    if (code != 8 && (code < 10 || code > 13) && !(code==31 && random)) return -1;
+    if (code != 8 && code != 63 && code != 64 && (code < 10 || code > 13) && !(code==31 && random)) return -1;
     size_t index = op[8] | (size_t)op[9] << 8;
     int global = !!(op[1] & 0x10);
     if (!global && scope->parameters) {
@@ -147,6 +148,17 @@ static int scalar_operation(const uint8_t *op, size_t size,
             float rounded_source=(float)source;
             int32_t draw=messiah_script_random_next(random)-32768;
             value=(long double)rounded_source*((long double)draw*0x1p-16L);break;
+        }
+        case 63: case 64: {
+            /* Original table at 5bce20, with cosine starting 1024 entries later. */
+            unsigned phase=(condition_integer((float)right)+(code==64?1024u:0u))&4095u;
+            long double angle=phase*(long double)0x1.921fb54442eeap-10;
+#if defined(__i386__) || defined(__x86_64__)
+            __asm__("fsin" : "=t"(value) : "0"(angle));
+#else
+            value=sinl(angle);
+#endif
+            break;
         }
         case 8: value = right; break;
         case 10: value = right + left; break;
