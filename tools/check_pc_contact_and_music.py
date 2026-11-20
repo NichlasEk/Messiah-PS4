@@ -1,4 +1,4 @@
-"""Exercise the PC handlers used by the City1 cargo laser and duct music."""
+"""Exercise the PC handlers used by the City1 cargo laser, duct music and radiation exposure."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -41,6 +41,23 @@ def check(executable):
                 assert (target, flags & 0xffff, damage, hit) == (actor, expected, 0, 0x200000)
                 contacts += 1
 
+    # Scene2RadiationArea calls SubtractHealth with mask 0 and base damage 15.
+    # Exercise the full damage handler on a live player and on a separate NPC.
+    hits = 0
+    cpu.mem_write(actor + 0x18d, bytes([8]))
+    cpu.mem_write(0x5d25dc, bytes([0]))
+    for is_player in (False, True):
+        cpu.mem_write(0x715398, struct.pack('<I', actor if is_player else actor + 4096))
+        for mode in range(3):
+            cpu.mem_write(0x4f74dc, struct.pack('<i', mode))
+            for damage in (1, 7, 15, 35, 101):
+                cpu.mem_write(actor + 0x1dc, struct.pack('<hh', 5000, 6000))
+                run(0x44b970, stop, struct.pack('<5I', stop, actor, 0, damage, 0))
+                expected = damage * (50, 75, 100)[mode] // 100 if is_player else damage
+                health, = struct.unpack('<h', cpu.mem_read(actor + 0x1dc, 2))
+                assert health == 5000 - expected
+                hits += 1
+
     fades = 0
     for level in (0, 20, 35, 60):
         for target in (-10, 0, 20, 60, 100):
@@ -51,7 +68,7 @@ def check(executable):
                 expected = (level - min(60, max(0, target))) / ticks
                 assert abs(step - expected) < 1e-6 and previous == -1 and remaining == ticks
                 fades += 1
-    print(f'PASS original PC handlers: {contacts} filtered contacts, {fades} music fade schedules')
+    print(f'PASS original PC handlers: {contacts} filtered contacts, {fades} music fade schedules, {hits} unmasked damage cases')
 
 
 if __name__ == '__main__':
