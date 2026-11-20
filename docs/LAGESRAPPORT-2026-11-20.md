@@ -34,7 +34,7 @@ Ett separat resursprov körde den kompilerade originalsubrutinen på sex kombina
 
 I det fullrenderade Linuxprovet nådde fri Bob S1R13 vid tick 6378. Vid tick 6498 hade hans hälsa minskat från 5421 till 4101 under 120 på varandra följande tick. Provet avslutades vid tick 6509 på marken med noll återställningar och noll skriptstopp. [Körlogg](../artifacts/rad-exposure-linux.log), [slutbild i Linux](../artifacts/rad-exposure-linux.png).
 
-shadPS4 följde samma hälsoändringar i S1R13 och avslutade vid tick 6509 med gästkod 0. Samtliga tre emulatorprov använde byte-identisk indata från motsvarande fullrenderade Linuxprov. Alla tre gav noll återställningar och noll skriptstopp. Emulatorprocesserna hade slutstatus −9 efter gästens bekräftade avslut. [Emulatorresultat](../build/shad-checks/cargo-radiation-exposure-g2s9mhac/result.json), [bild från tick 6449–6450](../artifacts/rad-exposure-shad.png).
+shadPS4 följde samma hälsoändringar i S1R13 och avslutade vid tick 6509 med gästkod 0. Samtliga tre emulatorprov använde byte-identisk indata från motsvarande fullrenderade Linuxprov. Alla tre gav noll återställningar och noll skriptstopp. Efter gästens bekräftade avslut fick emulatorprocessen slutstatus −9 i de två S1R11-proven och −5 i S1R13-provet. [Emulatorresultat](../build/shad-checks/cargo-radiation-exposure-g2s9mhac/result.json), [bild från tick 6449–6450](../artifacts/rad-exposure-shad.png).
 
 ## Generella motorändringar
 
