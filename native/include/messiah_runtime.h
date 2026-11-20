@@ -122,6 +122,7 @@ typedef struct {
         const MessiahMutableScalarScope *active_scope);
     int (*animation_velocity)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
+    int (*slope)(void *context,int32_t degrees,uint16_t comparison);
     int (*rotation_scale)(void *context,const uint8_t *op,size_t size,
         const MessiahMutableScalarScope *active_scope);
     int (*init_actor)(void *context,const uint8_t *op,size_t size,

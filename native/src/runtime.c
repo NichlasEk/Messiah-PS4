@@ -465,6 +465,13 @@ static int action(void *context,size_t node,int *value) {
         else if (op[0]==38) { if (camera_clearance_operation(r,op,span.length)) return -1; }
         else if (op[0]==8) { if (state_operation(r,op,span.length)) return -1; }
         else if (op[0]==9) { if (direction_operation(r,op,span.length)) return -1; }
+        else if (op[0]==54 && span.length==32) {
+            MessiahScalarScope scope={r->scope->locals,r->scope->globals,r->scope->parameters,
+                r->scope->local_count,r->scope->global_count,r->scope->parameter_count};
+            uint32_t degrees;
+            if (!r->calls || !r->calls->slope || integer_operand(&scope,op[1],1,u32(op+4),&degrees) ||
+                r->calls->slope(r->calls->context,(int32_t)degrees,(uint16_t)u16(op+8))) return -1;
+        }
         else if (op[0]==18) {
             if (!r->calls || !r->calls->vector_operation ||
                 r->calls->vector_operation(r->calls->context,op,span.length,r->scope)) return -1;

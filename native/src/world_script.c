@@ -16,6 +16,16 @@ static int global_ambient(void *context,const double rgb[3]) {
 static int query_float(void *context,int16_t id,float *value) {
     WorldScript *c=context;return messiah_world_axis_query(c->world,id,value);
 }
+static int slope(void *context,int32_t degrees,uint16_t comparison) {
+    WorldScript *c=context;
+    MessiahWorldActor *actor=messiah_world_actor_get(c->world,c->handle);
+    const MessiahWorldCollisionCarry *collision=messiah_world_collision_carry(c->world);
+    if (!actor || !collision) return -1;
+    uint32_t flag=UINT32_C(0x04000000);
+    actor->actor.core.flags&=~flag;
+    if (messiah_collision_slope(collision->normal[1],degrees,comparison)) actor->actor.core.flags|=flag;
+    return 0;
+}
 static int query(void *context,int16_t id,int32_t mask,int32_t *value) {
     WorldScript *c=context;
     if (id==6) return messiah_world_random_query(c->world,value);
@@ -285,6 +295,7 @@ int messiah_world_actor_run_script_camera(MessiahWorldActors *world,uint64_t han
     MessiahScriptCalls calls={.context=&context,.max_call_depth=external?external->max_call_depth:1,
         .camera_timeline=forward_camera_timeline,.camera_pair=forward_camera_pair,.camera_ground_clearance=forward_camera_ground_clearance,
         .global_ambient=global_ambient,.query=query,.query_float=query_float,.scalar_random=scalar_random,.material_effect=material_effect,.vector_operation=vector_operation,.clear_collision_buffers=clear_collision_buffers,.reset_offset=reset_offset,.attached_actors=attached_actors,.rotation_delta=rotation_delta,.animation_velocity=animation_velocity,.set_frame=set_frame,.rotation_scale=rotation_scale,.script_flag=script_flag,.ai_vision=ai_vision,.actor_flag=actor_flag,.direction=direction,.state=state};
+    calls.slope=slope;
     calls.mark_enemy=mark_enemy;
     if (camera) calls.camera_sequence=forward_camera_sequence;
     if (external) {
