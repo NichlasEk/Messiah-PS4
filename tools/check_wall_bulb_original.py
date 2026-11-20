@@ -1,12 +1,13 @@
 """Check the PC WallBulb registration and decay routines with a fixed allocator."""
 import argparse
 import hashlib
+import math
 import struct
 from pathlib import Path
 
 import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
-from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_EBX, UC_X86_REG_ESI, UC_X86_REG_EBP
 
 
 def check(exe):
@@ -55,6 +56,28 @@ def check(exe):
             if not pointer:
                 break
     print(f"PASS original WallBulb: 6 registrations and relocations, {updates} decay updates")
+
+    # Exercise the original transform with an identity matrix and a bulb at the origin.
+    source, result = arena + 16384, arena + 20480
+    cpu.reg_write(UC_X86_REG_EBX, arena)
+    cpu.reg_write(UC_X86_REG_ESI, source)
+    cpu.reg_write(UC_X86_REG_EBP, result)
+    cpu.mem_write(arena + 16, struct.pack("<II", arena + 24576, arena + 28672))
+    cpu.mem_write(stack + 16, struct.pack("<12f", 1,0,0, 0,1,0, 0,0,1, 0,0,0))
+    cpu.mem_write(stack + 0x48, struct.pack("<d", 1500))
+    cpu.mem_write(stack + 0x58, struct.pack("<d", 10000))
+    for x in (0, 1, 10, 50, -50, 99, 100, 101, 150):
+        cpu.mem_write(source, struct.pack("<3f", x, 0, 0))
+        run(0x483770, 0x48385b)
+        px, py, pz, *gain = struct.unpack("<6f", cpu.mem_read(result, 24))
+        if x:
+            expected = x + 1500 / x if abs(x) < 100 else x
+            assert math.isclose(px, expected, rel_tol=1e-6) and py == pz == 0
+        else:
+            assert all(math.isnan(v) for v in (px, py, pz))
+        expected_gain = 0.1 if abs(x) < 100 else 1
+        assert all(math.isclose(channel, expected_gain, rel_tol=1e-6) for channel in gain)
+    print("PASS original WallBulb: 9 vertex transforms including boundary and centre")
 
 
 if __name__ == "__main__":
