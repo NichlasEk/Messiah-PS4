@@ -13,6 +13,11 @@ static uint32_t actor_integer_bits(double value) {
     }
     return result;
 }
+int32_t messiah_contact_distance_percent(float fraction) {
+    uint32_t bits=actor_integer_bits((double)fraction*100);
+    int32_t percent;memcpy(&percent,&bits,sizeof percent);
+    return percent;
+}
 static int16_t ground_integer(double value) {
     unsigned short_value=actor_integer_bits(value)&65535;
     return (int16_t)(short_value<32768?(int)short_value:(int)short_value-65536);

@@ -24,7 +24,11 @@ def check(executable,library):
     uc.mem_map(pe.OPTIONAL_HEADER.ImageBase,(len(image)+4095)&~4095);uc.mem_write(pe.OPTIONAL_HEADER.ImageBase,image)
     actor=0x10000000;stack=actor+32768;output=actor+4096;stop=actor+61440
     uc.mem_map(actor,65536)
-    fn=c.CDLL(str(library.resolve())).messiah_actor_query
+    lib=c.CDLL(str(library.resolve()))
+    fraction_percent=lib.messiah_contact_distance_percent
+    fraction_percent.argtypes=[c.c_float]
+    fraction_percent.restype=c.c_int32
+    fn=lib.messiah_actor_query
     fn.argtypes=[c.POINTER(Instance),c.c_int16,c.c_int32,c.POINTER(c.c_int32)]
     header=actor+8192;uc.mem_write(actor+0x14,struct.pack('<I',header))
     rng=random.Random(4);count=0
@@ -53,6 +57,13 @@ def check(executable,library):
             expected=c.c_int32(uc.reg_read(UC_X86_REG_EAX)).value;actual=c.c_int32()
             if fn(c.byref(state),query,mask,c.byref(actual)) or actual.value!=expected:raise ValueError(f'Mismatch {case}/{query}')
             count+=1
+        fraction=(0., .25, .999, 1., -1., 1.01, -.019, 1e20)[case] if case<8 else state.core.feet_offset
+        uc.mem_write(actor+0x1c4,struct.pack('<f',fraction))
+        uc.mem_write(stack,struct.pack('<IIIIiI',stop,actor,0,25,mask,output))
+        uc.reg_write(UC_X86_REG_ESP,stack)
+        uc.emu_start(0x44e1f0,stop,count=1000)
+        assert uc.reg_read(UC_X86_REG_EIP)==stop
+        assert fraction_percent(fraction)==c.c_int32(uc.reg_read(UC_X86_REG_EAX)).value
         # The host probe owns the verified SpawnAction history outside Instance.
         # Check the original VOAction read independently, including mask ignoring.
         previous=(0,1,32768,65535)[case%4] if case<16 else rng.getrandbits(16)
@@ -69,7 +80,7 @@ def check(executable,library):
         uc.emu_start(0x44e1f0,stop,count=1000)
         if uc.reg_read(UC_X86_REG_EIP)!=stop or uc.reg_read(UC_X86_REG_EAX)!=ordinal:
             raise ValueError(f'Original animation ordinal mismatch {case}')
-    return dict(original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=16,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
+    return dict(contact_distance_comparisons=1024,original_animation_ordinal_reads=1024,result='PASS',comparisons=count,queries=16,original_previous_action_reads=1024,scope='Original44e1f0 on explicit actor snapshots; exact integer query results. Not full constructor/gameplay verification.')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('executable',type=Path);p.add_argument('library',type=Path)
