@@ -217,8 +217,8 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
     if (!op || size<32 || op[0]!=18 || op[1]==255) return -1;
     unsigned code=word(op+10);
     if (size!=(code==8?56u:32u)) return -1;
-    int add_component=code>=54 && code<=56;
-    if (!add_component && code!=8 && code!=10 && code!=11 && code!=12 && code!=32 && code!=33 && code!=41 && code!=15 && (code<25 || code>30)) return -1;
+    int adjust_component=code>=51 && code<=56;
+    if (!adjust_component && code!=8 && code!=10 && code!=11 && code!=12 && code!=32 && code!=33 && code!=41 && code!=15 && (code<25 || code>30)) return -1;
     MessiahActorVariables *source;size_t index;uint8_t *vector;
     if (resolve(locals,globals,parameters,count,op[1],1,word(op+8),&source,&index) ||
         payload(context,source,index,&vector)) return -1;
@@ -228,15 +228,20 @@ static int vector_operation_resolved(const uint8_t *op,size_t size,
         for (unsigned i=0;i<3;++i) memmove(vector+i*4,op+32+i*4,4);
         return 0;
     }
-    if (add_component || (code>=28 && code<=30)) {
+    if (adjust_component || (code>=28 && code<=30)) {
         if ((locals && (locals->size>locals->capacity || locals->count>locals->size/8)) ||
             (globals && (globals->size>globals->capacity || globals->count>globals->size/8))) return -1;
         MessiahScalarScope scope={locals?locals->data:NULL,globals?globals->data:NULL,parameters,
             locals?locals->count:0,globals?globals->count:0,count};
         double value;
         if (messiah_scalar_resolve(&scope,op[1],2,real(op+4),&value)) return -1;
-        uint8_t *dest=vector+4*(add_component?code-54:code-28);
-        float component=add_component?(float)((long double)value+real(dest)):(float)value;
+        unsigned axis=adjust_component?(code-51)%3:code-28;
+        uint8_t *dest=vector+4*axis;
+        float component=(float)value;
+        if (adjust_component) {
+            long double previous=real(dest);
+            component=(float)(code<54?previous-value:previous+value);
+        }
         memcpy(dest,&component,4);
         return 0;
     }

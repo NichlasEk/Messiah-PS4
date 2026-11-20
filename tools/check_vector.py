@@ -17,11 +17,11 @@ def check(exe,library):
     fn.argtypes=[c.c_void_p,c.c_size_t,c.POINTER(Variables),c.POINTER(Variables),c.c_void_p,c.c_size_t,c.POINTER(Position),c.c_uint32]
     rng=random.Random(18);parameters=0
     for case in range(8192+512):
-        codes=(15,25,26,27,32,10,11,12,8,41,28,29,30,54,55,56)
+        codes=(15,25,26,27,32,10,11,12,8,41,28,29,30,51,52,53,54,55,56)
         code=codes[case%len(codes)] if case<8192 else 40
         direction=case & 255
         u.mem_write(actor+8,struct.pack("<I",direction))
-        component=code in (41,28,29,30,54,55,56)
+        component=code in (41,28,29,30,51,52,53,54,55,56)
         flags=rng.choice([0,16,32,48]);use_params=case%3!=0
         source=rng.choice([0,2]);target=rng.choice([0,2] if code in (10,11,12,32) else [1,3]);table=[]
         second_offset=rng.choice([32,36,40,44]) if code in (10,11,12,32) else 44
@@ -63,6 +63,6 @@ def check(exe,library):
             expected=bytearray(u.mem_read(address,56));struct.pack_into('<I',expected,4,32);struct.pack_into('<I',expected,20,second_offset)
             assert out.raw[:56]==bytes(expected),(case,code,flags,use_params)
         parameters+=use_params
-    return dict(result='PASS',cases=8704,direction_cases=512,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/11/12/15/25..30/32/40/41/54..56, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add/subtract/multiply include identical and overlapping payloads with sequential original semantics. No world placement.')
+    return dict(result='PASS',cases=8704,direction_cases=512,parameter_cases=parameters,scope='Original45a100/44db10 and sub8/10/11/12/15/25..30/32/40/41/51..56, complete local/global tables and payloads; bit copies include arbitrary IEEE patterns; copy/add/subtract/multiply include identical and overlapping payloads with sequential original semantics. No world placement.')
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('exe',type=Path);p.add_argument('library',type=Path);a=p.parse_args();print(json.dumps(check(a.exe,a.library),indent=2))
