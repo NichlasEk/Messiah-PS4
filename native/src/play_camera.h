@@ -1,5 +1,12 @@
 #ifndef MESSIAH_PLAY_CAMERA_H
 #define MESSIAH_PLAY_CAMERA_H
+#include "messiah_camera.h"
+#include "messiah_action_animation.h"
+typedef struct {
+  float amplitude[3],offset[3],decay;
+  int active;
+} PlayCameraShake;
+void play_camera_shake_tick(PlayCameraShake *,MessiahAnimationRandom *);
 /* Prototype framing in world coordinates; angles in degrees, vertical FOV 50.
  * Fit uses 85% of each half viewport. Collision can override the desired fit.
  */

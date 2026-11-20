@@ -4,6 +4,17 @@
 #include <math.h>
 #include <stdio.h>
 int main(void) {
+  /* 493bf0 then 492280, seed (1,2,3), original ORGANIC door arguments. */
+  PlayCameraShake shake={.active=1,.amplitude={0,10,0},.decay=.8f};
+  MessiahAnimationRandom random={{1,2,3}};
+  for (unsigned tick=0;tick<13;++tick) {
+    play_camera_shake_tick(&shake,&random);
+    assert(shake.active && shake.offset[0]==0 && shake.offset[2]==0);
+    if (!tick) assert(shake.offset[1]==-10);
+  }
+  assert(shake.offset[1]==0x1.99994cp-2f && shake.amplitude[1]==0);
+  play_camera_shake_tick(&shake,&random);
+  assert(!shake.active);
   double right[3],up[3],back[3];
   play_camera_axes(180,0,right,up,back);
   assert(fabs(right[0]-1)<1e-12 && fabs(back[2]+1)<1e-12 && fabs(up[1]-1)<1e-12);

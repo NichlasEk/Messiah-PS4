@@ -1,5 +1,21 @@
 #include "play_camera.h"
 #include <math.h>
+/* Original 492280 samples only nonzero axes. The final sampled offset remains
+ * visible until the following tick disables the effect. */
+void play_camera_shake_tick(PlayCameraShake *shake,MessiahAnimationRandom *random) {
+  if (!shake->active) return;
+  if (!shake->amplitude[0] && !shake->amplitude[1] && !shake->amplitude[2]) {
+    shake->active=0;
+    return;
+  }
+  for (unsigned i=0;i<3;++i) {
+    float a=shake->amplitude[i];
+    if (a==0) continue;
+    shake->offset[i]=(float)((2.0L*0x1.0002p-15L*messiah_animation_random_next(random)-1)*a);
+    shake->amplitude[i]=fmaxf(0,a-shake->decay);
+  }
+}
+
 #define RAD 0.017453292519943295
 void play_camera_axes(double yaw, double pitch, double right[3], double up[3],
                  double back[3]) {
