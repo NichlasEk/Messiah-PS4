@@ -321,7 +321,7 @@ private:
         if (method == "GET" && path.rfind("/build/", 0) == 0) {
             std::string rel = path.substr(7);
             if (rel == "art.png") {
-                if (!sendFile(fd, assets_ + "/sce_sys/icon0.png", "image/png"))
+                if (!sendFile(fd, assets_ + "/art.png", "image/png"))
                     sendText(fd, 404, "Not Found", "text/plain", "Missing art");
                 return;
             }

@@ -148,9 +148,11 @@ def main():
         shutil.copyfile(src_prx, APP / "sce_module" / prx)
     shutil.copyfile(sdk / "samples/SDL2/sce_sys/about/right.sprx", APP / "sce_sys/about/right.sprx")
 
-    # Artwork: icon0.png (512x512), pic1.png (1920x1080), messiah.bgra (192x192 cracktro), bg.jpg (browser backdrop)
+    # Artwork: icon0.png (512x512), art.png (browser cover), pic1.png (1920x1080), messiah.bgra (192x192 cracktro), bg.jpg (browser backdrop)
     with Image.open(RECOMP / "assets/icon0.png") as cover:
-        cover.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS).save(APP / "sce_sys/icon0.png")
+        resized = cover.convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
+        resized.save(APP / "sce_sys/icon0.png")
+        resized.save(APP / "art.png")
         (APP / "messiah.bgra").write_bytes(
             cover.convert("RGBA").resize((192, 192), Image.Resampling.LANCZOS).tobytes("raw", "BGRA")
         )
