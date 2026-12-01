@@ -12,6 +12,9 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#ifdef __ORBIS__
+#include <orbis/SystemService.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -495,6 +498,9 @@ int main(int argc, char** argv) {
     TrackerAudio audio;
     PadInput pad;
     if (!ui.Init(state.url)) return 1;
+#ifdef __ORBIS__
+    sceSystemServiceHideSplashScreen();
+#endif
     ui.LoadArtwork(assets + "/messiah.bgra");
     pad.Init();
     if (!state.provisioning_done) audio.Start(nullptr, 0, assets + "/messiah-ascension.mod");

@@ -76,8 +76,12 @@
       <div id="drop" class="drop">
         <strong id="dropTitle"></strong>
         <small id="dropSub"></small>
-        <button id="pickBtn" class="btn" type="button"></button>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:4px;">
+          <button id="pickBtn" class="btn" type="button"></button>
+          <button id="pickZipBtn" class="btn" type="button" style="background:linear-gradient(90deg,var(--gold),#ffe58f);"></button>
+        </div>
         <input id="dirInput" type="file" webkitdirectory directory multiple hidden>
+        <input id="zipInput" type="file" accept=".zip" hidden>
       </div>
       <div class="bar-wrap"><div id="bar" class="bar"></div></div>
       <div id="phase" class="phase"></div>
@@ -93,10 +97,12 @@ const WORKER_URL = '/build/worker.js?v=1';
 const I18N = {
     en: {
         sub: 'Zero copyrighted code or assets are shipped in this installer. Select your legal <strong>Messiah (GOG/PC)</strong> game folder — your browser lifts, compiles and links the PS4 executable locally, then transfers game data &amp; eboot.bin to your PS4.',
-        dropTitle: 'Select your Messiah game folder',
-        dropSub: 'Folder containing MessiahD3D.exe, pc/, Music/ and game files (16:9 + L3+R3 Cheat Menu included)',
-        pick: 'Choose Messiah Folder',
-        waiting: 'Waiting for Messiah folder...',
+        dropTitle: 'Select your Messiah folder or drop a .zip here',
+        dropSub: 'Supports unpacked GOG/PC folder OR a .zip archive containing MessiahD3D.exe, pc/, Music/',
+        pick: 'Choose Folder',
+        pickZip: 'Choose .ZIP Archive',
+        readingZip: (n) => `Reading ZIP archive: ${n}...`,
+        waiting: 'Waiting for Messiah folder or .zip...',
         readyLog: 'Ready. Open this page in Firefox or Chrome on the same network as your PS4.',
         playMusic: '♪ Play Music',
         pauseMusic: '❚❚ Pause Music',
@@ -122,10 +128,12 @@ const I18N = {
     },
     sv: {
         sub: 'Installern innehåller 0 byte upphovsrättsskyddad spelkod eller speldata. Välj din lagliga <strong>Messiah (GOG/PC)</strong>-mapp — webbläsaren översätter, kompilerar och länkar PS4-körfilen lokalt och skickar sedan speldata &amp; eboot.bin till din PS4.',
-        dropTitle: 'Välj din Messiah-spelmapp',
-        dropSub: 'Mappen som innehåller MessiahD3D.exe, pc/, Music/ och spelfilerna (16:9 + L3+R3 fuskmeny ingår)',
-        pick: 'Välj Messiah-mapp',
-        waiting: 'Väntar på Messiah-mapp...',
+        dropTitle: 'Välj din Messiah-mapp eller släpp en .zip här',
+        dropSub: 'Stöder både uppackad GOG/PC-mapp OCH ett .zip-arkiv med MessiahD3D.exe, pc/, Music/',
+        pick: 'Välj mapp',
+        pickZip: 'Välj .ZIP-fil',
+        readingZip: (n) => `Läser ZIP-arkiv: ${n}...`,
+        waiting: 'Väntar på Messiah-mapp eller .zip...',
         readyLog: 'Redo. Öppna sidan i Firefox eller Chrome på samma nätverk som din PS4.',
         playMusic: '♪ Spela musik',
         pauseMusic: '❚❚ Pausa musik',
@@ -159,7 +167,9 @@ const music = document.getElementById('music');
 const musicBtn = document.getElementById('musicBtn');
 const dropEl = document.getElementById('drop');
 const dirInput = document.getElementById('dirInput');
+const zipInput = document.getElementById('zipInput');
 const pickBtn = document.getElementById('pickBtn');
+const pickZipBtn = document.getElementById('pickZipBtn');
 const barEl = document.getElementById('bar');
 const phaseEl = document.getElementById('phase');
 const logEl = document.getElementById('log');
@@ -254,6 +264,7 @@ function applyLang() {
     document.getElementById('dropTitle').textContent = t().dropTitle;
     document.getElementById('dropSub').textContent = t().dropSub;
     pickBtn.textContent = t().pick;
+    pickZipBtn.textContent = t().pickZip;
     updateMusicLabel();
     if (!building) {
         phaseEl.textContent = t().waiting;
@@ -388,24 +399,91 @@ function runWorkerTask(worker, payload, transfer) {
     });
 }
 
-async function runBuild(fileList) {
+async function parseZipFile(zipFile) {
+    const tailLen = Math.min(zipFile.size, 65557);
+    const tail = new Uint8Array(await zipFile.slice(zipFile.size - tailLen).arrayBuffer());
+    const dv = new DataView(tail.buffer);
+    let eocd = -1;
+    for (let i = tail.length - 22; i >= 0; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('Invalid ZIP file (missing EOCD)');
+    const cdSize = dv.getUint32(eocd + 12, true);
+    const cdOff = dv.getUint32(eocd + 16, true);
+    const cdBuf = new Uint8Array(await zipFile.slice(cdOff, cdOff + cdSize).arrayBuffer());
+    const cdDv = new DataView(cdBuf.buffer);
+    const dec = new TextDecoder('utf-8');
+    const rawEntries = [];
+    let p = 0;
+    while (p + 46 <= cdBuf.length && cdDv.getUint32(p, true) === 0x02014b50) {
+        const method = cdDv.getUint16(p + 10, true);
+        const compSize = cdDv.getUint32(p + 20, true);
+        const uncompSize = cdDv.getUint32(p + 24, true);
+        const nameLen = cdDv.getUint16(p + 28, true);
+        const extraLen = cdDv.getUint16(p + 30, true);
+        const commentLen = cdDv.getUint16(p + 32, true);
+        const localOff = cdDv.getUint32(p + 42, true);
+        const name = dec.decode(cdBuf.subarray(p + 46, p + 46 + nameLen)).replace(/\\/g, '/').replace(/^\/+/, '');
+        p += 46 + nameLen + extraLen + commentLen;
+        if (!name || name.endsWith('/')) continue;
+        rawEntries.push({
+            name, method, compSize, uncompSize, localOff,
+            readBlob: async () => {
+                const lhdr = new DataView(await zipFile.slice(localOff, localOff + 30).arrayBuffer());
+                const ln = lhdr.getUint16(26, true);
+                const le = lhdr.getUint16(28, true);
+                const dataStart = localOff + 30 + ln + le;
+                const slice = zipFile.slice(dataStart, dataStart + compSize);
+                if (method === 0) return slice;
+                if (method === 8) {
+                    const ds = new DecompressionStream('deflate-raw');
+                    return new Blob([await new Response(slice.stream().pipeThrough(ds)).arrayBuffer()]);
+                }
+                throw new Error('Unsupported ZIP compression method ' + method + ' for ' + name);
+            }
+        });
+    }
+    // Find MessiahD3D.exe and strip any common prefix directory
+    const exeItem = rawEntries.find(e => e.name.toLowerCase() === 'messiahd3d.exe' || e.name.toLowerCase().endsWith('/messiahd3d.exe'));
+    let prefix = '';
+    if (exeItem) {
+        const idx = exeItem.name.toLowerCase().lastIndexOf('messiahd3d.exe');
+        prefix = exeItem.name.slice(0, idx);
+    }
+    const entries = [];
+    for (const e of rawEntries) {
+        if (prefix && !e.name.startsWith(prefix)) continue;
+        const rel = e.name.slice(prefix.length);
+        if (!rel || rel.startsWith('.')) continue;
+        entries.push({ rel, readBlob: e.readBlob });
+    }
+    return entries;
+}
+
+async function runBuild(source, isZip) {
     if (building) return;
     building = true;
     pickBtn.disabled = true;
+    pickZipBtn.disabled = true;
     try {
-        const entries = [];
-        let exeEntry = null;
-        for (const f of fileList) {
-            const rawRel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
-            const slash = rawRel.indexOf('/');
-            const rel = slash >= 0 ? rawRel.slice(slash + 1) : rawRel;
-            if (!rel || rel.startsWith('.')) continue;
-            entries.push({ rel, file: f });
-            if (rel.toLowerCase() === 'messiahd3d.exe') exeEntry = { rel, file: f };
+        let entries = [];
+        if (isZip) {
+            log(t().readingZip(source.name));
+            setProgress(2, t().readingZip(source.name));
+            entries = await parseZipFile(source);
+        } else {
+            for (const f of source) {
+                const rawRel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+                const slash = rawRel.indexOf('/');
+                const rel = slash >= 0 ? rawRel.slice(slash + 1) : rawRel;
+                if (!rel || rel.startsWith('.')) continue;
+                entries.push({ rel, readBlob: async () => f });
+            }
         }
+        const exeEntry = entries.find(e => e.rel.toLowerCase() === 'messiahd3d.exe');
         if (!exeEntry) throw new Error(t().noExe);
 
-        const exeBytes = new Uint8Array(await exeEntry.file.arrayBuffer());
+        const exeBytes = new Uint8Array(await (await exeEntry.readBlob()).arrayBuffer());
         const exeSha = sha256Hex(exeBytes);
         if (exeSha !== EXE_SHA) throw new Error(t().badExe(exeSha));
         log(t().exeOk(entries.length), 'ok');
@@ -500,12 +578,13 @@ async function runBuild(fileList) {
         // Upload game data files to /data/messiah/ (PS4 skips files already present with matching size)
         let uploaded = 0, skipped = 0;
         for (let i = 0; i < entries.length; i++) {
-            const { rel, file } = entries[i];
+            const { rel, readBlob } = entries[i];
             if (i % 15 === 0 || i === entries.length - 1) {
                 setProgress(68 + (i / entries.length) * 24, t().uploadingData(i + 1, entries.length, rel));
             }
+            const blob = await readBlob();
             const r = await fetch('/upload/file?path=' + encodeURIComponent(rel), {
-                method: 'POST', body: file,
+                method: 'POST', body: blob,
             });
             if (!r.ok) throw new Error('Upload failed for ' + rel + ' (' + r.status + ')');
             const j = await r.json();
@@ -526,12 +605,24 @@ async function runBuild(fileList) {
     } finally {
         building = false;
         pickBtn.disabled = false;
+        pickZipBtn.disabled = false;
     }
 }
 
 pickBtn.onclick = () => dirInput.click();
-dropEl.onclick = (e) => { if (e.target !== pickBtn) dirInput.click(); };
-dirInput.onchange = () => { if (dirInput.files && dirInput.files.length) runBuild(dirInput.files); };
+pickZipBtn.onclick = () => zipInput.click();
+dirInput.onchange = () => { if (dirInput.files && dirInput.files.length) runBuild(dirInput.files, false); };
+zipInput.onchange = () => { if (zipInput.files && zipInput.files.length) runBuild(zipInput.files[0], true); };
+dropEl.ondragover = (e) => { e.preventDefault(); dropEl.classList.add('drag'); };
+dropEl.ondragleave = () => dropEl.classList.remove('drag');
+dropEl.ondrop = (e) => {
+    e.preventDefault();
+    dropEl.classList.remove('drag');
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length === 1 && files[0].name.toLowerCase().endsWith('.zip')) {
+        runBuild(files[0], true);
+    }
+};
 </script>
 </body>
 </html>

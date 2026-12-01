@@ -19,6 +19,6 @@ target_compile_options(messiah_installer PRIVATE -maes -msse4.1)
 target_link_libraries(messiah_installer PRIVATE OrbisRecompProvisioner)
 
 if(ORBIS)
-    target_link_libraries(messiah_installer PRIVATE --gc-sections)
+    target_link_libraries(messiah_installer PRIVATE SceSystemService --gc-sections)
     orbis_add_eboot(messiah_installer "${CMAKE_BINARY_DIR}/app")
 endif()
