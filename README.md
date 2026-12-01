@@ -4,7 +4,7 @@ A **60 FPS static x86-32 → x86-64 recompilation port of Shiny Entertainment's 
 
 ![Messiah PS4 Native 16:9 Gameplay](recomp/assets/screenshots/gameplay_16_9.png)
 
-> **Legal Notice:** Neither this repository nor the **EutherPort Messiah Installer** `.pkg` contains any copyrighted game code or game assets from *Messiah*. You must supply your own legally purchased PC/GOG copy of *Messiah* (`MessiahD3D.exe`, `pc/`, `Music/`, etc.). All x86 lifting, C99 compilation, linking, and PS4 FSELF packaging happen locally in your web browser from your own files.
+> **Legal Notice:** Neither this repository nor the **EutherPort Messiah Installer** `.pkg` contains any copyrighted game code or game assets from *Messiah*. You must own and supply your own legal **GOG.com PC copy of *Messiah*** (please purchase the game on [GOG.com](https://www.gog.com/en/game/messiah) before installing — only the GOG edition of `MessiahD3D.exe` is supported). All x86 lifting, C99 compilation, linking, and PS4 FSELF packaging happen locally in your web browser from your own files.
 
 ---
 
@@ -34,7 +34,7 @@ A **60 FPS static x86-32 → x86-64 recompilation port of Shiny Entertainment's 
 ### Requirements
 - A jailbroken PS4 running **GoldHEN** (with Package Installer) on your local network.
 - A PC (Windows, Linux, or macOS) with **Firefox** or **Chrome** on the same network.
-- Your own legal **GOG PC** copy of *Messiah* (either the unpacked game folder containing `MessiahD3D.exe`, `pc/`, `Music/`, or a `.zip` archive of that folder).
+- Your own legally purchased **GOG.com version of *Messiah*** ([buy it on GOG.com](https://www.gog.com/en/game/messiah) first — other retail CD/Steam builds are not supported because the installer verifies the GOG `MessiahD3D.exe` SHA-256). Supply either the installed/unpacked game folder (`MessiahD3D.exe`, `pc/`, `Music/`) or a `.zip` archive of that folder.
 
 ### Step-by-Step Installation (~2 minutes)
 1. **Download the clean installer** from the [**Releases**](https://github.com/NichlasEk/Messiah-PS4/releases) page:
