@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EutherPort · Messiah PS4 Installer</title>
+<style>
+  :root { --bg:#050811; --panel:rgba(10,16,30,.86); --accent:#00e1ff; --gold:#ffd154; --mag:#ff3e9d; --ok:#4ce882; --err:#ff5e6c; --text:#eef6ff; --muted:#97b0ce; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; overflow-x:hidden; }
+  .bg-img { position:fixed; inset:0; background:url('/build/bg.jpg') center/cover no-repeat; filter:brightness(.30) saturate(1.25) blur(3px); z-index:-3; }
+  #fx { position:fixed; inset:0; width:100%; height:100%; z-index:-2; pointer-events:none; }
+  .scan { position:fixed; inset:0; background:repeating-linear-gradient(0deg,rgba(0,225,255,.03) 0px,rgba(0,225,255,.03) 1px,transparent 1px,transparent 3px); z-index:-1; pointer-events:none; }
+  .card { width:100%; max-width:920px; background:var(--panel); backdrop-filter:blur(12px); border:1px solid rgba(0,225,255,.42); border-radius:18px; padding:26px; box-shadow:0 28px 80px rgba(0,0,0,.72), 0 0 36px rgba(0,225,255,.14); }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px; border-bottom:1px solid rgba(0,225,255,.2); padding-bottom:14px; }
+  .brand { display:flex; flex-direction:column; }
+  .kicker { font-size:11px; letter-spacing:2.4px; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  h1 { margin:2px 0 0; font-size:26px; background:linear-gradient(90deg,var(--gold),#fff,var(--accent)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:.5px; }
+  .controls { display:flex; align-items:center; gap:8px; }
+  .pill { padding:6px 12px; border-radius:999px; border:1px solid rgba(0,225,255,.45); background:rgba(0,225,255,.08); color:var(--text); font-weight:700; cursor:pointer; font-size:12px; transition:.15s; }
+  .pill:hover { background:rgba(0,225,255,.2); }
+  .pill.active { background:var(--accent); color:#041220; border-color:var(--accent); }
+  .layout { display:grid; grid-template-columns:220px 1fr; gap:22px; align-items:start; }
+  @media (max-width:740px) { .layout { grid-template-columns:1fr; } }
+  .art-col { display:flex; flex-direction:column; gap:10px; }
+  .cover { width:100%; aspect-ratio:1/1; border-radius:14px; overflow:hidden; border:2px solid rgba(0,225,255,.55); box-shadow:0 0 28px rgba(0,225,255,.25); background:#07101f; }
+  .cover img { width:100%; height:100%; object-fit:cover; display:block; }
+  .viz-wrap { background:rgba(4,10,20,.85); border:1px solid rgba(0,225,255,.25); border-radius:10px; padding:8px; }
+  .viz-title { font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; display:flex; justify-content:space-between; }
+  #viz { width:100%; height:44px; display:block; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:13.5px; line-height:1.5; }
+  .drop { border:2px dashed rgba(0,225,255,.55); border-radius:12px; padding:26px 18px; text-align:center; cursor:pointer; transition:.2s; background:rgba(0,225,255,.04); }
+  .drop.drag { border-color:var(--gold); background:rgba(255,209,84,.10); }
+  .drop strong { display:block; font-size:16px; margin-bottom:5px; color:var(--accent); }
+  .drop small { color:var(--muted); display:block; }
+  .btn { display:inline-block; margin-top:12px; padding:10px 20px; border-radius:8px; border:0; background:linear-gradient(90deg,var(--accent),#56f0ff); color:#041220; font-weight:800; cursor:pointer; font-size:14px; box-shadow:0 6px 20px rgba(0,225,255,.3); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .bar-wrap { margin-top:16px; background:#070e1c; border-radius:999px; height:14px; overflow:hidden; border:1px solid rgba(0,225,255,.22); }
+  .bar { height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--ok),var(--gold)); transition:width .2s; }
+  .phase { margin-top:10px; font-weight:700; font-size:14.5px; color:#fff; }
+  .log { margin-top:10px; background:rgba(4,9,18,.9); border:1px solid rgba(255,255,255,.08); border-radius:10px; padding:10px 12px; font-family:ui-monospace,Consolas,monospace; font-size:11.5px; color:#b8d4f2; max-height:190px; overflow:auto; white-space:pre-wrap; }
+  .ok { color:var(--ok); }
+  .err { color:var(--err); }
+</style>
+</head>
+<body>
+<div class="bg-img"></div>
+<canvas id="fx"></canvas>
+<div class="scan"></div>
+<audio id="music" loop preload="none" src="/build/music.ogg"></audio>
+
+<div class="card">
+  <div class="top">
+    <div class="brand">
+      <span class="kicker">Apothic TECH · EutherPort PS4</span>
+      <h1>MESSIAH · Static Recomp Installer</h1>
+    </div>
+    <div class="controls">
+      <button id="musicBtn" class="pill" type="button">♪ Play Music</button>
+      <button id="langEn" class="pill active" type="button">EN</button>
+      <button id="langSv" class="pill" type="button">SV</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="art-col">
+      <div class="cover"><img src="/build/art.png" alt="Messiah PS4 Cover Art"></div>
+      <div class="viz-wrap">
+        <div class="viz-title"><span>FAKTURA ASCENSION</span><span id="vizState">MOD/OGG</span></div>
+        <canvas id="viz" width="204" height="44"></canvas>
+      </div>
+    </div>
+
+    <div>
+      <p id="subText" class="sub"></p>
+      <div id="drop" class="drop">
+        <strong id="dropTitle"></strong>
+        <small id="dropSub"></small>
+        <button id="pickBtn" class="btn" type="button"></button>
+        <input id="dirInput" type="file" webkitdirectory directory multiple hidden>
+      </div>
+      <div class="bar-wrap"><div id="bar" class="bar"></div></div>
+      <div id="phase" class="phase"></div>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const EXE_SHA = '4e4c223cd685df2a39dbef1f5817a24ebcd2f7624f48c4c5796e53c51307e7b1';
+const WORKER_URL = '/build/worker.js?v=1';
+
+const I18N = {
+    en: {
+        sub: 'Zero copyrighted code or assets are shipped in this installer. Select your legal <strong>Messiah (GOG/PC)</strong> game folder — your browser lifts, compiles and links the PS4 executable locally, then transfers game data &amp; eboot.bin to your PS4.',
+        dropTitle: 'Select your Messiah game folder',
+        dropSub: 'Folder containing MessiahD3D.exe, pc/, Music/ and game files (16:9 + L3+R3 Cheat Menu included)',
+        pick: 'Choose Messiah Folder',
+        waiting: 'Waiting for Messiah folder...',
+        readyLog: 'Ready. Open this page in Firefox or Chrome on the same network as your PS4.',
+        playMusic: '♪ Play Music',
+        pauseMusic: '❚❚ Pause Music',
+        noExe: 'MessiahD3D.exe not found in the selected folder.',
+        badExe: (h) => 'Unsupported MessiahD3D.exe SHA-256: ' + h,
+        exeOk: (n) => `MessiahD3D.exe verified! Found ${n} game files in folder.`,
+        translating: 'Lifting x86-32 -> C99 in browser (WASI Python)...',
+        translated: (n) => `Lifting complete (${n} generated C99 files).`,
+        cached: (a, b) => `Reusing ${a}/${b} cached objects from IndexedDB.`,
+        fetchingClang: 'Loading WASM Clang compiler...',
+        compilingLog: (n, w) => `Compiling ${n} objects across ${w} parallel Web Workers...`,
+        compilingPhase: (a, b) => `Compiling Messiah code (${a}/${b})...`,
+        compiledOk: 'All 17 objects compiled and SHA-256 verified!',
+        linking: 'Linking PS4 eboot.bin (WASM LLD + create-fself)...',
+        ebootOk: (mb) => `eboot.bin created and verified (${mb} MB).`,
+        uploadingData: (i, n, f) => `Transferring game data to PS4 (${i}/${n}): ${f}`,
+        dataDone: (sent, skip) => `Game data ready in /data/messiah (${sent} uploaded, ${skip} already on PS4).`,
+        uploadingEboot: 'Uploading eboot.bin & assembling EutherPort-Messiah.pkg on PS4...',
+        donePhase: 'DONE! Open GoldHEN Package Installer on PS4 -> EutherPort-Messiah.pkg',
+        doneLog: 'Messiah PS4 package built & verified at /data/pkg/EutherPort-Messiah.pkg!',
+        aborted: 'Build aborted — see log below.',
+        errPrefix: 'ERROR: ',
+    },
+    sv: {
+        sub: 'Installern innehåller 0 byte upphovsrättsskyddad spelkod eller speldata. Välj din lagliga <strong>Messiah (GOG/PC)</strong>-mapp — webbläsaren översätter, kompilerar och länkar PS4-körfilen lokalt och skickar sedan speldata &amp; eboot.bin till din PS4.',
+        dropTitle: 'Välj din Messiah-spelmapp',
+        dropSub: 'Mappen som innehåller MessiahD3D.exe, pc/, Music/ och spelfilerna (16:9 + L3+R3 fuskmeny ingår)',
+        pick: 'Välj Messiah-mapp',
+        waiting: 'Väntar på Messiah-mapp...',
+        readyLog: 'Redo. Öppna sidan i Firefox eller Chrome på samma nätverk som din PS4.',
+        playMusic: '♪ Spela musik',
+        pauseMusic: '❚❚ Pausa musik',
+        noExe: 'Hittade inte MessiahD3D.exe i den valda mappen.',
+        badExe: (h) => 'Fel MessiahD3D.exe SHA-256: ' + h,
+        exeOk: (n) => `MessiahD3D.exe verifierad! Hittade ${n} spelfiler i mappen.`,
+        translating: 'Översätter x86-32 -> C99 i webbläsaren (WASI Python)...',
+        translated: (n) => `Översättning klar (${n} genererade C99-filer).`,
+        cached: (a, b) => `Återanvänder ${a}/${b} cachelagrade objekt från IndexedDB.`,
+        fetchingClang: 'Laddar WASM Clang-kompilator...',
+        compilingLog: (n, w) => `Kompilerar ${n} objekt i ${w} parallella Web Workers...`,
+        compilingPhase: (a, b) => `Kompilerar Messiah-kod (${a}/${b})...`,
+        compiledOk: 'Alla 17 objekt kompilerade och SHA-256-verifierade!',
+        linking: 'Länkar PS4 eboot.bin (WASM LLD + create-fself)...',
+        ebootOk: (mb) => `eboot.bin skapad och verifierad (${mb} MB).`,
+        uploadingData: (i, n, f) => `Skickar speldata till PS4 (${i}/${n}): ${f}`,
+        dataDone: (sent, skip) => `Speldata klart i /data/messiah (${sent} skickade, ${skip} redan på PS4).`,
+        uploadingEboot: 'Skickar eboot.bin & bygger EutherPort-Messiah.pkg på PS4...',
+        donePhase: 'KLART! Öppna GoldHEN Package Installer på PS4 -> EutherPort-Messiah.pkg',
+        doneLog: 'Messiah PS4-paketet är byggt och verifierat i /data/pkg/EutherPort-Messiah.pkg!',
+        aborted: 'Bygget avbröts — se loggen nedan.',
+        errPrefix: 'FEL: ',
+    }
+};
+
+let lang = localStorage.getItem('eutherport_lang') || 'sv';
+const t = () => I18N[lang] || I18N.en;
+let building = false;
+
+const music = document.getElementById('music');
+const musicBtn = document.getElementById('musicBtn');
+const dropEl = document.getElementById('drop');
+const dirInput = document.getElementById('dirInput');
+const pickBtn = document.getElementById('pickBtn');
+const barEl = document.getElementById('bar');
+const phaseEl = document.getElementById('phase');
+const logEl = document.getElementById('log');
+
+// Web Audio FFT Visualizer + Cyberpunk background particles
+let audioCtx = null, analyser = null, freqData = null;
+music.volume = 0.45;
+function updateMusicLabel() {
+    musicBtn.textContent = music.paused ? t().playMusic : t().pauseMusic;
+    musicBtn.classList.toggle('active', !music.paused);
+}
+musicBtn.onclick = async () => {
+    if (!music.paused) { music.pause(); updateMusicLabel(); return; }
+    try {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const src = audioCtx.createMediaElementSource(music);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 64;
+            src.connect(analyser);
+            analyser.connect(audioCtx.destination);
+            freqData = new Uint8Array(analyser.frequencyBinCount);
+        }
+        if (audioCtx.state === 'suspended') await audioCtx.resume();
+        await music.play();
+    } catch (e) {}
+    updateMusicLabel();
+};
+music.addEventListener('play', updateMusicLabel);
+music.addEventListener('pause', updateMusicLabel);
+
+// Animated cyberpunk backdrop + equalizer
+(function startVisuals() {
+    const fx = document.getElementById('fx');
+    const fctx = fx.getContext('2d');
+    const viz = document.getElementById('viz');
+    const vctx = viz.getContext('2d');
+    const pts = Array.from({length: 48}, () => ({
+        x: Math.random(), y: Math.random(), vy: 0.0004 + Math.random() * 0.0014, sz: 1 + Math.random() * 2.2
+    }));
+    function resize() { fx.width = window.innerWidth; fx.height = window.innerHeight; }
+    window.addEventListener('resize', resize);
+    resize();
+    let tick = 0;
+    function frame() {
+        tick++;
+        fctx.clearRect(0, 0, fx.width, fx.height);
+        // Subtle neon grid horizon
+        fctx.strokeStyle = 'rgba(0,225,255,0.06)';
+        fctx.lineWidth = 1;
+        const step = 48;
+        const off = (tick * 0.4) % step;
+        for (let x = 0; x < fx.width; x += step) {
+            fctx.beginPath(); fctx.moveTo(x, 0); fctx.lineTo(x, fx.height); fctx.stroke();
+        }
+        for (let y = off; y < fx.height; y += step) {
+            fctx.beginPath(); fctx.moveTo(0, y); fctx.lineTo(fx.width, y); fctx.stroke();
+        }
+        for (const p of pts) {
+            p.y += p.vy;
+            if (p.y > 1) { p.y = 0; p.x = Math.random(); }
+            fctx.fillStyle = p.sz > 2 ? 'rgba(255,209,84,0.45)' : 'rgba(0,225,255,0.45)';
+            fctx.fillRect(p.x * fx.width, p.y * fx.height, p.sz, p.sz * 3);
+        }
+        // Equalizer bars
+        vctx.clearRect(0, 0, viz.width, viz.height);
+        const bars = 24;
+        const bw = viz.width / bars;
+        if (analyser && !music.paused) analyser.getByteFrequencyData(freqData);
+        for (let i = 0; i < bars; i++) {
+            const v = (analyser && !music.paused)
+                ? (freqData[i] / 255)
+                : (0.12 + 0.12 * Math.sin(tick * 0.06 + i * 0.45));
+            const h = Math.max(3, v * viz.height);
+            const g = vctx.createLinearGradient(0, viz.height - h, 0, viz.height);
+            g.addColorStop(0, '#ffd154');
+            g.addColorStop(0.5, '#00e1ff');
+            g.addColorStop(1, '#0b3c5d');
+            vctx.fillStyle = g;
+            vctx.fillRect(i * bw + 1, viz.height - h, bw - 2, h);
+        }
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+})();
+
+function applyLang() {
+    document.documentElement.lang = lang;
+    document.getElementById('langEn').classList.toggle('active', lang === 'en');
+    document.getElementById('langSv').classList.toggle('active', lang === 'sv');
+    document.getElementById('subText').innerHTML = t().sub;
+    document.getElementById('dropTitle').textContent = t().dropTitle;
+    document.getElementById('dropSub').textContent = t().dropSub;
+    pickBtn.textContent = t().pick;
+    updateMusicLabel();
+    if (!building) {
+        phaseEl.textContent = t().waiting;
+        if (!logEl.dataset.started) logEl.textContent = t().readyLog;
+    }
+}
+document.getElementById('langEn').onclick = () => { lang = 'en'; localStorage.setItem('eutherport_lang', lang); applyLang(); };
+document.getElementById('langSv').onclick = () => { lang = 'sv'; localStorage.setItem('eutherport_lang', lang); applyLang(); };
+applyLang();
+
+function log(msg, cls) {
+    logEl.dataset.started = '1';
+    const line = document.createElement('div');
+    if (cls) line.className = cls;
+    line.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+}
+function setProgress(pct, text) {
+    barEl.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    if (text) phaseEl.textContent = text;
+}
+
+const SHA_K = new Uint32Array([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
+]);
+function sha256Hex(bytes) {
+    const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    const len = u8.length;
+    const total = ((len + 9 + 63) & ~63);
+    const buf = new Uint8Array(total);
+    buf.set(u8);
+    buf[len] = 0x80;
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(total - 8, Math.floor(len / 0x20000000), false);
+    dv.setUint32(total - 4, (len << 3) >>> 0, false);
+    let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+    const w = new Uint32Array(64);
+    for (let off = 0; off < total; off += 64) {
+        for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+        for (let i = 16; i < 64; i++) {
+            const s0 = ((w[i-15]>>>7)|(w[i-15]<<25)) ^ ((w[i-15]>>>18)|(w[i-15]<<14)) ^ (w[i-15]>>>3);
+            const s1 = ((w[i-2]>>>17)|(w[i-2]<<15)) ^ ((w[i-2]>>>19)|(w[i-2]<<13)) ^ (w[i-2]>>>10);
+            w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0;
+        }
+        let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+        for (let i = 0; i < 64; i++) {
+            const S1 = ((e>>>6)|(e<<26)) ^ ((e>>>11)|(e<<21)) ^ ((e>>>25)|(e<<7));
+            const ch = (e & f) ^ (~e & g);
+            const t1 = (h + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+            const S0 = ((a>>>2)|(a<<30)) ^ ((a>>>13)|(a<<19)) ^ ((a>>>22)|(a<<10));
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const t2 = (S0 + maj) >>> 0;
+            h=g; g=f; f=e; e=(d+t1)>>>0; d=c; c=b; b=a; a=(t1+t2)>>>0;
+        }
+        h0=(h0+a)>>>0; h1=(h1+b)>>>0; h2=(h2+c)>>>0; h3=(h3+d)>>>0;
+        h4=(h4+e)>>>0; h5=(h5+f)>>>0; h6=(h6+g)>>>0; h7=(h7+h)>>>0;
+    }
+    return [h0,h1,h2,h3,h4,h5,h6,h7].map(x => x.toString(16).padStart(8,'0')).join('');
+}
+
+function openCache() {
+    return new Promise((resolve) => {
+        try {
+            const req = indexedDB.open('eutherport_messiah_v1', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('objs');
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+        } catch { resolve(null); }
+    });
+}
+async function cacheGet(db, key) {
+    if (!db) return null;
+    return new Promise((resolve) => {
+        const tx = db.transaction('objs', 'readonly');
+        const req = tx.objectStore('objs').get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+    });
+}
+async function cachePut(db, key, val) {
+    if (!db) return;
+    return new Promise((resolve) => {
+        const tx = db.transaction('objs', 'readwrite');
+        tx.objectStore('objs').put(val, key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+    });
+}
+
+async function fetchGunzip(url) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status + ' for ' + url);
+    const ds = new DecompressionStream('gzip');
+    return new Uint8Array(await new Response(resp.body.pipeThrough(ds)).arrayBuffer());
+}
+function untar(bytes) {
+    const files = {};
+    let off = 0;
+    const dec = new TextDecoder();
+    while (off + 512 <= bytes.length) {
+        const hdr = bytes.subarray(off, off + 512);
+        if (hdr.every(b => b === 0)) break;
+        const name = dec.decode(hdr.subarray(0, 100)).replace(/\0.*$/, '');
+        const size = parseInt(dec.decode(hdr.subarray(124, 136)).replace(/\0.*$/, '').trim() || '0', 8);
+        const type = hdr[156];
+        off += 512;
+        if (type === 0 || type === 48) files[name] = bytes.slice(off, off + size);
+        off += Math.ceil(size / 512) * 512;
+    }
+    return files;
+}
+
+function runWorkerTask(worker, payload, transfer) {
+    return new Promise((resolve, reject) => {
+        const id = Math.random().toString(36).slice(2);
+        const onMsg = (ev) => {
+            if (ev.data.id !== id) return;
+            worker.removeEventListener('message', onMsg);
+            if (ev.data.ok) resolve(ev.data);
+            else reject(new Error(ev.data.error || 'Worker failed'));
+        };
+        worker.addEventListener('message', onMsg);
+        worker.postMessage({ ...payload, id }, transfer || []);
+    });
+}
+
+async function runBuild(fileList) {
+    if (building) return;
+    building = true;
+    pickBtn.disabled = true;
+    try {
+        const entries = [];
+        let exeEntry = null;
+        for (const f of fileList) {
+            const rawRel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+            const slash = rawRel.indexOf('/');
+            const rel = slash >= 0 ? rawRel.slice(slash + 1) : rawRel;
+            if (!rel || rel.startsWith('.')) continue;
+            entries.push({ rel, file: f });
+            if (rel.toLowerCase() === 'messiahd3d.exe') exeEntry = { rel, file: f };
+        }
+        if (!exeEntry) throw new Error(t().noExe);
+
+        const exeBytes = new Uint8Array(await exeEntry.file.arrayBuffer());
+        const exeSha = sha256Hex(exeBytes);
+        if (exeSha !== EXE_SHA) throw new Error(t().badExe(exeSha));
+        log(t().exeOk(entries.length), 'ok');
+
+        const baseUrl = location.origin;
+        const [objsTsv, exeTsv] = await Promise.all([
+            fetch('/build/objects.tsv').then(r => r.text()),
+            fetch('/build/executable.tsv').then(r => r.text()),
+        ]);
+        const expectedObjs = {};
+        for (const line of objsTsv.trim().split('\n')) {
+            const [name, sz, sha] = line.trim().split(/\s+/);
+            expectedObjs[name] = { size: Number(sz), sha };
+        }
+        const [expEbootSize, expEbootSha] = exeTsv.trim().split(/\s+/);
+
+        const db = await openCache();
+        const compiled = {};
+        const missing = [];
+        for (const name of Object.keys(expectedObjs)) {
+            const cached = await cacheGet(db, name + ':' + expectedObjs[name].sha);
+            if (cached && cached.length === expectedObjs[name].size) compiled[name] = cached;
+            else missing.push(name);
+        }
+        if (Object.keys(compiled).length > 0) {
+            log(t().cached(Object.keys(compiled).length, Object.keys(expectedObjs).length), 'ok');
+        }
+
+        if (missing.length > 0) {
+            setProgress(5, t().translating);
+            log(t().translating);
+            const tWorker = new Worker(WORKER_URL);
+            const tRes = await runWorkerTask(tWorker, { type: 'translate', baseUrl, exeBytes });
+            tWorker.terminate();
+            const genFiles = tRes.out;
+            log(t().translated(Object.keys(genFiles).length), 'ok');
+
+            setProgress(15, t().fetchingClang);
+            const [memfsBytes, clangBytes, headersTar] = await Promise.all([
+                fetchGunzip(baseUrl + '/build/memfs.gz'),
+                fetchGunzip(baseUrl + '/build/clang.gz'),
+                fetchGunzip(baseUrl + '/build/headers.tar.gz'),
+            ]);
+            const [memfsMod, clangMod] = await Promise.all([
+                WebAssembly.compile(memfsBytes),
+                WebAssembly.compile(clangBytes),
+            ]);
+            const headers = untar(headersTar);
+
+            const numWorkers = Math.max(1, Math.min(4, navigator.hardwareConcurrency || 2, missing.length));
+            log(t().compilingLog(missing.length, numWorkers));
+            const workers = Array.from({length: numWorkers}, () => new Worker(WORKER_URL));
+            let doneCount = Object.keys(compiled).length;
+            const totalCount = Object.keys(expectedObjs).length;
+            let idx = 0;
+
+            await Promise.all(workers.map(async (w) => {
+                while (idx < missing.length) {
+                    const objName = missing[idx++];
+                    const unit = objName.replace(/\.o$/, '.c');
+                    const extraFiles = {
+                        'gen/funcs.h': genFiles['funcs.h'],
+                        ['gen/' + unit]: genFiles[unit],
+                    };
+                    const res = await runWorkerTask(w, {
+                        type: 'compile', baseUrl, unit, objName,
+                        memfsMod, clangMod, headers, extraFiles,
+                    });
+                    if (res.sha !== expectedObjs[objName].sha) {
+                        throw new Error(`Hash mismatch for ${objName}: got ${res.sha}, expected ${expectedObjs[objName].sha}`);
+                    }
+                    compiled[objName] = res.bytes;
+                    await cachePut(db, objName + ':' + res.sha, res.bytes);
+                    doneCount++;
+                    setProgress(15 + (doneCount / totalCount) * 45, t().compilingPhase(doneCount, totalCount));
+                }
+            }));
+            workers.forEach(w => w.terminate());
+            log(t().compiledOk, 'ok');
+        }
+
+        setProgress(62, t().linking);
+        log(t().linking);
+        const lWorker = new Worker(WORKER_URL);
+        const lRes = await runWorkerTask(lWorker, { type: 'link', baseUrl, objects: compiled });
+        lWorker.terminate();
+        if (lRes.sha !== expEbootSha || lRes.eboot.length !== Number(expEbootSize)) {
+            throw new Error(`eboot.bin mismatch: got ${lRes.eboot.length}/${lRes.sha}`);
+        }
+        log(t().ebootOk((lRes.eboot.length / (1024 * 1024)).toFixed(1)), 'ok');
+
+        // Upload game data files to /data/messiah/ (PS4 skips files already present with matching size)
+        let uploaded = 0, skipped = 0;
+        for (let i = 0; i < entries.length; i++) {
+            const { rel, file } = entries[i];
+            if (i % 15 === 0 || i === entries.length - 1) {
+                setProgress(68 + (i / entries.length) * 24, t().uploadingData(i + 1, entries.length, rel));
+            }
+            const r = await fetch('/upload/file?path=' + encodeURIComponent(rel), {
+                method: 'POST', body: file,
+            });
+            if (!r.ok) throw new Error('Upload failed for ' + rel + ' (' + r.status + ')');
+            const j = await r.json();
+            if (j.skipped) skipped++; else uploaded++;
+        }
+        log(t().dataDone(uploaded, skipped), 'ok');
+
+        setProgress(94, t().uploadingEboot);
+        log(t().uploadingEboot);
+        const er = await fetch('/upload/eboot.bin', { method: 'POST', body: lRes.eboot });
+        if (!er.ok) throw new Error('eboot.bin upload failed: ' + await er.text());
+
+        setProgress(100, t().donePhase);
+        log(t().doneLog, 'ok');
+    } catch (err) {
+        log(t().errPrefix + (err && err.message ? err.message : String(err)), 'err');
+        phaseEl.textContent = t().aborted;
+    } finally {
+        building = false;
+        pickBtn.disabled = false;
+    }
+}
+
+pickBtn.onclick = () => dirInput.click();
+dropEl.onclick = (e) => { if (e.target !== pickBtn) dirInput.click(); };
+dirInput.onchange = () => { if (dirInput.files && dirInput.files.length) runBuild(dirInput.files); };
+</script>
+</body>
+</html>

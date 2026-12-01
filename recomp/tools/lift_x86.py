@@ -8,9 +8,18 @@ import sys
 import time
 from pathlib import Path
 
-import capstone
-from capstone import x86 as cx86
-import pefile
+USE_PURE = ("--pure" in sys.argv) or (os.environ.get("RECOMP_PURE_DECODER") == "1")
+if not USE_PURE:
+    try:
+        import capstone
+        from capstone import x86 as cx86
+    except ImportError:
+        USE_PURE = True
+
+if USE_PURE:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import x86_decode as cx86
+    capstone = None
 
 
 # ---------------------------------------------------------------------------
@@ -78,28 +87,62 @@ CC_MAP = {
 
 
 def load_pe(exe_path: Path):
-    pe = pefile.PE(str(exe_path))
-    base = pe.OPTIONAL_HEADER.ImageBase
-    size = pe.OPTIONAL_HEADER.SizeOfImage
-    entry = base + pe.OPTIONAL_HEADER.AddressOfEntryPoint
+    raw = exe_path.read_bytes()
+    pe_off = struct.unpack_from("<I", raw, 0x3C)[0]
+    if raw[pe_off : pe_off + 4] != b"PE\x00\x00":
+        raise ValueError("Not a PE32 file")
+    num_sec = struct.unpack_from("<H", raw, pe_off + 6)[0]
+    opt_sz = struct.unpack_from("<H", raw, pe_off + 20)[0]
+    opt_off = pe_off + 24
+    entry_rva = struct.unpack_from("<I", raw, opt_off + 16)[0]
+    base = struct.unpack_from("<I", raw, opt_off + 28)[0]
+    size = struct.unpack_from("<I", raw, opt_off + 56)[0]
+    imp_rva = struct.unpack_from("<I", raw, opt_off + 104)[0]
+    entry = base + entry_rva
     image = bytearray(size)
     code_ranges = []
     sections = []
-    for s in pe.sections:
-        name = s.Name.rstrip(b"\x00").decode("ascii", "replace")
-        va = s.VirtualAddress
-        data = s.get_data()
-        image[va : va + len(data)] = data
-        is_code = bool(s.Characteristics & 0x20000000) or name in (".text", ".m_data")
+    sec_off = opt_off + opt_sz
+    for i in range(num_sec):
+        so = sec_off + i * 40
+        name = raw[so : so + 8].rstrip(b"\x00").decode("ascii", "replace")
+        vsize, va, rsz, rptr = struct.unpack_from("<IIII", raw, so + 8)
+        chars = struct.unpack_from("<I", raw, so + 36)[0]
+        data = raw[rptr : rptr + rsz]
+        if va + len(data) <= len(image):
+            image[va : va + len(data)] = data
+        is_code = bool(chars & 0x20000000) or name in (".text", ".m_data")
         sections.append((name, base + va, len(data), is_code))
         if is_code:
             code_ranges.append((base + va, base + va + len(data)))
+
+    def read_cstr(rva):
+        end = image.find(b"\x00", rva)
+        return bytes(image[rva:end]).decode("ascii", "replace") if end > rva else ""
+
     iat = {}
-    for e in pe.DIRECTORY_ENTRY_IMPORT:
-        dll = e.dll.decode("ascii")
-        for imp in e.imports:
-            nm = imp.name.decode("ascii") if imp.name else f"ord#{imp.ordinal}"
-            iat[imp.address] = f"{dll}!{nm}"
+    if imp_rva:
+        desc = imp_rva
+        while desc + 20 <= len(image):
+            ilt_rva, _, _, name_rva, iat_rva = struct.unpack_from("<IIIII", image, desc)
+            if ilt_rva == 0 and name_rva == 0 and iat_rva == 0:
+                break
+            dll = read_cstr(name_rva)
+            thunk_rva = ilt_rva if ilt_rva else iat_rva
+            cur_iat = iat_rva
+            while thunk_rva + 4 <= len(image):
+                val = struct.unpack_from("<I", image, thunk_rva)[0]
+                if val == 0:
+                    break
+                if val & 0x80000000:
+                    nm = f"ord#{val & 0xFFFF}"
+                else:
+                    nm = read_cstr(val + 2)
+                iat[base + cur_iat] = f"{dll}!{nm}"
+                thunk_rva += 4
+                cur_iat += 4
+            desc += 20
+
     return {
         "base": base,
         "size": size,
@@ -729,8 +772,10 @@ def discover_and_lift(exe_path: Path, out_dir: Path, num_chunks: int = 16):
     code_ranges = pe["code_ranges"]
     iat = pe["iat"]
 
-    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-    md.detail = True
+    md = None
+    if not USE_PURE:
+        md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        md.detail = True
 
     ins_cache = {}
     def disasm_one(addr: int):
@@ -738,6 +783,12 @@ def discover_and_lift(exe_path: Path, out_dir: Path, num_chunks: int = 16):
             return ins_cache[addr]
         off = addr - base
         if off < 0 or off >= len(image):
+            return None
+        if USE_PURE:
+            ins = cx86.decode_one(image, off, addr)
+            if ins is not None:
+                ins_cache[addr] = ins
+                return ins
             return None
         for ins in md.disasm(image[off : off + 16], addr, count=1):
             ins_cache[addr] = ins
@@ -1030,5 +1081,6 @@ if __name__ == "__main__":
     p.add_argument("exe", nargs="?", default="media/extracted/app/MessiahD3D.exe")
     p.add_argument("-o", "--out", default="recomp/generated")
     p.add_argument("-j", "--chunks", type=int, default=16)
+    p.add_argument("--pure", action="store_true", help="Use pure-Python x86 decoder instead of Capstone")
     args = p.parse_args()
     discover_and_lift(Path(args.exe), Path(args.out), args.chunks)

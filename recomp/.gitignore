@@ -1,7 +1,9 @@
 generated/
 build/
 build-ps4/
+build-eutherport/
 *.o
 *.a
 *.elf
 *.self
+*.pkg
