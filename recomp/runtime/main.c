@@ -5,12 +5,30 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void recomp_set_game_root(const char *root);
+
+#ifdef __PS4__
+#define RECOMP_ARENA_SIZE (256u * 1024u * 1024u) /* 256 MB fits PS4 flexible memory */
+#else
 #define RECOMP_ARENA_SIZE (512u * 1024u * 1024u) /* 512 MB */
+#endif
 #define RECOMP_STACK_TOP  0x02000000u
 #define RECOMP_HEAP_BASE  0x04000000u
 
 int main(int argc, char **argv) {
+#ifdef __PS4__
+    const char *exe_path = "/app0/app/MessiahD3D.exe";
+    FILE *probe = fopen(exe_path, "rb");
+    if (probe) {
+        fclose(probe);
+        recomp_set_game_root("/app0/app");
+    } else {
+        exe_path = "/data/messiah/MessiahD3D.exe";
+        recomp_set_game_root("/data/messiah");
+    }
+#else
     const char *exe_path = "media/extracted/app/MessiahD3D.exe";
+#endif
     const char *screenshot = NULL;
     int headless = 0;
     int max_frames = 0;
@@ -63,5 +81,12 @@ int main(int argc, char **argv) {
 
     free(cpu.mem);
     hal_shutdown();
+#ifdef __PS4__
+    /* Avoid shadPS4's known guest-exit RAM leak (process.cpp:333) */
+    for (;;) {
+        extern unsigned int sceKernelUsleep(unsigned int usec);
+        sceKernelUsleep(100000u);
+    }
+#endif
     return (int)cpu.exit_code;
 }

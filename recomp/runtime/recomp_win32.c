@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <time.h>
 
@@ -68,8 +69,26 @@ int recomp_resolve_game_path(const char *win_path, char *out, size_t out_sz, int
     }
     rel[ri] = '\0';
 
-    /* Walk each component case-insensitively under g_game_root */
-    snprintf(out, out_sz, "%s", g_game_root);
+    /* Walk each component case-insensitively under root */
+    const char *root = g_game_root;
+#ifdef __PS4__
+    if (strncmp(g_game_root, "/app0", 5) == 0) {
+        if (for_write) {
+            mkdir("/data/messiah", 0777);
+            mkdir("/data/messiah/SAVE", 0777);
+            root = "/data/messiah";
+        } else {
+            char probe_rw[1024];
+            struct stat st;
+            snprintf(probe_rw, sizeof(probe_rw), "/data/messiah/%s", rel);
+            if (stat(probe_rw, &st) == 0 && !S_ISDIR(st.st_mode)) {
+                snprintf(out, out_sz, "%s", probe_rw);
+                return 0;
+            }
+        }
+    }
+#endif
+    snprintf(out, out_sz, "%s", root);
     char *tok_save = NULL;
     char rel_copy[512];
     snprintf(rel_copy, sizeof(rel_copy), "%s", rel);
@@ -448,6 +467,10 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
         }
         FILE *fp = fopen(path, mode);
         if (!fp && want_write && disp == 4) fp = fopen(path, "w+b");
+        if (!fp && want_write && disp == 3) {
+            recomp_resolve_game_path(wname, path, sizeof(path), 0);
+            fp = fopen(path, "rb");
+        }
         if (!fp) {
             fprintf(stderr, "[fs] CreateFileA(\"%s\") -> NOT FOUND (%s)\n", wname, path);
             g_last_error = 2;
