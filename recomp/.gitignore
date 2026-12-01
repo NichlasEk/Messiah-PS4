@@ -1,0 +1,6 @@
+generated/
+build/
+*.o
+*.a
+*.elf
+*.self
