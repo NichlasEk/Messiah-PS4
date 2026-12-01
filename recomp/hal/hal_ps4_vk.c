@@ -1,9 +1,11 @@
 #include "recomp_hal.h"
 #include "gpu.h"
+#include "ps4_overlay.h"
 
 #include <math.h>
 #include <orbis/AudioOut.h>
 #include <orbis/Pad.h>
+#include <orbis/SystemService.h>
 #include <orbis/UserService.h>
 #include <orbis/libkernel.h>
 #include <stdio.h>
@@ -28,7 +30,7 @@ static Ps4TexSlot g_tex[MAX_HAL_TEXTURES];
 static unsigned   g_deferred_free[MAX_HAL_TEXTURES];
 static size_t     g_deferred_free_count = 0;
 
-static int g_width = 640;
+static int g_width = 854;
 static int g_height = 480;
 static int g_max_frames = 0;
 static int g_frame_count = 0;
@@ -200,18 +202,27 @@ static void *ps4_audio_thread_fn(void *arg) {
 }
 
 static void ps4_audio_init(void) {
+    extern void ps4_trace(const char *msg);
+    char msg[128];
     int rc = sceAudioOutInit();
     if (rc < 0 && (unsigned)rc != ORBIS_AUDIO_OUT_ERROR_ALREADY_INIT) {
-        fprintf(stderr, "[hal-ps4] sceAudioOutInit failed: 0x%x\n", rc);
+        snprintf(msg, sizeof(msg), "  [audio-ERR] sceAudioOutInit=0x%x", rc);
+        ps4_trace(msg);
         return;
     }
-    if (g_user_id < 0) return;
-    g_audio_port = sceAudioOutOpen(g_user_id, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 512, 48000,
+    g_audio_port = sceAudioOutOpen(0xFF, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 512, 48000,
                                    ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO);
+    if (g_audio_port < 0 && g_user_id >= 0) {
+        g_audio_port = sceAudioOutOpen(g_user_id, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 512, 48000,
+                                       ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_STEREO);
+    }
     if (g_audio_port < 0) {
-        fprintf(stderr, "[hal-ps4] sceAudioOutOpen failed: 0x%x\n", g_audio_port);
+        snprintf(msg, sizeof(msg), "  [audio-ERR] sceAudioOutOpen=0x%x", g_audio_port);
+        ps4_trace(msg);
         return;
     }
+    int32_t vols[2] = { 32768, 32768 };
+    sceAudioOutSetVolume(g_audio_port, 3, vols);
     if (scePthreadMutexInit(&g_audio_mutex, NULL, "recomp_audio") != 0) {
         sceAudioOutClose(g_audio_port);
         g_audio_port = -1;
@@ -220,7 +231,8 @@ static void ps4_audio_init(void) {
     g_audio_stop = 0;
     if (scePthreadCreate(&g_audio_thread, NULL, ps4_audio_thread_fn, NULL, "recomp_audio") == 0) {
         g_audio_running = 1;
-        fprintf(stderr, "[hal-ps4] SceAudioOut initialized (48000 Hz stereo)\n");
+        snprintf(msg, sizeof(msg), "  [audio] OK port=%d (48kHz stereo, vol=0dB)", g_audio_port);
+        ps4_trace(msg);
     }
 }
 
@@ -229,30 +241,37 @@ static void ps4_audio_init(void) {
  * -------------------------------------------------------------------------- */
 int hal_init(int width, int height, const char *title, int headless, const char *screenshot_path, int max_frames) {
     (void)title; (void)headless; (void)screenshot_path;
-    g_width = width > 0 ? width : 640;
+    g_width = width > 0 ? width : 854;
     g_height = height > 0 ? height : 480;
     g_max_frames = max_frames;
     g_auto_demo = (getenv("RECOMP_AUTO_START") != NULL);
 
-    OrbisUserServiceInitializeParams up = { .priority = 700 };
-    sceUserServiceInitialize(&up);
+    extern void ps4_trace(const char *msg);
+    ps4_trace("  [hal] sceUserServiceInitialize");
+    sceUserServiceInitialize(NULL);
     if (sceUserServiceGetInitialUser(&g_user_id) == 0) {
+        ps4_trace("  [hal] scePadInit");
         if (scePadInit() == 0) {
             g_pad_handle = scePadOpen(g_user_id, ORBIS_PAD_PORT_TYPE_STANDARD, 0, NULL);
             if (g_pad_handle < 0) {
                 g_pad_handle = scePadGetHandle(g_user_id, ORBIS_PAD_PORT_TYPE_STANDARD, 0);
             }
         }
+        ps4_trace("  [hal] ps4_audio_init");
         ps4_audio_init();
     }
 
+    ps4_trace("  [hal] scene_gpu_create");
     static const unsigned char white_px[4] = {255, 255, 255, 255};
     SceneTexture init_tex = { 1, 1, white_px, 0 };
     g_gpu = scene_gpu_create(131072, &init_tex, 1);
     if (!g_gpu) {
+        ps4_trace("  [hal-ERR] scene_gpu_create failed");
         fprintf(stderr, "[hal-ps4] scene_gpu_create failed\n");
         return -1;
     }
+    ps4_trace("  [hal] scene_gpu_create OK, hiding splash screen");
+    sceSystemServiceHideSplashScreen();
 
     fprintf(stderr, "[hal-ps4] Vulkan/OpenGNM HAL initialized (game=%dx%d, pad=%d, audio=%d)\n",
             g_width, g_height, g_pad_handle, g_audio_port);
@@ -301,17 +320,26 @@ void hal_poll_input(HalInput *out) {
     int ok = (g_pad_handle >= 0 && scePadReadState(g_pad_handle, &pad) >= 0 && pad.connected);
     uint32_t b = ok ? pad.buttons : 0u;
 
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_UP,      0x26);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_DOWN,    0x28);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_LEFT,    0x25);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_RIGHT,   0x27);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_CROSS,   0x0D);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_OPTIONS, 0x1B);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_CIRCLE,  0x08);
-    edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_TOUCH_PAD, 0x74); /* VK_F5 */
+    ovl_handle_input(g_prev_buttons, b,
+                     ORBIS_PAD_BUTTON_L3, ORBIS_PAD_BUTTON_R3,
+                     ORBIS_PAD_BUTTON_UP, ORBIS_PAD_BUTTON_DOWN,
+                     ORBIS_PAD_BUTTON_CROSS, ORBIS_PAD_BUTTON_CIRCLE);
+
+    if (!g_ovl_open) {
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_UP,      0x26);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_DOWN,    0x28);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_LEFT,    0x25);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_RIGHT,   0x27);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_CROSS,   0x0D);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_OPTIONS, 0x1B);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_CIRCLE,  0x08);
+        edge_vk(g_prev_buttons, b, ORBIS_PAD_BUTTON_TOUCH_PAD, 0x74); /* VK_F5 */
+    }
     g_prev_buttons = b;
 
     if (!out) return;
+
+    if (g_ovl_open) return;
 
     if (ok) {
         int lx = (int)pad.leftStick.x - 128;
@@ -341,6 +369,11 @@ void hal_poll_input(HalInput *out) {
         if (b & ORBIS_PAD_BUTTON_R3)        out->keys[0x1E] = 0x80u; /* A: Freelook */
         if (b & ORBIS_PAD_BUTTON_OPTIONS)   out->keys[0x01] = 0x80u; /* ESC: Menu */
         if (b & ORBIS_PAD_BUTTON_TOUCH_PAD) out->keys[0x3F] = 0x80u; /* F5: Objectives */
+    }
+
+    if (g_ovl_inject_frames > 0) {
+        out->keys[g_ovl_inject_dik] = 0x80u;
+        g_ovl_inject_frames--;
     }
 
     if (g_auto_demo) {
@@ -440,6 +473,7 @@ static SceneVertex to_scene_vertex(const HalVertex *v) {
     SceneVertex sv;
     float w = (v->rhw > 1e-6f && v->rhw < 1e6f) ? (1.0f / v->rhw) : 1.0f;
     float nx = (v->x / (float)g_width) * 2.0f - 1.0f;
+    if (g_ovl_aspect_43) nx *= 0.75f;
     float ny = (v->y / (float)g_height) * 2.0f - 1.0f;
     float nz = v->z;
     if (nz < 0.0f) nz = 0.0f;
@@ -462,8 +496,8 @@ static SceneVertex to_scene_vertex(const HalVertex *v) {
     sv.color[0] = r;
     sv.color[1] = g;
     sv.color[2] = b;
-    /* flags passed via offset: x = vertex alpha, y = alpha-test threshold (0 = disabled) */
-    float thresh = 0.0f;
+    /* flags passed via offset: x = vertex alpha, y = alpha-test threshold (-1.0 = disabled) */
+    float thresh = -1.0f;
     if (g_alpha_test || g_colorkey_enable) {
         thresh = g_alpha_test ? ((float)g_alpha_ref / 255.0f) : 0.01f;
         if (thresh < 0.01f) thresh = 0.01f;
@@ -592,9 +626,53 @@ void hal_draw_backbuffer_2d(uint32_t tex_id) {
     g_bound_tex[0] = old_t;
 }
 
+static void ovl_push_rect(float x0, float y0, float x1, float y1, float r, float g, float b, float a) {
+    DrawList *dl = &g_overlay;
+    if (reserve_list(dl, 6u) != 0) return;
+    size_t first = dl->vcount;
+    SceneVertex v[4];
+    float xs[4] = { x0, x1, x1, x0 };
+    float ys[4] = { y0, y0, y1, y1 };
+    for (int i = 0; i < 4; ++i) {
+        v[i].position[0] = xs[i];
+        v[i].position[1] = ys[i];
+        v[i].position[2] = 0.0f;
+        v[i].position[3] = 1.0f;
+        v[i].uv[0] = 0.0f;
+        v[i].uv[1] = 0.0f;
+        v[i].color[0] = r;
+        v[i].color[1] = g;
+        v[i].color[2] = b;
+        v[i].offset[0] = a;
+        v[i].offset[1] = -1.0f;
+        v[i].offset[2] = 0.0f;
+    }
+    dl->verts[dl->vcount++] = v[0];
+    dl->verts[dl->vcount++] = v[1];
+    dl->verts[dl->vcount++] = v[2];
+    dl->verts[dl->vcount++] = v[0];
+    dl->verts[dl->vcount++] = v[2];
+    dl->verts[dl->vcount++] = v[3];
+
+    if (dl->bcount > 0) {
+        SceneBatch *prev = &dl->batches[dl->bcount - 1u];
+        if (prev->texture == 0u && prev->blend == 5u && prev->first + prev->count == first) {
+            prev->count += 6u;
+            return;
+        }
+    }
+    dl->batches[dl->bcount++] = (SceneBatch){ (unsigned)first, 6u, 0u, 5u };
+}
+
 int hal_present(void) {
     if (!g_gpu) return 0;
     g_frame_count++;
+    if (g_frame_count == 1) {
+        extern void ps4_trace(const char *msg);
+        ps4_trace("[8] first hal_present() submitting frame");
+    }
+
+    ovl_render_menu(ovl_push_rect);
 
     size_t total_v = g_world.vcount + g_overlay.vcount;
     size_t total_b = g_world.bcount + g_overlay.bcount;

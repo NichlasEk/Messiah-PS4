@@ -7,6 +7,6 @@ layout(location=0) out vec4 color;
 void main() {
     vec4 base = texture(material, uv);
     float a = base.a * flags.x;
-    if (flags.y > 0.0 && a <= flags.y) discard;
+    if (a <= flags.y) discard;
     color = vec4(base.rgb * tint, a);
 }

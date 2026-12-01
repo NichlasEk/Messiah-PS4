@@ -270,7 +270,7 @@ static int reserve_vertices(SceneGpu *g,size_t vertices) {
   VK(vkBindBufferMemory(g->device, g->buffer, g->memory, 0));
   VK(vkMapMemory(g->device, g->memory, 0, VK_WHOLE_SIZE, 0, &g->mapped));
   const SceneVertex background[] = {
-      {.position={-1,-1,0,1}}, {.position={3,-1,0,1}}, {.position={-1,3,0,1}}};
+      {.position={-1,-1,1,1}}, {.position={3,-1,1,1}}, {.position={-1,3,1,1}}};
   memcpy((SceneVertex *)g->mapped+vertices,background,sizeof background);
   g->capacity=vertices;
   return 0;
@@ -547,7 +547,10 @@ SceneGpu *scene_gpu_create(size_t vertices, const SceneTexture *textures,
   ba.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
   ba.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
   VK(vkCreateGraphicsPipelines(g->device, VK_NULL_HANDLE, 1, &pi, NULL, &g->pipelines[6]));
-  /* Background clear pass */
+  /* Background clear pass: writes black color + depth=1.0 to every pixel */
+  ds.depthTestEnable = VK_TRUE;
+  ds.depthWriteEnable = VK_TRUE;
+  ds.depthCompareOp = VK_COMPARE_OP_ALWAYS;
   ba.blendEnable = VK_FALSE;
   VkShaderModule background_frag_module;
   sm.codeSize = sizeof background_frag;

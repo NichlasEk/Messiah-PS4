@@ -510,8 +510,10 @@ void recomp_com_dispatch(RecompCpu *cpu, uint32_t com_index) {
                 if (cb) {
                     static const uint32_t modes[][3] = {
                         {640, 480, 16}, {640, 480, 32},
+                        {854, 480, 16}, {854, 480, 32},
                         {800, 600, 16}, {800, 600, 32},
                         {1024, 768, 16}, {1024, 768, 32},
+                        {1280, 720, 16}, {1280, 720, 32},
                     };
                     uint32_t ddsd = recomp_heap_alloc(cpu, 124, 1);
                     for (size_t i = 0; i < sizeof(modes)/sizeof(modes[0]); ++i) {
@@ -559,7 +561,7 @@ void recomp_com_dispatch(RecompCpu *cpu, uint32_t com_index) {
             }
             case 12: {
                 uint32_t ddsd = arg32(cpu, 1);
-                if (ddsd) { mem_w32(cpu, ddsd + 8, 480); mem_w32(cpu, ddsd + 12, 640); mem_w32(cpu, ddsd + 84, 16); }
+                if (ddsd) { mem_w32(cpu, ddsd + 8, 480); mem_w32(cpu, ddsd + 12, 854); mem_w32(cpu, ddsd + 84, 16); }
                 stdcall_ret(cpu, 2, 0); return;
             }
             case 19: stdcall_ret(cpu, 1, 0); return;

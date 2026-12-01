@@ -758,7 +758,7 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
     /* ---- USER32 / GDI32 / WINMM ---- */
     if (strcmp(name, "DialogBoxParamA") == 0) {
         /* GOG launcher dialog writes chosen resolution to 0x00819014 / 0x00819018 */
-        mem_w32(cpu, 0x00819014u, 640u);
+        mem_w32(cpu, 0x00819014u, 854u);
         mem_w32(cpu, 0x00819018u, 480u);
         stdcall_ret(cpu, 5, 1);
         return;
@@ -799,7 +799,7 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
         uint32_t rc = arg32(cpu, 1);
         if (rc) {
             mem_w32(cpu, rc + 0, 0); mem_w32(cpu, rc + 4, 0);
-            mem_w32(cpu, rc + 8, 640); mem_w32(cpu, rc + 12, 480);
+            mem_w32(cpu, rc + 8, 854); mem_w32(cpu, rc + 12, 480);
         }
         stdcall_ret(cpu, 2, 1);
         return;

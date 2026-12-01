@@ -95,6 +95,7 @@ if(CMAKE_CROSSCOMPILING)
         SceAudioOut
         ScePad
         SceUserService
+        SceSystemService
         c++ c++abi unwind c kernel
     )
 

@@ -6,7 +6,15 @@ project_dir="$(cd -- "$recomp_dir/.." && pwd)"
 
 export OO_PS4_TOOLCHAIN="${OO_PS4_TOOLCHAIN:-/opt/openorbis/OpenOrbis/PS4Toolchain}"
 stack_dir="${PS4_STACK:-$project_dir/../ScummVM-PS4/.tools/opengnm-stack}"
-fself_tool="${CREATE_FSELF:-$OO_PS4_TOOLCHAIN/bin/linux/create-fself}"
+if [[ -z "${CREATE_FSELF:-}" ]]; then
+    if [[ -x "$project_dir/../ps4-scummvm/oo-deps/create-fself/cmd/create-fself/create-fself" ]]; then
+        fself_tool="$project_dir/../ps4-scummvm/oo-deps/create-fself/cmd/create-fself/create-fself"
+    else
+        fself_tool="$OO_PS4_TOOLCHAIN/bin/linux/create-fself"
+    fi
+else
+    fself_tool="$CREATE_FSELF"
+fi
 
 cmake -S "$recomp_dir" -B "$recomp_dir/build-ps4" -G Ninja \
     -DCMAKE_TOOLCHAIN_FILE="$project_dir/cmake/openorbis.cmake" \
