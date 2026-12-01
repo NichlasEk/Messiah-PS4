@@ -127,22 +127,80 @@ int recomp_resolve_game_path(const char *win_path, char *out, size_t out_sz, int
 /* File handle table: handles 0x30000001.. */
 #define MAX_OPEN_FILES 128
 #define FILE_HANDLE_BASE 0x30000001u
-static FILE *g_files[MAX_OPEN_FILES];
+typedef struct OpenFile {
+    FILE    *fp;
+    uint8_t *mem;
+    size_t   size;
+    size_t   pos;
+} OpenFile;
+static OpenFile g_files[MAX_OPEN_FILES];
 
 static uint32_t alloc_file_handle(FILE *fp) {
     for (uint32_t i = 0; i < MAX_OPEN_FILES; ++i) {
-        if (!g_files[i]) {
-            g_files[i] = fp;
+        if (!g_files[i].fp && !g_files[i].mem) {
+            g_files[i].fp = fp;
+            g_files[i].mem = NULL;
+            g_files[i].size = 0;
+            g_files[i].pos = 0;
             return FILE_HANDLE_BASE + i;
         }
     }
     return 0xFFFFFFFFu;
 }
-static FILE *get_file_handle(uint32_t h) {
+static uint32_t alloc_mem_file_handle(uint8_t *buf, size_t size) {
+    for (uint32_t i = 0; i < MAX_OPEN_FILES; ++i) {
+        if (!g_files[i].fp && !g_files[i].mem) {
+            g_files[i].fp = NULL;
+            g_files[i].mem = buf;
+            g_files[i].size = size;
+            g_files[i].pos = 0;
+            return FILE_HANDLE_BASE + i;
+        }
+    }
+    return 0xFFFFFFFFu;
+}
+static OpenFile *get_open_file(uint32_t h) {
     if (h >= FILE_HANDLE_BASE && h < FILE_HANDLE_BASE + MAX_OPEN_FILES) {
-        return g_files[h - FILE_HANDLE_BASE];
+        OpenFile *of = &g_files[h - FILE_HANDLE_BASE];
+        if (of->fp || of->mem) return of;
     }
     return NULL;
+}
+
+/* Pad 640x480 paletted TGA (box01.tga) to centered 854x480 for 16:9 widescreen */
+static uint8_t *try_pad_splash_tga_16_9(FILE *fp, size_t *out_size) {
+    if (fseek(fp, 0, SEEK_END) != 0) return NULL;
+    long fsz = ftell(fp);
+    if (fsz < 18 + 768 + 640 * 480) { fseek(fp, 0, SEEK_SET); return NULL; }
+    fseek(fp, 0, SEEK_SET);
+    uint8_t *raw = (uint8_t *)malloc((size_t)fsz);
+    if (!raw) return NULL;
+    if (fread(raw, 1, (size_t)fsz, fp) != (size_t)fsz) {
+        free(raw);
+        fseek(fp, 0, SEEK_SET);
+        return NULL;
+    }
+    uint16_t w = (uint16_t)(raw[12] | (raw[13] << 8));
+    uint16_t h = (uint16_t)(raw[14] | (raw[15] << 8));
+    if (raw[0] != 0 || raw[1] != 1 || raw[2] != 1 || raw[7] != 24 || raw[16] != 8 || w != 640 || h != 480) {
+        free(raw);
+        fseek(fp, 0, SEEK_SET);
+        return NULL;
+    }
+    const size_t new_w = 854, new_h = 480, x_off = (new_w - 640) / 2;
+    const size_t hdr_pal = 18 + 256 * 3;
+    const size_t new_sz = hdr_pal + new_w * new_h;
+    uint8_t *dst = (uint8_t *)calloc(1, new_sz);
+    if (!dst) { free(raw); fseek(fp, 0, SEEK_SET); return NULL; }
+    memcpy(dst, raw, hdr_pal);
+    dst[12] = (uint8_t)(new_w & 0xFF);
+    dst[13] = (uint8_t)((new_w >> 8) & 0xFF);
+    for (size_t y = 0; y < new_h; ++y) {
+        memcpy(dst + hdr_pal + y * new_w + x_off, raw + hdr_pal + y * 640, 640);
+    }
+    free(raw);
+    *out_size = new_sz;
+    return dst;
 }
 
 /* FindFirstFile handle table: 0x31000001.. */
@@ -477,7 +535,20 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
             stdcall_ret(cpu, 7, 0xFFFFFFFFu);
             return;
         }
-        uint32_t h = alloc_file_handle(fp);
+        uint32_t h;
+        if (!want_write && wlen >= 9 && strcasecmp(wname + wlen - 9, "box01.tga") == 0) {
+            size_t padded_sz = 0;
+            uint8_t *padded = try_pad_splash_tga_16_9(fp, &padded_sz);
+            if (padded) {
+                fclose(fp);
+                h = alloc_mem_file_handle(padded, padded_sz);
+                fprintf(stderr, "[fs] CreateFileA(\"%s\") -> 0x%08x (padded 854x480 16:9)\n", wname, h);
+                g_last_error = 0;
+                stdcall_ret(cpu, 7, h);
+                return;
+            }
+        }
+        h = alloc_file_handle(fp);
         fprintf(stderr, "[fs] CreateFileA(\"%s\") -> 0x%08x (%s)\n", wname, h, path);
         g_last_error = 0;
         stdcall_ret(cpu, 7, h);
@@ -485,23 +556,33 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
     }
     if (strcmp(name, "ReadFile") == 0) {
         uint32_t h = arg32(cpu, 0), buf = arg32(cpu, 1), nbytes = arg32(cpu, 2), pout = arg32(cpu, 3);
-        FILE *fp = get_file_handle(h);
-        if (!fp) { stdcall_ret(cpu, 5, 0); return; }
-        size_t got = fread(cpu->mem + buf, 1, nbytes, fp);
+        OpenFile *of = get_open_file(h);
+        if (!of) { stdcall_ret(cpu, 5, 0); return; }
+        size_t got = 0;
+        if (of->mem) {
+            size_t avail = (of->pos < of->size) ? (of->size - of->pos) : 0;
+            got = (nbytes < avail) ? nbytes : avail;
+            if (got > 0) {
+                memcpy(cpu->mem + buf, of->mem + of->pos, got);
+                of->pos += got;
+            }
+        } else {
+            got = fread(cpu->mem + buf, 1, nbytes, of->fp);
+        }
         if (pout) mem_w32(cpu, pout, (uint32_t)got);
         stdcall_ret(cpu, 5, 1);
         return;
     }
     if (strcmp(name, "WriteFile") == 0) {
         uint32_t h = arg32(cpu, 0), buf = arg32(cpu, 1), nbytes = arg32(cpu, 2), pout = arg32(cpu, 3);
-        FILE *fp = get_file_handle(h);
-        if (!fp) {
+        OpenFile *of = get_open_file(h);
+        if (!of || !of->fp) {
             /* Stdout/stderr handle */
             if (pout) mem_w32(cpu, pout, nbytes);
             stdcall_ret(cpu, 5, 1);
             return;
         }
-        size_t put = fwrite(cpu->mem + buf, 1, nbytes, fp);
+        size_t put = fwrite(cpu->mem + buf, 1, nbytes, of->fp);
         if (pout) mem_w32(cpu, pout, (uint32_t)put);
         stdcall_ret(cpu, 5, 1);
         return;
@@ -510,17 +591,26 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
         uint32_t h = arg32(cpu, 0);
         int32_t dist = (int32_t)arg32(cpu, 1);
         uint32_t method = arg32(cpu, 3);
-        FILE *fp = get_file_handle(h);
-        if (!fp) { stdcall_ret(cpu, 4, 0xFFFFFFFFu); return; }
+        OpenFile *of = get_open_file(h);
+        if (!of) { stdcall_ret(cpu, 4, 0xFFFFFFFFu); return; }
+        if (of->mem) {
+            int64_t base = (method == 1) ? (int64_t)of->pos : (method == 2 ? (int64_t)of->size : 0);
+            int64_t np = base + (int64_t)dist;
+            if (np < 0) np = 0;
+            if ((size_t)np > of->size) np = (int64_t)of->size;
+            of->pos = (size_t)np;
+            stdcall_ret(cpu, 4, (uint32_t)of->pos);
+            return;
+        }
         int whence = (method == 1) ? SEEK_CUR : (method == 2 ? SEEK_END : SEEK_SET);
-        fseek(fp, dist, whence);
-        long pos = ftell(fp);
+        fseek(of->fp, dist, whence);
+        long pos = ftell(of->fp);
         stdcall_ret(cpu, 4, (uint32_t)pos);
         return;
     }
     if (strcmp(name, "FlushFileBuffers") == 0) {
-        FILE *fp = get_file_handle(arg32(cpu, 0));
-        if (fp) fflush(fp);
+        OpenFile *of = get_open_file(arg32(cpu, 0));
+        if (of && of->fp) fflush(of->fp);
         stdcall_ret(cpu, 1, 1);
         return;
     }
@@ -530,7 +620,8 @@ void recomp_win32_dispatch(RecompCpu *cpu, uint32_t idx) {
         uint32_t h = arg32(cpu, 0);
         if (h >= FILE_HANDLE_BASE && h < FILE_HANDLE_BASE + MAX_OPEN_FILES) {
             uint32_t i = h - FILE_HANDLE_BASE;
-            if (g_files[i]) { fclose(g_files[i]); g_files[i] = NULL; }
+            if (g_files[i].fp) { fclose(g_files[i].fp); g_files[i].fp = NULL; }
+            if (g_files[i].mem) { free(g_files[i].mem); g_files[i].mem = NULL; g_files[i].size = 0; g_files[i].pos = 0; }
         }
         stdcall_ret(cpu, 1, 1);
         return;
