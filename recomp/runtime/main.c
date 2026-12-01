@@ -70,7 +70,7 @@ int main(int argc, char **argv) {
 #ifdef __PS4__
     ps4_trace("[3] calling hal_init");
 #endif
-    if (hal_init(640, 480, "Messiah (Static Recomp)", headless, screenshot, max_frames) != 0) {
+    if (hal_init(854, 480, "Messiah (Static Recomp)", headless, screenshot, max_frames) != 0) {
 #ifdef __PS4__
         ps4_trace("[3-ERR] hal_init failed");
 #endif
